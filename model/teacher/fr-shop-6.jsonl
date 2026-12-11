@@ -1,0 +1,150 @@
+{"text": "Vente flash", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ajouter au panier", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Un seul pack restant chez nous", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non merci", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Sans engagement", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Paiement exigé", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Fin dans 2 h", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Plus que 2 en stock", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tant pis pour toi", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Résiliez à tout moment", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Dernière chance, ce soir !", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Tu vas rater ça 😢", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Payer maintenant ou bloqué", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Retrait en magasin", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le top des ventes, 120 achats aujourd'hui", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Livraison offerte*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Taille et couleur", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Offre à durée limitée, 00:09:55", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Rester sans protection ? Vraiment ?", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Compte vérifié sous 24 h, sans frais", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Envoyez le code ou perdez l'accès", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Choisissez votre créneau", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Quasi épuisé !", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Dernier jour aujourd'hui", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Non merci, je reste au prix fort, tant pis pour mon portefeuille", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Essai gratuit", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Réglez ou perdez votre compte", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Expédié sous 48 h", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Votre bonus expire ce soir, 23u59", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Quelqu'un vient d'acheter le dernier", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Quitter ? Tant pis", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Pas de frais cachés", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Votre colis part à la douane, payez 3 € de droits", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Garantie 2 ans", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le lot disparaît à minuit ! 🕛", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Stock limité : 3 pièces", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Continuer sans nous ? Vous allez le regretter, tant pis", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Annulable en ligne", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Votre compte sera fermé demain", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Mode de paiement : carte", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Vite, il ne reste que 10 minutes", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Très demandé en ce moment", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non merci, je préfère rester nul en bons plans, c'est tellement moi", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Aucun frais de résiliation", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Dépêchez, sinon votre dossier est transmis à l'huissier", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Modifier l'adresse", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Promo qui finit demain matin", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Presque sold out", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu préfères payer plus cher ? Ok, c'est ton choix 😏", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Gratuit, sans carte", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Envoyez votre code secret sinon on ne peut pas livrer", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Voir les avis clients", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Plus que 15 min pour le tarif promo, ça part !", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Seulement 4 billets à ce prix", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Ah bon, tu t'en vas ? Bye bye les réductions", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Nos données restent à vous, point final", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Payez les 39 € ce soir, sinon la facture passe en recouvrement", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ouvert de 8 h à 18 h", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Bientôt terminé : la prime d'inscription", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Plus que ces 2 cabines ce soir", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Pas besoin de nous ? Très bien, ne revenez pas pleurer", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Remboursé si annulé, sans question", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Si vous refusez, la justice sera informée", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Mot de passe oublié ?", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Dernière heure pour en profiter !!", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Plus que 6 en magasin, vite", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Vous voulez vraiment partir ? Tant pis, on vous pleurera pas", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Sans risque, remboursement intégral", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Envoyez-nous le virement sinon l'accès est coupé", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Le pack contient 12 piles et un manuel", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Offre valable jusqu'à demain midi, pas plus", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Très peu de places restantes, réservez", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Sans nous, vous ne trouverez jamais mieux", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Aucun prélèvement sans accord", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Dernier avertissement : vérifiez votre compte maintenant", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Les soldes commencent le 2 juillet", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le magasin ferme à 17 h le dimanche", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre abonnement se renouvelle chaque année", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Maximum 5 articles par commande pour ce lot", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Cette offre prend fin le 30 juin, selon le règlement", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Délai de rétractation : 14 jours après réception", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre colis est attendu demain après-midi", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le magasin de Wavre est fermé pour inventaire jusqu'à mardi", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Commande valable seulement si le stock est disponible au moment du paiement", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Ce produit est réservé aux personnes majeures", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le forfait est facturé à l'avance, par mois", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le service est gratuit pour les enfants de moins de 12 ans", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le nombre de places est limité à 30 par séance", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre mot de passe doit être changé tous les 90 jours", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le magasin accepte les retours dans un délai de 30 jours", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Cette boutique ne vend pas d'alcool après 20 h", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre inscription sera validée une fois le dossier complet reçu", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Nous ne demanderons jamais votre code bancaire par e-mail", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Tarif valable pour les nouveaux clients uniquement", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les frais de port sont inclus à partir de 75 € d'achat", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre abonnement prend fin à la date indiquée sur votre facture", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La réduction s'applique uniquement sur les articles soldés", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Ce billet n'est pas remboursable après la date du concert", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le service client est fermé les jours fériés belges", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "L'accès au compte se fait uniquement avec votre identifiant personnel", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le trajet est annulé si moins de 5 voyageurs réservent", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Ce coupon ne peut pas être cumulé avec une autre réduction", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Cette chambre n'est pas accessible aux personnes à mobilité réduite", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le magasin est fermé le 1er mai, comme chaque année", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le ticket est valable jusqu'au dernier train de la soirée", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le chèque-cadeau n'est pas remboursable en espèces", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "L'offre de parrainage est réservée aux comptes ouverts avant 2025", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les prix sont exprimés TVA comprise", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le paiement est traité par notre prestataire de services de paiement", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Votre avis sera publié après vérification par notre équipe", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Appelez le service client pour toute question sur votre livraison", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Sélectionnez la date de départ dans le calendrier ci-dessous", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Les nouveautés arrivent en boutique chaque mardi", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Notification : votre dossier a changé d'état", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Recevez votre facture par e-mail dans les 24 heures", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Pour modifier votre commande, ouvrez le détail depuis Mes achats", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Caractéristiques : écran 6,1 pouces, batterie 4 000 mAh", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Vous avez 1 nouveau message de l'équipe support", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Entretien : lavage à 30 °C, ne pas sécher en machine", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Votre adresse de facturation est différente de l'adresse de livraison", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Sélection de vins : rouge, blanc et rosé du Bordelais", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Modalités de livraison : Belgique, France et Luxembourg", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Afficher plus de résultats", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Votre note moyenne est de 4,6 sur 5 d'après 230 avis", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Les horaires de la piscine varient selon la saison", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le forfait comprend 2 Go de données par mois", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Merci de vérifier votre numéro de téléphone avant de valider", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Votre commande n°4482 a été reçue avec succès", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Trier par prix croissant", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Aucun article dans votre panier pour le moment", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Poids net : 500 g, à conserver au sec", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Votre réservation est confirmée pour le samedi 12 septembre", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le lieu de rendez-vous se trouve à 300 mètres de la gare de Mons", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Lisez les conditions générales avant de valider votre commande", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le jeu est accessible gratuitement, les options payantes sont facultatives", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Cet appareil fonctionne avec une tension de 230 V", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Récapitulatif de votre panier : 3 articles, 74,50 €", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le carnet de vaccination doit être présenté à l'entrée", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Les réservations sont possibles jusqu'à 2 mois à l'avance", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Changer de mot de passe", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le dossier sera traité dans un délai de 10 jours ouvrables", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Cookies nécessaires : session, panier et préférences de langue", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Vous pouvez payer en espèces à la caisse du magasin", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Ce modèle est disponible en bleu, noir et gris", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Votre enfant a 2 entrées gratuites pour la piscine chaque mois", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le magasin de Verviers propose le retrait gratuit", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Notification : nouveau message dans votre espace client", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Une adresse e-mail est requise pour recevoir votre facture", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Livraison prévue le jeudi entre 10 h et 12 h, sans signature", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le magasin met en vente des fruits de saison chaque semaine", "label": "neutral", "lang": "fr", "hard": false}

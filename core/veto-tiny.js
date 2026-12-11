@@ -1,10 +1,13 @@
 /*
  * Veto tiny brain: an on-device phrase classifier.
  *
- * What it is: multinomial logistic regression over hashed text features (word unigrams,
+ * What it is (v1): multinomial logistic regression over hashed text features (word unigrams,
  * word bigrams, character 2-4 grams inside each word), trained from scratch by model/train.mjs
  * on a labelled EN/NL/FR/DE corpus written for Veto (model/corpus.jsonl). Weights are int8 with one scale per
  * class and ship in core/veto-tiny-weights.js. No network, no WebAssembly, no dependencies.
+ *
+ * v2 weights (field arch: 'mlp') swap the linear layer for one hidden ReLU layer (model/train2.mjs); same
+ * features, same API, same int8 storage. Weights without that field are v1 and behave exactly as before.
  *
  * The tokeniser below is the single source of truth: model/train.mjs requires this file and
  * calls Veto.tiny._internal.featurize, so training and inference see identical features.
@@ -103,23 +106,23 @@
     const raw = clean(text);
     const toks = tokens(raw);
     const idx = [], val = [], names = withNames ? [] : null;
-    function add(h, w, name, kind) {
+    function add(h, w, name, kind, tok, tok2) {
       idx.push(h & mask);
       val.push((h & 0x80000000) ? -w : w);
-      if (names) names.push({ feature: name, kind });
+      if (names) names.push({ feature: name, kind, tok: tok == null ? -1 : tok, tok2: tok2 == null ? -1 : tok2 });
     }
     for (let i = 0; i < toks.length; i++) {
       const t = toks[i];
-      add(hashStr(SEED_WORD, t), wWord, t, 'word');
+      add(hashStr(SEED_WORD, t), wWord, t, 'word', i);
       if (wBi > 0 && i + 1 < toks.length) {
         const bg = t + ' ' + toks[i + 1];
-        add(hashStr(SEED_BIGRAM, bg), wBi, bg, 'bigram');
+        add(hashStr(SEED_BIGRAM, bg), wBi, bg, 'bigram', i, i + 1);
       }
       if (wChar > 0 && t.length >= 2 && LETTER.test(t)) {
         const w = '<' + t + '>';
         for (let n = nMin; n <= nMax; n++) {
           for (let s = 0; s + n <= w.length; s++) {
-            add(hashRange(SEED_CHAR, w, s, s + n), wChar, names ? w.slice(s, s + n) : '', 'char');
+            add(hashRange(SEED_CHAR, w, s, s + n), wChar, names ? w.slice(s, s + n) : '', 'char', i);
           }
         }
       }
@@ -172,19 +175,50 @@
     const dims = W.dims, labels = W.labels, L = labels.length;
     if (!dims || (dims & (dims - 1)) !== 0 || !L || typeof W.w !== 'string') return null;
     const q = b64ToInt8(W.w);
+    // optional neutral-bias b: added to the neutral logit at inference (absent or 0 = unchanged)
+    const nb = typeof W.neutralBias === 'number' && isFinite(W.neutralBias) ? W.neutralBias : 0, ni = labels.indexOf('neutral');
+    if (W.arch === 'mlp') {
+      // v2: hashed features -> H ReLU units -> 6-way softmax. W.w = int8 first layer (dims x H, row-major),
+      // W.scale = one scale per hidden unit, W.b1 / W.w2 (H x L, row-major) / W.b2 stay float.
+      const H = W.hidden;
+      if (!H || q.length !== dims * H || !W.b1 || !W.scale || !W.w2 || !W.b2 || W.w2.length !== H * L || W.b1.length !== H || W.scale.length !== H || W.b2.length !== L) return null;
+      src = W;
+      model = { arch: 'mlp', nb, ni, dims, labels, L, H, q, scale: Float64Array.from(W.scale), b1: Float64Array.from(W.b1), w2: Float64Array.from(W.w2), b2: Float64Array.from(W.b2), meta: W.meta || {} };
+      return model;
+    }
     if (q.length !== dims * L) return null;
     src = W;
-    model = { dims, labels, L, q, scale: Float64Array.from(W.scale), bias: Float64Array.from(W.bias), meta: W.meta || {} };
+    model = { arch: 'lr', nb, ni, dims, labels, L, q, scale: Float64Array.from(W.scale), bias: Float64Array.from(W.bias), meta: W.meta || {} };
     return model;
   }
 
+  // v2 forward pass. skip[i] truthy drops feature i (explain() uses it for occlusion).
+  function mlpLogits(m, f, skip) {
+    const H = m.H, L = m.L, q = m.q, h = new Float64Array(H);
+    for (let i = 0; i < f.n; i++) {
+      if (skip && skip[i]) continue;
+      const base = f.idx[i] * H, v = f.val[i];
+      for (let j = 0; j < H; j++) h[j] += v * q[base + j];
+    }
+    const z = new Float64Array(L);
+    for (let c = 0; c < L; c++) z[c] = m.b2[c];
+    for (let j = 0; j < H; j++) {
+      const a = h[j] * m.scale[j] + m.b1[j];
+      if (a > 0) { const base = j * L; for (let c = 0; c < L; c++) z[c] += a * m.w2[base + c]; }
+    }
+    if (m.nb && m.ni >= 0) z[m.ni] += m.nb;
+    return z;
+  }
+
   function logitsOf(m, f) {
+    if (m.arch === 'mlp') return mlpLogits(m, f, null);
     const L = m.L, acc = new Float64Array(L);
     for (let i = 0; i < f.n; i++) {
       const base = f.idx[i] * L, v = f.val[i];
       for (let c = 0; c < L; c++) acc[c] += v * m.q[base + c];
     }
     for (let c = 0; c < L; c++) acc[c] = acc[c] * m.scale[c] + m.bias[c];
+    if (m.nb && m.ni >= 0) acc[m.ni] += m.nb;
     return acc;
   }
 
@@ -229,6 +263,31 @@
     if (f.n === 0) return Object.assign(emptyResult(m), { because: [] });
     const r = pack(m, softmax(logitsOf(m, f)));
     const c = m.labels.indexOf(r.label);
+    if (m.arch === 'mlp') {
+      // occlusion: drop every feature that belongs to one word (the word, its bigrams, its character
+      // n-grams) and measure how far the winning class probability falls; each shape flag is one unit
+      const p0 = softmax(mlpLogits(m, f, null))[c];
+      const units = new Map(); // token index, or -2 - feature index for a shape flag -> { feature, kind }
+      for (let i = 0; i < f.n; i++) {
+        const nm = f.names[i];
+        if (nm.kind === 'word') units.set(nm.tok, { feature: nm.feature, kind: 'word' });
+        else if (nm.kind === 'shape') units.set(-2 - i, { feature: nm.feature, kind: 'shape' });
+      }
+      const list = [];
+      units.forEach((u, key) => {
+        const skip = new Uint8Array(f.n);
+        for (let i = 0; i < f.n; i++) {
+          const nm = f.names[i];
+          if (key >= 0 ? (nm.tok === key || nm.tok2 === key) : i === -2 - key) skip[i] = 1;
+        }
+        const drop = p0 - softmax(mlpLogits(m, f, skip))[c];
+        if (drop > 0) list.push({ feature: u.feature, kind: u.kind, weight: drop });
+      });
+      // 4 decimals: the winning probability is often near 1, so single drops are small
+      r.because = list.map(x => ({ feature: x.feature, kind: x.kind, weight: Math.round(x.weight * 1e4) / 1e4 }))
+        .filter(x => x.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, k || 6);
+      return r;
+    }
     const merged = new Map();
     for (let i = 0; i < f.n; i++) {
       const nm = f.names[i];
@@ -282,7 +341,9 @@
       const meta = m.meta;
       return {
         version: VERSION,
-        params: meta.params != null ? meta.params : m.dims * m.L + m.L,
+        arch: m.arch,
+        hidden: m.arch === 'mlp' ? m.H : null,
+        params: meta.params != null ? meta.params : (m.arch === 'mlp' ? m.dims * m.H + m.H + m.H * m.L + m.L : m.dims * m.L + m.L),
         bytes: meta.bytes != null ? meta.bytes : null,
         trainedOn: meta.trainedOn || null,
         nTrain: meta.nTrain != null ? meta.nTrain : null,

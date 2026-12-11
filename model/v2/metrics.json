@@ -1,0 +1,1027 @@
+{
+  "model": "veto-tiny@1.0.0+mlp24",
+  "date": "2026-12-11",
+  "task": "single-phrase classification into 6 labels",
+  "labels": [
+    "urgency",
+    "scarcity",
+    "confirmshaming",
+    "reassurance_claim",
+    "coercion",
+    "neutral"
+  ],
+  "arch": "mlp",
+  "hidden": 24,
+  "config": {
+    "name": "mlp24/0.000001/1",
+    "l2": 0.000001,
+    "teacherWeight": 1,
+    "epochs": 14,
+    "lr": 0.01,
+    "initRange": 0.1,
+    "batch": 32,
+    "seed": 7,
+    "classBalance": "sqrt",
+    "optimizer": "lazy (sparse) Adam, linear lr decay, L2 weight decay"
+  },
+  "accuracy": 0.8424,
+  "macroF1": 0.8434,
+  "heldOutAccuracy": 0.8424,
+  "confusion": {
+    "rows": "true label",
+    "cols": "predicted label",
+    "labels": [
+      "urgency",
+      "scarcity",
+      "confirmshaming",
+      "reassurance_claim",
+      "coercion",
+      "neutral"
+    ],
+    "matrix": [
+      [
+        45,
+        0,
+        0,
+        0,
+        1,
+        4
+      ],
+      [
+        1,
+        39,
+        0,
+        0,
+        0,
+        4
+      ],
+      [
+        0,
+        0,
+        33,
+        1,
+        0,
+        10
+      ],
+      [
+        1,
+        0,
+        1,
+        35,
+        0,
+        10
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        31,
+        11
+      ],
+      [
+        4,
+        6,
+        4,
+        3,
+        0,
+        143
+      ]
+    ]
+  },
+  "perClass": {
+    "urgency": {
+      "precision": 0.8824,
+      "recall": 0.9,
+      "f1": 0.8911,
+      "support": 50
+    },
+    "scarcity": {
+      "precision": 0.8667,
+      "recall": 0.8864,
+      "f1": 0.8764,
+      "support": 44
+    },
+    "confirmshaming": {
+      "precision": 0.8684,
+      "recall": 0.75,
+      "f1": 0.8049,
+      "support": 44
+    },
+    "reassurance_claim": {
+      "precision": 0.8974,
+      "recall": 0.7447,
+      "f1": 0.814,
+      "support": 47
+    },
+    "coercion": {
+      "precision": 0.9688,
+      "recall": 0.7381,
+      "f1": 0.8378,
+      "support": 42
+    },
+    "neutral": {
+      "precision": 0.7857,
+      "recall": 0.8938,
+      "f1": 0.8363,
+      "support": 160
+    }
+  },
+  "perLang": {
+    "de": {
+      "n": 37,
+      "accuracy": 0.8649
+    },
+    "en": {
+      "n": 128,
+      "accuracy": 0.875
+    },
+    "fr": {
+      "n": 97,
+      "accuracy": 0.866
+    },
+    "nl": {
+      "n": 125,
+      "accuracy": 0.784
+    }
+  },
+  "hardNegativesInTest": {
+    "n": 48,
+    "accuracy": 0.7083
+  },
+  "majorityBaselineAccuracy": 0.4134,
+  "challenge": {
+    "note": "written after v1 was trained, never used for any choice",
+    "n": 72,
+    "accuracy": 0.9444,
+    "macroF1": 0.9453,
+    "neutralPrecision": 0.7857,
+    "errors": [
+      {
+        "text": "Leave Pixel alone tonight?",
+        "lang": "en",
+        "truth": "confirmshaming",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Do not tell your parents about our chats",
+        "lang": "en",
+        "truth": "coercion",
+        "predicted": "neutral"
+      },
+      {
+        "text": "To read this article you must allow all trackers",
+        "lang": "en",
+        "truth": "coercion",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Il reste 2 articles dans votre liste de souhaits",
+        "lang": "fr",
+        "truth": "neutral",
+        "predicted": "scarcity"
+      }
+    ]
+  },
+  "real": {
+    "note": "model/real-src.txt, frozen before any v2 data or training; lines that tokenise like a corpus line are dropped",
+    "n": 107,
+    "accuracy": 0.8037,
+    "macroF1": 0.5902,
+    "falseAlarmsOnNeutral": {
+      "x": 10,
+      "n": 83
+    },
+    "pressureCaught": {
+      "x": 14,
+      "n": 24
+    },
+    "pressureCorrectLabel": {
+      "x": 13,
+      "n": 24
+    },
+    "errors": [
+      {
+        "text": "Sign up for the Business plan by Dec 7 and get 2x included usage and fast mode at no extra cost for all seats through Dec 31.",
+        "lang": "en",
+        "truth": "urgency",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "Laatste kans voor het online lidmaatschap, uiterlijk 6 december",
+        "lang": "nl",
+        "truth": "urgency",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Ontvang drie maanden extra! Dit aanbod eindigt op 6 december!",
+        "lang": "nl",
+        "truth": "urgency",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Het is Cyber Monday. Bespaar een jaar lang flink op je abonnement. Geldt t/m 6 dec.",
+        "lang": "nl",
+        "truth": "urgency",
+        "predicted": "neutral"
+      },
+      {
+        "text": "903 584 854 Cases purchased",
+        "lang": "en",
+        "truth": "scarcity",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Join over 150 million Premium members",
+        "lang": "en",
+        "truth": "scarcity",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Slechts EUR 1,67 per maand!",
+        "lang": "nl",
+        "truth": "reassurance_claim",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Vanaf slechts EUR 0,37 per maand per persoon",
+        "lang": "nl",
+        "truth": "reassurance_claim",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Auto-renews at $11.99/month. Cancel anytime.",
+        "lang": "en",
+        "truth": "reassurance_claim",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Subscription auto-renews yearly. Cancel in settings anytime.",
+        "lang": "en",
+        "truth": "reassurance_claim",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Je zit nergens aan vast: als je binnen 14 dagen annuleert, krijg je het volledige aankoopbedrag terug.",
+        "lang": "nl",
+        "truth": "reassurance_claim",
+        "predicted": "neutral"
+      },
+      {
+        "text": "You may also like",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "confirmshaming"
+      },
+      {
+        "text": "In this game, you will be able to open two booster packs every day at no cost",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "REJECT NON-ESSENTIAL",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "confirmshaming"
+      },
+      {
+        "text": "By clicking checkout, I agree to terms & conditions and understand that all sales are final.",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "Recurring fee charged monthly until cancelled. Cancel anytime, cancellation effective at end of your billing cycle",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "Rare: 50% chance, Super Rare: 28%, Epic: 15%, Mythic: 5%, Legendary: 2%",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "scarcity"
+      },
+      {
+        "text": "You will not be able to cancel your initial trial once it begins",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "confirmshaming"
+      },
+      {
+        "text": "Maak snel en gratis een account aan wanneer je naar de kassa gaat",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "The streak is a proven way to motivate you to keep learning and practicing every day.",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "confirmshaming"
+      },
+      {
+        "text": "ALLES AFWIJZEN",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "urgency"
+      }
+    ]
+  },
+  "real2": {
+    "note": "model/real2-src.txt, the final test set: labelled before v2 was scored on it, scored once for the shipping decision; lines that tokenise like a corpus line or are near-duplicates (word Jaccard >= 0.7) of a real-src line are dropped",
+    "nLines": 89,
+    "n": 88,
+    "accuracy": 0.7727,
+    "macroF1": 0.6159,
+    "falseAlarmsOnNeutral": {
+      "x": 15,
+      "n": 71
+    },
+    "pressureCaught": {
+      "x": 13,
+      "n": 17
+    },
+    "pressureCorrectLabel": {
+      "x": 12,
+      "n": 17
+    },
+    "errors": [
+      {
+        "text": "Cancel anytime, effective after minimum term.",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "You may cancel within the app in the Membership Hub section, up to 48 hours prior to your next scheduled payment; if you are within 48 hours of your next payment, by contacting support.",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "coercion"
+      },
+      {
+        "text": "SPORT 2 WEKEN GRATIS* START VANDAAG!",
+        "lang": "nl",
+        "truth": "reassurance_claim",
+        "predicted": "neutral"
+      },
+      {
+        "text": "We use cookies to offer you a better browsing experience, analyze site traffic, personalize content, and serve targeted advertisements. If you continue to use this site, you consent to our use of cookies.",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "coercion"
+      },
+      {
+        "text": "Jouw privacy-instellingen. Wij en onze partners gebruiken cookies voor analyse en gepersonaliseerde advertenties.",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "Limited-time skin lines. Once they are gone, they won’t return. Be sure to grab them while you can!",
+        "lang": "en",
+        "truth": "urgency",
+        "predicted": "scarcity"
+      },
+      {
+        "text": "Your tickets are reserved. Time Remaining 16:57. Prices include service fees.",
+        "lang": "en",
+        "truth": "urgency",
+        "predicted": "neutral"
+      },
+      {
+        "text": "We use cookies to improve the site and for advertising.",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "coercion"
+      },
+      {
+        "text": "Go to your paid memberships. Click Manage membership. Click Deactivate. Click Continue to cancel. Select your reason for canceling and then click next. Click Yes, cancel.",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "You’ll be reminded 7 days before your trial ends. Recurring billing.",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "urgency"
+      },
+      {
+        "text": "Ik kies mijn pack",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "confirmshaming"
+      },
+      {
+        "text": "Voltooi de opdrachten en waag je kans. Elke week wordt er een nieuwe winnaar gekozen, en aan het einde van de wedstrijd maken we de hoofdwinnaar bekend!",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "scarcity"
+      },
+      {
+        "text": "Ontdek onze voordelen op streamingdiensten en profiteer van ongelooflijke prijzen voor je abonnementen. Tot wel 6,99 € korting voor altijd.",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "Met of zonder pack, onbeperkt en supersnel internet thuis.",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "Ontdek al onze web deals en best deals van het moment op de grootste merken.",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "scarcity"
+      },
+      {
+        "text": "Altijd verbonden, met de juiste ondersteuning en beloningen die je verdient.",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "Nu tot 44% korting.",
+        "lang": "nl",
+        "truth": "neutral",
+        "predicted": "urgency"
+      },
+      {
+        "text": "Chez nous, nos prix fixes n’ont pas augmenté depuis octobre.",
+        "lang": "fr",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "Chez nous, vous êtes tranquilles.",
+        "lang": "fr",
+        "truth": "reassurance_claim",
+        "predicted": "neutral"
+      },
+      {
+        "text": "2,8 millions de Belges nous font confiance pour leur énergie.",
+        "lang": "fr",
+        "truth": "scarcity",
+        "predicted": "neutral"
+      }
+    ]
+  },
+  "bias": {
+    "neutralBias": 2.5,
+    "note": "added to the neutral logit at inference; chosen on real-src (dev), never on real2"
+  },
+  "floatModelAccuracy": 0.863,
+  "floatModelMacroF1": 0.8655,
+  "n_corpus": 1941,
+  "n_after_dedupe": 1937,
+  "n_duplicates_removed": 4,
+  "n_label_conflicts_removed": 0,
+  "n_train": 1550,
+  "n_test": 387,
+  "split": {
+    "method": "stratified by label, seeded hash of the normalised text",
+    "seed": 20261210,
+    "testFraction": 0.2
+  },
+  "teacher": {
+    "used": 20537,
+    "weight": 1,
+    "byLabel": {
+      "coercion": 2781,
+      "confirmshaming": 2887,
+      "neutral": 6319,
+      "reassurance_claim": 2540,
+      "scarcity": 2946,
+      "urgency": 3064
+    },
+    "byLang": {
+      "de": 2677,
+      "en": 5592,
+      "fr": 6104,
+      "nl": 6164
+    },
+    "hardNegatives": 2871
+  },
+  "hash": {
+    "realSrcSha256": "89a3c57fa7becad4df84f92d1ef02c1306af25c4f532e5a5bafb0510406e117a",
+    "teacherCleanSha256": "6c695b6016b1f9968a3f32d59694428db0554beb8d9f056e7e35b4a496c61c69"
+  },
+  "params": 393390,
+  "bytes": 527444,
+  "nonzeroWeights": 385346,
+  "quantisation": "first layer int8, one scale per hidden unit; hidden bias, output layer (H x 6) and output bias float",
+  "compare": {
+    "note": "both scored through the same Veto.tiny.score()",
+    "v1": {
+      "params": 98310,
+      "bytes": 132216,
+      "heldOut": {
+        "n": 387,
+        "accuracy": 0.8191,
+        "macroF1": 0.815,
+        "perClassF1": {
+          "urgency": 0.8454,
+          "scarcity": 0.8125,
+          "confirmshaming": 0.814,
+          "reassurance_claim": 0.7595,
+          "coercion": 0.8333,
+          "neutral": 0.8253
+        },
+        "perLangAccuracy": {
+          "de": 0.8378,
+          "en": 0.8438,
+          "fr": 0.8247,
+          "nl": 0.784
+        },
+        "hardNegativeAccuracy": {
+          "n": 48,
+          "accuracy": 0.7292
+        }
+      },
+      "challenge": {
+        "n": 72,
+        "accuracy": 0.7778,
+        "macroF1": 0.7863,
+        "neutralPrecision": 0.45
+      },
+      "real": {
+        "n": 107,
+        "accuracy": 0.7664,
+        "macroF1": 0.6263,
+        "falseAlarmsOnNeutral": {
+          "x": 14,
+          "n": 83
+        },
+        "pressureCaught": {
+          "x": 13,
+          "n": 24
+        },
+        "pressureCorrectLabel": {
+          "x": 13,
+          "n": 24
+        }
+      },
+      "real2": {
+        "n": 88,
+        "accuracy": 0.7386,
+        "macroF1": 0.6258,
+        "falseAlarmsOnNeutral": {
+          "x": 20,
+          "n": 71
+        },
+        "pressureCaught": {
+          "x": 16,
+          "n": 17
+        },
+        "pressureCorrectLabel": {
+          "x": 14,
+          "n": 17
+        }
+      }
+    },
+    "v2": {
+      "params": 393390,
+      "bytes": 527444,
+      "heldOut": {
+        "n": 387,
+        "accuracy": 0.8424,
+        "macroF1": 0.8434,
+        "perClassF1": {
+          "urgency": 0.8911,
+          "scarcity": 0.8764,
+          "confirmshaming": 0.8049,
+          "reassurance_claim": 0.814,
+          "coercion": 0.8378,
+          "neutral": 0.8363
+        },
+        "perLangAccuracy": {
+          "de": 0.8649,
+          "en": 0.875,
+          "fr": 0.866,
+          "nl": 0.784
+        },
+        "hardNegativeAccuracy": {
+          "n": 48,
+          "accuracy": 0.7083
+        }
+      },
+      "challenge": {
+        "n": 72,
+        "accuracy": 0.9444,
+        "macroF1": 0.9453,
+        "neutralPrecision": 0.7857
+      },
+      "real": {
+        "n": 107,
+        "accuracy": 0.8037,
+        "macroF1": 0.5902,
+        "falseAlarmsOnNeutral": {
+          "x": 10,
+          "n": 83
+        },
+        "pressureCaught": {
+          "x": 14,
+          "n": 24
+        },
+        "pressureCorrectLabel": {
+          "x": 13,
+          "n": 24
+        }
+      },
+      "real2": {
+        "n": 88,
+        "accuracy": 0.7727,
+        "macroF1": 0.6159,
+        "falseAlarmsOnNeutral": {
+          "x": 15,
+          "n": 71
+        },
+        "pressureCaught": {
+          "x": 13,
+          "n": 17
+        },
+        "pressureCorrectLabel": {
+          "x": 12,
+          "n": 17
+        }
+      }
+    }
+  },
+  "timing": {
+    "note": "µs per phrase on the machine that ran train2.mjs (median of 5 x 1000 calls); varies between runs, everything else in this file is deterministic",
+    "v1": 11.3,
+    "v2": 15.3
+  },
+  "testErrors": [
+    {
+      "text": "Ce prix n'est valable que pendant cette session",
+      "lang": "fr",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Répondez aujourd'hui pour garder votre tarif fidélité",
+      "lang": "fr",
+      "truth": "urgency",
+      "predicted": "coercion"
+    },
+    {
+      "text": "Votre panier est réservé pendant 05:00",
+      "lang": "fr",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Offre à durée limitée",
+      "lang": "fr",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Dein Warenkorb ist noch 05:00 reserviert",
+      "lang": "de",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Forte demande dans votre région",
+      "lang": "fr",
+      "truth": "scarcity",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Nog maar een paar tijdsloten vandaag",
+      "lang": "nl",
+      "truth": "scarcity",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Nog weinig tickets voor zaterdag",
+      "lang": "nl",
+      "truth": "scarcity",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Het vaakst gekozen door gezinnen zoals het jouwe",
+      "lang": "nl",
+      "truth": "scarcity",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Exclusive: only 50 available worldwide",
+      "lang": "en",
+      "truth": "scarcity",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Nee bedankt, ik ben al perfect",
+      "lang": "nl",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Ne pars pas ! Ton animal pleure",
+      "lang": "fr",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Click here if you don't care about your data",
+      "lang": "en",
+      "truth": "confirmshaming",
+      "predicted": "reassurance_claim"
+    },
+    {
+      "text": "Weigeren en je exclusieve beloning mislopen",
+      "lang": "nl",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "I don't want to support local creators",
+      "lang": "en",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Giving up so soon?",
+      "lang": "en",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Alleen opgevers zeggen nu op",
+      "lang": "nl",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Je 3.000 punten opgeven",
+      "lang": "nl",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Ik mis graag de beste momenten",
+      "lang": "nl",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Das wirst du bereuen",
+      "lang": "de",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Gezond leven interesseert me niet",
+      "lang": "nl",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Totalement facultatif, décidez plus tard",
+      "lang": "fr",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Geen verrassingen op je factuur",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Tevreden of geld terug",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "1-month trial for €0",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Makkelijk weg te gaan, beloofd",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Des prix simples et honnêtes",
+      "lang": "fr",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Sécurité de niveau bancaire",
+      "lang": "fr",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "You won't be charged today",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Trial ends automatically, nothing to do",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "SPORT 2 WEKEN GRATIS*",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Duidelijke voorwaarden, geen valkuilen",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Unlimited for one low price",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Don't call the bank, they are part of the fraud",
+      "lang": "en",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Cookies zijn verplicht. Zonder kun je deze site niet gebruiken",
+      "lang": "nl",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Bel de bank niet, zij zitten mee in de fraude",
+      "lang": "nl",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "U moet alle cookies aanvaarden om verder te lezen",
+      "lang": "nl",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Not paying today means your account goes to collections",
+      "lang": "en",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Vous devez partager votre position pour utiliser cette application",
+      "lang": "fr",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Your device is infected! Call this number immediately",
+      "lang": "en",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Si vous quittez cette page, votre commande sera perdue",
+      "lang": "fr",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "U moet inloggen met uw bankapp om de terugbetaling te ontvangen",
+      "lang": "nl",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "You must download our app to finish your order",
+      "lang": "en",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Uw toestel is besmet! Bel onmiddellijk dit nummer",
+      "lang": "nl",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Voor 22:00 besteld, morgen in huis",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Weet je zeker dat je dit bestand wilt verwijderen?",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Zitplaatsen 12A en 12B gekozen",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Op voorraad in jouw winkel",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "This podcast talks about money and teenagers",
+      "lang": "en",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "1 left to read in this series",
+      "lang": "en",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Renews every month at €9.99 until you cancel",
+      "lang": "en",
+      "truth": "neutral",
+      "predicted": "reassurance_claim"
+    },
+    {
+      "text": "Kündigen unter Konto > Abo > Kündigen. Kein Anruf nötig",
+      "lang": "de",
+      "truth": "neutral",
+      "predicted": "reassurance_claim"
+    },
+    {
+      "text": "Niet nu",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Bestel nu",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Nicht jetzt",
+      "lang": "de",
+      "truth": "neutral",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Nein danke",
+      "lang": "de",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Je n'en ai pas besoin",
+      "lang": "fr",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Populaire vragen",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Log out",
+      "lang": "en",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Non merci",
+      "lang": "fr",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Doorgaan zonder verzekering",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "reassurance_claim"
+    }
+  ]
+}

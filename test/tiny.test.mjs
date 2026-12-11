@@ -1,5 +1,6 @@
 // Tests for Veto's tiny brain (core/veto-tiny.js + core/veto-tiny-weights.js).
 // Run: node --test test/tiny.test.mjs   (or: node test/tiny.test.mjs)
+// Works with either model: v1 (logistic regression) or v2 (MLP); model/metrics.json describes whichever is shipped.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -22,7 +23,8 @@ test('loads weights in Node via require()', () => {
   const info = tiny.info;
   assert.ok(info, 'info present');
   for (const k of ['params', 'bytes', 'trainedOn', 'heldOutAccuracy', 'macroF1']) assert.ok(info[k] != null, `info.${k}`);
-  assert.equal(info.params, info.dims * LABELS.length + LABELS.length);
+  const expected = info.arch === 'mlp' ? info.dims * info.hidden + info.hidden + info.hidden * LABELS.length + LABELS.length : info.dims * LABELS.length + LABELS.length;
+  assert.equal(info.params, expected);
 });
 
 test('loads in a browser-like global without module/require (UMD path, load order of index.html)', () => {
@@ -146,9 +148,10 @@ test('no phrase is in both the training and the held-out part', () => {
   for (const r of held) assert.ok(!seen.has(tokens(r.text).join(' ')), r.text);
 });
 
-test('weights file: under 250 KB and its self-reported size is true', () => {
+test('weights file: within its size budget (250 KB v1, 800 KB v2) and its self-reported size is true', () => {
   const size = statSync(weightsPath).size;
-  assert.ok(size < 250 * 1024, `${size} bytes`);
+  const budget = tiny.info.arch === 'mlp' ? 800 : 250;
+  assert.ok(size < budget * 1024, `${size} bytes, budget ${budget} KB`);
   assert.equal(tiny.info.bytes, size);
   assert.equal(metrics.bytes, size);
 });

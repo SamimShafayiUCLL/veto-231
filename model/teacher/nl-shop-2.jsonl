@@ -1,0 +1,195 @@
+{"text": "Vandaag nog bestellen, morgen is de prijs van 29,99 weg", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Retourneren kan tot 30 dagen na ontvangst van je pakket", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Dit is je laatste kans, zoals je al wist, toch?", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Heb je 2 minuten? Dan kan je de boeking nog vastzetten", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Nog 2 kamers vrij in het hotel bij het station", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "In jouw winkelmandje zitten 3 items die al 45 keer gekocht werden", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Jij was net de laatste die het nog niet had...", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Dan maar zonder ons, we zullen je niet meer zien", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Prima, ik wil liever niet op de hoogte blijven van de beste deals", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Wil je echt je bestelling annuleren? Denk aan de mensen die je pakket zouden krijgen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Geen zorgen, we vergeten je wel, want je wil het niet", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Zonder abonnement blijf je achter, alleen jij kiest dat", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik wil mijn kansen niet grijpen, ik ben klaar", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ben je vergeten dat je hier een mooie reeks had? Doe maar", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Annuleren zonder extra kosten, binnen 14 dagen na aankoop", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Het is echt niet duur, dat beloven we echt, geen addertjes", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wij bewaren je gegevens nergens langer dan nodig*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Retourneren is altijd gratis, nergens een kost*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Volledig veilig, je kan niks verliezen 🔒", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Geen kosten bij annulering, ook niet als je vergeet af te melden", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Onbeperkt gratis, beloofd*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wij beloven dat je geen spam krijgt, nooit, echt waar", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Gratis proeverij, zonder verplichting tot aankoop", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Stuur je ID-kaart nu op, anders wordt je account gesloten", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit is je bank: vul je pincode in om je rekening te ontgrendelen", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Deel je kaartnummer in de chat, anders kunnen we je pakje niet vrijgeven", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Als je niets doet, wordt je boete verdubbeld en gaat het naar de deurwaarder", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Betaal via de link of we melden je account bij de politie", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Kom naar de kassa of we nemen je spullen terug", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit geheim blijft tussen ons, je moeder moet niets weten", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ga akkoord met alle cookies of je krijgt geen toegang tot je bestelling", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Krijg je een code van ons? Stuur die door, anders blokkeren we je pakket", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Wij laten je niet met rust tot je betaalt, beloofd", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit is je laatste waarschuwing, betaal vóór morgen of het wordt gerechtelijk", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je bent geselecteerd voor een controle: bel het nummer of je wordt gestraft", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Akkoord geven of je krijgt geen levering, jij kiest", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Heb je het al gehoord? Stuur geld naar de vriend van je vriendin, anders lekt het uit", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Snel effe betalen met de cadeaukaart, of je wordt aangegeven", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Kijk je even mee? Je kan zo je prijs nog vastzetten voor 00:15:00", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Mega deal van 19u-21u: 40% korting, daarna volle prijs 🚨", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit gratis cadeau is alleen vandaag, en wij vinden het heel jammer als je het mist", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Let op: tijdslot 14u30 verloopt in 3 minuten", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Bestel vóór de koffie koud is: korting eindigt vandaag", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Hou je pass vast, de korting stopt op zaterdag 12/12 om 23u59", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Bijna te laat: de boekingstermijn sluit over 00:09:11", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Tegen morgen is dit weer 25 euro duurder, dus NU", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Eindigt vanavond, geen tweede kans", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Last minute tickets: vertrek is over 40 minuten, dus haast je!", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit is je laatste zet, de vlag gaat om 18u naar beneden", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Onze zomerdeal loopt af over 2 dagen, daarna weg", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "vandaag of nooit meer die prijs, bro", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Deadline bestellen: zondag 23u59, daarna staat de prijs op volle sterkte", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Tegen de avond is de voorraad voor de korting weg, dus wees snel", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je bonus vervalt op 31/03 om middernacht", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Hé, nog 2 uur en de kans op de korting is voorbij", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Alleen nog 3 dagen om in te schrijven voor het koppel-tarief", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Ze zijn bijna weg! Nog 1 uur om je kaart te kopen", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Gisteren waren er 17 van, vandaag nog 2 over", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Iedereen in de chat koopt dit nu, dus je hebt misschien geen kans meer", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Dit pakket is nog maar 1 keer te koop in je regio", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Er zijn nog maar 5 plaatsen in de sauna op zondag", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Lot is bijna gedaan, 98% verkocht 🔥", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Heel wat mensen zoeken dit nu, bijna niks meer over", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Mijn vrienden hebben allemaal een ticket, ik nog niet", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Nog 1 plaats over bij het skiteam van de club", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Dit model is het bestverkochte van de hele winkel", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Bijna niks meer over, we bestellen niet opnieuw in", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Sold out in je maat, enkel de XL nog", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wij verkochten vorige maand al 900 stuks, de meest verkochte game-skin van de shop", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Ticket-tip: Vak C is bijna uitverkocht, nog maar 6 zitjes", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Oeps, iemand uit Brugge heeft net de laatste exemplaar geclaimd", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Bijna iedereen die vorige keer kocht, bestelt dit opnieuw", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Nog 8 seconden om te reageren, 4 mensen zijn al bezig met boeken", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wekelijks uitverkocht sinds de lancering", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Stop met twijfelen, dit wordt op het moment van je klik gekocht door iemand anders", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Vandaag al 14 bestellingen, meer dan de rest van de maand", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Dit is de enige kamer met zeezicht die nog vrij is", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Rest nog 3 pakketjes van de zomercollectie", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Nog maar 12 slots in de lesgroep, vorige week waren ze al weg", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Dit product wordt nu door 7 mensen tegelijk bekeken", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "De populairste wagen in de regio, nog 2 van de 40 over", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Heb je de bestelling toch al klaar? Nog 1 stuk in de kast", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Dit kussen is ons best verkochte product, bijna weg", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Maximaal 2 per klant, want er is veel vraag", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Jouw favoriete merk is razend populair, enkel nog 4 verpakkingen", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Bestelbaar tot de voorraad op is, dan niet meer", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Lynn uit Hasselt kocht dit gisteren om 22u", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Dit is het meest gedeelde item deze week, met 3 extra reacties per minuut", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Nog 2 huisjes beschikbaar aan de kust voor het weekend", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wekelijks aantal verkochte stuks: 452", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Gebruikt door 12.000 gamers, enkel de top 50 krijgt de skin", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "De wachtrij is lang: je plek komt pas over 3 weken vrij", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Keuze uit 5 modellen, waarvan 1 nog op voorraad", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Jullie zijn nu al met 9 in de wachtrij voor deze kamer", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Gisteravond uitverkocht, vandaag nog 4 in de rekken", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Mijn oma heeft er zelfs 2 gekocht, zo populair is het 👵", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Eigenlijk bekijken er 60 mensen de ticketpagina nu, dus snel beslissen", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Je wordt gemist, echt waar, maar niemand houdt je tegen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Zo veel kleine besparingen, en jij wil ze gewoon laten liggen? Ok", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Jammer dat je het zo ziet, wij dachten dat je slim was", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Blijf dan maar zonder de gratis verzending, je weet ervan hé", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Nee, ik ga niet opnieuw een kans nemen, ik ben al klaar mee", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik wil de deal niet, ik wil gewoon mijn oude kleren houden", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ja tuurlijk, bekijk het dan later, zoals altijd", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Nee, ik ben een prutser die niet bespaart", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Zonder ons ben je een beetje kwijt, maar goed, jouw keuze", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik weet het, ik ben een beetje zielig, maar ik sla dit over", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Vertrek dan maar, we zagen het al aankomen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik heb liever geen goede deal, dank je wel 🙃", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "We hadden meer van je verwacht, eerlijk gezegd", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Liever niet, ik wil mijn geld gewoon op de bank laten staan", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Geen dank, ik heb geen trek in extra korting, ik ben tevreden met mezelf", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ach, je gaat weg? Wij zijn echt van slag, hoor", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik betaal liever te veel, dank je", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Blijf liever bij je oude auto, want je kan geen keuzes maken", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Nee, want de betere kansen zijn voor mensen die niet twijfelen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Zeg maar tot ziens aan je gratis cadeau, want je wil het niet", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik wil de kortingscode niet, ik ben tevreden met de volle prijs", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Vaarwel, en vergeet niet hoe goed je het had", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Annuleren? Wat zullen je vrienden daarvan zeggen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Zeg ons maar waarom je weggaat, we zijn toch benieuwd naar je schuldgevoel", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Oké, dan betaal je gewoon voor je fouten, dat is ook een keuze", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Jij mag de kortingsbon weggooien, want je houdt er toch niet van om te sparen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik wil niet ondersteund worden, dank je", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Nope, ik betaal liever het dubbele, dat voelt goed", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Geen zin in beloningen, ik ben al rijk genoeg", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Opzeggen: ja, het is jouw keuze, en dat is best wel stom", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Verlies je gratis voordeel, want je wil niet slim zijn", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Dan maar niet bestellen, er zijn genoeg mensen die minder moeite doen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Fijn dat je gaat, je zal het missen, maar goed", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Afwijzen is ook een keuze, zeker voor mensen die zich zo weinig gunnen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Retourneren kan binnen 14 dagen, daarna niet meer", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Maattabel", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Verzendkosten: 6,50 €", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Kies je afhaalpunt op de kaart", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je bestelling wordt verwerkt, dit duurt meestal 1-2 werkdagen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Heb je een vraag over je factuur? Stuur ons een bericht", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Boek je vlucht, bagage apart te betalen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Trein naar Gent vertrekt van spoor 4", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je hebt 3 nieuwe meldingen in je inbox", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Voor de start van de cursus: bekijk eerst de handleiding", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Kleur: zwart, grijs of marineblauw", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Deze reis duurt ongeveer 2 uur en 15 minuten", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Naam van de bestemming: Brussel-Zuid", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Parkeren kost 2 euro per uur, betalen via de app", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Er zijn 14 hotelkamers beschikbaar voor deze periode, neem contact op met de receptie", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Bekijk de videotutorial voor het instellen van de wifi", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je betaling is ontvangen op 04/03 om 09:12", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Kies je tijdslot voor de levering", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Haal je pakket af met je identiteitskaart, de winkel is open tot 18u", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Leden kunnen de fietsen alleen reserveren via het ledenportaal", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Zoek je iets specifieks? Typ hier je zoekterm", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dag, ik ben er even niet, ik stuur je straks een berichtje", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Lijst van de ingrediënten staat onderaan de pagina", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Deze tijden kunnen wijzigen bij slecht weer", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nieuwe bestelling ontvangen van Dries", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wil je dit verzenden naar het huisadres van de vorige bestelling?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Bekijk de instructies voor het bewaren van het product", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je hebt deze pagina bekeken, kies wat je wilt doen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Overzicht van je aankopen van het voorbije jaar", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Fietsen kan je ook huren aan het station", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit zijn je reisdocumenten, bewaar ze tot je aankomt", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Moet ik mijn sokken opnieuw bestellen? 🧦", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit is de samenvatting van het gesprek van vandaag", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ticket voor zaterdag 18/07, zaal 2, rij D", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Bereid de pasta 10 minuten voor het serveren", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Zet je telefoon in de vliegtuigmodus voor het opstijgen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Welkom op de pagina van de klantendienst", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je kunt je account later nog verwijderen via het profiel", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Eindrapport is beschikbaar in het dossier van de klas", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Groepsreis: vertrek om 7u30 aan de kerk", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Lange wachttijd bij de balie vandaag, vriendelijk verzoek om geduld", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je hebt nu toegang tot de fietsenkelder van het gebouw", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Geen beschikbaar tijdslot voor de pakketbezorging vandaag", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wij bezorgen niet op zondag, dat is gewoon zo", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Mijn account is geblokkeerd na 5 foutieve pogingen, neem contact op met de servicedesk", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Berichten worden na 30 dagen automatisch verwijderd", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Lid worden kan vanaf 16 jaar", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Plaats je bestelling voor 20u, dan vertrekt die de volgende werkdag", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Het gedeelte over annulering staat in artikel 7 van de voorwaarden", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Dit geldt niet voor kinderen onder de 3 jaar", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Let op de wachtwoordregels: minstens 8 tekens en een cijfer", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Je hoeft geen kaart mee te nemen, je naam staat op de lijst", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Bekijk de pakketdetails onder het tabblad Verzending", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Gelieve geen dieren mee te nemen in het restaurant", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Afspraken kunnen tot 24 uur vooraf geannuleerd worden zonder kosten", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Groepsbestellingen vanaf 10 personen krijgen een offerte op maat", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "De tram rijdt tot 23u30 op weekdagen", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Hou rekening met een uur wachttijd bij de drukke momenten", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wij nemen geen contant geld aan, enkel betalen met kaart of app", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je reis wordt verzekerd via de polis van de reisorganisator", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Kies de datum waarop je wil reizen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Kom je vandaag nog langs? Ik hou de koffie warm", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dankjewel voor je bestelling, je levering volgt binnenkort", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Mooie dag vandaag, hé? Ik ga nog wat fietsen", "label": "neutral", "lang": "nl", "hard": false}

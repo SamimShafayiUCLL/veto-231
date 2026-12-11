@@ -1,0 +1,96 @@
+# Real-wording set 2: sentences from the engine's real-wording cases (data/real-wording.js, our 2026-12 Belgian audit,
+# brands removed) not already in real-src.txt or the corpus. Labelled by hand on 2026-12-11 BEFORE any v2 model was
+# scored on it. Kept as the final test because real-src.txt was looked at while v2 was being developed (see
+# docs/plans/tiny-v2.md). Lines that are near-duplicates (word Jaccard >= 0.7) of real-src.txt are dropped when scored.
+# Format: label|lang|text
+neutral|en|*Based on a 6-month minimum term of Standard With Ads, then €6.99 a month, unless you cancel before then.
+neutral|en|Cancel anytime, effective after minimum term.
+neutral|en|18+ subscription required.
+reassurance_claim|en|Try it free for one month, then €6.99/month. Cancel your membership without fees or penalties.
+neutral|en|You may cancel within the app in the Membership Hub section, up to 48 hours prior to your next scheduled payment; if you are within 48 hours of your next payment, by contacting support.
+reassurance_claim|nl|SPORT 2 WEKEN GRATIS* START VANDAAG!
+neutral|nl|Contract van minimaal 52 weken.
+neutral|nl|Daarna per 4 weken opzegbaar.
+reassurance_claim|en|START MY 1 WEEK FREE. no commitment. cancel anytime.
+neutral|en|Day 7 Your account is charged, cancel anytime 24 hours before.
+reassurance_claim|nl|Stop wanneer je wilt.
+neutral|nl|6 en 12 maanden abonnement: de eerste termijn kan niet vroegtijdig worden opgezegd, met een opzegtermijn van 2 maanden.
+reassurance_claim|en|Quit whenever you like.
+neutral|en|This is a 24-month plan.
+neutral|en|The contract runs for 24 months from the activation date.
+reassurance_claim|fr|Sans engagement.
+neutral|fr|Le contrat de 12 mois prend effet à la date d’activation.
+neutral|en|We use cookies to offer you a better browsing experience, analyze site traffic, personalize content, and serve targeted advertisements. If you continue to use this site, you consent to our use of cookies.
+neutral|de|Auf dieser Seite werden eigene Cookies verwendet, um Dienste bereitzustellen, deren Qualität zu verbessern und Datenverkehr zu analysieren.
+neutral|de|Weitere Informationen
+neutral|nl|Jouw privacy-instellingen. Wij en onze partners gebruiken cookies voor analyse en gepersonaliseerde advertenties.
+neutral|en|We and our 210 partners ask for your consent to use your personal data, to store and access cookies on your device, for personalised ads and content.
+neutral|en|Manage options
+neutral|nl|Er geldt een verpakkings- en verwerkingskost per bestelling. Je ziet het totale kostenbedrag bij de kassa. Verpakking & afhandeling zijn exclusief.
+urgency|en|Limited-time skin lines. Once they are gone, they won’t return. Be sure to grab them while you can!
+scarcity|nl|2 stoelen over voor deze prijs. Bijna vol.
+reassurance_claim|en|1-month trial for €0 • Then €13.99/month • Cancel anytime
+urgency|en|Your tickets are reserved. Time Remaining 16:57. Prices include service fees.
+neutral|en|We use cookies to improve the site and for advertising.
+neutral|en|Accept All Cookies
+neutral|en|Free delivery | New users only. Min spend €10. Fees apply.
+urgency|en|Big fandoms. Big savings. But not for long. Grab your favorites before they’re gone.
+neutral|en|Skin pack: 490 Coins
+neutral|en|960 + 60 Bonus! Coins €5.99
+neutral|en|3200 + 300 Bonus! Coins €19.99
+reassurance_claim|en|You can cancel at any time, including during trial.
+urgency|en|+$350 bonus credits LIMITED TIME
+urgency|en|Time-limited coupons, one-time use only. Cyber Monday Sale | 1000K+ HOT ITEMS MARKED DOWN
+neutral|en|1,500 Points €22.49
+neutral|en|300 Crystals €4.99 +300 Double
+neutral|nl|Overschakelen naar Regular
+neutral|en|Go to your paid memberships. Click Manage membership. Click Deactivate. Click Continue to cancel. Select your reason for canceling and then click next. Click Yes, cancel.
+neutral|nl|Dit is een doorlopend abonnement met terugkerende abonnementskosten die automatisch (tegen de dan geldende prijs) in rekening worden gebracht, totdat je het abonnement opzegt.
+neutral|en|You’ll be reminded 7 days before your trial ends. Recurring billing.
+neutral|en|Order Summary €6.82 (All-Inclusive Prices) Free Shipping
+# Part B: text read on 2026-12-11 from the public home pages of three Belgian companies (telecom NL, electronics shop
+# NL, energy FR), not part of our audit. Brand names replaced. Labelled before scoring.
+neutral|nl|Geniet van een korting van € 8/maand gedurende 6 maanden op je abonnement
+neutral|nl|Geniet van een korting van € 20/maand levenslang op je pack
+neutral|nl|Ik ga ervoor
+neutral|nl|Ik kies mijn pack
+neutral|nl|Een stijlvol duo voor de feesten
+neutral|nl|Grote wedstrijd: De cadeautjeshut!
+neutral|nl|Voltooi de opdrachten en waag je kans. Elke week wordt er een nieuwe winnaar gekozen, en aan het einde van de wedstrijd maken we de hoofdwinnaar bekend!
+neutral|nl|Een aanbod op maat van je wensen
+neutral|nl|Ontdek onze voordelen op streamingdiensten en profiteer van ongelooflijke prijzen voor je abonnementen. Tot wel 6,99 € korting voor altijd.
+neutral|nl|Bel, sms of surf je veel of juist weinig? Bij ons vind je een abonnement dat bij jou past.
+neutral|nl|Onbeperkt surfen en bellen?
+neutral|nl|Met of zonder pack, onbeperkt en supersnel internet thuis.
+neutral|nl|Ontdek al onze web deals en best deals van het moment op de grootste merken.
+neutral|nl|Mijn verbruik opvolgen
+neutral|nl|Een kaart herladen
+neutral|nl|Premium service inbegrepen!
+neutral|nl|Altijd verbonden, met de juiste ondersteuning en beloningen die je verdient.
+neutral|nl|Een smartphone als kerstcadeau: toestel, abonnement of prepaidkaart
+neutral|nl|Bekijk alle deals op smartphones.
+neutral|nl|Nu tot 44% korting.
+neutral|nl|7 dagen per week gratis geleverd
+neutral|nl|Blader door onze categorieën
+neutral|nl|Eindejaarskorting op heel veel producten
+neutral|nl|Op zoek naar een piekfijne deal? Bestel deze producten met knallende korting.
+neutral|nl|Je ziet kleine details duidelijk in beeld dankzij de quad hd resolutie.
+neutral|nl|Beoordeling is 9,2 van de 10, gebaseerd op 57 reviews.
+neutral|nl|Geniet in iedere kamer van je favoriete muziek.
+neutral|nl|Wil jij met je vrienden werken en € 16,19 per gewerkt uur verdienen? Start dan als bezorger.
+scarcity|nl|Best verkocht
+neutral|nl|tot € 10,- inruilkorting
+neutral|nl|Wij helpen je bij het uitkiezen van de mooiste en origineelste cadeaus.
+urgency|fr|Il est encore temps de choisir un prix fixe intéressant !
+neutral|fr|Chez nous, nos prix fixes n’ont pas augmenté depuis octobre.
+neutral|fr|Calculez votre prix
+reassurance_claim|fr|Chez nous, vous êtes tranquilles.
+scarcity|fr|2,8 millions de Belges nous font confiance pour leur énergie.
+neutral|fr|Choisissez le contrat pour votre situation : fixe ou variable et à prix compétitif.
+neutral|fr|Grâce à l'app, vous pouvez suivre de près votre consommation d'énergie et votre montant d'acompte en toute sérénité.
+neutral|fr|Un entretien régulier aide à limiter les risques de panne et à maintenir les performances de votre chaudière.
+neutral|fr|Votre chaudière doit-elle être remplacée ?
+neutral|fr|2,5% de réduction
+neutral|fr|Valable jusqu'au 31/12/2027
+neutral|fr|Plus d'info
+neutral|fr|Vers mes avantages

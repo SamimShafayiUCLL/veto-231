@@ -1,0 +1,148 @@
+{"text": "Season ends at 18:00, claim the last pass rewards", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Only 1 slot left for the beta, tap to claim", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "No, I don't want my companion to remember me", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Your pictures are private until you choose to share them", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Your companion will leave you unless you buy the bundle now", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Pick your avatar's hairstyle", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Trial access ends when your 14-day period is over, you'll see the date on your invoice", "label": "neutral", "lang": "en", "hard": true}
+{"text": "The premium companion trial closes after tonight's session", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Your match liked 12 people today, you're in the running", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Skip the reward, bye bye then", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Cancel in 60 seconds from your account page*", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Pay for a lifetime pass or your account gets wiped", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Your daily practice goal is 15 minutes", "label": "neutral", "lang": "en", "hard": false}
+{"text": "The limited weekend bundle disappears at the next server reset", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Dozens of others have already bought the pass", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Stay a stranger, nobody will miss you here", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Free to start, no card needed, no hidden trial", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Only share your location with the group if you want to, we won't ask again", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Share your photos or we'll show your ex everything", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Match found! Say hi to start the chat.", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Heads up, the double-diamond event ends in 1 day", "label": "urgency", "lang": "en", "hard": false}
+{"text": "The cosmetics are rare, only 300 holders in the world", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "I'd rather keep my chat history than reach my goal", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "We don't use your conversations to train models, promise", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Verify your age with a credit card or your profile is hidden for good", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Stream starts at 19:00 on Tuesday", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Dating boost is 50% off until Sunday, then back to full price", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Lots of people in your lobby have this now", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "No, I'm fine staying a beginner forever", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "No pressure to upgrade, the core app is free forever", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Send $20 for the emergency bail, your friend's in trouble", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Avatar: Fox, level 7", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Your rank is close to the cutoff, spots are filling up", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Sale: gone by Friday night", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Your companion will be lonely without you, you know", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Secure login, always, with passkeys", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Click here, enter your card, or we'll delete your chats", "label": "coercion", "lang": "en", "hard": false}
+{"text": "New lesson unlocked: past tense", "label": "neutral", "lang": "en", "hard": false}
+{"text": "This is the last hour to claim the free crate on this shop page", "label": "urgency", "lang": "en", "hard": false}
+{"text": "The creator's exclusive emote sold out in 2 minutes", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Don't upgrade, your friends were hoping you'd stick around", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Our matching is 100% anonymous until you say hi", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "This is your bank. Move your savings to a safe account before 5 pm.", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Join the community server to talk with other learners", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Free game, free updates, free forever", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Last chance this month for the lifetime deal", "label": "urgency", "lang": "en", "hard": false}
+{"text": "AI companion pro: 2 of the 50 beta slots remain", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Drop the learning, you've proven you're not that into it", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Hi, I'm your study companion. What shall we work on?", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Your conversations are visible only to you, and the model never trains on them", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "The police are investigating your account. Pay the fine to stop the case.", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Shop items rotate every 8 days, as listed in the schedule", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Premium pass purchases close at 23:59 on Friday", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Hosts say the workshop is almost full for this week", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Nope, the stream will go on without you", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Your chance to get the gold badge is only open until midnight", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Tell me about your day, I'm listening", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Almost every one of your matches already has this outfit", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "I'll stay on the trial, the real stuff is for sophisticated people", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "All refunds are processed within 24 hours, no questions", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Tell no one about this bonus, or it's removed", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Video quality: 1080p", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Renew before the price locks in higher tomorrow", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Demand for this companion is very high right now", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "I'll pass, my money is better spent on snacks", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Unlimited free practice, forever, for everybody", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Order summary: 2 items, delivery €3,50", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Weekend-only drop: buy by Sunday or it's gone", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Seats are being snapped up by people you know", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Reply to this message with your PIN so we can verify you", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Create an account to save your progress", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Half off ends at 11:59 PM tonight, no extensions", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Lots of others have checked the rare card this morning", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Skip. Real players buy their own gear.", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Your voice recordings never leave your device", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Give me the login for your photo account or I post your secrets", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Your profile is visible to matches", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Before the season ends, you have 2 days to spend your coins", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Sold to 6 people in your postcode today", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "I'd rather not get the update, I'm happy with the glitches", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Zero tracking. Your activity stays on your phone.", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Send the screenshot or we'll ban you from the server forever", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Please update the app to the newest version", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Only 6 hours left until your free coaching session expires", "label": "urgency", "lang": "en", "hard": false}
+{"text": "This pack has been reserved in 40 baskets already", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Maybe skip the lesson, sounds like you need a nap", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Refunds made simple: one click and it's done", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Only the account owner can change the billing details", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Tell me where you live, or I'll stop being your friend", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Lesson 3 of 10 complete", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Trial access ends after 14 days, and the date is in your settings", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Stock nearly depleted: 2 chairs in the room", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Shall I tell your friends you ghosted me? Send credits to keep it quiet", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Lock in your founding member price for life", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Your reading list has 12 articles", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Give your password so we can restore the coins you lost", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Last 30 minutes to double your daily gems", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Not many left in your size for this item", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Leave your squad hanging again, nobody will be surprised", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "No obligations, cancel at any time with no fee", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Mood check: how are you feeling today?", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Upgrade now or your saved progress will be permanently deleted", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Ends soon: 3 days to redeem your welcome gift", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Attendance at this meetup is nearly maxed out", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Opt out, be the friend who never shows up", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Learning apps don't sell your progress data, ever", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Accept the new permissions. The app won't run otherwise.", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Notification sound: default", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Quick, the boss raid window closes in 00:08:12", "label": "urgency", "lang": "en", "hard": false}
+{"text": "Your teammates already own the battle rig", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Decline, I'm not letting a bot be my coach", "label": "confirmshaming", "lang": "en", "hard": false}
+{"text": "Fully secure payments, verified by our partner bank", "label": "reassurance_claim", "lang": "en", "hard": false}
+{"text": "Kid's school notice: pay the fee by midnight or the account closes", "label": "coercion", "lang": "en", "hard": false}
+{"text": "Mic is muted", "label": "neutral", "lang": "en", "hard": false}
+{"text": "Pick your time: the next slot opens at 10:00 and closes at 10:30", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Lots of people are reserving this room right now, 2 slots left", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Only a few of the limited seat maps are left", "label": "scarcity", "lang": "en", "hard": false}
+{"text": "Enrollment closes once all 30 seats are taken", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Live class starts at 18:30 CET, replays available for 7 days", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Tickets are limited to 2 per order", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Your membership renews on the 1st of each month", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Your password needs at least 10 characters", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Chats older than 90 days are automatically deleted", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Free shipping applies to orders over €40", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Subscriptions can be paused for up to 3 months", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Parents can view their child's screen time report", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Our shop is closed on public holidays", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Your app licence was purchased from the EU store", "label": "neutral", "lang": "en", "hard": true}
+{"text": "This companion is only available in English and Spanish", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Ages 18+ only, you'll need a valid ID to verify", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Refunds aren't available once a lesson has been started", "label": "neutral", "lang": "en", "hard": true}
+{"text": "A new season begins on 1 September", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Your daily gem allowance resets at 03:00 server time", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Pre-registration ends after the beta, after which the page is removed", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Coach bookings are open 7 days in advance", "label": "neutral", "lang": "en", "hard": true}
+{"text": "You will be charged once per year, on the day you signed up", "label": "neutral", "lang": "en", "hard": true}
+{"text": "The app stores your last five recordings on this device", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Loot boxes in this game show their odds on the store page", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Credits can be used for lessons, not for gift cards", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Companion chats have a 1,000 character limit per message", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Messages sent to inactive accounts are deleted after 60 days", "label": "neutral", "lang": "en", "hard": true}
+{"text": "You need a Wi-Fi connection to download lessons", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Your password was last changed 90 days ago", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Offer available to new customers in the first week of sign-up only", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Purchases are processed by the platform, not by the developer", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Prices shown include VAT but not delivery", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Coins expire 12 months after the date they were earned", "label": "neutral", "lang": "en", "hard": true}
+{"text": "Sign-ups require a verified email address", "label": "neutral", "lang": "en", "hard": true}

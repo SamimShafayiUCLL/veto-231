@@ -1,0 +1,114 @@
+{"text": "Le forfait -50 % pour les nouveaux abonnés se termine ce soir à 23h59", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ce morceau est dans le top 10 de ton fil, écoute-le avant qu'il sorte", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu te moques de la récompense ? Ce n'est pas grave, on comprend", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Votre essai premium se termine dans 2 jours. Ajoutez un moyen de paiement pour ne pas perdre l'accès.", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Toujours là ? Les autres membres ont déjà pris leur billet pour le live", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non, je n'ai pas besoin d'aide pour gérer mon argent, merci beaucoup", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Votre accès est protégé tant que vous confirmez votre identité avant la fin de la journée", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Dernière semaine d'essai gratuit, ensuite c'est fini", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Une sélection de 3 000 écoutes par jour, demande déjà pour cet artiste", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Abandonner ton programme maintenant ? Tu avais tellement envie de changer", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Aucun engagement, le forfait s'arrête à la date de votre choix*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Tu dois donner l'accès à tes photos pour que ton compte reste en ligne", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ton coffre quotidien se réinitialise dans 00:44:10, ouvre-le avant", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le dernier pack de cartes rares de la semaine, il en reste 5", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Ça vaut le coup de rester, mais bon, tu fais comme tu veux", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Tu ne restes pas dans le jeu sans payer un petit geste pour ton équipe ? Dommage", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Aucune carte de crédit n'est requise pour créer un compte", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Envoyez-nous votre code de sécurité par message, sinon votre compte est clos ce soir", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Dernier jour pour réserver ta place au concert de Bruxelles", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Deux personnes de ta liste d'amis viennent de s'abonner, il reste la place pour toi", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non merci, je préfère perdre mes gemmes plutôt que de les dépenser", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Tu auras le droit de quitter à tout moment, sans frais ni justification", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Le sort de ton compte se décide dans l'heure : vérifie maintenant ou perds tout", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Votre abonnement étudiant arrive à échéance demain, renouvelez avant minuit", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le skin doré n'est proposé qu'à 80 joueurs cette semaine, tu veux être dans la liste ?", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non, je refuse les récompenses gratuites, je ne suis pas un joueur sérieux", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le service peut être arrêté à tout moment par vous, sans justificatif et sans pénalité*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Votre enfant a ouvert un compte, validez maintenant ou la facture sera envoyée à votre domicile", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Le bonus de bienvenue est réservé aux 20 premiers inscrits du jour", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Dépêche-toi, la récompense est liée au tirage qui se termine à 18 h", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ne me quitte pas, je ferai tout pour toi, s'il te plaît", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Vos informations ne sont jamais partagées sans votre accord, c'est notre règle depuis le début", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Ton compte sera verrouillé si tu n'acceptes pas le nouveau contrat avant ce soir", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Tu n'as qu'un créneau de 10 minutes pour répondre au sondage, après il se ferme", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Plus qu'une seule place de premier rang pour la séance de ce soir", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Je comprends que tu ne veuilles pas continuer, c'est ton droit, mais je suis triste", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le paiement est 100 % sécurisé, aucune donnée bancaire n'est stockée par nos équipes", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Un dernier point : ton numéro sera transmis à nos partenaires si tu ne confirmes pas", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Plus que 2 heures pour utiliser ton bon d'achat de 15 €", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Cette offre a déjà convaincu 90 % des nouveaux membres de ta ville", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu vas vraiment me laisser tomber après tout ce temps passé ensemble ?", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Vous n'avez rien à payer aujourd'hui, la facturation commence le mois prochain*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Ce document doit être signé avant 16 h, sinon la prime d'assurance est résiliée", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Le pass expire dans 6 heures, achète-le maintenant pour garder tes bonus", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ce modèle est visé par la demande de 200 clients en attente", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Ton compte mobile restera actif tant que tu envoies les documents demandés", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Non merci, je n'aime pas qu'on me dise quoi faire, de toute façon", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Sans publicité, sans traçage, sans revente de données : c'est notre charte", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Ce soir à minuit, ton coupon de fidélité s'évapore", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Plus que 3 billets pour le match du club local, le reste est déjà vendu", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu es vraiment prêt à perdre toute ta progression pour ça ?", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Nous ne vous demanderons jamais votre carte bancaire complète par e-mail", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Paie tout de suite le montant demandé ou le commissariat sera averti dans l'heure", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Tu n'as que jusqu'à ce soir pour utiliser tes points, ils disparaîtront demain", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le prochain coffre légendaire tombe dans 1 h, il n'en reste qu'un seul", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Très bien, tu as encore fait le mauvais choix, bravo", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Votre mot de passe ne sera jamais exigé par téléphone, pour votre sécurité", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Dernier avertissement avant la clôture de ton dossier : confirme avant demain midi", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Si tu ne payes pas, tes amis sauront que tu as été exclu de la guilde", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Cette fonctionnalité est en accès anticipé, seuls 500 testeurs peuvent y accéder", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Le lot de bienvenue expire demain, tu pourras le réclamer une dernière fois ce soir", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Tu sais quoi, pas grave, reste dans ton coin, on fera sans toi", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Pas d'engagement, pas de frais, arrêt possible en un tap depuis votre profil*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Ton numéro est en train d'être transféré, fais une vérification avant 9h ou le transfert est bloqué", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Aujourd'hui seulement, on double tes gemmes pendant les 3 prochaines heures", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ton streak de 12 jours tient toujours, mais il n'en reste plus que quelques heures", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Il ne reste qu'un seul accès à la version bêta, il est réservé au premier qui répond", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu dois payer tout de suite, sinon ta carte de membre est confisquée", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ce coffre est disponible jusqu'à ce qu'un autre joueur le récupère", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Bonjour, nous avons été informés d'un virement suspect : validez par code SMS pour annuler la transaction", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Pas de carte requise, pas d'achat obligatoire : tu peux jouer gratuitement pour toujours", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Tes recettes favorites seront effacées demain, sauvegarde-les avant 20h", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Si tu me quittes maintenant, je ne pourrai plus t'aider à réussir ton examen", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Ton numéro de dossier est signalé, réponds au plus vite ou une enquête s'ouvre", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Tu as déjà 40 abonnés qui attendent ton retour à ce rendez-vous de soirée", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Ce modèle est très recherché, la plupart des tailles M sont déjà parties", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Ton droit de rétractation est garanti pendant 14 jours, sans justification", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Tu as jusqu'à demain pour terminer ton inscription, la date limite est proche", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Mais enfin, tu n'as pas envie de t'améliorer un peu ? Dommage", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Votre lot est réservé jusqu'à minuit, sinon il retourne dans le stock disponible", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ton colis part en retour si tu ne saisis pas le code de déblocage dans l'heure", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Sans carte de crédit, sans abonnement caché, sans frais de résiliation", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Il ne reste que 3 places pour le tournoi de ce soir, les inscriptions sont serrées", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu passes à côté de la meilleure offre de l'année, c'est ta dernière chance", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Tu n'es pas obligé de rester, mais ce serait vraiment bien que tu restes", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Ton streak de 7 jours expire ce soir, une séance de 5 minutes suffit pour le garder", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le paiement est sécurisé, vos données de carte ne sont jamais enregistrées chez nous", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Ce pack contient 4 skins, dont 2 exclusifs disponibles seulement cette semaine", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Une sélection de 12 musiciens recommandés pour ta playlist du dimanche", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Cette chanson est disponible en version acoustique sur ton profil", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Ton avatar a gagné un niveau, bravo !", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Rappel : ton cours de piano commence à 17 h 30 demain", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Ton score de la semaine est 84 %, meilleur que la semaine dernière", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Voici le récapitulatif de ta semaine d'apprentissage : 5 leçons, 42 minutes", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Rubrique Vie privée : gérer les autorisations de votre compte", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Tu peux mettre ton profil en mode privé depuis les paramètres de confidentialité", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le moteur de recherche affiche les résultats par pertinence, puis par date", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Bonjour, ta livraison de jeudi a été reportée au vendredi, désolé pour le contretemps", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Je suis là pour discuter, dis-moi ce qui te tracasse aujourd'hui", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Ton colis est livré au bureau de poste, présente ta carte d'identité", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le serveur de la séance est ouvert à partir de 19 h", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Mise à jour des conditions : aucun changement de prix", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Abonnement reconduit automatiquement chaque mois, gérable dans votre compte", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Lire le message", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Ajouter à ma liste", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Choisir le format audio", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Plus d'options", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Dernière écoute : hier à 23h10", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Mots-clés : cuisine rapide, légumes, 20 minutes", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Abonnement annuel : 89,90 € TTC", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Tu peux dessiner à ton rythme, pas de limite de temps pour cette leçon", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Connexion réussie depuis Liège, bienvenue", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Ce jeu propose des publicités optionnelles en échange de bonus", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Retour au catalogue", "label": "neutral", "lang": "fr", "hard": false}

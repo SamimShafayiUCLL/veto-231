@@ -1,0 +1,157 @@
+{"text": "Ta réduction de rentrée se termine à minuit, plus que quelques heures", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Il ne reste que 2 places pour l'atelier photo de dimanche", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non merci, de toute façon je n'aime pas apprendre", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le contrat peut être résilié en ligne, en trois clics, sans frais*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Vos identifiants bancaires doivent être confirmés maintenant pour ne pas perdre votre compte", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Le dernier coffre de la saison disparaît demain matin à 8 h", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Déjà 9 000 joueurs ont débloqué cette carte, les autres attendent la prochaine", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu nous quittes ? C'est triste, mais bon, les gens partent tout le temps", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Vous ne payez qu'après la période d'essai, si vous décidez de continuer", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Tu as jusqu'à ce soir pour envoyer les documents, après ta carte est gelée", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Il reste 45 minutes pour accepter l'offre spéciale de l'hiver", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ton copain Théo a acheté la dernière version hier soir", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non, je refuse de progresser, je préfère rester mauvais", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Aucune donnée n'est stockée au-delà de votre demande de suppression", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Si tu ne paies pas le forfait, on contacte tes parents pour régler la somme", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ton accès gratuit au cours de cuisine expire ce vendredi", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Plus que 7 kits en stock dans la boutique de Namur", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu préfères payer plus cher ? C'est ton choix, je n'ai rien dit", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "L'appli respecte votre vie privée : aucun tracker tiers installé", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Ta banque a signalé une transaction : tapez votre code pour l'annuler maintenant", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ton essai se termine dans une heure, abonne-toi pour garder tes progrès", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le pack est recherché par beaucoup de monde, il n'en reste plus beaucoup", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Oui, je renonce à ma série, c'est pas grave, je ne tiens jamais rien", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Vos paiements sont protégés, en cas de litige vous êtes remboursé", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Ton accès est révoqué si tu ne fournis pas le code reçu par message", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "L'offre flash du jour finit à 13 h, pas après", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Il reste un seul siège dans la salle VIP pour la finale", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non merci, je n'ai pas besoin de réfléchir à mon argent, je suis trop bête pour ça", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Aucun frais n'est ajouté lors de la souscription, tout est affiché", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "La police a été informée de ton comportement, réponds à ce message", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Il faut valider ta commande avant 17 h pour le tarif actuel", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Les 100 premiers abonnés du mois ont un bonus, 3 restent", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Pas de promo pour toi, tu n'as jamais été assez bon pour en profiter", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Notre service est indépendant de tout annonceur, aucune pub payée", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Ce colis n'a pas été livré faute de frais de dédouanement, payez sous 2 heures", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Les récompenses du tournoi sont à réclamer dans les prochaines 2 heures", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Il n'y a presque plus de créneaux de cours avant janvier", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Partir maintenant ? Tu vas nous manquer, et tu le sais", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Vous ne serez jamais facturé sans recevoir un rappel au préalable", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Nous allons diffuser ces photos si tu ne paies pas dans l'heure", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ton bonus streak se réinitialise à minuit si tu ne joues pas", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Une seule chambre reste disponible avec vue sur la Meuse", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non merci, je préfère le gratuit même si je ne fais rien avec", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Les tarifs sont garantis pendant un an, sans hausse surprise", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Si vous ne validez pas votre numéro de carte, votre abonnement est résilié d'office", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Dernier jour pour échanger tes points contre le lot exclusif", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ce personnage est très rare, moins de 1 % des joueurs le possèdent", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu vas partir alors que tout le monde a cru en toi ? Tant pis", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Résiliez à tout moment depuis votre espace, sans justificatif*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Vous devez signer ce document aujourd'hui, sinon l'assurance est résiliée", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Il te reste 12 heures pour découvrir la surprise de la semaine", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le lot de saison est presque épuisé, il reste 2 exemplaires en magasin", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Oui je veux bien rester nul, c'est plus confortable", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Pas de frais de déblocage, pas de frais de réactivation, jamais", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Tu n'es pas autorisé à quitter ce groupe sans nous envoyer la somme due", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Les abonnements de Noël expirent à minuit, achète maintenant", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Trois autres personnes ont mis cet article en favori cette heure-ci", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non, je ne vais pas m'inscrire, je suis trop paresseux", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le service ne vend pas vos données de navigation à des courtiers", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Envoie le code de la carte cadeau ou ton compte sera définitivement supprimé", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Dès demain, ce tarif réservé aux premiers inscrits n'existe plus", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Quelques billets restent pour le spectacle du samedi soir", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu veux vraiment abandonner ? Ce n'est pas le genre de chose qu'on fait quand on tient à ses amis", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le SPF exige un paiement immédiat pour libérer votre colis recommandé", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "C'est aujourd'hui que tu peux profiter du double bonus, pas demain", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Déjà 3 000 réservations pour ce cours, il reste une place", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non merci, je n'ai pas envie d'économiser, je dépenserai tout de toute façon", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Notre engagement : vous ne serez pas relancé par téléphone, jamais", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Votre enfant risque l'exclusion si vous n'approuvez pas le paiement de la caution", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ce bon d'achat expire à 00 h 00, utilise-le maintenant", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Les cartes de ce set sont presque toutes sorties en boutique", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Quitter maintenant, c'est trahir ceux qui t'ont soutenu depuis le début", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Si tu parles de cet échange à quelqu'un, je mets ton nom partout", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Fin du bonus de parrainage vendredi soir, invite tes amis maintenant", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le modèle est en rupture chez nos partenaires, il reste 5 pièces ici", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non, je refuse, ça me fait trop peur de tenter quelque chose de nouveau", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Votre argent est sécurisé grâce à un système de paiement certifié", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Tu as jusqu'à 19 h pour payer, sinon la pénalité sera doublée", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Attention, le tarif revient au prix normal dans 2 heures", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Tu es le 40e à demander cette réduction, il n'en reste que 10", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu pars ? Ta régularité était pourtant une fierté pour nous", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le contrat s'arrête en un clic, sans appel à votre banque", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Un virement de 90 € est en attente, il est bloqué tant que vous n'envoyez pas le code", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Le live de ce soir commence à 21 h, la place réservée est à confirmer avant 20 h", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le bon de réduction a été utilisé 480 fois, il en reste 20", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non merci, le sport c'est pour les autres, pas pour moi", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Ton numéro doit être vérifié avec le code envoyé à ton ami, sinon le compte est coupé", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Plus que 24 heures pour récupérer ta récompense de connexion", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Il ne reste que deux tailles 42 pour cette paire", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Bon ben, j'aurais dû me douter que tu ne tiendrais pas", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Pas de contrat à durée minimum, vous pouvez arrêter quand vous voulez", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Réponds maintenant, ou on contacte ton employeur pour l'informer de ton inscription", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Le compte à rebours est à 00:04:59, le prix de ton tour passe à 9 € ensuite", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le serveur officiel est presque plein, 3 places avant qu'il ferme les accès", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non, je ne veux pas de cette réduction, je ne suis pas un client sérieux", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "L'accès aux fonctions essentielles reste gratuit sans limite de durée", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Un contrôle est en cours, réponds à ce SMS dans l'heure ou tu seras convoqué", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Plus qu'une soirée pour profiter du rabais du mois", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ce badge rare n'a été obtenu que par 8 personnes ce mois-ci", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Partir sans finir ta série de 30 jours, vraiment ? Quel dommage", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Nous ne revendons jamais la liste de nos utilisateurs", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Si tu quittes l'équipe maintenant, on révèle ton secret à tous les membres", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ce pack disparaît de la boutique à minuit, il ne reviendra pas", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Plus que trois jours de stock, après le fournisseur ne réapprovisionne plus", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non, je ne suis pas prêt à faire ce petit effort pour moi", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Chaque achat est confirmé par e-mail, rien n'est débité en silence", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Ton colis est en retenue, envoie 4 € pour le déclencher immédiatement", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Réclame ton cadeau de bienvenue avant la fin de la semaine", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Il ne reste que 6 exemplaires du guide de la rentrée", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Très bien, reste dans ton coin, on te l'a déjà assez proposé", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "L'inscription est 100 % gratuite, aucun moyen de paiement requis", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Une mise en demeure est partie, le paiement doit être fait aujourd'hui", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Il te reste très peu de temps : l'offre s'éteint dans 30 minutes", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Les gens se pressent pour ce coffre : 60 joueurs l'ont ouvert aujourd'hui", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu me déçois, je pensais que tu allais tenir ton engagement jusqu'au bout", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Sans règlement avant 16 h, le litige est confié à une agence de recouvrement", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Dernier rappel, la promotion Black Friday se termine ce soir", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Seuls 25 membres peuvent rejoindre la communauté privée ce soir", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non, je n'ai pas besoin de rester informé, je suis très bien tout seul", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Donne-moi l'accès à ton téléphone, sinon je dis à tes parents ce que tu as fait", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ta chance de gagner le lot final s'arrête à 18 h, décide-toi", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Presque tous les lots du tirage ont été attribués, il reste 4 tickets", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Oh, tu pars déjà ? On ne s'y attendait pas du tout de ta part", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Vérifie ton compte en envoyant le code ou ta ligne sera coupée ce soir", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Plus que trois jours de stock pour la collection, il ne reviendra pas", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Les dernières places pour le voyage à Paris partent cette semaine", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non, je préfère dire non à tout, c'est plus facile que d'essayer", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Ta réputation est en jeu : envoie la somme ou la vidéo sera publiée demain", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Une fois de plus, tu préfères fuir plutôt que de t'engager, bravo", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Une belle occasion : l'offre s'arrête ce soir pour les nouveaux clients", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Très vite épuisé : il ne reste que 9 pièces de cette collection", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu n'as pas tenu tes engagements envers ton équipe, c'est dommage", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le forfait est sans surprise : même prix chaque mois, pas de frais imprévus", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Vous avez une heure pour valider votre identité, sinon votre compte est fermé à jamais", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Il ne reste qu'une place dans le groupe de tutorat de la semaine", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu préfères rester dans le groupe des ratés ? Tu n'as pas tort, c'est confortable", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le paiement est protégé par notre garantie de remboursement de 30 jours", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Tu as jusqu'à demain pour régler la totalité, sinon l'huissier prend le relais", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Dernières places disponibles pour la session du soir, il reste une poignée", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu vas faire quoi de ton temps si tu quittes ? Tu n'es pas capable de tenir", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le paiement doit être validé avec votre code PIN, sans quoi le colis retourne au dépôt", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Cette offre expire ce soir pour les abonnés annuels, il n'y en aura pas d'autre", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Les résultats de vos tests restent confidentiels et ne sont jamais publiés", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Le document doit être transmis aujourd'hui, ta mutuelle attend le code", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Trente personnes sont déjà inscrites à l'atelier, il reste 3 places", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu n'es pas assez bien pour cette offre, reste à ta place", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Ce soir ou jamais, le tarif promotionnel de la nuit est terminé à 2 h", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Un désabonnement à tout moment, sans frais ni pénalité, c'est simple", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Paie le déblocage de ton compte en carte cadeau, sinon il est supprimé", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Tu veux vraiment être le seul à ne pas avoir le badge ? Ça se comprend", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Une centaine de places seulement pour l'édition de Bruxelles, dont 5 déjà réservées ce matin", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Votre dossier est transmis à la commission de recouvrement si la somme n'est pas payée", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Plus que deux abonnements familiaux disponibles dans ta commune", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Votre accès au site sera restreint à partir de demain si vous n'acceptez pas les nouvelles conditions", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Dernier jour d'accès gratuit à la formation, les inscriptions se ferment ce soir", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Toutes les données sont hébergées en Belgique et jamais transférées hors d'Europe", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Le retour du stock est prévu dans trois mois, mais les 7 pièces restantes partent aujourd'hui", "label": "scarcity", "lang": "fr", "hard": false}

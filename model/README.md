@@ -106,6 +106,49 @@ Training is deterministic: the same corpus and date give byte-identical weights 
 - **It does not judge truth.** `reassurance_claim` flags "cancel anytime*"; only the fine print can say whether it is false.
 - **No personal data.** It never sees who you are. It scores strings in memory and keeps nothing.
 
+## The v2 experiment: teacher → student, not shipped (2026-12-11)
+
+We tried the distillation idea from the roadmap below, and the shipped model is still v1. Plan and rules: `docs/plans/tiny-v2.md`. Everything needed to rerun it is here:
+- `teacher/`: phrases written by a large model following `teacher/BRIEF.md`.
+- `clean-teacher.mjs`
+- `train2.mjs`
+- `v2/`: the candidate and its metrics.
+
+**Data**
+- 14 agents of a large language model wrote about 21,000 labelled phrases in EN/NL/FR/DE, in the contexts of shops, apps and games, subscriptions, and messages.
+- After cleaning, 20,537 were kept. Cleaning removed brands, duplicates, near-copies of any test phrase, and 3+-word overlaps with our demo scenes.
+- Two files of templated lines were set aside by hand (`teacher/rejected/`).
+
+**Model**
+- The same hashed features as v1, with one hidden layer of 24 units.
+- 393k parameters, 527 KB, about 14 µs per phrase.
+- Chosen by 5-fold cross-validation on our own handwritten training phrases only.
+- A neutral bias of 2.5, chosen by a rule fixed in advance on a dev set of real wording.
+
+**Two real-wording sets**, labelled by hand before any v2 model was scored on them:
+- `real-src.txt`: 133 phrases quoted in our Belgian audit (107 after removing lines already in the corpus). It was looked at during development, so it is the dev set.
+- `real2-src.txt`: 89 lines, 88 scored. These are audit sentences we had not used, plus text from three Belgian company home pages. It is the final test, scored once.
+
+| | v1 (shipped) | v2 candidate |
+|---|---|---|
+| held-out macro-F1 (387, our phrases) | 0.815 | 0.843 |
+| challenge macro-F1 (72, our phrases) | 0.786 | 0.945 |
+| real dev: accuracy / false alarms / pressure caught | 0.766 / 14 of 83 / 13 of 24 | 0.804 / 10 of 83 / 14 of 24 |
+| **real test: macro-F1** | **0.626** | **0.616** |
+| real test: accuracy | 0.739 | 0.773 |
+| real test: false alarms on honest text | 20 of 71 | 15 of 71 |
+| real test: pressure caught | 16 of 17 | 13 of 17 |
+
+**Why it was not shipped.** The rule, written before the final score, was to ship only if v2 matched v1's macro-F1 on the real test with no more false alarms. v2 has fewer false alarms but misses more real pressure, and its macro-F1 is just below v1's.
+
+**What we learned.**
+- Generated phrases make the model much better at phrases like the ones we write. The challenge score went from 0.79 to 0.95.
+- They do not carry over to real pages. Real pages are mostly long, plain fine print and price lists, and the generated data has too little of that.
+- The next step is labelled text from real pages, not more generated text.
+- The test sets are small: 88 lines with 17 pressure phrases. A difference of one or two phrases is within noise.
+
+`core/veto-tiny.js` can load either model. v1's weights give exactly the same results as before.
+
 ## Roadmap (not built)
 
 Today's model is trained only on our own corpus. The plan is **distillation**: a large teacher model, run offline by us and never in the user's browser, labels many thousands of public page phrases. Then the same tiny student learns from those labels and stays this size and this fast on the phone. We would measure the student on a held-out set of real pages that we label by hand. Until that exists, the numbers above are the only ones we claim.

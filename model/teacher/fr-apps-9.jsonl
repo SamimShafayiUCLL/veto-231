@@ -1,0 +1,107 @@
+{"text": "Ton pack de bienvenue n'est disponible que jusqu'à samedi soir, ensuite il part", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Seulement 4 sièges restent pour la session du soir sur le serveur européen", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu pars vraiment ? Moi qui pensais qu'on allait faire la saison ensemble", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Gratuit à vie pour la version lecture seule*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Tu avais promis de m'écouter jusqu'au bout, c'est ça ta parole ?", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Plus que 2 minutes pour choisir ton prénom de héros, après le choix est fait pour toi", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Non, je n'ai pas besoin de comprendre mon compte, merci quand même", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Votre paiement n'a pas abouti, retapez votre numéro de carte et le code à 3 chiffres dans l'heure", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Le forfait premium se termine à minuit, ajoute ton moyen de paiement avant", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Plus que 6 abonnés peuvent profiter du tarif famille cette semaine", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Je n'ai aucun regret à te voir partir, ça me va très bien", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Tu peux suspendre ton abonnement en une seconde, sans frais ni justificatif*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Un doute ? Ton inscription est gratuite et annulable, tu ne risques rien.", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Envoie-nous les codes de tes cartes-cadeaux pour valider le remboursement, sinon il est annulé", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ton droit d'accès est menacé si tu ne réponds pas à ce message aujourd'hui", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Les deux derniers lots de la journée partent à 20 h, ne traîne pas", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Une personne vient de consulter le dernier coffre disponible, il reste 1 exemplaire", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu vas laisser tomber ta communauté alors qu'elle compte sur toi ?", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Non merci, je ne vois pas l'intérêt d'apprendre quoi que ce soit de nouveau", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Ce vendredi, la réduction de rentrée tombe à zéro à 18 h, pas une minute de plus", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Nous ne vendons jamais vos données de santé ni vos préférences à des tiers", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Le coût total ne change jamais : ce que vous voyez à l'écran est ce que vous payez", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Si tu tiens à ta famille, tu paies maintenant et tu ne poses pas de questions", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Dernier rappel : la prime de bienvenue disparaît si tu ne valides pas ce soir", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Dix membres de ton lycée ont débloqué le forfait cette semaine", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Non merci, je vais rester sur mon ancienne version, je n'ai aucune envie de changer", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Résiliation simple et gratuite depuis votre espace, quand vous voulez*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Votre dossier est bloqué, validez votre identité en envoyant le selfie de votre pièce d'identité", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Au rythme où ça part, il ne restera plus de place pour toi ce week-end", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Ta séance d'essai gratuite est valable seulement jusqu'à 20 h aujourd'hui", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Tu passes à côté d'un très bon plan, dommage pour toi", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Les tarifs ne sont pas modifiés pendant toute la durée de votre engagement", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Si tu n'envoies pas la photo demandée, on ne te rendra pas le compte", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Plus que deux nuits à 49 €, après le tarif remonte, c'est maintenant", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le bundle de l'hiver ne sera plus proposé après demain, il est presque épuisé", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Tu préfères rester dans le noir pour toujours ? D'accord, c'est ton choix", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Aucun prélèvement avant la fin de la période d'essai, nous vous préviendrons par e-mail", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Pour ne pas être supprimé de la liste, transmettez le code d'activation dans l'heure", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ton avatar disparaît dans 3 jours si tu ne le sors pas de sa boîte", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Le lot est déjà réservé pour 12 personnes, tu veux être la prochaine ?", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Je suis déçu que tu partes sans un mot, mais bon, c'est la vie", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Nous supprimons vos messages automatiquement au bout de 30 jours, sans exception", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Tu as encore 4 minutes pour profiter du tarif spécial de la soirée", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Ton colis est bloqué à la douane, envoie 3,20 € de frais par carte pour le libérer", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Le compte est résilié à partir de maintenant si tu ne confirmes pas ton âge", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Il ne reste que 5 exemplaires de cette édition signée, ça part vite", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Arrête de tergiverser, tu sais que tu vas abandonner de toute façon", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Le bonus de la semaine s'éteint à 23 h 59 dimanche, à ne pas oublier", "label": "urgency", "lang": "fr", "hard": false}
+{"text": "Tu veux vraiment rester à la traîne ? Les autres avancent sans toi", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Pas de pub, pas de paiement caché, pas de limite de temps sur le contenu gratuit*", "label": "reassurance_claim", "lang": "fr", "hard": false}
+{"text": "Le cours de cuisine du samedi est complet à 14 places sur 15", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Votre carte sera débitée à la fin de l'essai, sauf annulation avant la date indiquée", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La mise à jour corrige des bugs de synchronisation et améliore la stabilité", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le coffre légendaire contient une chance de 1 % d'obtenir le skin rare, taux affiché dans le menu", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre adhésion est valable un an à compter de la date de paiement", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Ce concours est ouvert aux résidents belges majeurs, voir le règlement complet", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le nombre de places est limité par la capacité de la salle, 120 personnes maximum", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les prix affichés incluent la TVA et les frais de traitement", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Ce logiciel nécessite au moins 4 Go de mémoire vive pour fonctionner", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre numéro de téléphone sert uniquement à l'envoi des codes de connexion", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le service est interrompu lors des travaux programmés du 12 au 14 mai", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le magasin propose la reprise de vos anciens appareils sur rendez-vous", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le bonus est attribué une seule fois par compte et ne peut pas être cumulé", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Cet accès est limité à 2 appareils, les autres sessions sont fermées automatiquement", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les cours sont accessibles hors connexion uniquement dans l'application mobile", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le compte est verrouillé pendant 15 minutes après trois tentatives échouées", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le forfait comprend 3 heures de stationnement, au-delà le tarif horaire s'applique", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Une seule candidature par session est acceptée, la date limite est indiquée sur le site", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La mise à jour automatique peut être désactivée dans les réglages système", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Cette recette nécessite un four à 200 °C et 15 minutes de repos", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le certificat de sécurité du site expire le 30 septembre, il est renouvelé automatiquement", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le mot de passe doit contenir au moins un chiffre et une majuscule", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les points de fidélité sont reportés en cas de changement de formule", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le compte est supprimé définitivement si aucune connexion n'est faite pendant 3 ans", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le paiement est traité par la banque de votre choix, aucune donnée bancaire n'est stockée", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "L'accès aux archives est réservé aux abonnés de la formule Pro", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le colis peut être renvoyé gratuitement sous 30 jours, étiquette fournie", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les notifications de rappel ne sont envoyées que pendant les heures d'ouverture", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le contenu est soumis à une limite d'âge de 12 ans, selon la classification belge", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le stock est mis à jour chaque matin à 8 h", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Ce service ne peut pas être utilisé pour les transactions commerciales", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La commande est annulée si le paiement n'est pas reçu dans les 7 jours", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre espace personnel est accessible depuis la rubrique Mon compte", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le temps de traitement d'une demande de remboursement est de 10 jours ouvrables", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Ce document est fourni à titre informatif et ne constitue pas un avis juridique", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le coupon n'est valable que sur les produits de la catégorie Maison", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le nombre de contrôles antivirus effectués est affiché dans le journal", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le bundle comprend 8 niveaux, la durée totale de jeu est d'environ 14 heures", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le compte peut être transféré uniquement avec l'accord écrit du titulaire", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le recouvrement des sommes dues est confié à un prestataire agréé", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les réponses du chatbot sont générées automatiquement et peuvent être inexactes", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La facture est envoyée par e-mail le premier jour ouvrable du mois", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Ce personnage est disponible à l'achat, sans tirage au sort", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre parcours d'apprentissage est enregistré et peut être repris à tout moment", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Tu peux changer de langue dans les paramètres à tout moment", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le forum sera fermé le temps du week-end, réouverture lundi matin", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Ta séance est enregistrée, tu peux la revoir dans l'historique", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Connexion détectée sur un nouvel appareil, si ce n'est pas toi, contacte le support", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Résultats disponibles : 3 sur 4 réponses correctes", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Voir les conditions de l'offre", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Mes favoris", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Annulation enregistrée, merci pour ton retour", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Trier par prix croissant", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Je te donne mon avis dès que j'ai fini de lire ton texte", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le lecteur n'a pas trouvé de piste correspondant à ta recherche", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Temps estimé pour l'installation : 3 minutes", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Souhaitez-vous recevoir la newsletter mensuelle ?", "label": "neutral", "lang": "fr", "hard": false}

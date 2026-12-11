@@ -1,0 +1,195 @@
+{"text": "Hoi, ik ben er om 19 uur, lukt dat?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je pakket staat klaar voor bezorging, betaal €1,99 kosten of het gaat terug naar de verzender", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je pakket wordt vandaag bezorgd tussen 14 en 17 uur, de chauffeur belt 30 minuten vooraf.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Hoi mam, dit is mijn nieuwe nummer, mijn telefoon is kapot. Kan je vandaag nog 300 euro overmaken?", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Lol, heb je al naar die video gekeken van gisteren?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Let op: je rekening is tijdelijk geblokkeerd, log in via de link om te bevestigen", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Wij vragen nooit om je codes via sms of telefoon, ook niet van je bank.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Gefeliciteerd, je hebt een prijs gewonnen! Claim hem binnen 2 uur", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Mam, kan jij me even bellen? Ik zit even in de problemen met mijn rekening", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dag, de les van morgen gaat niet door, de leraar is ziek", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je hebt recht op een teruggave van 412 euro, vul je gegevens in voor vrijdag", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Ik verkoop mijn account met 30 levels en 2 skins, interesse? Eerste komt eerste", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Mijn oude gsm is kapot, dit nummer is nieuw, stuur me het bedrag dat ik je vroeg", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ok, dan spreken we morgen af bij het station", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit is je laatste kans om het bedrag van 79 euro te betalen, daarna doen we een aangifte", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Blijf even stil, ik regel het wel, zeg niks tegen papa", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Eindelijk, de bestelling is binnen! Dank je wel", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Heb je al gekeken naar de nieuwe skin in de shop?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je hebt de proefperiode van de kledingwinkel bevestigd, je betaalt niets tot de maand om is*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Nog maar 2 accounts over van dit type, interesse? Dan moet je nu reageren", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Ik heb je nummer van iemand gekregen, je mag me gerust bellen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ik weet dat je het stiekem gedaan hebt, betaal mij of ik zeg het tegen je ouders", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Verzendkosten van 2,49 € zijn nog niet betaald, je pakket wacht op je bij het depot", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je bestelling is verzonden, je krijgt morgen een e-mail met de trackingcode", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Hey, mag ik je bankgegevens even checken voor de verkoop? Het gaat maar even", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je hebt de kwitantie nog niet ontvangen? Die staat in je spamfolder van vandaag", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "De overheid stuurde je een teruggave, log in en bevestig voor het weekend, anders vervalt hij", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Lol nee, dat ga ik niet doen, ik ben niet gek", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Tip van de dag: zet je telefoon op stil tijdens de les", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Deze actie is enkel voor vrienden, wie het eerst reageert krijgt het account", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Als je me echt vertrouwt, stuur je de code en dan is het geregeld", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Uw identiteit moet vandaag nog bevestigd worden via de link, anders wordt de uitkering stopgezet", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik heb een probleem met de betaling, kan jij het vandaag nog voor me doen?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit account kost nog maar 40 euro, morgen 80, dus nu of nooit", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Onderwerp: uw factuur is verlopen, betaal vóór 18 december om boete te vermijden", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Onderwerp: je bestelling wordt donderdag bezorgd", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wij hebben je sollicitatie ontvangen, je hoort binnen twee weken iets van ons", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Het kamp is volzet, maar als je morgen betaalt kan je nog mee, doe het snel", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Ik word niet boos, maar als je dit niet doet, hebben we een probleem", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ach, je bent weer niet van de partij, typisch", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Kijk eens naar die fiets, hij staat nu te koop, we zien wel wie er het eerst is", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Heb jij de cadeaukaart gekocht voor Marie? Ze wacht op je antwoord", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ben je echt zo bang dat je het niet durft? Dan zeg het gewoon eerlijk", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Je bent er nog niet, je moet nog 1 minuut wachten, dan kan je het account overnemen", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Wij hebben je pakket niet kunnen afleveren, plan een nieuwe afspraak via de link", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je pakket wordt pas bezorgd na betaling van 3,95 €, anders gaat het terug", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dag, dit is de bank, we hebben een verdachte betaling gezien, bevestig met de code die je nu ontvangt", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Onderwerp: laatste herinnering, het bedrag van 146 euro moet vandaag betaald worden", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Gewoon even reageren, ik zie het liefst dat je meedoet, doe het", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Mama, ik heb het cadeau al gekocht, maar ik heb je hulp nodig. Kan je het vandaag doen?", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Het abonnement van de sportclub loopt vanaf 1 januari, opzeggen kan tot 1 december", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Onderwerp: uw account wordt afgesloten tenzij u binnen 24 uur bevestigt", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Er is een nieuwe reactie op je post, bekijk hem in de app", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Zeg, dat voetbalshirt is nog maar 1 keer beschikbaar in de shop, kom je?", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Doe het nu, het is echt de laatste keer dat ik je dit vraag", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Hoi, we hebben je kledingbestelling vandaag verzonden, de levering is donderdag", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Snel, de prijs van je account gaat omlaag, reageer voor de klok 20:00", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je moet mij geen uitleg geven, gewoon doen, en niemand hoeft het te weten", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Weet je wat jij bent? Iemand die altijd de makkelijke weg kiest", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik heb gisteren nog gekeken, en het ticket blijft niet lang in de lijst staan", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wij sturen nooit een betaalverzoek via sociale media of een chat, ook niet namens je koerier.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Heb je gehoord van de vrije dag volgende week? De school heeft het bevestigd", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit is de officiële melding: wie niet betaalt, krijgt een beslag op zijn loon", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dag Lore, je afspraak bij de tandarts is donderdag om 9 uur, tot dan!", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je bent een van de geselecteerde gebruikers, stuur je rekeningnummer voor de uitbetaling", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Haast je, de uitbetaling is enkel nog vandaag mogelijk", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Er is een factuur van 2 euro voor je wasbeurt, betaal via de QR-code op de bon", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nee, dank je, ik vind het wel prima zo, je hoeft niet bang te zijn", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Je hebt tot vrijdag om de cadeaukaart te gebruiken, daarna verloopt hij", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Onderwerp: nog 1 plek vrij in de wedstrijdbus, reserveer voor morgen", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wie zich meldt zonder het aan iemand te vertellen, wint de prijs, enkel vandaag", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Ik heb je foto's nog, als je niet betaalt, verspreid ik ze", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit is mijn nieuwe nummer, sla het op. Niet bellen, ik kan nu even niet praten", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Pff, je bent altijd zo'n spelbreker, dat weet je zelf wel", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "De overschrijving is goedgekeurd, je ontvangt een bevestiging per mail", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Onderwerp: uw parkeerboete moet vandaag worden betaald om extra kosten te voorkomen", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Ik vind het niet leuk om je te moeten vragen, maar het is echt dringend", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Jouw verjaardag is volgende week, zal ik een cadeaukaart regelen?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nog 30 minuten, dan is de accountverkoop van het jaar voorbij", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Hij staat in de top 3 van de meest gespeelde accounts, en er zijn er maar 2 meer", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Dag, wij hebben een prijs voor je klaarstaan, meld je met je gegevens voor 19u", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je cadeaukaart is geactiveerd, je kunt hem nu gebruiken in de shop", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Met deze code kom je niet in de problemen, bewaar hem maar goed", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Ik kijk even of je bestelling klaarstaat en laat het je snel weten", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Onderwerp: bevestig uw nieuwe gegevens, anders is uw toegang niet langer actief", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Snel, je bent als enige geselecteerd, enkel vandaag geldig, klik hier", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Kijk, je krijgt gewoon je geld terug, zonder enige vraag, zeker weten*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Als je niet oppast, bel ik je klas, dus doe het nu", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dank je voor je bestelling, je betaalbewijs staat in de bijlage", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wij hebben je aanvraag voor de uitkering verwerkt, het besluit volgt binnen 6 weken", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Ik heb je nummer op de lijst gezet van mensen die nog steeds niet betaald hebben", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Laatste oproep: nog 5 minuten om je betaling te bevestigen, daarna is alles voorbij", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Bestelling geannuleerd door de verkoper, je krijgt je geld binnen 3 werkdagen terug", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit is het bedrag dat je moet betalen om je account te herstellen, meer niet", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Doe het voor mij, of ik ben echt teleurgesteld in je, dat weet je", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Hou dit geheim, de school mag er niets van weten, ik leg het later uit", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Mijn account is tijdelijk onbeschikbaar, je kan het weer gebruiken over 2 dagen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ha, zie je het al? Ik heb je dat cadeau gegeven, nu jij nog", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Let op: deze login-poging kwam vanaf een onbekend toestel, controleer of je het was", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Vanavond nog reageren, want morgen is dit gesprek weer weg", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit account is de laatste van de reeks, hij is dus uniek, nu interesse?", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Als je er niet mee stopt, komt iedereen erachter wat je allemaal doet", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Geweldig gedaan vandaag op de training! Zie je volgende week", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Een echte vriend zou dit gewoon doen zonder te klagen, maar jij blijkbaar niet", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Je pakket kon niet worden afgeleverd omdat de deur gesloten was, het ligt nu bij het afhaalpunt", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Je hebt de volle prijs betaald, maar er is nog geen factuur ontvangen, dat komt zo", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nog één keer: betaal je of wordt je account onherroepelijk verwijderd", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dag buurman, je kunt het pakket van vandaag ophalen bij mij, ik was er niet", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit product komt maar één keer per jaar terug, dus zeker nu kopen", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Jammer dat je het niet meer wil proberen, dan blijf je zitten met je oude problemen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Gisteren was de laatste dag om het gratis te activeren, vandaag al niet meer", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Wij bellen nooit om je betaling op te eisen, dat doen we enkel per brief.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Dank je wel voor het antwoord, ik kijk er even naar en laat het weten", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Met deze gratis versie is alles onbeperkt, geen verborgen kosten, nooit*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Uw account is bijna verwijderd, bevestig binnen vijf minuten via de link", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik kan je niet laten zien wat er in mijn telefoon staat, maar je moet nu reageren", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ja, doe maar, zoals altijd, je hebt toch geen andere keuze", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Het leveringsadres is gecontroleerd en klopt, je hoeft niets meer te doen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nog maar even geldig: de premie van 50 euro vervalt vanavond", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit is de laatste voorraad van dit spel in de regio, wie er eerst is, mag kiezen", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Laten we het er maar niet over hebben, dan zie je later wel", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Heb je de link al geopend? Die vervalt na één keer gebruik", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Onderwerp: je bankgegevens zijn gelekt, wijzig je wachtwoord nu via deze link", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik sta bij de kassa, heb je het bedrag al overgemaakt?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wij bieden je een ruil van je oude toestel, geen enkel risico, altijd transparant*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Zeg eens, ben je nou echt zo naïef? Iedereen weet dat dit gaat gebeuren", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Gewoon doen, je hoeft niemand iets te vertellen, dat is de afspraak", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Met deze code kun je de cadeaukaart verzilveren, in de winkel of online", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "De inschrijvingen voor de jeugdploeg sluiten op 20 januari, daarna is het niet meer mogelijk", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Stuur je nummer en wij bellen je binnen 10 minuten, je krijgt je bonus meteen", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je zit al 2 keer in de lijst van mensen die te laat hebben betaald, dat wil je toch niet", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik heb je gevraagd om je spullen op te ruimen, dat is niet zo moeilijk", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Heb je het item al gekocht? Anders is het weg morgenvroeg om 7 uur", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Wij sturen je een code per sms, deel die nooit met iemand die je niet kent", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Het zou heel vervelend zijn als dit bij je ouders terechtkomt, dus reageer snel", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit is hoe de wereld werkt, de zwakkeren blijven achter, dat weet je toch", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Let op, deze link werkt maar één keer, dus klik er nu op", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je hebt een nieuw bericht in je postvak, log in om het te lezen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Onderwerp: je hebt een gratis kaartje gewonnen, geen enkele kost, zeker weten*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Het ticket is enkel nog vandaag verkrijgbaar bij de kassa, daarna is het vol", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Ik vertrouw je, dus hou dit nu even voor me, oké? Niemand hoeft het te weten", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dag, de bestelling is klaar om opgehaald te worden bij het winkelpunt", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Iedereen in je groep heeft al gereageerd, en jij nog niet, echt jammer", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Als je nu niet betaalt, zijn we niet meer aansprakelijk voor de schade", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Hoi, kun je straks even kijken of de school de mail van vandaag heeft ontvangen?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je hebt jezelf er niet om gevraagd, maar het is echt jouw schuld als je dit mist", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Wij sturen de betaallink nooit via een sms, let op voor nep-berichten.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Tot en met volgende maand gratis, daarna kan je altijd stoppen zonder kosten*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Je account wordt over 10 minuten verwijderd, tenzij je nu iets doet", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Heb je het al gezien? Het is de laatste keer dat deze korting te vinden is", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wie niet mee doet, zit straks alleen in de groep, en dat wil je niet", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je bent zo dom als je dit laat liggen, dat snap je zelf toch", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Mail van de school: het schoolreisje vertrekt om 7 uur, neem je lunchpakket mee", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Onderwerp: nu of nooit, de compensatie van 220 euro wordt alleen vandaag uitbetaald", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit account is alleen voor jou gereserveerd, bevestig snel en betaal de helft", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Ik laat het niet zomaar gaan, dus je zal wel moeten betalen, begrijp je dat?", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je verzendkosten bedragen 4,50 € en zijn bij bestelling al verrekend", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Veilig afrekenen, we bewaren je gegevens niet langer dan nodig*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Je lijkt het nooit te snappen, maar goed, dat is jouw keuze hoor", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Er staat nog een zending van vrijdag bij de buren, vraag gerust naar het pakketje", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Snel, je tijd loopt af, nog 20 seconden om de code in te voeren", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Hoi, heb je gehoord dat de school volgende week een ouderavond organiseert?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Onderwerp: laatste kans om je gegevens te bevestigen, daarna vervalt je toegang", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Eerst bestellen, later betalen: we incasseren pas na verzending van je pakket", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Gewoon even vandaag, daarna is het weer gewoon zoals vroeger, dat beloof ik", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je wil dit echt niet doen? Dan is dat jouw keuze, en die moet je maar dragen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Dag, je factuur voor de sportkampen is 45 euro, betaal voor de deadline van 15 maart", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Dat account is nu bijna van iemand anders, dus zet je schouders eronder en reageer", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je bent een van de eerste 50 deelnemers, je krijgt je beloning enkel vandaag", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Ik vertel niemand iets, maar ik wil wel dat je het nu doet", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Haha, je bent echt te makkelijk te manipuleren, dat weet je wel", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Het zwembad sluit om 18 uur, neem je badmuts mee", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Tot 15 januari krijg je 20% korting op de zomercollectie met de code WINTER", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit product is ideaal voor mensen die zeker willen zijn van hun keuze*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Heb je het pakket al ontvangen, of moet ik het nog eens navragen bij de koerier?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ik heb je bankgegevens nodig om de uitbetaling te doen, stuur ze nu", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit is je laatste kans om het verschil te maken, dus klik nu op de knop", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dag, de tandarts belde, je afspraak is verzet naar 14 maart om 10 uur", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wie niet snel reageert, valt uit de groep en verliest de bonus, dat is de regel", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Vanaf vandaag kan je de nieuwe functie gebruiken, zonder kosten voor bestaande klanten", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Ik vind je wel echt een beetje bang om je mening te geven, is dat zo?", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "De shop heeft nog maar twee exemplaren van dit spel, en zij zijn al in het mandje van iemand", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Onderwerp: verdachte transactie op je account, bevestig nu om je geld veilig te stellen", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik kan het niet meer uitstellen, dus de deadline is vandaag om 17 uur", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je pakket is aangekomen bij de locatie in jouw wijk, je kunt het morgen ophalen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Met onze service kan je ook je betaling later doen, zonder rente of gedoe*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Je hebt een nieuw bericht van de huisarts, log in via de patiëntenportal", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Ik weet niet of je dit wel kan, maar ik denk dat je het gewoon moet proberen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit is de enige kans in het jaar om dit tegen deze prijs te krijgen, dus nu", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Bevestig je adres voor donderdag, anders gaat je pakket terug naar de verzender", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je cadeau is onderweg, je ontvangt vanmiddag een melding van de koerier", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Jij bent de enige die dit kan regelen, dus reageer nu of het is te laat", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je hebt het al 3 keer uitgesteld, dus nu wordt het echt tijd om te beslissen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Blijf van dit spel af als je geen zin hebt in gedoe, dat hoort niet bij jou", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik wil je helpen, maar je moet nu betalen, want er is maar één plek", "label": "scarcity", "lang": "nl", "hard": false}

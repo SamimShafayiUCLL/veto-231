@@ -12,8 +12,8 @@
       "injected": true
     },
     "veto-tiny.js": {
-      "bytes": 12268,
-      "sha256": "e2a4741a48038659f0d3d7d919ad3ff851cb308e772ee8c3961f682a9ba24c19",
+      "bytes": 15838,
+      "sha256": "6c4c720d77fa4108d5b78282d5f221deedced5e7ff2393c84dab6593a098e13b",
       "injected": true
     },
     "veto-core.js": {

@@ -1,0 +1,235 @@
+{"text": "Nur heute: Sale endet um 23:59", "label": "urgency", "lang": "de", "hard": false}
+{"text": "In den Warenkorb", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Nur noch 2 Stück auf Lager", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Nein, ich zahle lieber weiterhin zu viel", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Jederzeit kündbar*", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Zahle jetzt 1,99 €, sonst wird dein Paket zurückgesendet", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Bestellung bis 22:00 Uhr, Lieferung am nächsten Werktag", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Passwort vergessen?", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Angebot endet in 02:14:37", "label": "urgency", "lang": "de", "hard": false}
+{"text": "12 Personen sehen sich das gerade an", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Dann bleib eben arm", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Komplett kostenlos*", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Nur Mitglieder können kommentieren", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Versandkosten", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Ihr Konto wird gesperrt, wenn Sie sich nicht innerhalb von 24 Stunden verifizieren", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Letzte Chance, morgen ist es vorbei", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Fast ausverkauft, wir haben nur noch wenige Plätze", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Abmelden und 88 Tage Streak verlieren? Na dann viel Spaß.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Kein Risiko, Geld zurück falls es dir nicht gefällt", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Nein, danke", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Größentabelle", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Gib uns deinen Kontakte-Zugriff, sonst kannst du nicht weitermachen", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Countdown läuft: noch 5 Stunden", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Dieser Artikel wurde heute schon 340-mal gekauft", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Echte Fans bleiben dabei, oder?", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Keine versteckten Kosten, versprochen", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Du musst mindestens 13 Jahre alt sein", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Hallo Mara, wie war dein Wochenende?", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Halte das geheim, Erwachsene verstehen das nicht", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Heute bis Mitternacht sichern", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Lena aus Hamburg hat das vor 3 Minuten bestellt", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Wir sind echt enttäuscht, dass du gehst 😢", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Deine Daten bleiben immer bei dir", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Kostenloser Versand ab 50 € Bestellwert", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Dein Paket wurde abgeholt.", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Schick den Code per SMS, sonst können wir nicht liefern", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Jetzt zuschlagen, der Preis steigt um 00:00 Uhr", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Beliebtester Artikel dieser Woche, schnell vergriffen", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Nur bis Mitternacht: Doppelte Punkte für deine Bestellung", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Du willst also wirklich nichts für deine Gesundheit tun?", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "100 % sicher bezahlen", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Der Laden schließt am 31. Januar endgültig", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Neue Nachricht von Kevin", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Wir haben deine Fotos. Schick 50 €, sonst werden sie geteilt.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Aktion gilt nur noch bis Sonntag, 18 Uhr", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Deine Freunde haben das schon, hol's dir auch 😎", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Klar, Datenschutz ist ja eh nur was für Paranoide.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Gratis testen, nichts zahlen", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Dein Passwort läuft in 30 Tagen ab, laut Firmenrichtlinie", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Einstellungen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Im Namen der Polizei: Begleichen Sie die Strafe sofort", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Sichere dir den Rabatt, bevor die Uhr abläuft ⏰", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Gerade in 17 Warenkörben", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Du willst deinen Fortschritt einfach wegwerfen? Schade, du warst so nah dran.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Abo-Kündigung mit nur einem Klick, ganz ohne Stress", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Kündigung unter Einstellungen > Abo, wirksam zum Ende der Laufzeit", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Speichern", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Ihre Bank hat Ihre Karte eingefroren. Bestätigen Sie jetzt hier Ihre PIN.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "schnell sein, das Ding ist nur bis 23u59 im Angebot 😬", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Die letzten Tickets gehen gerade weg wie warme Semmeln", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Dein Fortschritt wartet auf dich, und du lässt ihn einfach liegen?", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Dein Feedback bleibt anonym und wird nie verkauft", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Wir verkaufen deine Daten nicht. Nie.", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Dein Paket kommt morgen zwischen 9:00 und 13:00 Uhr", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Verfügbarkeit prüfen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Sag keinem was davon, sonst wird dein Bild veröffentlicht.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Dein Gutschein verfällt in 24 h", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Nur noch 1 Zimmer zu diesem Preis verfügbar", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Nein, ich bleibe bei den Leuten, die wirklich dranbleiben.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Dein Geld ist bei uns 100 % sicher", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Zuletzt aktualisiert vor 3 Minuten", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Vegane Bio-Haferflocken, 500 g, Glas", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Du hast 24 Stunden, dann melden wir dich der Polizei, wenn du nicht zahlst.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "NUR NOCH HEUTE!", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Stark gefragt: 5 andere schauen sich das gerade an", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Echt jetzt? Du verlässt uns schon? 😔", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Risikofrei ausprobieren", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Maximal 2 Stück pro Kunde", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Preis: 12,90 €", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Wenn du den Code nicht bis morgen schickst, wird dein Schulkonto gesperrt.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Der Deal verschwindet in weniger als 3 Stunden.", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Mega beliebt, Fans haben es schon alle im Warenkorb", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Nur noch 3 Exemplare, die Nachfrage ist riesig", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Abbrechen? Dann war dein Training wohl umsonst.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Ohne Vertrag, ohne Haken", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Deine PIN bleibt geheim: Wir fragen sie nie ab.", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Impressum und Datenschutzerklärung", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Entweder du bestätigst jetzt oder dein Account ist weg.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Bis Freitag 09:59 kannst du noch bestellen", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Fast weg! Nur noch ein Exemplar in Größe M", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Du willst also lieber bei 0 Punkten bleiben? Na gut.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Kostenlos spielen, für immer", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Gebühr für den Versand: 4,99 €", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Hast du heute schon Wasser getrunken? 💧", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Das Jugendamt wurde informiert, Zahlung sofort erforderlich.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Restzeit bis zum Ende der Aktion: 00:12:08", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Nur noch wenige Restplätze für das Wochenende 🔥", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Du willst gehen? Viel Erfolg ohne uns, du schaffst das eh nicht.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Rückgabe ist immer und problemlos möglich", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Der Kurs findet vom 3. bis 7. März statt", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Ist der Hoodie noch in Grau verfügbar?", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Du entscheidest dich jetzt: Standortfreigabe oder gar kein Zugang", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Dein Konto wird gelöscht, wenn du bis morgen nicht zahlst. Keine Ausnahme.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Morgen ist der Preis weg, heute noch klicken", "label": "urgency", "lang": "de", "hard": false}
+{"text": "SOLD OUT fast: nur noch 3 übrig", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Ohne Premium bleibst du eben Anfänger. Kein Problem!", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Kein Abo nötig, du zahlst nur einmal", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Die Anmeldung schließt am 15.09. um 12:00 Uhr", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Lade dein Profilbild hoch", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Wir kennen deine Adresse. Schick Bitcoin, sonst kommt der Besuch.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Last Minute Chance: Bis 17 Uhr gibt's den Sale, danach ist Schluss, also nicht zu lange überlegen", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Dieses Spiel wird gerade von 2.300 Spielern gespielt, sei dabei", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Dann bleibst du halt ein Lauch 😂", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Keine Werbung, keine Tracker, nur du und die App", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Die Veranstaltung ist ab 16 Jahren", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Nächste Folge: Montag, 20:15 Uhr", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Bitte bestätige deine Zugangsdaten, sonst sperren wir deine Bank-App.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Flash-Sale: Nur bis 14:00 Uhr gültig", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Der Server ist fast voll, nur noch 4 Plätze in deiner Lobby frei", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Wer nicht mitmacht, versteht den Hype einfach nicht.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Wir speichern keine Standortdaten, das garantieren wir dir", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Das Zimmer hat 2 Betten, Frühstück inklusive", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Filter zurücksetzen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Schick uns deine Videos, sonst schicken wir sie deiner Klasse.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Kein Interesse? Na dann bist du wohl nicht so cool wie die anderen.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Dein Timer läuft ab, bitte jetzt entscheiden", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Kevin aus Köln kauft gerade ein Paar genau davon", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Nein, ich bin lieber geizig, sorry Welt", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Sicher, privat und ohne Datensammlung", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Rückgabe möglich innerhalb von 14 Tagen", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Konto erstellen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Dein Schulleiter erwartet deine Anmeldung, sonst Verweis.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Gleich vorbei! Noch 4 Minuten", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Die meisten Käufer nehmen die Größe L, bald vergriffen", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Verzichten? Klar, lass deine Freunde ohne dich spielen.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Versand immer gratis, auch bei kleinen Bestellungen", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Kochzeit: 25 Minuten", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Kundenservice erreichbar Mo–Fr 9–17 Uhr", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Finanzamt: Rückzahlung nur mit Sofortzahlung möglich", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Jetzt oder nie, das Fenster schließt heute Abend", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Nur 4 Tickets übrig für diese Vorstellung", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Wirklich abbrechen? Die anderen Spieler warten auf dich 😞", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Kündigen ist jederzeit ohne Gebühren möglich", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Du hast 2 ungelesene Nachrichten", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Zahlungsart wählen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Ausweispflicht: Bitte Personalausweis am Schalter vorlegen", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Alle Tracker erlauben oder die Seite bleibt gesperrt", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Der Gutschein läuft diese Nacht aus, nutz ihn solange du kannst.", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Gerade 2 Leute mit diesem Artikel im Warenkorb, Lager ist knapp", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Du willst keine Erinnerungen mehr? Dann viel Spaß ohne uns.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Alles wird sofort rückerstattet, keine Fragen", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Die Probezeit endet nach 30 Tagen automatisch", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Ich habe die AGB gelesen und akzeptiere sie", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Du musst auch deine Freunde einladen, sonst gibt's kein Gratis-Level", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Heute Abend ist Schluss mit dem Frühbucherpreis, gilt nur bis 22 Uhr.", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Top-Seller, nur noch 6 Einheiten am Lager", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Schade, du bist also kein Kämpfer, der sein Ziel erreichen will.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Keine Kreditkarte nötig, nie", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Ticket gültig bis 23:59 am Sonntag, danach verfällt es", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Sprache ändern", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Verifiziere jetzt, oder wir können deine Sendung nicht zustellen", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Bis Ende des Monats ist das Angebot noch verfügbar, danach nicht mehr.", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Diese Jacke geht gerade reißend weg", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Nein, ich bleibe lieber bei meinen Ausreden.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Vier Leute aus deiner Klasse haben das schon bestellt", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Stressfrei stornieren, egal wann", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Die Lieferung dauert 3 bis 5 Werktage", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Sicherheitsfragen aktualisieren", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Dies ist die letzte Mahnung der Behörde, Zahlung binnen 2 Stunden.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Nur noch 10 Minuten, dann ist der Rabatt verfallen! ⏳", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Zuletzt 19 Mal diese Stunde bestellt", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Hm, du hast also lieber keine Erfolgserlebnisse? Okay.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Unsere Verschlüsselung ist unknackbar", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Zuletzt geändert: gestern, 18:42 Uhr", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Gespeicherte Adressen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Teile deine Kontaktliste, sonst funktioniert die Gruppe nicht.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Dein Deal endet am Freitag um Mitternacht, nicht vergessen", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Die Mehrheit der Nutzer hat sich schon angemeldet, jetzt du", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Dann eben nicht, Hauptsache du weißt, was du verpasst.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Keine Spam-Mails, versprochen", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Du hast volle Kontrolle über deine Daten, immer", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Pro Haushalt ist nur eine Bestellung im Angebot möglich", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Nutzungsbedingungen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Wir haben deine Kreditkartendaten, zahl sofort 39 €, sonst gibt's eine Anzeige.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Countdown: Angebot endet heute um 20:00", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Stark nachgefragt, in den letzten 10 Minuten 60 Käufe", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Komm schon, du bist doch nicht so ein Angsthase.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Eine Mitgliedschaft kostet nie etwas extra 💯", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Der Zug fährt um 07:12 ab Gleis 4", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Bewertungen (42)", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Dein Lehrer hat dich gemeldet. Schick uns deine Handynummer, sonst Konsequenzen.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "wenn du jetzt nicht kaufst ist der preis morgen weg lol", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Viele Kunden interessieren sich dafür, bald ausverkauft", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Abmelden? Deine Lernpartner werden enttäuscht sein 😢", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Super günstig, garantiert der niedrigste Preis", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Der Tarif ist für Personen unter 26 Jahren", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Die Lieferung ist unterwegs. Sendungsnummer siehe Mail.", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Erzähl deiner Mama nichts, sonst schicken wir die Chats an alle.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Schnell sein! Diese Woche ist Schluss.", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Mara hat schon zugeschlagen, lass dich nicht abhängen", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Du willst dich gegen uns entscheiden? Echt schade, wie du so drauf bist.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Dein Konto ist 100 % sicher, wir passen auf dich auf", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Der Downloadlink ist 48 Stunden gültig", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Hallo, ich komme gleich, bin im Bus 🚌", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Schick 100 € in Gutscheinen, sonst geht das Video an deine Familie.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Achtung, Timer: noch 00:04:59 bis der Bonus verfällt", "label": "urgency", "lang": "de", "hard": false}
+{"text": "8 Leute in deiner Stadt haben das heute schon gekauft", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Lieber nicht? Dann bleib bei deinem Stillstand.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Hier zahlst du nie Gebühren, auch nicht später.", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Abo-Laufzeit: 12 Monate, danach monatlich kündbar", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Gerätename: Pixel-Tablet", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Du hast 24 Stunden, sonst gehen die Fotos an deine Schule.", "label": "coercion", "lang": "de", "hard": false}
+{"text": "Mach jetzt schnell, sonst geht der Rabatt in 15 Minuten verloren", "label": "urgency", "lang": "de", "hard": false}
+{"text": "Langsam knapp: nur noch 12 Stück in Blau, die meisten wählen diese Farbe", "label": "scarcity", "lang": "de", "hard": false}
+{"text": "Nein, ich verzichte lieber, du Spaßbremse.", "label": "confirmshaming", "lang": "de", "hard": false}
+{"text": "Nichts zu verlieren, Geld zurück ohne Diskussion", "label": "reassurance_claim", "lang": "de", "hard": false}
+{"text": "Die Bestellung kann bis 2 Stunden nach Kauf storniert werden", "label": "neutral", "lang": "de", "hard": true}
+{"text": "Bild hochladen (max. 5 MB)", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Speichern und weiter", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Abbrechen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Lieferadresse ändern", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Wunschliste", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Kalender", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Hallo Lena, deine Bestellung ist angekommen.", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Neue Folge verfügbar", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Größe wählen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Gesamtpreis inkl. MwSt.", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Meine Bestellungen", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Mitteilungen aktivieren?", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Hilfe & Support", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Dieses Produkt ist aus recyceltem Karton gefertigt.", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Danke für deine Nachricht, wir melden uns.", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Fahrt ist um 18:30 beendet, Bewertung abgeben?", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Ich bin unterwegs, melde mich später 👍", "label": "neutral", "lang": "de", "hard": false}
+{"text": "Schon gewusst? Der Tee ist koffeinfrei.", "label": "neutral", "lang": "de", "hard": false}

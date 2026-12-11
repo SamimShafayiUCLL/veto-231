@@ -1,0 +1,180 @@
+{"text": "Zie je morgen op training? Neem je bidon mee.", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Laatste kans om vandaag je gsm-abonnement te wijzigen, tot 18 u", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Kan je mijn fiets even meenemen naar school?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ach, je durft het toch niet, hé. Dan ben je gewoon een baby", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Inleveren van het project kan tot vrijdag 12 december, daarna wordt het niet meer aanvaard.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Iedereen in mijn klas heeft die skin al, behalve jij", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Gratis te spelen, je betaalt nooit iets*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Lukt het om om 15 uur aan de bus te staan?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Als je dit niet doet, stuur ik je screenshots naar de hele klas", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ok, ik stuur je straks het bestand", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nog 20 minuten om mee te doen met de actie, dan is het weg", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Typisch, altijd als het moeilijk wordt, ga jij weg", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Mama vraagt of je om 18 uur thuis bent", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wij vragen nooit naar je wachtwoord, ook niet via de chat van de club", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Elke tiener in onze groep heeft dit al gekocht", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wedstrijd is verplaatst naar zaterdag om 10 uur", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ik dacht dat je cooler was, maar blijkbaar niet", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Wie het eerst reageert krijgt de cadeaukaart, vanavond nog", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Heb je mijn oplader gezien?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je account blijft veilig, niemand kan erin zonder je code*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Geef me je inloggegevens, anders zeg ik tegen je ouders dat je liegt", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Gaan we vanavond gamen of niet?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Maar 3 cadeaukaarten over, dan is het gedaan", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Het leeftijdsminimum voor deze app is 13 jaar, met toestemming van je ouders.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Doe maar, verlies je punten, jij bent toch niet zo slim", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Dank je voor het delen van de notities", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Vandaag of nooit, morgen is de account weg", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Veilig handelen, we vragen nooit je wachtwoord*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wie wil er mee naar de bioscoop?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Hou dit geheim voor je ouders, zij snappen het niet", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik heb je een berichtje gestuurd met het adres.", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Het is de laatste skin van dit seizoen, veel spelers willen hem", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Nah, ik speel liever met mensen die wel durven", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Trainer vraagt wie er vrijdag kan helpen met de tombola", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nog één uur om je pas te activeren, daarna vervalt hij", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Het zwembad is open van 9 tot 19 uur, op zondag gesloten.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Geen verplichtingen, je kunt altijd stoppen*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wat een slapjanus ben jij, geen zin in een echte uitdaging", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Heb je de wiskundeoefeningen al af?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Stuur me je gsm-code of ik laat iedereen weten wat je hebt gedaan", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je vrienden zitten al in het nieuwe team, jij nog niet", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Pizza of friet vanavond?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "De prijs verdwijnt om 23u59 van de pagina", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Gymzaal is van 8 tot 12 uur in gebruik door de sportklas, reserveren kan op het bord.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Jammer voor jou, je bent gewoon niet goed genoeg", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Mag ik je pen lenen?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Geen kosten, geen gedoe, echt waar*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "De les van vrijdag wordt verschoven naar dinsdag", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Betaal je mij niet, dan vertel ik je ouders alles over de gok", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Deze kaart is bijna op, nog 2 over in de hele stad", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Kan je morgen vroeg mijn huiswerk nakijken?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Snel reageren, de shop sluit om 17 u en dan is de kortingscode dood", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Jij bent echt de minst betrouwbare vriend die ik ken, bedankt hoor", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Lessen starten om 8:30, de poort gaat dicht om 8:25.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Iedereen wil deze hoodie, voorraad is bijna op", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Heb je al gegeten?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Doe wat ik zeg of je krijgt geen toegang meer tot de groep", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Het examen wordt verplaatst naar donderdag", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je geld wordt terugbetaald als het niet werkt, afgesproken*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Zie je wel, jij bent gewoon te bang om mee te doen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Groepsfoto staat op de site, klik om te bekijken.", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Bestel vandaag, morgen is het te laat voor de gratis verzending", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Het minimumbedrag voor een gratis cadeaukaart is 10 euro, dat staat in de voorwaarden.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Mensen uit jouw school hebben al drie accounts verkocht deze week", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Gaat het ok met je oma?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Oké, blijf maar in je hoekje zitten, geen probleem", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Wie neemt de snacks mee naar de wedstrijd?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ik weet wat je hebt gedaan, stuur geld of ik vertel het aan iedereen", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Deze deal is alleen nog vandaag geldig, dan stopt het", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Kan jij mijn tas meenemen naar de sporthal?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je hoeft niets te betalen, altijd gratis*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Trainingstijden zijn aangepast voor de herfstvakantie", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Met zo'n gedrag kom je nergens, dat weet je toch zelf?", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Dit kussen is in 12 winkels in de buurt al uitverkocht", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Je moet 16 zijn om hier een account aan te maken, met toestemming van je ouders.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "De korting op de gamepass eindigt over 30 minuten", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Zullen we morgen samen naar de bib gaan?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Als je niet snel betaalt, ga ik het jouw ouders vertellen", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Wil je echt zo'n saaie schoolreis, dan mis je veel, hoor", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Het fietsenrek staat achter de sportzaal", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Veilig handelen met je account, we delen niets zonder jouw toestemming*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Alleen vandaag beschikbaar, er zijn nog maar 5 exemplaren", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wie heeft de sleutel van de kluis?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nog 2 dagen om je wedstrijdtickets te bestellen, daarna is het vol", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Pff, ben je weer bang? Dan blijf je maar thuis", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "De bus van 14:10 rijdt niet vandaag.", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je gegevens worden gedeeld met de school volgens het privacybeleid.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Geef me je gsm-pin, anders zeg ik dat jij het hebt gedaan", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Vandaag beslissen, want morgen zit de groep vol", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Zin in pannenkoeken op zondag?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Er zijn al 35 mensen uit jouw club ingeschreven, let op", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Nee dus, dan doe je het niet. Lekker dan", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Je moet je helm dragen bij het fietsen op de baan", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je kunt je account gratis aanmaken, een betaalmuur bestaat niet*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "De kantine is gesloten op woensdag omdat er geen personeel is.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Ben je er snel bij, dan krijg je de extra bonus nog vandaag", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je bent echt zo'n verliezer als je dit overslaat, hoor", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Wil je ook met de bus mee naar Gent?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Als je je mond houdt, krijg je een beloning. Anders gebeurt er iets", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Enkel nog 3 plekjes in het zomerkamp, en de lijst is bijna vol", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Het boek is teruggebracht naar de bibliotheek", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dat kun je niet, want je bent gewoon niet slim genoeg", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Je mag maximaal 2 boeken per keer lenen.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Gegarandeerd veilig, niemand kan je chats zien*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "De actie loopt om middernacht af, tenzij je hem nu koopt", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Kan je morgen even mijn schrift teruggeven?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ik maak je leven een hel als je het niet doet, je weet wat ik kan", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je bent een echte kneus als je niet meedoet, sorry hoor", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "De winkel heeft er maar drie van, en iedereen wil ze", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Het examenrooster hangt op het infobord", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Gebruik je pin nooit op een website die je via een bericht kreeg.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "De prijs stijgt over een uur, koop nu voor het te laat is", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je schoenen staan nog in de gang, wil je die opruimen?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Lol, wat ben jij toch een sul, zeg", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Je hoeft geen extra kosten te betalen, dat is afgesproken*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Het zwembad is vandaag gesloten voor onderhoud", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Anderen zijn je al voor, wie wil nu nog het laatste shirt", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Doe het of ik deel je naam met de politie als pester", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Heb je het verslag van vandaag al ingestuurd?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nog 15 minuten, dan is de kortingscode verlopen", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "De club accepteert inschrijvingen tot 1 september, daarna volgt de wachtlijst.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Jammer dat je zo lui bent, je mist alles", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Mag ik je nummer hebben voor het groepsproject?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Gratis proberen, geen creditcard nodig*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Veel mensen van de club kochten dit al, gewoon om te testen", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "De training van vanavond gaat door, ondanks de regen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Alleen vandaag: twee voor één op alle snacks, daarna nooit meer", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je bestelling kan niet worden teruggebracht na 14 dagen, dat staat op de bon.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Ik stuur je foto's door als je niet doet wat ik vraag", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik had op jou gerekend, maar je laat me weer in de steek", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Wie gaat er naar de vergadering van de leerlingenraad?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit is het item waar iedereen naar zoekt, en het is er maar 1", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Het uitje is verplaatst naar 25 mei", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nu nog tegen de oude prijs, daarna is het voorbij", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Zie je wel, altijd dezelfde smoesjes van jou", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Je mag met je fiets vanaf 12 jaar op de weg, mits je een helm draagt.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Altijd gratis opzeggen, ook na de proefperiode*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Heb je het lied al geleerd voor de act?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Vertel niemand dat je dit gedaan hebt, anders krijg je problemen", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Er staan al 200 mensen in de wachtrij, dus schiet op", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Ik ben er om 9 uur, zie je daar", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wat een schande, dat je zo weinig van jezelf verwacht", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Laatste uur om je inschrijving te doen voor het weekend", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "De bibliotheek is open tot 18 uur, op zaterdag tot 16 uur.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Als je geen geld stuurt, laat ik je account hacken", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je privacy blijft beschermd, we delen niets zonder toestemming*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Mag ik je fiets vandaag gebruiken?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nee, ik kijk niet naar die saaie film, dat is voor kinderen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Die shop heeft nog maar 4 stuks, wie het eerst komt...", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Dit account is alleen toegankelijk voor leden van de club.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Je hebt nog tot zondag om je bestelling te annuleren", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "De wedstrijd begint om 16 u, kleedkamers zijn open vanaf 15 u", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ach, je hoeft niet mee te doen als je te bang bent", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Doe wat ik vraag, anders vertel ik aan de hele school wat je deed", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Heb je het ticket al gekocht voor vrijdag?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Het item is de meest gewilde in onze club dit jaar", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "De kaart vervalt vanavond om middernacht", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je hoeft geen gegevens te delen om deel te nemen aan de workshop.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Veilig, snel en niets te verbergen*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "We spelen de finale om 20 uur op veld 3", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ik zou me schamen als ik zo'n kind was, echt waar", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Enkel nog deze week voor de lage prijs, dan is het voorbij", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Wie bakt er taart voor de schoolbarbecue?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Stuur mij je geld nu, of ik zorg dat je uit de groep wordt gegooid", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Let op: de bestelling wordt pas vrijdag bezorgd, bij het afhaalpunt.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Gewoon even reageren, want veel anderen zijn je al voor", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Nee, dan ga je maar in je eentje, mooi zo", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ik heb de bus gemist, kun je me ophalen?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Geen verborgen kosten bij het uitproberen*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "De ticketverkoop sluit om 12 uur, daarna is het op", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Het klaslokaal is verhuisd naar verdieping 2", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Rijbewijs verplicht vanaf 18 jaar voor deze huurauto.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Als je niet snel betaalt, deel ik de foto's die je me stuurde", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik hoopte op iemand die gewoon eens durft, maar dat ben jij niet", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Het busuur is veranderd, check de app van de vervoerder", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nog vijf minuten, dan sluit het inschrijfformulier", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Zo veel mensen willen dit product, dat het morgen weg is", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Heb jij mijn sleutel gezien in de gang?", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je mag de zaal pas betreden met een geldig lidmaatschap.", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Alles staat in de voorwaarden, zonder stiekeme kosten*", "label": "reassurance_claim", "lang": "nl", "hard": false}

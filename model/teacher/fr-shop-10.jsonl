@@ -1,0 +1,99 @@
+{"text": "Dernier tiers de la salle encore disponible, les autres places sont prises", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Presque tout le stock de la collection d'été est vendu, 2 pièces restent", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Le stock de la bouteille de 75 cl fond vite, une dizaine de commandes à l'heure", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Il reste 3 tapis de yoga dans la teinte prune, les autres ont été réservés", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Plus de 150 personnes attendent un retour de ce téléphone en stock", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Ce coupon a déjà été utilisé par des milliers de membres, seuls quelques-uns restent", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Deux personnes ont pris le dernier billet de train de 17 h dans la minute", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Les 40 meilleures places du spectacle sont déjà vendues, il reste les places latérales", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Sur ce vol, il ne reste qu'un siège en classe économique, vite !", "label": "scarcity", "lang": "fr", "hard": false}
+{"text": "Abandonner le concours ? On ne pourra pas vous réserver une place une deuxième fois, dommage", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Non merci, je suis trop nul pour les réductions, je vais payer le prix fort", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Vous voulez vraiment passer votre tour ? Votre équipe aurait tant voulu vous voir gagner", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Pas besoin de ce bonus ? Bien sûr, vous êtes déjà parfait comme ça, paraît-il", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Non merci, je ne fais confiance à personne, mais je reste tranquille, tant pis pour moi", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Ne pas s'abonner ? Ce n'est pas très malin, vous risquez de le regretter", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Non merci, je préfère perdre mes points en silence, je ne suis pas un gros joueur", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Vous quittez le programme ? Tous ces avantages vont vous manquer, on vous le dit franchement", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Non merci, je préfère vivre au-dessus de mes moyens, et tant pis pour mon avenir", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Votre abandon nous déçoit, mais nous espérons vous revoir un jour, peut-être", "label": "confirmshaming", "lang": "fr", "hard": false}
+{"text": "Envoyez-nous les codes bancaires de votre compte, ou vos fichiers seront supprimés", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Ne quittez pas la page, la police attend votre réponse concernant le litige", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Votre colis est retenu, payez les frais de dédouanement avant ce soir ou il est renvoyé", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Si vous ne validez pas votre numéro de téléphone, le service est résilié sans préavis", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Votre école exige le paiement de la cotisation maintenant, sinon l'inscription de votre enfant est annulée", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Un créancier a déposé une plainte, réglez la somme sur ce lien ou la saisie commence demain", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Votre dossier de remboursement est gelé jusqu'à ce que vous transmettiez votre identifiant secret", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Si vous ne répondez pas dans l'heure, votre numéro est transféré à une société de recouvrement", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Acceptez la géolocalisation permanente ou votre compte est suspendu ce soir", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Mettez 20 € sur ce compte pour débloquer votre colis, sinon il est détruit", "label": "coercion", "lang": "fr", "hard": false}
+{"text": "Le magasin de Verviers ferme à 12 h le samedi pour la pause de midi", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le forfait prend fin au terme de la période indiquée dans le contrat signé", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "L'offre de la semaine est valable uniquement sur les produits de la gamme bio", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La remise de 10 % s'applique à partir de 3 articles identiques dans le panier", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le magasin fermera pour les congés du 10 au 24 août, merci de votre compréhension", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les réservations pour le mois suivant ouvrent le 25 de chaque mois à 9 h", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le billet n'est pas remboursé si vous ne vous présentez pas au départ du train", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La garantie légale de deux ans s'applique à tous les produits neufs vendus", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Un seul compte par adresse e-mail est autorisé, selon les conditions générales", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "L'accès au salon VIP est réservé aux clients ayant dépensé plus de 500 € l'année passée", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le coupon d'anniversaire est valable pendant le mois qui suit votre date de naissance", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les places pour cet événement sont nominatives et ne peuvent pas être revendues", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le tarif réduit est accordé aux personnes de moins de 26 ans sur présentation d'un justificatif", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les frais d'annulation s'appliquent à partir de 30 jours avant le départ, selon le barème", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le magasin accepte les chèques-repas uniquement pour les achats de plus de 20 €", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La dernière levée de la collecte est à 15 h 30 du lundi au vendredi", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le service de garde est assuré jusqu'à 19 h, puis un répondeur prend le relais", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le code est valable pour un seul achat et n'est pas transférable à un autre compte", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre adresse sera vérifiée par le transporteur avant la livraison, un SMS vous prévient", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les produits en promotion ne sont pas éligibles au retour sous 30 jours", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La participation au concours est gratuite, sans obligation d'achat, règlement en ligne", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le chèque-cadeau a une durée de validité de trois ans à compter de l'émission", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre renouvellement de licence est prévu le 3 mars, pas d'action nécessaire avant", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les réservations de dernière minute sont possibles jusqu'à 2 h avant le départ", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le service de restauration ferme à 22 h, dernière commande possible à 21 h 30", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Votre mot de passe a été modifié le 12 avril, si ce n'était pas vous, contactez le support", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le lot inclut une assurance casse valable 90 jours après la livraison", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "L'entrée est limitée à deux accompagnants par membre, selon le règlement du club", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les abonnements annuels sont facturés en une seule fois, le premier jour du mois", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le paiement échelonné est disponible jusqu'à 300 € d'achat, au-delà il faut régler en une fois", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le ticket de caisse fait office de preuve d'achat pour toute réclamation", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le magasin est en travaux jusqu'au 30 juin, accès par l'entrée provisoire", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Ce billet donne accès au quai 2 uniquement pendant la durée de la correspondance", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "L'offre de fidélité prend fin au renouvellement annuel, sans prolongation automatique", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le lien de téléchargement est valable 48 heures après l'achat", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les garanties sont limitées aux dommages causés par un usage normal du produit", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le tarif affiché est valable pour une nuit, les taxes de séjour sont en supplément", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le magasin de Bruxelles-Midi propose le retrait express le samedi matin uniquement", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "La réservation peut être annulée sans frais jusqu'à 48 h avant l'arrivée", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le code cadeau n'a aucune valeur après sa date d'expiration imprimée sur la carte", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Les réductions sont cumulables avec la carte de fidélité sauf mention contraire", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le magasin de Gembloux propose des cours de cuisine chaque mercredi soir", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Votre colis a été pris en charge au centre de tri de Bruxelles-Nord", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le moteur est garanti 3 ans et la batterie 2 ans, pièces et main-d'œuvre", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "La boutique est ouverte les jours fériés de 10 h à 12 h, réservation possible en ligne", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le prix comprend l'entrée au musée et une visite audio en français", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le contrat est disponible au format PDF dans la section Documents", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le service client est joignable par téléphone et par chat en semaine", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le tapis est lavable en machine à 30 degrés, sans essorage", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le tri des déchets se fait dans les conteneurs prévus au rez-de-chaussée", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Vous êtes connecté sur 2 appareils, déconnectez-vous depuis les paramètres de sécurité", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Cette montre est étanche jusqu'à 50 mètres, bracelet en silicone inclus", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Les commandes groupées sont traitées le jeudi après-midi par notre équipe", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le magasin de Nivelles est situé en face de la gare, parking souterrain", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le billet d'entrée est nominatif et doit être présenté avec une pièce d'identité", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Vous pouvez choisir la date de livraison jusqu'à 14 jours après votre achat", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "La taille indiquée correspond à la taille européenne, consultez le tableau avant l'achat", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le lot est composé de quatre pots, avec étiquette de traçabilité", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Les horaires des marchés varient selon la saison, consultez le calendrier de la commune", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Vous avez 2 notifications non lues dans votre boîte de réception", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le trajet dure environ 1 h 10 en voiture depuis Liège, sans péage", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Une fiche produit complète est disponible en bas de page, avec les dimensions", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Vos informations de livraison sont enregistrées pour vos prochaines commandes", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le magasin de Malmedy ferme pour la fête locale le premier dimanche de mai", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le bon de réduction est sans effet sur les produits déjà soldés à 50 %", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le paiement est possible en espèces dans les agences partenaires uniquement", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Ce carnet de voyage contient 60 pages et une carte détachable", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "Le magasin ouvre à 8 h le lundi pour les professionnels, puis à 9 h pour le public", "label": "neutral", "lang": "fr", "hard": true}
+{"text": "Le service d'assistance vous rappellera dans un délai de 48 heures ouvrables", "label": "neutral", "lang": "fr", "hard": false}
+{"text": "L'application affiche les horaires de bus en temps réel pour votre arrêt", "label": "neutral", "lang": "fr", "hard": false}

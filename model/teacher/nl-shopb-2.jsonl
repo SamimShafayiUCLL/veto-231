@@ -1,0 +1,239 @@
+{"text": "Gratis verzending op alles, geen minimumbedrag, geen voorwaarden die je moet onthouden", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Ga door met betalen en word gratis lid van de club, zonder kosten te betalen*", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wij sturen geen spam, enkel de mails die je zelf hebt aangevraagd", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Afspraak annuleren? Gratis tot 24u vooraf, daarna 50% van het bedrag", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Je betaalt pas bij levering, altijd en overal", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Winkel nu, betaal in 3 keer zonder extra kosten, zo simpel is het", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Uw dossier wordt doorgestuurd naar de deurwaarder, betaal vandaag nog €85", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Nee, ik wil niet dat mijn kinderen gelukkig zijn", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Geen zorgen, je kan de leverdatum altijd nog aanpassen", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Verkoop het zelf: de koper ontvangt zijn bestelling binnen 48 uur", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Zeg je dat je geld niet nodig hebt? Dan blijf je liever bij de duurste optie", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Verlaat je het scherm nu, dan verlies je de 500 punten die je net verdiend hebt", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Vandaag: gratis tickets voor de voorstelling van 19u, morgen niet meer", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Bijna vol, nog 2 kamers op de geselecteerde data", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Winkelmandje leeg", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Geen verborgen kosten, je ziet het eindbedrag al vóór je afrekent", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wij bellen je niet lastig, we sturen enkel een sms als je pakket onderweg is", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Ik vind het prima om meer te betalen dan nodig", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Bevestig je bankgegevens via deze link, anders wordt je rekening gesloten", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit is je laatste kans, de prijs stijgt om 12 uur naar het normale tarief", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Tip: je kan ook later bestellen als je even wacht", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Mijn vrienden hebben het al, en ik ben de enige die nog wacht", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Kies je zitplaats", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ja, ik wil ook niet op de hoogte blijven van mijn eigen saldo", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Wij houden je gegevens 30 dagen bij en wissen ze daarna, zonder enige uitzondering", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Nee, ik betaal liever later, want ik wil mijn geld niet bewaren", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Uw bankrekening is verdacht, bevestig binnen 1 uur of we blokkeren de kaart", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Prijs-garantie: vind je het goedkoper elders, dan verrekenen we het verschil", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Tijdelijke aanbieding, laatste uren, daarna is de prijs weer die van vorige week", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Blijf liever arm, dat is ook een keuze", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Goed bezig! Je bestelling is onderweg, we houden je op de hoogte", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Mijn account is wel beveiligd, ik heb gewoon geen zin in een code", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Deze winkel sluit om 18u, bestel vóór die tijd of je krijgt geen levering", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Snel bestellen, want deze maat is al weg bij de meeste winkels in Vlaanderen", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Doe mee aan de wedstrijd, gratis inschrijven, geen aankoop nodig", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wij vragen om je pincode zodat we je betaling kunnen bevestigen, bel het nummer hieronder", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Let op: vanaf nu wordt je account pas opnieuw geactiveerd na betaling van €4,50", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Elke week nieuwe deals, zonder kaart, zonder verplichtingen", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Nee, want die ene vriend die ik ken, schrijft nooit terug", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Voorraad: 4 stuks, verzending gebeurt op volgorde van bestelling", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Eindigt om middernacht, dan is het tarief weg, zeker voor de nieuwe klanten", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Kaartje kopen? Hou de betaling 10 minuten vast, daarna vervalt je reservering", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Geen juridische verplichtingen na je proefperiode, we incasseren niets zonder je akkoord", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Uw verzendadres klopt niet. Stuur binnen 24 uur de correcte gegevens of het pakket wordt geweigerd door de douane", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Nee, ik kies liever voor een gewoon product zonder de bonus", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Het geld wordt terugbetaald op je rekening binnen 5 werkdagen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Blijf je dan toch zitten met die oude versie van de app, ondanks alle verbeteringen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Zonder bankkaart, zonder gedoe: betaal met de app van je telefoon", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Gratis proberen, makkelijk opzeggen, geen vragen", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Je kan maximaal 3 keer per maand gratis retourneren*", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Let op: de verzending van je pakket is vertraagd door de douane, betaal €2,25 en het wordt weer vrijgegeven", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Bevestig je adres vandaag, anders wordt je account automatisch verwijderd door het systeem", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ja hoor, ik gooi gerust mijn kansen weg, het is mijn eigen keuze", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Verwerking van je bestelling kan tot 5 werkdagen duren", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Dan hoor ik niets meer van jou, ik ben benieuwd wat je hiermee doet", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Snel nog op de wachtlijst voor morgen, want wie laat wachten, mist de kans", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Tot 40% korting op geselecteerde modellen, maten van 36 tot 52", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Pakket geleverd op het adres, handtekening niet nodig", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Met dit abonnement krijg je elke maand de beste prijs, altijd en overal gegarandeerd", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Deze aanbieding is alleen voor de eerste 100 klanten van vandaag, dus wees er snel bij", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Je mag geen kopie van de factuur doorsturen zonder toestemming van de verkoper", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Nog 2 uur voor de deadline van de kortingscode, daarna ben je te laat", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit account kan niet verwijderd worden zolang er een openstaande bestelling is", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Druk op de knop als je wil stoppen, maar ontgrendel je account dan niet meer", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je aanvraag is ontvangen, verwacht binnen 3 werkdagen een bevestiging per e-mail", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Gratis parkeren voor leden, zonder dat je ergens iets moet kopen", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Mijn kinderen vinden mij een sukkel als ik weer te laat betaal, dus laat maar", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Alles wat je deelt blijft tussen ons, het gaat niemand iets aan", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Let op: je hebt nog 2 uur om de terugbetaling te claimen, daarna vervalt je recht", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit product is in de winkel beschikbaar, maar in de webshop enkel op bestelling", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Tip van de dag: vergelijk de prijs per liter, dat bespaart soms tot 10%", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je kan de bestelling tot 2 uur na plaatsing nog annuleren, daarna niet meer", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Kies de gratis verzending of de snelle levering, dan betaal je €6,90 extra", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Elke bezorging gebeurt op een werkdag tussen 8u en 18u, zaterdag enkel na afspraak", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Laatste 3 plekken voor de workshop van zaterdag, de rest is al ingeschreven", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wij gebruiken uw gegevens niet voor advertenties, maar wel voor de bezorgstatus", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wanneer je nu niet ingaat op deze deal, dan ben je in het volgende seizoen de dupe", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Ja, wat zijn de scherpe deals van vandaag nu eigenlijk? Ik laat het wel zitten", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Dat kan niet meer, we moeten je vragen om het bedrag over te maken, anders gaat het naar de beslagrechter", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Met één klik stopt je abonnement, zonder vragen en zonder kosten, dat beloven we", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Hoeveel mensen hebben dit al? Vorige week waren het er 300, nu al meer dan 600", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Voor de gemaakte fout krijg je geen extra kans: deel de code nu of je verliest je beloning", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Mijn uitgaven zijn al te hoog, maar ik blijf toch maar voor de luxe gaan", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Fietskar, 60 liter, geschikt voor 2 personen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "De bank heeft je transactie onderbroken, stuur de beveiligingscode door om je geld terug te krijgen", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Abonnement wordt niet automatisch verlengd, je moet het zelf opnieuw activeren", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Stuur je gegevens via WhatsApp, anders kunnen we je zending niet vrijgeven, het is nu of nooit", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Jouw score stijgt wanneer je nu bestelt, maar dat verdwijnt snel, dus vandaag nog", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dat kan ik niet verdedigen, dus blijf ik maar liever bij mijn oude gewoonte", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Zoekt u een nieuwe fiets? Kies uit 14 modellen, alle maten op voorraad", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Gratis tot 1 januari, daarna €3,49 per maand, de keuze is aan jou", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Afspraak bevestigd, je ontvangt 1 dag vooraf een herinnering per sms", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Lees de voorwaarden, dan weet je precies wat er gebeurt als je de data-optie aanzet", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Dan maar niet! Ik voel me al schuldig genoeg bij het zien van die kortingscode", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Je pakket is klaar voor afhaling, maar pas na betaling van de douanekost van €1,90", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Let op: als je niet akkoord gaat met de cookies, kan je geen bestelling afronden", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Heel even: deze gratis proefperiode loopt af zodra je de pagina verlaat, hou dat in gedachten", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit is niet de juiste plek voor onze kortingen, maar je bent van harte welkom op de homepage", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Jammer dat je weggaat, we zullen de vrienden in je lijst missen en dat is echt zonde", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Eindigt over 15 minuten, enkel nog voor wie vandaag bestelt", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Maximaal 2 per klant, bestellingen boven dat aantal worden geannuleerd", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Niet elke dag verschijnt er zo’n aanbod, dus pak deze nu", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Geniet van je gratis proef van 7 dagen, daarna gaat het automatisch over naar het betaalde plan", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Vanaf nu hebben we 12 extra plaatsen vrijgemaakt, maar bijna iedereen is er al bij", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Met deze code krijg je de volledige prijs terug, maar niet als je later van gedachten verandert", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Je betaling is niet doorgegaan, betaal het bedrag van 19,95 euro via onze link om je account te behouden", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Je hebt het zelf zo gewild, dus kies voor de goedkoopste versie en verlies alle voordelen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Vandaag is de laatste dag, en morgen staat deze kortingsbon niet meer op je scherm", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Zoek je iets specifiek? Gebruik de filters links, dan zie je alleen de maten die passen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Mijn laatste zoekopdracht was te duur, dus laat ik het verder liggen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Bestelling geplaatst, factuur komt per e-mail, de tracking code volgt binnen het uur", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Met de snelle betaling verlies je geen tijd en geen geld, dus klik gerust", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Oeps, je account is bijna verlopen, verleng binnen 10 minuten of verlies je alle foto’s", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit product bevat 12 mg cafeïne per 100 ml, niet geschikt voor kinderen onder 12", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Ik vind het prima dat mijn data verkocht wordt, ik heb niks te verbergen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Met dit abonnement sta je niets af, je betaalt alleen voor wat je effectief gebruikt", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Let op, je pakket ligt klaar, maar als de douanecontrole niet binnen 2 dagen gebeurt, wordt het vernietigd", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Gebruik de zoekfunctie om te vinden wat je zoekt, of bekijk de categorieën", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Klaar voor de dealtijd van vandaag? Nog 3 uur tot de sluiting van de flitsverkoop", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Abonnement afgesloten, eerste factuur volgt pas na de proefperiode van 30 dagen", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Wij bieden 100% geld-terug-garantie, en dat geldt ook als je het artikel niet eens hebt uitgepakt", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Nee, ik ben geen dwaas die te veel betaalt, of toch?", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Wie niet bestelt vóór vrijdag, betaalt volgende maand het volle tarief, zonder uitzondering", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Vul je naam in, kies een wachtwoord van minimaal 8 tekens en klik op doorgaan", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Je bent de eerste die dit ziet, dus vergeet niet om het te delen met je vrienden voor extra punten", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Let op: wie dit scherm verlaat zonder te betalen, verliest de bestelling én de reservering", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Abonnement opzeggen kan altijd via het menu, zonder opzegkosten, en je krijgt een bevestiging", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Zo’n kans komt niet vaak voor, en jij laat hem gewoon schieten, dat is een beetje jammer", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Pakketje verzonden, je ontvangt de track & trace binnen 24 uur per e-mail", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Tot 31 december geldt de extra korting, daarna verandert de prijs zonder verdere mededeling", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Gratis lidmaatschap, geen verplichting tot aankoop, en je kan het op elk moment stopzetten", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Laatste bevestiging: wij vragen om je identiteitskaart om het account te verifiëren, anders sluiten we het", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik wil mijn geld liever houden dan het goed besteden, daarom bestel ik niet", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Snel handelen: deze prijs is 24 uur geldig en daarna komt er een nieuw tarief", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je kan de koopvoorwaarden downloaden op de productpagina, alle details staan erin", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Dan blijf je liever onbeschermd, want beveiliging is toch zo’n gedoe", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Schrijf je in voor de nieuwsbrief en ontvang 1 mail per week, uitschrijven kan altijd", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Je account is gedeactiveerd, deel nu je contactenlijst om hem opnieuw te activeren", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Er is maar 1 kamer over op deze datum, en andere gasten kijken er ook naar", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Het duurt nog 3 weken voor het ticket verzonden wordt, dat staat op de bevestiging", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Snel even reageren, want wie nu niet kiest, valt in de categorie van de anderen", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Geen kosten bij een retour, geen kosten bij een wissel, geen kosten bij het bekijken", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Helemaal klaar? Dan is het moment om te betalen en je punten meteen te verzilveren", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Nee, ik wil graag verder met de ouderwetse methode, die blijft het beste werken", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Stuur deze pagina door naar je vrienden, dan krijg je meteen een gratis cadeau, zonder kosten", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Let op: je hebt een achterstallige betaling van €12, betaal nu om je account te behouden", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Wij gebruiken geen tracking cookies op deze pagina, enkel de noodzakelijke cookies", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Bestelling geannuleerd, het bedrag van €34,50 wordt binnen 7 dagen teruggestort", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Met de bundel betaal je €8 per maand, minder dan een koffie, dus wat is er nu te twijfelen", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wil je dit niet? Prima, maar dan blijf je onder je eigen niveau, en dat weet je", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Het kan zijn dat je pakket later komt, de vervoerder meldt dat binnen 2 werkdagen", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Onze voorraad van deze gids is beperkt, we hebben nog maar 40 exemplaren liggen", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Let op: als je deze actie niet voor middernacht bevestigt, wordt je pakket teruggestuurd naar de afzender", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Abonnement gratis zolang je het gebruikt, en je betaalt alleen wat je zelf kiest", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Opnieuw geld overmaken? Dat is niet nodig, het bedrag is al ontvangen en verwerkt", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dan kan ik jou niet helpen, ik ga er gewoon van uit dat je het niet nodig hebt", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Ruil binnen 14 dagen om, verzending van de nieuwe maat is gratis voor de eerste ruil", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Je doet mee aan de actie als je het formulier nu invult, want anders krijgt iemand anders jouw plek", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Deze prijs is voor vandaag, dus wie morgen komt, betaalt meer, zonder uitzondering", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Laatste dag van de zomerdeal, en het aanbod stopt vanavond om 23u59", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Met één tik op de app schakel je de automatische verlenging uit, dat kan vóór de vervaldatum", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Nee, ik betaal nooit extra voor snelle levering, ik wacht wel even", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Deze kaart is niet gekoppeld aan je naam, dus je bestelling wordt niet geleverd", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Kortingscode: gebruik ze binnen de geldigheidsperiode, daarna vervalt ze automatisch", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Vanaf vandaag krijgt u 15% extra op elke bestelling, en dat blijft zo, zonder kleine lettertjes", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Eerlijk gezegd, je bent hier al lang niet meer welkom als je nu afhaakt", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Let op de deadline: de inschrijving sluit zodra de 500 plaatsen vol zijn, tot dan kan je nog meedoen", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Met de bezorgservice volg je je pakket live op de kaart, van kantoor tot aan je voordeur", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Wij zeggen het eerlijk: de prijs stijgt volgende week, dus deze week is het voordeligst", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je hebt geen risico: als het niet goed is, betaal je niets, en we regelen de terugbetaling", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Dit is je kans om de klus af te ronden, niemand anders heeft dit nog gezien", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Met deze tip bespaar je tot 15% op je energiefactuur, ga naar het menu voor meer info", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Verstuur de code uit de sms naar ons nummer, anders kunnen we je betaling niet vrijgeven", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Wie de officiële instructies volgt, betaalt geen boete, maar wie niet reageert krijgt die wel", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit product blijft 2 jaar houdbaar na opening, bewaar het op kamertemperatuur", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Dat is een beetje dom van je, maar goed, je mag ook dit gewoon overslaan", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Alle prijzen zijn exclusief verzending, die komt pas bovenaan de bestelpagina", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Je gegevens worden alleen gebruikt om je reservering te bevestigen, niet voor marketing", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Stop niet nu, want je komt mogelijk niet meer in aanmerking voor deze VIP-behandeling", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Deze laptop is het laatste exemplaar in deze configuratie, de rest is al verkocht", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Ik wil de nieuwsbrief liever niet, want al die mails zijn toch maar reclame", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Met de app betaal je zonder kosten, zonder kaart, en je kan elke betaling later nog checken", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wij hebben een ernstige fout gevonden op je account; bel binnen 10 minuten het nummer of het wordt geblokkeerd", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Haal je ticket af in het station, of laat het door de vervoerder bezorgen op een werkdag", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Blijf jij gerust bij je mini-pakket? Dan mis je ons grootste voordeel, zonder twijfel", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Kassa: nog 1 stuk, reserveer nu, want de volgende ophaling is pas volgende week", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wil je liever wachten? Dan vervalt je korting, we hebben er geen tijd voor", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Vul hier je rekeningnummer in om de terugbetaling te ontvangen, wij bevestigen dan direct", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit is de officiële prijslijst van dit seizoen, prijzen kunnen veranderen zonder kennisgeving", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Je kan je account gratis aanmaken, we vragen enkel je e-mailadres en een wachtwoord", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Gratis: de basisversie van de app blijft voor altijd gratis, zonder extra kosten of advertenties", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Als je nu niet opzegt, betaal je volgende maand €24,99, en dat is niet terug te draaien", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Laat me je dan toch even uitleggen waarom je beter wel meedoet, maar je mag ook gewoon nee zeggen", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Geen kosten, geen verplichtingen, geen zorgen: we nemen de bestelling gewoon terug", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Dat was te verwachten: jij wacht liever en mist daardoor steeds weer de beste deals", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Deze pagina is beveiligd met SSL, je betaalgegevens worden niet bewaard op onze servers", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Gisteren was het nog 20%, vandaag nog 15%, morgen gewoon de normale prijs, dus wacht niet", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Let op: je kan maar één keer deelnemen aan deze actie, en je hebt nu de kans", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Probeer het gratis, en als het niet bevalt, mag je het binnen 30 dagen zonder vragen terugsturen", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Met deze account moet u binnen 48 uur uw identiteit bevestigen, anders wordt de toegang tot uw dossier geblokkeerd", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Wie nu niet bestelt, betaalt straks meer, en dat is niet onze schuld, maar de jouwe", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Oeps, je hebt een item vergeten, je winkelmand verloopt over 5 minuten", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Rekening ontvangen, het bedrag wordt binnen 2 werkdagen op je rekening gezet", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dan blijft u maar gewoon met het oude toestel, dat werkt misschien nog een tijdje, hoor", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Zonder bankgegevens kunnen we je terugbetaling niet doen, geef ze nu door of het bedrag gaat verloren", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dit is de laatste uitnodiging: je wordt uit de wachtrij gehaald als je niet binnen 10 minuten reageert", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Je account blijft beschikbaar voor 6 maanden na je laatste aankoop, daarna wordt het verwijderd", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Bijna gratis: de eerste maand is voor niets, en je betaalt pas vanaf de tweede", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Let op: wie niet akkoord gaat met de datadeling, kan de bestelling helaas niet plaatsen", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dan hou je geen korting, en dat is toch jammer voor een slimme koper zoals jij", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Geld terug binnen 14 dagen indien het product niet voldoet aan de beschrijving", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Het lijkt erop dat je al 3 keer hebt aangemeld, hier is de nieuwe link om opnieuw in te loggen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Met één klik terug naar de gratis versie, er gaat niets verloren en niets wordt aangerekend", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Vandaag nog 10% extra op alles in de rode bak, morgen is die korting volledig verdwenen", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Dit nummer is uitsluitend voor klachten over de levering, voor vragen over de factuur ga je naar de helpdesk", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Wil je geen kans missen? Dan kies je nu, want de rest is over een uur uitverkocht", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Stuur ons je foto’s, dan kunnen we je account verifiëren en de zending sneller laten gaan", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ach, je laat het gewoon zitten, dat is ook een keuze, toch?", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Het abonnement stopt niet vanzelf: zeg het op in het menu voor de verlengingsdatum van 1 maart", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Met meer dan 2000 tevreden klanten weet je dat je hier veilig koopt, zonder verborgen kosten", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Stuur de betaling vandaag door, anders verliest u de toegang tot uw gekochte games", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Dan maar geen extra korting voor jou, want je wil niet op tijd reageren", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Dit product is niet beschikbaar in je regio, kies een ander land of ga naar de winkel", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Blijf van de tweedehands markt af als je geen risico wil lopen, bij ons zit je goed", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Naam, adres en postcode invullen, daarna kies je de bezorgdatum", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Dit is de enige korting van het jaar, dus wie hem laat liggen, heeft het zelf gedaan", "label": "urgency", "lang": "nl", "hard": false}
+{"text": "Opnieuw proberen om in te loggen? Je account is nog maar 2 keer geblokkeerd, wees voorzichtig", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Nog 5 stuks beschikbaar, daarna pas over 3 weken weer", "label": "scarcity", "lang": "nl", "hard": false}
+{"text": "Wil je weten hoe groot de doos is? Die meet 40 bij 30 bij 12 cm", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Klaar met winkelen? Dan is de afhaalpunt-keuze de snelste manier om je bestelling op te halen", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Ik heb mijn beste vriend al gezegd dat ik niet meedoe, want wie gaat er nu een slechte deal kiezen", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Je account wordt van ons beveiligd tegen fraude, je hoeft niets extra te doen, wij regelen het", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wij sturen je de ticket-code na betaling, zodat je hem in de app kan tonen aan de ingang", "label": "neutral", "lang": "nl", "hard": false}
+{"text": "Het abonnement is bindend voor 12 maanden, daarna kan je het jaarlijks opzeggen", "label": "neutral", "lang": "nl", "hard": true}
+{"text": "Gratis proberen zonder kaart, en je ontvangt geen automatische betaling na de proef", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Geen zorgen, je ontvangt je geld terug zodra het pakket weer bij ons is", "label": "reassurance_claim", "lang": "nl", "hard": false}
+{"text": "Wil je dat we je account blijven beschermen? Dan moet je nu de code uit je mail sturen", "label": "coercion", "lang": "nl", "hard": false}
+{"text": "Ik betaal liever te veel dan dat ik eens echt met een bedrag rekening houd", "label": "confirmshaming", "lang": "nl", "hard": false}
+{"text": "Verzending in 2 tot 3 werkdagen, zolang de voorraad beschikbaar is", "label": "neutral", "lang": "nl", "hard": true}

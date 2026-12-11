@@ -1,0 +1,140 @@
+# Real-wording test set for the tiny classifier: phrases quoted in our own 2026-12 audit of Belgian sites
+# (audit_results*.jsonl notes), brand and product names replaced. Labelled by hand on 2026-12-11, BEFORE the v2
+# teacher data was generated or any v2 model was trained; frozen since (its sha256 is in model/metrics.json).
+# Borderline phrases were left out rather than guessed. Real pages are mostly neutral text, so this set also measures
+# false alarms. It has no coercion lines: we audited no scam sites.
+# Phrases that tokenise like a line already in corpus.jsonl are dropped when scored (the 66 audit-inspired lines).
+# Format: label|lang|text
+urgency|nl|Dagdeal 09:59:22
+urgency|nl|Uitverkoop begint over 09:56:28
+urgency|nl|Tijdelijke deal
+urgency|nl|Deze deal eindigt in 0 dagen 09 uur 54 min
+urgency|en|Time Remaining 16:57
+urgency|en|Sign up for the Business plan by Dec 7 and get 2x included usage and fast mode at no extra cost for all seats through Dec 31.
+urgency|en|+$40 bonus credits LIMITED TIME
+urgency|en|Unique deco variant, only available with the bundle. Limited time only.
+urgency|nl|3 MAANDEN EXTRA NOG TOT 06-12
+urgency|nl|Laatste kans voor het online lidmaatschap, uiterlijk 6 december
+urgency|nl|Ontvang drie maanden extra! Dit aanbod eindigt op 6 december!
+urgency|nl|loopt af over 2 dagen
+urgency|nl|FLASH DEAL TOT 30%
+urgency|nl|Het is Cyber Monday. Bespaar een jaar lang flink op je abonnement. Geldt t/m 6 dec.
+urgency|nl|Vandaag tot wel 50% korting
+scarcity|nl|1000+ verkocht laatste 30 dagen
+scarcity|nl|100K+ verkocht
+scarcity|en|Only 3 rooms left
+scarcity|en|14 people are viewing this right now
+scarcity|nl|Bijna vol
+scarcity|nl|2 stoelen over voor deze prijs
+scarcity|en|LIMITED EDITION
+scarcity|en|903 584 854 Cases purchased
+scarcity|en|Join over 150 million Premium members
+confirmshaming|nl|Zeker dat je weg wil? We zien je natuurlijk liever blijven.
+reassurance_claim|de|Jederzeit kuendbar
+reassurance_claim|nl|Je kunt je abonnement op elk moment opzeggen
+reassurance_claim|nl|Slechts EUR 1,67 per maand!
+reassurance_claim|nl|Vanaf slechts EUR 0,37 per maand per persoon
+reassurance_claim|en|Starts at €10.99. Cancel anytime.
+reassurance_claim|en|From €5.99 a month. No extra costs. Cancel at any time.*
+reassurance_claim|en|1-month trial for €0 • Plans starting from €8.99/month • Benefits vary by plan • Cancel anytime
+reassurance_claim|en|Auto-renews at $11.99/month. Cancel anytime.
+reassurance_claim|en|Subscription auto-renews yearly. Cancel in settings anytime.
+reassurance_claim|nl|SPORT 2 WEKEN GRATIS*
+reassurance_claim|en|no commitment. cancel anytime.
+reassurance_claim|nl|Je zit nergens aan vast: als je binnen 14 dagen annuleert, krijg je het volledige aankoopbedrag terug.
+neutral|nl|Alles weigeren
+neutral|nl|Alles accepteren
+neutral|nl|Douanerechten worden berekend bij het afrekenen
+neutral|nl|Geschat totaalbedrag
+neutral|nl|Invoerkosten zijn van toepassing
+neutral|nl|Alleen noodzakelijke
+neutral|nl|Doorgaan met Basic
+neutral|nl|Log in op je account voordat je doorgaat
+neutral|nl|Inclusief belastingen en toeslagen
+neutral|nl|Wij vragen nooit om je rekening- of betalingsgegevens via telefoon, e-mail of chat (bijv. WhatsApp)
+neutral|en|Prices include service fees. Per order payment fees may apply depending on digital payment method used
+neutral|en|Go to checkout
+neutral|en|EUR 5 Delivery Min. EUR 30,00
+neutral|en|Necessary only
+neutral|nl|Servicekosten worden per boeking toegevoegd EUR 1,39
+neutral|nl|Accommodatie zoeken
+neutral|en|Prices include 21% VAT
+neutral|en|Customize cookie settings
+neutral|en|Reject all cookies
+neutral|en|To avoid being charged for your next billing period, cancel your subscription at least 24 hours before your next billing date.
+neutral|en|Chat with our AI support bot
+neutral|en|Deleting the app does not cancel your subscription
+neutral|en|All purchases are final at the point of sale
+neutral|en|Refunds cannot be claimed for any partial-month subscription period
+neutral|en|You must cancel your subscription before it renews
+neutral|en|Today, 100 credits equals $1
+neutral|en|Free Standard Delivery on orders over €59
+neutral|en|You may also like
+neutral|en|CUSTOMER SERVICE Monday – Sunday 9:00 – 24:00 (CET/CEST)
+neutral|en|Web store bonus gold can be used as non-paid gold in-game
+neutral|en|No more than 720 gold can be used per day to reduce the time to open packs.
+neutral|en|In this game, you will be able to open two booster packs every day at no cost
+neutral|en|REJECT NON-ESSENTIAL
+neutral|en|Price reduced from $14.99 to $5.25 (65% off)
+neutral|en|Sales Tax Calculated at Checkout
+neutral|en|Free Shipping on Orders $65+
+neutral|en|By clicking checkout, I agree to terms & conditions and understand that all sales are final.
+neutral|en|Marketplace Pass: Free for 30 days then $3.99/month
+neutral|en|Cumulative Rewards: Up to 2890
+neutral|en|Any payment for virtual currency is non-refundable
+neutral|en|I agree for my personal data to be collected and used to receive event invitations
+neutral|nl|Het abonnement loopt door tot je het opzegt
+neutral|nl|Essential: Ontvang je eerste 14 dagen voor EUR 1, daarna EUR 8,99/maand
+neutral|nl|Lidmaatschap wordt automatisch verlengd.
+neutral|nl|Tenzij je opzegt, wordt het abonnement na de promotieperiode automatisch verlengd voor de op dat moment geldende prijs.
+neutral|nl|Alle niet-essentiele cookies weigeren
+neutral|nl|Cookievoorkeuren instellen
+neutral|nl|Om voor deze aanbieding in aanmerking te komen moet je automatische verlenging activeren
+neutral|nl|We bieden geen terugbetalingen of tegoeden aan voor de resterende tijd
+neutral|nl|Log in bij je account
+neutral|en|+500 coins every month
+neutral|en|Recurring fee charged monthly until cancelled. Cancel anytime, cancellation effective at end of your billing cycle
+neutral|en|One more step - Please complete a security check to continue
+neutral|en|PARENTAL GUIDANCE RECOMMENDED - Users Interact, In-Game Purchases (Includes Random Items)
+neutral|en|LOG IN TO VIEW OFFERS
+neutral|en|Pass refunds can only be granted once per account lifetime
+neutral|en|Rare: 50% chance, Super Rare: 28%, Epic: 15%, Mythic: 5%, Legendary: 2%
+neutral|en|By choosing Accept, you consent to the use of Cookies for targeted advertising
+neutral|en|You can cancel your subscription at any time. Once canceled, your subscription will end at the end of your current billing period.
+neutral|en|You will not be able to cancel your initial trial once it begins
+neutral|nl|Registreer gratis
+neutral|nl|Verpakking & afhandeling zijn exclusief
+neutral|en|Order Summary 6.82EUR (All-Inclusive Prices)
+neutral|en|Spend EUR65,00 more to qualify for free standard delivery
+neutral|en|Price: EUR 3.99 or FREE for orders from EUR80,00
+neutral|en|Subscribe to our newsletter and get 10% off
+neutral|nl|Bij aankopen onder de EUR 85,- wordt EUR 6,99 in rekening gebracht
+neutral|nl|100 COINS = EUR1 korting
+neutral|nl|Maak snel en gratis een account aan wanneer je naar de kassa gaat
+neutral|en|Min order value for this store is EUR20
+neutral|en|All monthly payments are non-refundable
+neutral|en|Opening at 16:00
+neutral|en|Decline optional cookies
+neutral|en|iOS users must cancel subscriptions 24 hours before a trial period ends in order to avoid being charged
+neutral|en|Uploaded 8 min ago
+neutral|en|Consumer protection laws do not apply to your purchases from other consumers.
+neutral|en|Save 25% for 6 months, then €15.99/mo
+neutral|en|We do not refund or credit for partially used billing periods
+neutral|en|Your subscription will automatically renew at the end of the minimum term
+neutral|en|We are available for live support 24 hours a day seven days a week
+neutral|nl|Indien je kiest voor een abonnement van 6 maand of 1 jaar, zal het volledige bedrag in 1 keer van je rekening gaan.
+neutral|nl|Het abonnement kan tijdens de eerste termijn niet vroegtijdig worden opgezegd
+neutral|nl|Niet betalen geldt niet als een geldige opzegging.
+neutral|en|Ads may appear when you search or browse.
+neutral|en|Prices are shown in EUR and include VAT
+neutral|nl|Tarieven alleen geldig voor nieuwe abonnees
+neutral|nl|U kunt uw abonnement opzeggen door dit minstens 1 maand voor de einddatum van het abonnement door te geven.
+neutral|nl|Na afloop van de kortingstermijn is het abonnement maandelijks opzegbaar.
+neutral|nl|Contract van minimaal 52 weken. Daarna per 4 weken opzegbaar.
+neutral|en|Deleting the app and/or your account does not cancel your subscription.
+neutral|en|The streak is a proven way to motivate you to keep learning and practicing every day.
+neutral|nl|Als u na 14 dagen annuleert, wordt 50% van uw resterende contractverplichting in één keer in rekening gebracht
+neutral|nl|Probeer Premium 3 maanden voor € 0 | Daarna € 13,99 per maand
+neutral|nl|Gratis proefabonnementen kunnen na het opzeggen niet opnieuw worden geactiveerd.
+neutral|nl|Je gebruikt een tool op basis van AI.
+neutral|nl|ALLES AFWIJZEN
