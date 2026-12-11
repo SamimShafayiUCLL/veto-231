@@ -201,10 +201,13 @@ td.num,th.num{text-align:right;white-space:nowrap}
 /* the section nav scrolls sideways on phones: fade the right edge while there is more to the right (app.js sets .more) */
 .nav.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 40px),transparent)} /* lint-allow: gradient (scroll hint mask, not decoration) */
 @media(max-width:640px){
+  .top{transition:transform .22s ease}
+  .top.away{transform:translateY(-100%)}
   .top-in{flex-wrap:wrap;row-gap:0}
   .top .nav{order:3;flex:1 0 100%}
   .top .top-tools{margin-inline-start:auto}
 }
+@media(max-width:640px) and (prefers-reduced-motion:reduce){.top{transition:none}}
 /* settings: a plain panel that opens under the top bar */
 .set-panel{background:var(--sub);color:var(--ink);border-top:1px solid var(--rule);max-height:calc(100dvh - 110px);overflow:auto}
 .set-panel[hidden]{display:none}

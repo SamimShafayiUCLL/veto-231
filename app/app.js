@@ -524,6 +524,28 @@
     buildSettings();
     buildFooter();
     navEl.addEventListener('scroll', navFade, { passive: true });
+    // Phones: the sticky bar slides away while you scroll down and comes back when you scroll up,
+    // so it does not take a sixth of the screen. --top-vis says how much of it shows, for sticky parts of views.
+    var lastY = 0, ticking = false, phoneMq = root.matchMedia ? root.matchMedia('(max-width:640px)') : null;
+    function barUpdate() {
+      ticking = false;
+      if (!topEl) return;
+      var y = root.scrollY || 0, h = topEl.offsetHeight, brand = topEl.classList.contains('on-brand');
+      var panelOpen = topEl.querySelector('[aria-expanded=true]');
+      var away = topEl.classList.contains('away');
+      if (!phoneMq || !phoneMq.matches || brand || panelOpen || y < h) away = false;
+      else if (y > lastY + 6) away = true;
+      else if (y < lastY - 6) away = false;
+      lastY = y;
+      topEl.classList.toggle('away', away);
+      doc.documentElement.style.setProperty('--top-vis', (brand || away ? 0 : h) + 'px');
+    }
+    function barTick() { if (!ticking) { ticking = true; (root.requestAnimationFrame || setTimeout)(barUpdate); } }
+    root.addEventListener('scroll', barTick, { passive: true });
+    root.addEventListener('resize', barTick);
+    root.addEventListener('hashchange', function () { if (topEl) topEl.classList.remove('away'); lastY = 0; barTick(); });
+    if (topEl) topEl.addEventListener('focusin', function () { topEl.classList.remove('away'); barTick(); });
+    barTick();
     root.addEventListener('resize', navFade);
     if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(navFade, function () {});
 
