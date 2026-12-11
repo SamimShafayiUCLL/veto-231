@@ -400,7 +400,7 @@
       mid: ['planned', 'Measure reading errors on screenshots of the audited sites.'],
       ham: ['research', 'Live Android screen capture, if a privacy review says it can be done safely.'] },
     { p: 'Tiny on-device model', s: 'Pressure wording classifier', live: function () { return !!(V.tiny && typeof V.tiny.score === 'function'); },
-      now: ['built', 'Trained in this repository; held-out accuracy is shown in Measured live, not claimed here.'],
+      now: ['built', 'Trained in this repository; held-out accuracy is shown in Measured live. A larger v2 on generated phrases did not beat it on real wording.'],
       mid: ['planned', 'More labelled sentences from the audit, in Dutch and French; publish the confusion matrix.'],
       ham: ['planned', 'Retrain on the larger set; keep it small enough for every phone.'] },
     { p: 'On-device explainer', s: 'Optional language model', live: function () { return !!(V.explain && typeof V.explain.check === 'function'); },
@@ -413,7 +413,7 @@
       ham: ['planned', 'Store release for Chrome and Firefox.'] },
     { p: 'Agent guard', s: 'For AI agents', live: function () { return !!(V.guard && typeof V.guard.check === 'function'); },
       now: ['built', 'JS API and an MCP server (stdio): allow, warn or block per action, plus a short card an agent can read. The MCP server passes its protocol test.'],
-      mid: ['prototype', 'Pilot with real open models: protocol and notebook ready, results pending (they need a GPU).'],
+      mid: ['prototype', 'Pilot done with one small open model: tricked on 52 of 81 runs alone, 0 of 81 with the guard. Next: larger models and saved copies of real pages.'],
       ham: ['planned', 'A drop-in guard for common agent frameworks.'] },
     { p: 'Veto Scan and label', s: 'For businesses', live: function () { return hasView('scan'); },
       now: ['prototype', 'Scanner and CI step with quotes and the EU rules they touch; a Commitment Label a business can publish and Veto can verify; a terms diff.'],
@@ -436,14 +436,18 @@
       else if (live === false) liveNote = '<span class="live">Not loaded on this page.</span>';
       return '<td data-l="' + esc(label) + '">' + st(c[0]) + '<p>' + esc(c[1]) + '</p>' + liveNote + '</td>';
     }
-    return '<div class="scroll"><table class="hw-road stack">' +
+    var n = { built: 0, prototype: 0, research: 0 };
+    ROADMAP.forEach(function (r) { n[r.now[0]] = (n[r.now[0]] || 0) + 1; });
+    return '<p class="say">Today: <b>' + n.built + '</b> parts built, <b>' + n.prototype + '</b> prototypes, <b>' + n.research + '</b> studied.</p>' +
+      '<p>January to March 2027: tests on real pages and with teenagers. April 2027: store release and a classroom kit.</p>' +
+      '<details class="hw-roadfold"><summary>Show the roadmap per part</summary><div class="scroll"><table class="hw-road stack">' +
       '<caption class="sr">Roadmap per pillar: status now, during mentoring (January to March 2027) and at the Hamburg final (April 2027)</caption>' +
       '<thead><tr><th scope="col">Pillar</th><th scope="col">Built now</th><th scope="col">Mentoring, Jan–Mar 2027</th><th scope="col">Hamburg final, Apr 2027</th></tr></thead><tbody>' +
       ROADMAP.map(function (r) {
         var live = typeof r.live === 'function' ? !!r.live() : null;
         return '<tr><th scope="row"><b>' + esc(r.p) + '</b><span>' + esc(r.s) + '</span></th>' +
           cell(r.now, 'Built now', r.now[0] === 'research' ? null : live) + cell(r.mid, 'Jan–Mar 2027', null) + cell(r.ham, 'Apr 2027', null) + '</tr>';
-      }).join('') + '</tbody></table></div>';
+      }).join('') + '</tbody></table></div></details>';
   }
 
   /* What the page's own Content-Security-Policy blocks, read from the policy itself, in plain words.
@@ -456,11 +460,8 @@
     });
     var only = function (v) { return v === "'self'" || v === "'none'"; };
     var blocks = [], open = [];
-    if (only(d['default-src'] || '')) blocks.push('every file the page tries to load from another host (scripts, images, styles, fonts, frames)');
-    if (only(d['connect-src'] || '')) blocks.push('every request a script sends to another host (fetch, XHR, WebSocket, beacons)');
-    if (d['object-src'] === "'none'") blocks.push('plug-ins');
-    if (d['form-action'] === "'none'") blocks.push('form posts');
-    if (d['base-uri'] === "'none'") blocks.push('a rewritten base address');
+    if (only(d['default-src'] || '')) blocks.push('files from other hosts');
+    if (only(d['connect-src'] || '')) blocks.push('requests to other hosts');
     if (!d['default-src']) {
       ['img-src', 'style-src', 'script-src', 'font-src'].forEach(function (k) { if (!d[k]) open.push({ 'img-src': 'images', 'style-src': 'styles', 'script-src': 'scripts', 'font-src': 'fonts' }[k]); });
     }
@@ -532,9 +533,9 @@
     var cspBlocksConnect = /connect-src\s+'(?:none|self)'\s*(?:;|$)/.test(cspText);
     var cw = cspWords(cspText);
     var cspSentence = cspBlocksConnect
-      ? 'This page carries a Content-Security-Policy. The browser itself refuses ' + joinAnd(cw.blocks) + '. ' +
-        (cw.open.length ? 'The policy does not cover ' + joinAnd(cw.open) + ', and no policy stops a link you choose to follow, so the counter below checks every file the page actually loaded: it should read 0.'
-          : 'No policy stops a link you choose to follow; the counter below checks every file the page actually loaded: it should read 0.')
+      ? 'Its security policy makes the browser refuse ' + joinAnd(cw.blocks) + '. ' +
+        (cw.open.length ? 'It does not cover ' + joinAnd(cw.open) + '; the counter below checks what actually loaded: it should read 0.'
+          : 'The counter below checks what actually loaded: it should read 0.')
       : 'This copy of the page carries no policy that limits requests, so only the counter below speaks for it.';
     var tinyKB = V.tiny && V.tiny.info && V.tiny.info.bytes ? kb(V.tiny.info.bytes) : '';
 
@@ -551,10 +552,7 @@
       '<section class="sec" aria-labelledby="hw-priv-h">' +
         '<h2 id="hw-priv-h">Nothing leaves this page, and you can check it</h2>' +
         '<p>Veto analyses everything on your device. ' + esc(cspSentence) + '</p>' +
-        '<div class="scroll"><table class="hw-where"><caption class="sr">What runs where</caption><thead><tr><th scope="col">What</th><th scope="col">Where it runs</th></tr></thead><tbody>' +
-          '<tr><th scope="row">This showcase: engine, tiny model, screenshot reader</th><td>On this device. Only Veto’s own files load: the screenshot reader’s language files and the offline copy.</td></tr>' +
-          '<tr><th scope="row">The optional AI explainer, <a href="ai.html">ai.html</a></th><td>On this device too, on its own page. It downloads a small open model from huggingface.co, only after you tap “Download model”. This page never loads it.</td></tr>' +
-        '</tbody></table></div>' +
+        '<p class="src">The optional AI explainer is a separate page (<a href="ai.html">ai.html</a>); it downloads an open model from huggingface.co only after you tap “Download model”.</p>' +
         '<div class="cols3 hw-live">' +
           '<div><h3>The policy</h3>' +
             '<p id="hw-csp-state">' + (cspBlocksConnect ? '<span class="ok">Present on this page.</span>' : '<span class="bad">Not found on this copy of the page.</span>') + '</p>' +
@@ -574,7 +572,7 @@
 
       '<section class="sec" aria-labelledby="hw-bench-h">' +
         '<h2 id="hw-bench-h">Fast enough to sit on every page</h2>' +
-        '<p>The button renders every fictional site to a snapshot in this browser and runs the full analysis 200 times per site. Nothing is precomputed, so the numbers depend on your device.</p>' +
+        '<p>Runs the full analysis 200 times on every fictional site, here, on your device.</p>' +
         (canBench
           ? '<div class="hw-bench-ctl"><button type="button" class="btn" id="hw-bench">Run the benchmark</button><span class="small" id="hw-bench-status" aria-live="polite"></span></div>'
           : '<p class="hw-missing">The benchmark needs the engine (<code>core/veto-core.js</code>, <code>core/veto-html.js</code>) and the scenes. ' +
@@ -588,13 +586,12 @@
 
       '<section class="sec" aria-labelledby="hw-road-h">' +
         '<h2 id="hw-road-h">What exists, and what is next</h2>' +
-        '<p>Each part with its honest status today. The two later columns are plans, not results.</p>' +
         roadmapHTML(app) +
       '</section>' +
 
       '<section class="sec" aria-labelledby="hw-team-h">' +
         '<h2 id="hw-team-h">Who builds it, and who else it needs</h2>' +
-        '<p>The team are Master’s students in computer science, web and data science, and data science and AI. Veto also needs three disciplines the team does not have. We are asking a youth organisation and a consumer-law advisor to review this; nothing confirmed yet.</p>' +
+        '<p>The team are Master’s students in computer science and data science. Veto also needs three disciplines we do not have; we are asking a youth organisation and a consumer-law advisor (nothing confirmed yet).</p>' +
         '<div class="scroll"><table class="stack hw-team"><caption class="sr">Disciplines in and around the team</caption><thead><tr><th scope="col">Discipline</th><th scope="col">What it brings to Veto</th></tr></thead><tbody>' +
           '<tr><td data-l="Discipline">Computer science, web and data science, data science and AI</td><td data-l="Brings">The engine and rules, the on-device model and data, the extension and agent guard, the audit, testing and the pitch. This is the team.</td></tr>' +
           '<tr><td data-l="Discipline">Behavioural research</td><td data-l="Brings">Which pressure cues change decisions, how long a pause helps before it annoys, and how to word Veto’s question without judging.</td></tr>' +
@@ -602,7 +599,7 @@
           '<tr><td data-l="Discipline">Youth work</td><td data-l="Brings">Tests Spot the trick with teenagers, checks the Dutch and French wording, keeps help lines right: Child Focus 116 000, Awel 102, Écoute-Enfants 103, Safeonweb.</td></tr>' +
         '</tbody></table></div>' +
         '<h3 style="margin-top:28px">How we built this</h3>' +
-        '<p>The team designed Veto: the idea, what it should and should not do, the audit and its rubric. AI coding assistants wrote much of the code, under our review. Every number in this showcase is produced by code in this repository or read from a file in it, and every outside fact is cited with its source. The audit’s first pass was also done by an AI assistant in a browser and checked by a person (see <a href="#audit">Our audit</a>).</p>' +
+        '<p>The team designed Veto, the audit and its rubric. AI coding assistants wrote much of the code under our review, and did the audit’s first pass, checked by a person. Every number here comes from code or data in this repository.</p>' +
       '</section>' +
 
       '<section class="sec" aria-labelledby="hw-eth-h">' +
@@ -754,7 +751,7 @@
           return '<tr><td>' + esc(r[0]) + '</td><td class="bar-cell"><div class="bar" aria-hidden="true"><i style="width:' + Math.max(1, Math.round(r[1] / max * 100)) + '%"></i></div></td><td class="num">' + kb(r[1]) + '</td></tr>';
         }).join('') +
         '<tr><td><b>All JavaScript except model weights</b></td><td></td><td class="num"><b>' + kb(appJS) + '</b></td></tr>' +
-        '</tbody></table></div><p class="src" style="margin-top:8px">Unminified, no framework, no build step, nothing downloaded after this page. What a browser extension or an agent needs is only the engine and sensor (' + kb(engine) + '), plus the weights if the tiny model is used. Most of the rest is this showcase: the fictional sites and the views around them.</p>');
+        '</tbody></table></div><p class="src" style="margin-top:8px">Unminified, no framework. An extension or an agent needs only the engine and sensor (' + kb(engine) + '), plus the weights for the tiny model.</p>');
       } else {
         parts.push('<p class="small">This browser does not report file sizes in this context (common when the page is opened from disk), so script sizes are skipped here.</p>');
       }

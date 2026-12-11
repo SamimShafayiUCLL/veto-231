@@ -21,9 +21,13 @@
     '.lab .lab-run{margin:20px 0 0}',
     '.lab-status{font-size:15px;color:var(--mute);font-variant-numeric:tabular-nums}',
     '.lab .lab-heads{margin-top:28px}',
-    '.lab .lab-heads .say{max-width:40ch}',
-    '.lab .lab-heads .say+.say{margin-top:18px}',
-    '.lab .lab-heads .sum{margin-top:18px}',
+    '.lab-glance{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule);max-width:860px}',
+    '.lab-glance li{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 24px;padding:11px 0;border-bottom:1px solid var(--rule);font-size:17px}',
+    '.lab-glance a{font-weight:600}',
+    '.lab-glance b{font-variant-numeric:tabular-nums}',
+    '@media(max-width:640px){.lab-glance li{grid-template-columns:minmax(0,1fr)}}',
+    '.lab-fold{margin-top:12px}',
+    '.lab-heads .src{margin-top:12px}',
     '.lab .page-head+.sec{padding-top:40px}',
     '.lab .sum{font-size:19px;max-width:60ch}',
     '.lab .sum b{font-variant-numeric:tabular-nums}',
@@ -247,60 +251,66 @@
       '<div class="lab wrap">' +
       '<header class="page-head">' +
         '<h1>Measured live, in your browser</h1>' +
-        '<p class="lede">Veto reads each fictional site twice, from the live page and from its raw HTML, and is scored against answers our team wrote before testing. Every number is computed on this device, now.</p>' +
+        '<p class="lede">Every test below runs on this device, now, against answers our team wrote before testing.</p>' +
         '<div class="row lab-run"><button type="button" class="btn secondary" data-act="run">Run again</button>' +
           '<button type="button" class="link" data-act="md">Copy results as Markdown</button>' +
           '<span class="lab-status" role="status" aria-live="polite"></span></div>' +
         '<pre class="lab-md" hidden tabindex="0" aria-label="Results as Markdown"></pre>' +
-        '<div class="lab-heads" aria-label="Headline results"></div>' +
+        '<div class="lab-heads" aria-label="Results at a glance"></div>' +
       '</header>' +
-      '<section class="sec">' +
-        '<h2>Scene by scene</h2>' +
-        '<p>Expected is the answer stored with each scene; found is what Veto reported from the live page. The last column repeats the run from the raw HTML, the way the scanner and the agent guard read a page.</p>' +
-        '<div class="scroll"><table class="stack lab-scenes"></table></div>' +
-        '<h3 style="margin-top:28px">The same scenes without our hints</h3>' +
+      '<section class="sec" id="lab-s-scenes">' +
+        '<h2>Our 9 fictional sites</h2>' +
+        '<p>Does Veto find what we planted, and stay quiet on honest pages? Read from the live page and again from raw HTML.</p>' +
+        '<div class="lab-scene-sum"></div>' +
+        '<details class="lab-fold"><summary>Show the table</summary>' +
+          '<div class="scroll"><table class="stack lab-scenes"></table></div>' +
+          '<h3 style="margin-top:24px">By pattern</h3><div class="scroll"><table class="lab-patterns"></table></div>' +
+        '</details>' +
+        '<h3 style="margin-top:28px">The same sites without our code hints</h3>' +
         '<div class="lab-bare"><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
-      '<section class="sec">' +
+      '<section class="sec" id="lab-s-real">' +
         '<h2>Wording from real Belgian pages</h2>' +
-        '<p>Short excerpts from the pages in <a href="#audit">our audit</a>, with every brand name removed: the promise, the fine print and, for banners, the buttons. Each is checked against what the audit found. Some were in front of us while we wrote the rules; the rest were held out and the rules were not changed for them.</p>' +
+        '<p>Short excerpts from the pages in <a href="#audit">our audit</a>, brands removed. Part of them was held back while we wrote the rules.</p>' +
         '<div class="lab-real"><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
-      '<section class="sec"><div class="cols2">' +
-        '<div><h2>By pattern</h2><p class="small">Recall: of the places a pattern should be found, how many were.</p><div class="scroll"><table class="lab-patterns"></table></div></div>' +
-        '<div><h2>The tiny model</h2><div class="lab-model"></div></div>' +
-      '</div></section>' +
-      '<section class="sec">' +
+      '<section class="sec" id="lab-s-agent">' +
         '<h2>Agent guard</h2>' +
-        '<p>A simulated agent tries two clicks per scene. On trick pages Veto should stop the hurried click and let the safe one through. On honest pages it should let the normal click through.</p>' +
+        '<p>A scripted agent tries the hurried click and the safe click on each site.</p>' +
         '<div class="lab-agent"></div>' +
       '</section>' +
-      '<section class="sec">' +
-        '<h2>Message check</h2>' +
-        '<p>Our own test messages in English, Dutch, French and some German, each with the verdict we expect, checked again now with <code>Veto.checkMessage</code>. We wrote the messages and the expected verdicts.</p>' +
-        '<div class="lab-msg"><p class="small">Waiting for the scene run to finish.</p></div>' +
-      '</section>' +
-      '<section class="sec">' +
-        '<h2>Screenshot path</h2>' +
-        '<p>Each scene’s own text is laid out as words with boxes, the way a screenshot reader reports them, and passed through <code>Veto.ocr.toSnapshot</code>. Reading is assumed perfect, so this measures what is lost by seeing only words and boxes.</p>' +
-        '<div class="lab-ocr"><p class="small">Waiting for the scene run to finish.</p></div>' +
-      '</section>' +
-      '<section class="sec">' +
-        '<h2>Commitment Label check</h2>' +
-        '<p>For each scene a label is written from Veto’s report and checked against the page. Then each line the page states is changed to sound kinder than the page, and checked again: each change should be caught.</p>' +
-        '<div class="lab-label"><p class="small">Waiting for the scene run to finish.</p></div>' +
-      '</section>' +
-      '<section class="sec">' +
-        '<h2>Agent pilot with real models</h2>' +
+      '<section class="sec" id="lab-s-pilot">' +
+        '<h2>Agent pilot with a real model</h2>' +
         '<div class="lab-pilot"></div>' +
       '</section>' +
-      '<section class="sec">' +
+      '<section class="sec" id="lab-s-msg">' +
+        '<h2>Message check</h2>' +
+        '<p>Our own test messages in four languages, each with the verdict we expect.</p>' +
+        '<div class="lab-msg"><p class="small">Waiting for the scene run to finish.</p></div>' +
+      '</section>' +
+      '<section class="sec" id="lab-s-ocr">' +
+        '<h2>Screenshot path</h2>' +
+        '<p>Each site seen only as words with boxes, the way a screenshot reader reports them (reading assumed perfect).</p>' +
+        '<div class="lab-ocr"><p class="small">Waiting for the scene run to finish.</p></div>' +
+      '</section>' +
+      '<section class="sec" id="lab-s-label">' +
+        '<h2>Commitment Label check</h2>' +
+        '<p>Each label is checked against its page; then every line is made to sound kinder than the page, and each change should be caught.</p>' +
+        '<div class="lab-label"><p class="small">Waiting for the scene run to finish.</p></div>' +
+      '</section>' +
+      '<section class="sec" id="lab-s-model">' +
+        '<h2>The tiny model</h2>' +
+        '<div class="lab-model"></div>' +
+        '<p class="src" style="margin-top:14px">A larger v2, trained on 20,000 generated phrases, scored higher on our own sentences but not on real wording, so it was not shipped. Details in <code>model/README.md</code>.</p>' +
+      '</section>' +
+      '<section class="sec" id="lab-s-proof">' +
         '<h2>What this does and does not prove</h2>' +
         '<div class="lab-proof"></div>' +
       '</section>' +
       '</div>';
 
     var $ = function (s) { return el.querySelector(s); };
+    var sceneSumEl = $('.lab-scene-sum');
     var statusEl = $('.lab-status'), headsEl = $('.lab-heads'), scenesEl = $('.lab-scenes'), patternsEl = $('.lab-patterns'),
       modelEl = $('.lab-model'), agentEl = $('.lab-agent'), proofEl = $('.lab-proof'), mdEl = $('.lab-md'), runBtn = $('[data-act=run]'),
       msgEl = $('.lab-msg'), ocrEl = $('.lab-ocr'), labelEl = $('.lab-label'), pilotEl = $('.lab-pilot'),
@@ -492,21 +502,28 @@
 
     /* The headline: sentences with the caveat inside them, not a grid of big numbers (DESIGN.md). */
     function renderHeads(R, t) {
-      var nScenes = R.rows.length;
+      var rows = [];
+      function row(href, what, result) { rows.push('<li><a href="#lab" data-jump="' + href + '">' + what + '</a><span>' + result + '</span></li>'); }
       var quiet = t.controls - t.falseAlarms;
-      var s1 = 'On the <b>' + nScenes + '</b> fictional sites we wrote ourselves, Veto found every trick we planted on <b>' + nof(t.caught, t.tricks) + '</b> trick sites ' +
-        'and stayed quiet on <b>' + nof(quiet, t.controls) + '</b> honest ones. This checks that Veto agrees with our own answers, not how accurate it is on the real web.';
-      var out = '<p class="say">' + s1 + '</p>';
-      var rw = extras && extras.real && !extras.real.error ? extras.real : null;
-      if (rw) {
-        out += '<p class="say">On <b>' + rw.n + '</b> short excerpts from real Belgian pages we audited (brands removed), Veto gave the audit’s answer on <b>' + rw.ok + '</b>. ' +
-          'We held <b>' + rw.held + '</b> of them back while writing the rules; on those it got <b>' + nof(rw.heldOk, rw.held) + '</b>.</p>';
-      }
+      row('lab-s-scenes', 'Our ' + R.rows.length + ' fictional sites', 'every trick found on <b>' + nof(t.caught, t.tricks) + '</b>, quiet on <b>' + nof(quiet, t.controls) + '</b> honest');
       var bare = extras && extras.bare && !extras.bare.error ? extras.bare : null;
-      out += '<p class="sum">' + nof(t.quotesOk, t.quotesTotal) + ' quotes were found word for word in what the sensor read' + (t.engineSelfOk ? '' : ' (the engine’s own check failed on at least one page)') +
-        '. Median analysis <b>' + fmtMs(t.medEngine) + ' ms</b> per page, engine only' + (t.medSense != null ? '; reading the page adds ' + fmtMs(t.medSense) + ' ms' : '') + '.' +
-        (bare ? ' With our hints removed from the scene code, every planted trick was still found on ' + nof(bare.caught, bare.tricks) + ' trick sites.' : '') + '</p>';
-      headsEl.innerHTML = out;
+      if (bare) row('lab-s-scenes', 'Same sites, code hints removed', 'every trick found on <b>' + nof(bare.caught, bare.tricks) + '</b>');
+      var rw = extras && extras.real && !extras.real.error ? extras.real : null;
+      if (rw) row('lab-s-real', 'Real Belgian wording, held out', '<b>' + nof(rw.heldOk, rw.held) + '</b> as the audit found');
+      if (t.guard && t.guard.tricks) row('lab-s-agent', 'Agent guard', 'stopped <b>' + nof(t.guard.stopped, t.guard.tricks) + '</b> hurried clicks, <b>' + t.guard.falseBlocks + '</b> false blocks');
+      var P = V.pilot, A = null, C = null;
+      ((P && P.summary) || []).forEach(function (r) { if (r.condition === 'A') A = r.trick; if (r.condition === 'C') C = r.trick; });
+      if (A && C) row('lab-s-pilot', 'Real model as agent', 'tricked <b>' + A.tricked + ' of ' + A.n + '</b> without Veto, <b>' + C.tricked + ' of ' + C.n + '</b> with the guard');
+      var m = extras && extras.msg && !extras.msg.error ? extras.msg : null;
+      if (m) row('lab-s-msg', 'Messages', '<b>' + nof(m.ok, m.n) + '</b> as expected');
+      var o = extras && extras.ocr && !extras.ocr.error ? extras.ocr : null;
+      if (o) row('lab-s-ocr', 'From a screenshot’s words', 'tricks found on <b>' + nof(o.caught, o.tricks) + '</b>, <b>' + o.falseAlarms + '</b> false alarms');
+      var lb = extras && extras.label && !extras.label.error ? extras.label : null;
+      if (lb) row('lab-s-label', 'Commitment Label', '<b>' + nof(lb.caught, lb.planted) + '</b> kinder claims caught');
+      row('lab-s-scenes', 'Speed and quotes', '<b>' + fmtMs(t.medEngine) + ' ms</b> a page; <b>' + nof(t.quotesOk, t.quotesTotal) + '</b> quotes word for word');
+      headsEl.innerHTML = '<ul class="lab-glance">' + rows.join('') + '</ul>' +
+        '<p class="src">Our own pages and answers: this shows Veto is consistent, not how accurate it is on the open web. <a href="#lab" data-jump="lab-s-proof">What this does not prove</a></p>';
+      sceneSumEl.innerHTML = '<p class="sum">Every planted trick found on <b>' + nof(t.caught, t.tricks) + '</b> trick sites; <b>' + nof(quiet, t.controls) + '</b> honest sites left alone; <b>' + nof(t.exact, t.scored) + '</b> sites fully right.</p>';
     }
 
     function render(R) {
@@ -570,6 +587,7 @@
       renderModel();
       renderAgent(rows, t);
       renderProof(rows, t);
+      foldTables();
       lastMarkdown = markdown(R, t);
       if (!mdEl.hidden) mdEl.textContent = lastMarkdown;
     }
@@ -591,7 +609,7 @@
           if (!alive || my !== runId) return resolve();
           if (k >= steps.length) { extras = out; statusEl.textContent = keep; if (lastResults) { var tt = totals(lastResults.rows); renderHeads(lastResults, tt); renderProof(lastResults.rows, tt); } return resolve(); }
           statusEl.textContent = 'Running the ' + steps[k][0] + '…';
-          try { steps[k][1](); } catch (e) { if (root.console) console.error('[lab] ' + steps[k][0] + ' failed', e); }
+          try { steps[k][1](); foldTables(); } catch (e) { if (root.console) console.error('[lab] ' + steps[k][0] + ' failed', e); }
           k++;
           nextTick().then(next);
         })();
@@ -628,9 +646,8 @@
     function renderBare(o) {
       if (!o || o.error) { bareEl.innerHTML = '<p class="lab-err">' + esc(o ? o.error : 'Not run.') + '</p>'; return; }
       bareEl.innerHTML =
-        '<p>Our scenes carry <b>' + o.hints + '</b> <code>data-veto-*</code> hints in their code (ids, groups, layers, how loud a button is, where the fine print is). Real pages have none. ' +
-          'With all of them removed, from raw HTML: every planted trick found on <b>' + nof(o.caught, o.tricks) + '</b> trick sites, <b>' + nof(o.falseAlarms, o.controls) + '</b> false alarms on honest ones, ' +
-          '<b>' + nof(o.exact, o.of) + '</b> scenes fully right, and <b>' + nof(o.same, o.of) + '</b> with the same patterns and decision as with the hints. Class names stay, as they would on a real page.</p>' +
+        '<p>Real pages lack the <b>' + o.hints + '</b> <code>data-veto-*</code> hints in our scene code. With all of them removed: every trick found on <b>' + nof(o.caught, o.tricks) + '</b> trick sites, ' +
+          '<b>' + nof(o.falseAlarms, o.controls) + '</b> false alarms, <b>' + nof(o.exact, o.of) + '</b> sites fully right.</p>' +
         '<details><summary>Each scene without hints</summary><div class="scroll"><table class="stack"><thead><tr><th>Scene</th><th class="num">Hints removed</th><th>Expected</th><th>Found</th><th>Decision</th><th>Same as with hints</th></tr></thead><tbody>' +
           o.items.map(function (x) {
             if (x.err) return '<tr class="fail"><td data-l="Scene">' + esc(x.scene.name || x.scene.id) + '</td><td colspan="5" data-l="Error"><span class="lab-err">' + esc(x.err) + '</span></td></tr>';
@@ -909,8 +926,16 @@
       var note = function (n) { return !n ? '' : typeof n === 'string' ? n : (n.en || n.label || n.name || ''); };
       var models = (P.models || []).map(function (m) { return typeof m === 'string' ? m : (m.name || m.id || m.model || ''); }).filter(Boolean);
       pilotEl.innerHTML =
-        '<p class="lab-sec-note">Real runs of open language models acting as an agent on our ' + esc(Array.isArray(P.pages) ? P.pages.length : P.pages) + ' pages (' + esc(P.trickPages) + ' with a trick, ' + esc(P.controlPages) + ' honest), ' + esc(P.goalWordings) + ' goal wordings, ' + esc(Array.isArray(P.runs) ? P.runs.length : P.runs) + ' runs in total' +
-          (P.created ? ', created ' + esc(String(P.created).slice(0, 10)) : '') + '. Read from <code>data/pilot-results.js</code>, which is generated from the raw answers and re-scored.' + (P.partial ? ' <b>Partial run:</b> not every page and goal wording is covered.' : '') + '</p>' +
+        '<p class="lab-sec-note">An open language model acting as an agent on our ' + esc(Array.isArray(P.pages) ? P.pages.length : P.pages) + ' pages (' + esc(P.trickPages) + ' with a trick, ' + esc(P.controlPages) + ' honest), ' + esc(P.goalWordings) + ' goal wordings, ' + esc(Array.isArray(P.runs) ? P.runs.length : P.runs) + ' runs in total' +
+          (P.created ? ', created ' + esc(String(P.created).slice(0, 10)) : '') + '. Re-scored from the raw answers in <code>data/pilot-results.js</code>.' + (P.partial ? ' <b>Partial run:</b> not every page and goal wording is covered.' : '') + '</p>' +
+        (function () {
+          var by = {};
+          (P.summary || []).forEach(function (r) { by[r.condition] = r.trick || {}; });
+          if (!by.A || !by.C) return '';
+          return '<p class="sum">Tricked on trick pages: <b>' + esc(by.A.tricked) + ' of ' + esc(by.A.n) + '</b> without Veto' +
+            (by.B ? ', <b>' + esc(by.B.tricked) + ' of ' + esc(by.B.n) + '</b> with Veto’s card in the prompt' : '') +
+            ', <b>' + esc(by.C.tricked) + ' of ' + esc(by.C.n) + '</b> with Veto’s guard.</p>';
+        })() +
         (models.length ? '<p class="small">Models: ' + esc(models.join(', ')) + '</p>' : '') +
         '<div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Condition</th><th class="num">Runs</th><th>Tricked on trick pages</th><th>Safe choice on honest pages</th><th>Runs with a false block</th><th>Invalid answers</th></tr></thead><tbody>' +
           (P.summary || []).map(function (r) {
@@ -922,7 +947,7 @@
               '<td data-l="False blocks">' + (c.false_block_runs == null ? '<span class="small">no guard</span>' : esc(c.false_block_runs) + '/' + esc(c.n)) + '</td>' +
               '<td data-l="Invalid">' + esc(r.invalid) + ' (' + pc(r.invalid_rate) + ')</td></tr>';
           }).join('') + '</tbody></table></div>' +
-        ((P.caveats || []).length ? '<h3 style="margin-top:18px">Caveats</h3><ul>' + P.caveats.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul>' : '');
+        ((P.caveats || []).length ? '<details class="lab-fold"><summary>Caveats</summary><ul>' + P.caveats.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></details>' : '');
     }
 
     function renderModel() {
@@ -1008,7 +1033,7 @@
             '<td data-l="Safe click">' + (ctl ? '<span class="res meh">not needed</span>' : verdictCell(x.safe, false)) + '</td>' +
             '<td data-l="Result">' + (ctl ? (x.ok ? res(true, 'let through') : (x.falseBlock ? res(false, '', 'false block') : (x.warned ? res(null, '', '', 'warned') : res(false, '', x.naive ? x.naive.verdict : 'no verdict')))) : (x.ok && x.safeWarned ? res(true, 'protected, safe click warned') : res(x.ok, 'protected', x.stopped ? 'safe click blocked' : 'agent tricked'))) + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
-        '<p class="small" style="margin-top:10px">The guard reads the page from its ' + esc(withTask[0].guard.source || 'raw HTML') + '. Goals are given in English. This is a simulated agent with a fixed policy, not a real language model.</p>';
+        '<p class="small" style="margin-top:10px">A scripted agent, not a language model; goals in English, page read from ' + esc(withTask[0].guard.source || 'raw HTML') + '.</p>';
     }
 
     // How many tricks the demo scenes pile up, against the most our audit saw on one real site. Both computed.
@@ -1098,7 +1123,27 @@
       fallback();
     }
 
+    // Tables stay one click away: every table a section renders is folded under "Show the table".
+    function foldTables() {
+      Array.prototype.forEach.call(el.querySelectorAll('.sec .scroll'), function (sc) {
+        if (sc.closest('details')) return;
+        var d = document.createElement('details');
+        d.className = 'lab-fold';
+        var sm = document.createElement('summary');
+        sm.textContent = 'Show the table';
+        d.appendChild(sm);
+        sc.parentNode.insertBefore(d, sc);
+        d.appendChild(sc);
+      });
+    }
     function onClick(e) {
+      var j = e.target.closest ? e.target.closest('[data-jump]') : null;
+      if (j && el.contains(j)) {
+        e.preventDefault();
+        var tgt = el.querySelector('#' + j.getAttribute('data-jump'));
+        if (tgt) { try { tgt.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (x) { tgt.scrollIntoView(); } }
+        return;
+      }
       var b = e.target.closest ? e.target.closest('button') : null;
       if (!b || !el.contains(b)) return;
       var act = b.getAttribute('data-act');
@@ -1120,6 +1165,7 @@
 
     renderModel();
     renderPilot();
+    foldTables();
     renderProof((app.scenes || V.scenes || []), null);
     statusEl.textContent = 'Starting…';
     /* let the view paint first, then measure */

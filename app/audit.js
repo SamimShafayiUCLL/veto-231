@@ -11,7 +11,7 @@
   var CSS = [
     '.view-audit .page-head{padding-bottom:0}',
     '.view-audit .page-head+.sec{padding-top:28px}',
-    '.view-audit .say-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px 56px;margin:0 0 24px}',
+    '.view-audit .say-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px 48px;margin:0 0 24px}',
     '@media(max-width:860px){.view-audit .say-grid{grid-template-columns:minmax(0,1fr);gap:20px}}',
     '.view-audit .sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:8px 24px;margin-bottom:8px}',
     '.view-audit .sec-head h2{margin:0}',
@@ -84,7 +84,7 @@
   // What Veto does with an example. A sentence keyed 'truth gap' or 'youth risk' is shown only when the engine,
   // run now on the same wording from data/real-wording.js (brand removed), really does it (see realCheck below).
   var VETO_DOES = {
-    'truth gap': 'Veto puts this promise next to the sentence that breaks it, with both quotes.',
+    'truth gap': 'Veto shows this promise next to the sentence that breaks it.',
     'youth risk': 'Veto marks a banner that offers only “Accept all”: saying no should be as easy as saying yes.',
     P3: 'Veto marks the hidden “no” and says that refusing takes more steps than accepting.',
     P4: 'Veto turns the private currency back into euro and shows what is left over.',
@@ -162,7 +162,6 @@
         '</header>' +
         '<section class="sec" aria-label="Headline findings">' +
           '<div class="say-grid">' +
-            '<p class="say"><b>' + at1 + ' of ' + scored + '</b> sites showed at least one pressure pattern.</p>' +
             '<p class="say">On <b>' + gated + ' of ' + scored + '</b>, you cannot reach a person without logging in first.</p>' +
             '<p class="say"><b>' + at2 + '</b> sites stacked two patterns or more. None showed more than ' + maxPatterns() + '.</p>' +
             '<p class="say">' + topLine + '</p>' +
@@ -279,7 +278,7 @@
           var rc = realCheck(e);
           if (!rc) does = '';
           else if (!rc.ok) does = 'Veto does not catch this wording yet.';
-          else { does += ' Checked just now on the audit’s wording, brand removed.'; nChecked++; if (rc.split === 'dev') nDev++; }
+          else { does += ' (checked just now)'; nChecked++; if (rc.split === 'dev') nDev++; }
         }
         return '<article><h3>' + esc(noBrand(e.who)) + '</h3>' +
           '<p class="src">' + esc((e.sector ? e.sector + '. ' : '') + what) + '</p>' +
@@ -293,9 +292,8 @@
         '<div class="au-ex">' + items + '</div>' +
         '<div class="row" style="margin-top:24px"><button type="button" class="btn" data-go="learn">Spot these tricks yourself</button>' +
         '<button type="button" class="btn secondary" data-go="playground">See Veto mark them up</button></div>' +
-        '<p class="src" style="margin-top:12px">The sites in Spot the trick and Websites are fictional and use <code>.example</code> addresses. They rebuild the tricks above, not the companies.' +
-          (nChecked ? ' ' + (nDev === nChecked ? (nChecked === 1 ? 'The wording checked above was' : 'All ' + nChecked + ' wordings checked above were') + ' in front of us while we wrote the rules, so this shows Veto handles them, not that it would catch new wording; ' : '') +
-            '<a href="#lab">Measured live</a> reports wording we held back.' : '') + '</p>' +
+        '<p class="src" style="margin-top:12px">Those sites are fictional and rebuild the tricks, not the companies.' +
+          (nChecked ? ' ' + (nDev === nChecked ? 'We wrote the rules with this wording in front of us; ' : '') + '<a href="#lab">Measured live</a> tests wording we held back.' : '') + '</p>' +
       '</section>';
     }
 

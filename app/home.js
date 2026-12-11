@@ -308,7 +308,7 @@
       try { xd = xrayData(wayline); } catch (e) { if (root.console) console.error('[home] X-ray analysis failed', e); xd = null; }
     }
 
-    el.innerHTML = bandHTML(xd, lang()) + '<div class="wrap">' + doorsHTML() + auditHTML() + whereHTML() + endHTML() + '</div>';
+    el.innerHTML = bandHTML(xd, lang()) + '<div class="wrap">' + auditHTML() + whereHTML() + endHTML() + '</div>';
 
     /* --- the X-ray: range input drives --cut; rows of both layers are kept the same height ---
        Wide screens: the split rests just right of the shop's longest item name, and words that would straddle it
@@ -503,17 +503,17 @@
     var says = [];
     var month = '';
     if (a && a.scored) {
-      says.push('<p class="say"><b>' + a.atLeast1 + ' of ' + a.scored + '</b> sites that teenagers, students and families use played at least one of the eight tricks we looked for.</p>');
-      if (typeof a.gated === 'number') says.push('<p class="say">On <b>' + a.gated + ' of ' + a.scored + '</b>, you cannot reach a person without logging in first.</p>');
+      says.push('<p class="say"><b>' + a.atLeast1 + ' of ' + a.scored + '</b> Belgian sites that young people and families use showed at least one trick.</p>');
+      if (typeof a.gated === 'number') says.push('<p class="say">On <b>' + a.gated + ' of ' + a.scored + '</b>, you cannot reach a person without logging in.</p>');
       var p4 = a.patterns && a.patterns.P4;
-      if (p4 && p4.observed) says.push('<p class="say">On <b>' + p4.hits + ' of ' + p4.observed + '</b> sites with their own coins or gems, the price in euro was hidden or the packs never added up.</p>');
+      if (p4 && p4.observed) says.push('<p class="say">On <b>' + p4.hits + ' of ' + p4.observed + '</b> shops selling coins or gems, the euro price was hidden or the packs never added up.</p>');
       try {
         var d = new Date((a.dateRange && a.dateRange.from) + 'T12:00:00Z');
         if (!isNaN(d)) month = d.toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
       } catch (e) {}
     }
-    says.push('<p class="say">In a Stanford benchmark, dark patterns steered AI agents in <b>over 70%</b> of tasks; people in 31%.</p>');
-    var src = (a && a.sites ? 'Our audit of ' + a.sites + ' sites' + (month ? ', ' + month : '') + ', logged out, no brands named. ' : '') +
+    says.push('<p class="say">AI agents fell for dark patterns in <b>over 70%</b> of tasks in a Stanford benchmark; people in 31%.</p>');
+    var src = (a && a.scored ? 'Our audit: ' + a.scored + ' sites scored' + (month ? ', ' + month : '') + ', logged out, no brands named. ' : '') +
       'Agent figures: DECEPTICON (ICLR 2026), arXiv 2512.22894. ' + (a ? '<a href="#audit">Method and results</a>' : '');
     return '<section class="sec" aria-labelledby="hm-found-h">' +
       '<h2 id="hm-found-h">What we found on Belgian websites</h2>' +
@@ -600,14 +600,13 @@
     return '<section class="sec hm-end"><div class="cols2">' +
       '<div aria-labelledby="hm-biz-h" role="group">' +
         '<h2 id="hm-biz-h">For businesses</h2>' +
-        '<p>Check your own pages before your customers see them. Veto Scan lists each trick with the exact words and the EU rule it touches. Terms watch shows what changed between two versions of your terms.</p>' +
+        '<p>Veto Scan checks your pages before customers see them, quoting each trick and the EU rule it touches. Terms watch shows what changed in your terms.</p>' +
         '<p><a class="textlink" href="#scan">Veto Scan</a> <span aria-hidden="true"> · </span> <a class="textlink" href="#watch">Terms watch</a></p>' +
       '</div>' +
       '<div aria-labelledby="hm-lab-h" role="group">' +
-        '<h2 id="hm-lab-h">Our own sample pages, checked in your browser</h2>' +
+        '<h2 id="hm-lab-h">Checked just now, in your browser</h2>' +
         '<p id="hm-measured" aria-live="polite">Veto is checking the sample pages in this browser now.</p>' +
-        '<p class="src">We wrote these pages and their answers ourselves. So this shows that Veto gives the same answers every time; ' +
-          'it says nothing yet about how often it is right on real sites. <a href="#lab">See every measurement</a></p>' +
+        '<p class="src">Our own test pages: this shows Veto is consistent, not how often it is right on real sites. <a href="#lab">Every measurement</a></p>' +
       '</div>' +
     '</div></section>';
   }
@@ -647,7 +646,7 @@
     function done() {
       t.times.sort(function (a, b) { return a - b; });
       var med = t.times.length ? t.times[Math.floor(t.times.length / 2)] : 0;
-      out.innerHTML = 'Just now, in this browser, Veto caught the planted tricks on <b>' + t.caught + ' of ' + t.tricks + '</b> of our sample pages, ' +
+      out.innerHTML = 'Veto caught the planted tricks on <b>' + t.caught + ' of ' + t.tricks + '</b> of our sample pages, ' +
         'raised <b>' + t.alarms + '</b> false alarm' + (t.alarms === 1 ? '' : 's') + ' on <b>' + t.controls + '</b> honest ones, ' +
         'and read a page in <b>' + ms(med) + ' ms</b>.';
     }

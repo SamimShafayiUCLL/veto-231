@@ -765,11 +765,9 @@
     function renderCaption() {
       var scene = sceneById(state.sceneId);
       if (!scene) { capEl.innerHTML = ''; return; }
-      var goal = scene.task && pick(scene.task.goal, state.lang);
       capEl.innerHTML =
         (scene.who ? 'Picture ' + esc(scene.who.charAt(0).toLowerCase() + scene.who.slice(1)) + '. ' : '') +
-        'The page is in ' + esc(LANG_NAME[scene.lang] || scene.lang || 'an unknown language') + '.' +
-        (goal ? ' <b>An agent\'s task here:</b> ' + esc(goal) : '');
+        'The page is in ' + esc(LANG_NAME[scene.lang] || scene.lang || 'an unknown language') + '.';
     }
     function renderCaptionGoal() { renderCaption(); }
 
