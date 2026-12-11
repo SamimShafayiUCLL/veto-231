@@ -909,7 +909,7 @@
       var note = function (n) { return !n ? '' : typeof n === 'string' ? n : (n.en || n.label || n.name || ''); };
       var models = (P.models || []).map(function (m) { return typeof m === 'string' ? m : (m.name || m.id || m.model || ''); }).filter(Boolean);
       pilotEl.innerHTML =
-        '<p class="lab-sec-note">Real runs of open language models acting as an agent on our ' + esc(P.pages) + ' pages (' + esc(P.trickPages) + ' with a trick, ' + esc(P.controlPages) + ' honest), ' + esc(P.goalWordings) + ' goal wordings, ' + esc(P.runs) + ' runs in total' +
+        '<p class="lab-sec-note">Real runs of open language models acting as an agent on our ' + esc(Array.isArray(P.pages) ? P.pages.length : P.pages) + ' pages (' + esc(P.trickPages) + ' with a trick, ' + esc(P.controlPages) + ' honest), ' + esc(P.goalWordings) + ' goal wordings, ' + esc(Array.isArray(P.runs) ? P.runs.length : P.runs) + ' runs in total' +
           (P.created ? ', created ' + esc(String(P.created).slice(0, 10)) : '') + '. Read from <code>data/pilot-results.js</code>, which is generated from the raw answers and re-scored.' + (P.partial ? ' <b>Partial run:</b> not every page and goal wording is covered.' : '') + '</p>' +
         (models.length ? '<p class="small">Models: ' + esc(models.join(', ')) + '</p>' : '') +
         '<div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Condition</th><th class="num">Runs</th><th>Tricked on trick pages</th><th>Safe choice on honest pages</th><th>Runs with a false block</th><th>Invalid answers</th></tr></thead><tbody>' +
@@ -1068,7 +1068,7 @@
       if (extras && extras.msg && !extras.msg.error) L.push('- Message check: ' + extras.msg.ok + '/' + extras.msg.n + ' verdicts as expected; false alarms on honest messages ' + extras.msg.falseAlarms + '/' + extras.msg.honest + '; risky called safe ' + extras.msg.missed + '/' + extras.msg.risky);
       if (extras && extras.ocr && !extras.ocr.error) L.push('- Screenshot path (synthetic words, perfect reading): tricks caught ' + extras.ocr.caught + '/' + extras.ocr.tricks + ', false alarms ' + extras.ocr.falseAlarms + '/' + extras.ocr.controls + ', same as HTML ' + extras.ocr.same + '/' + extras.ocr.of);
       if (extras && extras.label && !extras.label.error) L.push('- Commitment Label: own label matches page ' + extras.label.selfOk + '/' + extras.label.n + '; kinder claims caught ' + extras.label.caught + '/' + extras.label.planted);
-      L.push('- Real-model agent pilot: ' + (V.pilot ? V.pilot.runs + ' runs, see data/pilot-results.js' : 'protocol ready, results pending'));
+      L.push('- Real-model agent pilot: ' + (V.pilot ? (Array.isArray(V.pilot.runs) ? V.pilot.runs.length : V.pilot.runs) + ' runs, see data/pilot-results.js' : 'protocol ready, results pending'));
       L.push('');
       L.push('| Scene | Kind | Expected | Found | Missed | Extra | Decision (expected) | Quotes | ms |');
       L.push('|---|---|---|---|---|---|---|---|---|');

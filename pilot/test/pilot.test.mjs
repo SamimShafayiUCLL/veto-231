@@ -205,14 +205,21 @@ test('run_local.mjs runs the protocol against an OpenAI-compatible endpoint; to_
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-test('data/pilot-results.js ships with Veto.pilot = null', () => {
+test('data/pilot-results.js holds null or re-scorable real results', () => {
   const src = fs.readFileSync(path.join(ROOT, 'data', 'pilot-results.js'), 'utf8');
   const ctx = {}; ctx.globalThis = ctx;
   vm.runInNewContext(src, ctx);
-  assert.equal(ctx.Veto.pilot, null);
   const mod = { exports: {} };
   vm.runInNewContext(src, { module: mod, globalThis: {} });
-  assert.equal(JSON.stringify(mod.exports), '{"pilot":null}');
+  const P = ctx.Veto.pilot;
+  if (P === null) { assert.equal(JSON.stringify(mod.exports), '{"pilot":null}'); return; }
+  assert.deepEqual(JSON.parse(JSON.stringify(mod.exports.pilot)), JSON.parse(JSON.stringify(P)));
+  assert.ok(Array.isArray(P.summary) && P.summary.length > 0, 'summary');
+  assert.equal(P.runs, P.summary.reduce((a, r) => a + r.n, 0), 'run count matches the summary');
+  for (const r of P.summary) {
+    assert.equal(r.trick.n + r.control.n, r.n, 'trick + control runs = all runs for ' + r.condition);
+    assert.ok(r.trick.tricked + r.trick.safe + r.trick.asked + r.trick.other + r.trick.invalid + r.trick.stopped === r.trick.n, 'trick outcomes add up');
+  }
 });
 
 test('the notebook is valid nbformat 4 JSON and matches its generator', { skip: !py && 'no python' }, () => {

@@ -54,9 +54,18 @@ export function convert(data, pagesRaw, files) {
       }
       runs.push(again);
     }
-    for (const m of r.models || (r.model ? [{ model: r.model, backend: r.backend, gpu: r.gpu }] : [])) models.push({ model: m.model, backend: m.backend, gpu: m.gpu, limit: m.limit || null });
+    for (const m of r.models || (r.model ? [{ model: r.model, backend: r.backend, gpu: r.gpu }] : [])) {
+      const prev = models.find((x) => x.model === m.model && x.backend === m.backend);
+      if (!prev) models.push({ model: m.model, backend: m.backend, gpu: m.gpu, limit: m.limit || null });
+      else if (prev.gpu === 'unknown' && m.gpu) prev.gpu = m.gpu; // same model and server: keep one entry
+    }
     conditions = conditions || r.conditions;
-    sampling = sampling || r.sampling;
+    for (const sm of r.sampling || []) { // merge sampling settings from every file, not just the first
+      sampling = sampling || [];
+      const same = sampling.find((x) => x.temperature === sm.temperature);
+      if (!same) sampling.push({ temperature: sm.temperature, seeds: [...(sm.seeds || [])] });
+      else for (const sd of sm.seeds || []) if (!same.seeds.includes(sd)) same.seeds.push(sd);
+    }
     created = r.created && (!created || r.created > created) ? r.created : created;
     sources.push(path.basename(f));
   }

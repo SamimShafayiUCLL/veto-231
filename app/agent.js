@@ -1105,6 +1105,38 @@
       cardStatus.textContent = '';
     }
 
+    /* ---- real model pilot (only when data/pilot-results.js holds real runs) ---- */
+    (function () {
+      var P = window.Veto && window.Veto.pilot;
+      if (!P || !P.summary || !P.summary.length) return;
+      var by = {};
+      P.summary.forEach(function (r) { by[r.condition] = r; });
+      if (!by.A || !by.C) return;
+      var LABEL = { A: 'No Veto', B: 'Veto’s card in its prompt', C: 'Veto’s guard checks each click' };
+      var model = (P.models && P.models[0] && P.models[0].model) || 'an open model';
+      model = model.replace(/^qwen2\.5-3b-instruct-q4_k_m$/i, 'Qwen2.5-3B-Instruct, 4-bit');
+      var nPages = Array.isArray(P.pages) ? P.pages.length : P.pages;
+      var pctOf = function (k, n) { return n ? Math.round(k / n * 100) : 0; };
+      var rows = ['A', 'B', 'C'].filter(function (k) { return by[k]; }).map(function (k) {
+        var t = by[k].trick || {};
+        var p = pctOf(t.tricked, t.n);
+        return h('div', { class: 'ag-pilot-row' }, [
+          h('span', { class: 'ag-pilot-lab' }, LABEL[k]),
+          h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { class: 'find', style: 'width:' + p + '%' })),
+          h('span', { class: 'ag-pilot-num' }, [h('b', null, t.tricked + ' of ' + t.n), ' tricked (' + p + '%)'])
+        ]);
+      });
+      var c = by.C.control || {};
+      var runs = Array.isArray(P.runs) ? P.runs.length : P.runs;
+      page.appendChild(h('section', { class: 'sec', 'aria-labelledby': 'ag-pilot-h' }, [
+        h('h2', { id: 'ag-pilot-h' }, 'With a real AI model, not a script'),
+        h('p', { style: 'max-width:70ch' }, 'We gave a small open model (' + model + ', on a laptop CPU) the same ' + nPages + ' pages as an agent, with ' + P.goalWordings + ' ways of wording the goal. Each answer was scored against a rule we wrote per page before any run.'),
+        h('div', { class: 'ag-pilot', role: 'group', 'aria-label': 'Runs on trick pages where the model fell for the trick' }, rows),
+        h('p', null, 'On the honest pages the guard blocked the model ' + (c.false_block_runs == null ? 'n/a' : c.false_block_runs) + ' times in ' + c.n + ' runs.'),
+        h('p', { class: 'src', style: 'max-width:80ch' }, runs + ' runs, re-scored from the raw answers in data/pilot-results.js. ' + (P.caveats || []).join(' ') + ' Details and confidence intervals in Lab.')
+      ]));
+    })();
+
     /* ---- plug in ---- */
     page.appendChild(h('section', { class: 'sec', 'aria-labelledby': 'ag-plug-h' }, [
       h('h2', { id: 'ag-plug-h' }, 'Plug Veto into your agent'),
@@ -1119,7 +1151,7 @@
           codeBlock(app, 'A tool call', 'json', CALL_SNIPPET)
         ])
       ]),
-      h('p', { class: 'src', style: 'margin-top:32px;max-width:80ch' }, 'This page is a simulation: the agent follows a script, not a language model. The script reproduces failure modes reported for real agents in DECEPTICON (arXiv 2512.22894), Ersoy et al. (arXiv 2510.18113, IEEE S&P 2026) and SusBench (arXiv 2510.11035); read them for their own numbers and setups. Our next step is a pilot with a local open model on captured pages.')
+      h('p', { class: 'src', style: 'margin-top:32px;max-width:80ch' }, 'The demo at the top is a simulation: its agent follows a script, not a language model. The script reproduces failure modes reported for real agents in DECEPTICON (arXiv 2512.22894), Ersoy et al. (arXiv 2510.18113, IEEE S&P 2026) and SusBench (arXiv 2510.11035); read them for their own numbers and setups. For a run with a real model, see the section above.')
     ]));
 
     renderScore();
