@@ -325,7 +325,7 @@
           '<section class="ai-col" aria-labelledby="ai-c2"><h3 id="ai-c2">What the model gets</h3>' +
             '<p class="small">Only the report: not the page, not your settings. <span class="ai-psize"></span></p>' +
             '<details><summary>Instructions (system)</summary><pre tabindex="0" class="ai-sys"></pre></details>' +
-            '<details open><summary>Facts (user message)</summary><pre tabindex="0" class="ai-user"></pre></details>' +
+            '<details><summary>Facts (user message)</summary><pre tabindex="0" class="ai-user"></pre></details>' +
             '<div class="row"><button type="button" class="link" data-act="copy">Copy prompt</button><span class="small ai-copy" role="status"></span></div>' +
           '</section>' +
           '<section class="ai-col ai-out" aria-labelledby="ai-c3"><h3 id="ai-c3">The explanation</h3>' +
@@ -349,7 +349,7 @@
         '<div class="side">' +
           '<div>' +
             '<h2 id="ai-try-h">Try to slip a made-up number past the check</h2>' +
-            '<p>Change the explanation for the site above. Add a price, a duration or a quote that is not on the page, and the check catches it. A model’s answer goes through exactly this.</p>' +
+            '<p>Add a price, a duration or a quote that is not on the page: the check catches it, as it does for every model answer.</p>' +
             '<label for="ai-try-text" class="lbl">Explanation to check</label>' +
             '<textarea id="ai-try-text" spellcheck="false"></textarea>' +
             '<div class="row"><button type="button" class="btn" data-act="check">Check this text</button>' +
@@ -362,11 +362,11 @@
       '<section class="sec" aria-labelledby="ai-lim-h">' +
         '<h2 id="ai-lim-h">What the check cannot do</h2>' +
         '<ul class="ai-limits">' +
-          '<li>It covers numbers, amounts, percentages, durations, clock times, phone numbers, addresses and quotes. It cannot prove every word is right, so the verdict, the marks and the pause always come from the rules, never from the model.</li>' +
-          '<li>Small models write weaker Dutch and French than English. An answer in the wrong language is replaced by the rules-only text.</li>' +
-          '<li>Chrome’s built-in model is used only when the browser says it is ready. This page never asks Chrome to download it.</li>' +
+          '<li>It checks numbers, durations, phone numbers, addresses and quotes, not every word. So the verdict, marks and pause always come from the rules.</li>' +
+          '<li>Small models write weaker Dutch and French; an answer in the wrong language is replaced by the rules-only text.</li>' +
+          '<li>Chrome’s built-in model is used only when the browser says it is ready, never downloaded by this page.</li>' +
         '</ul>' +
-        '<p class="src">The downloadable model lives on <code>ai.html</code>, the only page of this showcase allowed to make a network request: it fetches public model files from Hugging Face once, after you tap. Your report and the explanation stay on your device.</p>' +
+        '<p class="src"><code>ai.html</code> is the only page allowed a network request: it fetches the model from Hugging Face once, after you tap. Your report stays on your device.</p>' +
       '</section>' +
       '</div>';
 

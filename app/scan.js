@@ -582,7 +582,7 @@
 <div class="wrap">
 <header class="page-head">
   <h1 data-view-heading tabindex="-1">Scan a page for pressure tricks and the EU rules they may touch</h1>
-  <p class="lede">Paste the HTML of a checkout, a sign-up or a cookie banner. Veto quotes the pressure it finds, names the EU rule it may conflict with and says what to change.</p>
+  <p class="lede">Paste a page’s HTML. Veto quotes each trick, names the EU rule it may touch and says what to change.</p>
 </header>
 <section class="sec side vs-side" aria-label="Scan a page">
   <form class="vs-in" novalidate aria-labelledby="vs-in-h">
@@ -596,15 +596,13 @@
       <div><button type="button" class="btn secondary small" id="vs-load" ${scenes.length ? '' : 'disabled'}>Load example</button></div>
     </div>
     <div class="field">
-      <label class="lbl" for="vs-url">Page name or URL</label>
+      <label class="lbl" for="vs-url">Page name or URL <span class="small">(a label only, never fetched)</span></label>
       <input type="text" id="vs-url" autocomplete="off" spellcheck="false" placeholder="https://shop.yourbrand.example/checkout">
     </div>
-    <p class="vs-hint">Only a label for the report. Veto never fetches it.</p>
     <div class="field">
-      <label class="lbl" for="vs-html">Page HTML</label>
+      <label class="lbl" for="vs-html">Page HTML <span class="small">(read here, never sent or stored)</span></label>
       <textarea id="vs-html" class="code" spellcheck="false" autocomplete="off" placeholder="Paste the HTML of one page, with the fine print it links to if you can."></textarea>
     </div>
-    <p class="src" style="margin-top:-10px">Read as text in this tab. Never rendered, sent or stored.</p>
     <div class="row">
       <button type="submit" class="btn" id="vs-run">Scan</button>
       <label class="vs-file">Open an .html file<input type="file" id="vs-file" accept=".html,.htm,text/html" aria-label="Open a local .html file"></label>
@@ -668,7 +666,7 @@
 </section>
 <section class="sec" aria-labelledby="vs-cli-h">
   <h2 id="vs-cli-h">Run the same check in your build</h2>
-  <p>The scanner ships as a command-line tool with no dependencies. It reads every <code>.html</code> file in your built site and can fail a pull request when a page crosses a threshold. It runs offline on your CI runner.</p>
+  <p>A command-line tool with no dependencies, offline on your CI runner. It can fail a pull request when a page crosses a threshold.</p>
   <details class="vs-cli">
     <summary>Command line and GitHub Actions example</summary>
     <h3>Command line <button type="button" class="link" data-copy="cli">Copy</button></h3>
@@ -681,7 +679,7 @@
 </section>
 <section class="sec" aria-labelledby="vs-plans-h">
   <h2 id="vs-plans-h">Free for people. Companies and regulators would pay.</h2>
-  <p>Indicative only: no amounts are set and we have no paying customers yet. The engine is the same in every plan and runs on your own machine.</p>
+  <p>Indicative: no prices set, no paying customers yet. Same engine in every plan, on your own machine.</p>
   <div class="scroll"><table class="stack vs-plans">
     <caption class="sr">Indicative plans</caption>
     <thead><tr><th scope="col">Who</th><th scope="col">Price (indicative)</th><th scope="col">What it includes</th></tr></thead>
@@ -691,15 +689,15 @@
       <tr><td data-l="Who">Companies</td><td data-l="Price">Per domain, monthly</td>
         <td data-l="Includes">The CLI in your build, a Commitment Label on every build, Markdown reports with rules and fixes. <span class="small">Not built yet: an alert when your terms no longer match the label, support from a person in EN, NL and FR.</span></td></tr>
       <tr><td data-l="Who">Regulators and consumer bodies</td><td data-l="Price">Sweep licence, yearly</td>
-        <td data-l="Includes">The same rules on many sites, quote by quote; sector totals without brand names, like our audit of 58 Belgian sites; published labels checked against live pages. <span class="small">Not built yet: repeat sweeps compared over time.</span></td></tr>
+        <td data-l="Includes">The same rules on many sites, quote by quote; sector totals without brand names, like our audit of 51 Belgian sites; published labels checked against live pages. <span class="small">Not built yet: repeat sweeps compared over time.</span></td></tr>
     </tbody>
   </table></div>
 </section>
 <section class="sec" aria-labelledby="vs-map-h">
   <h2 id="vs-map-h">Each pattern points to the rules it may conflict with</h2>
-  <p>Whether it does depends on facts a scanner cannot see, such as whether a timer is real or a stock count is live. That judgement belongs to you and your counsel.</p>
-  <div class="scroll">${mapTable()}</div>
-  <p class="src">Not legal advice. Links go to the official texts on EUR-Lex, the EDPB site and the European Commission site and open outside this app.</p>
+  <p>Whether it does depends on facts a scanner cannot see, such as whether a timer is real. Not legal advice.</p>
+  <details class="vs-cli"><summary>Show the rule map</summary><div class="scroll">${mapTable()}</div>
+  <p class="src">Links open the official texts on EUR-Lex, the EDPB and the European Commission sites.</p></details>
 </section>
 </div>
 </div>`;
@@ -893,7 +891,7 @@
         h += `<div class="callout" role="note" style="margin-bottom:18px"><p style="margin:0"><b>This page reads like fraud, not like a design choice.</b> If it imitates your brand, forward it to suspicious@safeonweb.be (Safeonweb), ask your host for a takedown and warn your customers.</p></div>`;
       }
       if (fair.fixes.length) {
-        h += `<h3>Fix these first</h3><p class="small">They remove the most pressure for the least work. ${esc(kit.STAKE_LABEL[fair.lowest])} is hit hardest: ${fair.stakes[fair.lowest].score} of 100 on the fair-by-design score below, where 100 means nothing found.</p><ol class="vs-fixes">${fair.fixes.map(function (fx) {
+        h += `<h3>Fix these first</h3><p class="small">The most pressure removed for the least work. ${esc(kit.STAKE_LABEL[fair.lowest])} scores lowest: ${fair.stakes[fair.lowest].score} of 100 (100 = nothing found).</p><ol class="vs-fixes">${fair.fixes.map(function (fx) {
           const titles = fx.items.map(function (it) { return typeof it.title === 'string' ? it.title : kit.pick(it.title, lang) || it.code; });
           return `<li><p>${esc(fx.fix)}</p><p class="small">${esc(fx.effortLabel)} change (${esc(fx.effortHint)}). Solves: ${esc(titles.join('; '))}.</p></li>`;
         }).join('')}</ol>`;

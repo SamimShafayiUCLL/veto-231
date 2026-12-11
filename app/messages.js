@@ -53,19 +53,17 @@
     lede: T('Paste a text, a WhatsApp or a DM. Veto underlines what pushes you, checks every link without opening it, and tells you what to do next.',
       'Plak een sms, een WhatsApp of een DM. Veto onderlijnt wat je onder druk zet, bekijkt elke link zonder hem te openen en zegt wat je nu best doet.',
       'Collez un SMS, un WhatsApp ou un message privé. Veto souligne ce qui vous met la pression, examine chaque lien sans l’ouvrir et vous dit quoi faire.'),
-    privacy: T('The text stays on this device. Nothing is stored or sent, and no link is opened.',
-      'De tekst blijft op dit toestel. Er wordt niets bewaard of verstuurd, en geen enkele link wordt geopend.',
-      'Le texte reste sur cet appareil. Rien n’est enregistré ni envoyé, et aucun lien n’est ouvert.'),
+    privacy: T('Stays on this device. Nothing is sent, no link is opened.',
+      'Blijft op dit toestel. Er wordt niets verstuurd, geen link geopend.',
+      'Reste sur cet appareil. Rien n’est envoyé, aucun lien n’est ouvert.'),
     lang: T('Veto answers in', 'Veto antwoordt in het', 'Veto répond en'),
-    langAuto: T('The language of the message itself is found automatically.', 'De taal van het bericht zelf wordt vanzelf herkend.', 'La langue du message lui-même est détectée automatiquement.'),
     trustShow: T('Show the message', 'Toon het bericht', 'Afficher le message'),
     label: T('Message you received', 'Bericht dat je kreeg', 'Message reçu'),
     placeholder: T('Paste the message here', 'Plak het bericht hier', 'Collez le message ici'),
     check: T('Check message', 'Bericht checken', 'Vérifier le message'),
     clear: T('Clear', 'Wissen', 'Effacer'),
-    hint: T('Ctrl+Enter checks too. Veto also updates while you type.', 'Ctrl+Enter checkt ook. Veto werkt ook bij terwijl je typt.', 'Ctrl+Entrée vérifie aussi. Veto se met à jour pendant la saisie.'),
     samples: T('Or try a sample', 'Of probeer een voorbeeld', 'Ou essayez un exemple'),
-    samplesNote: T('Samples are made up. Every name and web address in them is fictional.', 'De voorbeelden zijn verzonnen. Elke naam en elk webadres erin is fictief.', 'Les exemples sont inventés. Chaque nom et chaque adresse web y est fictif.'),
+    samplesNote: T('Made-up samples; every name and address is fictional.', 'Verzonnen voorbeelden; elke naam en elk adres is fictief.', 'Exemples inventés ; chaque nom et adresse est fictif.'),
     shared: T('Shared with Veto from another app.', 'Gedeeld met Veto vanuit een andere app.', 'Partagé avec Veto depuis une autre appli.'),
     emptyTitle: T('Veto’s answer appears here.', 'Het antwoord van Veto verschijnt hier.', 'La réponse de Veto apparaît ici.'),
     emptyBody: T('Paste a message or pick a sample.', 'Plak een bericht of kies een voorbeeld.', 'Collez un message ou choisissez un exemple.'),
@@ -214,14 +212,13 @@
               '<button type="submit" class="btn" id="mc-run" data-t="check"></button>' +
               '<button type="button" class="link" id="mc-clear" data-t="clear"></button>' +
             '</div>' +
-            '<p class="small mc-note"><span data-t="privacy"></span> <span data-t="hint"></span></p>' +
+            '<p class="small mc-note"><span data-t="privacy"></span></p>' +
           '</form>' +
           '<div class="mc-langrow">' +
             '<span class="lbl" id="mc-lang-l" data-t="lang"></span>' +
             '<div class="choice" role="group" aria-labelledby="mc-lang-l" id="mc-langs">' +
               LANGS.map(function (l) { return '<button type="button" data-lang="' + l + '" lang="' + l + '" aria-pressed="' + (l === state.lang) + '">' + esc(ENDONYM[l]) + '</button>'; }).join('') +
             '</div>' +
-            '<p class="small mc-note" data-t="langAuto"></p>' +
           '</div>' +
           '<h2 class="mc-samples-h" id="mc-samples-h" data-t="samples"></h2>' +
           '<ul class="mc-samples" id="mc-samples" aria-labelledby="mc-samples-h"></ul>' +

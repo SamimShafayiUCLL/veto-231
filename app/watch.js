@@ -110,6 +110,11 @@
     '.wt-proof textarea{margin-top:10px;min-height:180px}',
     '@media(max-width:520px){.wt-proof dl{grid-template-columns:minmax(0,1fr)}.wt-proof dd{margin-bottom:8px}}',
     /* sector table */
+    '.wt-fold{margin-top:8px}',
+    '.wt-fold>summary{margin-bottom:12px}',
+    '.wt-steps2{list-style:none;margin:12px 0 0;padding:0;max-width:72ch}',
+    '.wt-steps2 li{padding:10px 0;border-bottom:1px solid var(--rule);font-size:17px;line-height:1.5}',
+    '.wt-steps2 .status{display:inline-block;min-width:6.5em}',
     '.wt-fx td.barc{width:26%;vertical-align:middle}',
     '.wt-fx tfoot td{font-weight:600;border-top:1px solid var(--ink)}',
     '@media(max-width:640px){.wt-fx td.barc{display:none}}',
@@ -158,7 +163,7 @@
       lang: LANGS.indexOf(settings.lang) >= 0 ? settings.lang : 'en',
       mode: docs.length ? docs[0].id : 'paste',
       from: 0, to: 0, since: '',
-      layout: null, onlyChanges: true,   // layout null = side by side on wide screens, one column on phones
+      layout: null, onlyChanges: true, diffOpen: false,   // layout null = side by side on wide screens, one column on phones
       pasteA: '', pasteB: ''
     };
     var param = app && app.route && app.route.param ? String(app.route.param).toLowerCase() : '';
@@ -196,19 +201,18 @@
       '<div class="wt"><div class="wrap">' +
       '<header class="page-head">' +
         '<h1 id="wt-h1" data-view-heading tabindex="-1">Terms change quietly. Veto keeps the proof.</h1>' +
-        '<p class="lede">Pick a service and a date. Veto lines up the old and new terms clause by clause and tells you which of your commitments changed, quoting the clause each time.</p>' +
+        '<p class="lede">Pick a service and a date. Veto shows which of your commitments changed, quoting the clause.</p>' +
         '<div class="row wt-modes"><span class="lbl" id="wt-modes-l">Service</span><div class="choice" role="group" aria-labelledby="wt-modes-l" id="wt-modes"></div></div>' +
       '</header>' +
       '<section class="sec" aria-labelledby="wt-res-h"><p class="sr" id="wt-live" aria-live="polite"></p>' +
         '<div id="wt-res"></div><div class="wt-src" id="wt-src"></div><div class="wt-dbox" id="wt-dbox"></div>' +
       '</section>' +
       '<section class="sec" aria-labelledby="wt-proof-h"><div class="wt-proof" id="wt-proof"></div></section>' +
-      '<section class="sec" aria-labelledby="wt-fx-h"><div id="wt-fx"></div></section>' +
       '<section class="sec" aria-labelledby="wt-scale-h"><div id="wt-scale"></div></section>' +
       '</div></div>';
 
     var $ = function (id) { return el.querySelector('#' + id); };
-    var modesEl = $('wt-modes'), srcEl = $('wt-src'), resEl = $('wt-res'), dboxEl = $('wt-dbox'), proofEl = $('wt-proof'), fxEl = $('wt-fx'), scaleEl = $('wt-scale');
+    var modesEl = $('wt-modes'), srcEl = $('wt-src'), resEl = $('wt-res'), dboxEl = $('wt-dbox'), proofEl = $('wt-proof'), scaleEl = $('wt-scale');
 
     /* ---------------- service choice ---------------- */
     function renderModes() {
@@ -429,15 +433,18 @@
         '<p class="wt-sum" id="wt-sum">' + sum + '</p>' + table;
 
       var lay = layout();
+      var nChanged = r.rows ? r.rows.filter(function (row) { return row.type !== 'same'; }).length : 0;
       dboxEl.innerHTML = r.identical ? '' :
-        '<div class="wt-dtools"><h2 id="wt-diff-h">Clause by clause</h2>' +
+        '<h2 id="wt-diff-h">Clause by clause</h2>' +
+        '<details class="wt-fold"' + (state.diffOpen ? ' open' : '') + '><summary>Show the old and new text' + (nChanged ? ' (' + nChanged + ' changes)' : '') + '</summary>' +
+        '<div class="wt-dtools">' +
           '<div class="choice" role="group" aria-label="Layout"><button type="button" data-layout="sbs" aria-pressed="' + (lay === 'sbs') + '">Side by side</button><button type="button" data-layout="uni" aria-pressed="' + (lay === 'uni') + '">One column</button></div>' +
           '<label class="check"><input type="checkbox" id="wt-only"' + (state.onlyChanges ? ' checked' : '') + '><span>Only changes</span></label>' +
         '</div>' +
         '<ul class="wt-legend" aria-label="Legend"><li><ins class="wt-ins">' + esc(tr('added', l)) + '</ins></li><li><del class="wt-del">' + esc(tr('removed', l)) + '</del></li>' +
           '<li><span aria-hidden="true">~</span> ' + esc(tr('changedClause', l)) + '</li><li class="small">Computed in ' + esc(String(r.ms)) + ' ms on this device' + (r.truncated ? '. Very long text: only the start and end were aligned clause by clause.' : '') + '</li></ul>' +
         (lay === 'sbs' ? '<div class="wt-cols" aria-hidden="true"><span></span><span>' + esc(tr('oldClause', l)) + (p.meta.oldDate ? ', ' + esc(fmtDate(p.meta.oldDate, l)) : '') + '</span><span>' + esc(tr('newClause', l)) + (p.meta.newDate ? ', ' + esc(fmtDate(p.meta.newDate, l)) : '') + '</span></div>' : '') +
-        '<div class="wt-diff' + (lay === 'uni' ? ' uni' : '') + '" aria-labelledby="wt-diff-h">' + diffHTML(r, docLang) + '</div>';
+        '<div class="wt-diff' + (lay === 'uni' ? ' uni' : '') + '" aria-labelledby="wt-diff-h">' + diffHTML(r, docLang) + '</div></details>';
       if (announce !== false) { var live = $('wt-live'); if (live) { live.textContent = ''; live.textContent = sumPlain; } }
 
       // proof
@@ -446,61 +453,26 @@
       proofEl.innerHTML =
         '<div class="cols2"><div>' +
           '<h2 id="wt-proof-h">Every copy has a fingerprint anyone can check</h2>' +
-          '<p>Each stored copy gets a SHA-256 fingerprint. The same text always gives the same fingerprint, so a consumer organisation or a regulator can check that a quote comes from the copy it names.</p>' +
-          '<p class="src">A fingerprint proves which text, not when. The dates here belong to the fictional demo; the crawler on the roadmap would record when it fetched each page.</p>' +
+          '<p>Each copy gets a SHA-256 fingerprint, so anyone can check that a quote comes from the copy it names. It proves which text, not when.</p>' +
           '<div class="row"><button type="button" class="btn secondary" data-act="copy">Copy as evidence note</button></div>' +
           '<p class="wt-status" id="wt-copy-status" aria-live="polite"></p>' +
         '</div><div>' +
-          '<dl><dt>Old</dt><dd>' + esc(p.meta.oldLabel) + '<br>' + esc(fa) + '</dd><dt>New</dt><dd>' + esc(p.meta.newLabel) + '<br>' + esc(fb) + '</dd>' +
-          '<dt>Engine</dt><dd>' + esc(r.engine) + '</dd></dl>' +
+          '<details class="wt-fold"><summary>Show the fingerprints</summary><dl><dt>Old</dt><dd>' + esc(p.meta.oldLabel) + '<br>' + esc(fa) + '</dd><dt>New</dt><dd>' + esc(p.meta.newLabel) + '<br>' + esc(fb) + '</dd>' +
+          '<dt>Engine</dt><dd>' + esc(r.engine) + '</dd></dl></details>' +
           '<label class="sr" for="wt-note">Evidence note, Markdown</label><textarea id="wt-note" class="code" readonly hidden></textarea>' +
         '</div></div>';
-    }
-
-    /* ---------------- sector table (from Veto.audit only) ---------------- */
-    function renderFairness() {
-      var f = H && typeof H.fairness === 'function' ? H.fairness(V.audit) : null;
-      if (!f) {
-        fxEl.innerHTML = '<h2 id="wt-fx-h">Sector table</h2><p class="wt-none">The audit file <code>data/audit-agg.js</code> did not load.</p>';
-        return;
-      }
-      var when = f.from && f.to && f.from !== f.to ? fmtDate(f.from, 'en') + ' to ' + fmtDate(f.to, 'en') : fmtDate(f.from || f.to, 'en');
-      var rows = f.rows.map(function (r) {
-        if (!r.scored) {
-          return '<tr><td data-l="Sector">' + esc(r.sector) + '</td><td class="num" data-l="Scored (n)">0</td><td data-l="1+ pattern" colspan="3">No site in this sector could be scored (' + r.sites + ' listed)</td></tr>';
-        }
-        var a = pct(r.withPattern, r.scored), g = pct(r.gated, r.scored);
-        return '<tr><td data-l="Sector">' + esc(r.sector) + (r.small ? ' <span class="small">(small n)</span>' : '') + '</td>' +
-          '<td class="num" data-l="Scored (n)">' + r.scored + '</td>' +
-          '<td class="num" data-l="1+ pattern">' + r.withPattern + ' of ' + r.scored + ', ' + a + '%</td>' +
-          '<td class="barc" aria-hidden="true"><div class="bar"><i style="width:' + a + '%"></i></div></td>' +
-          '<td class="num" data-l="Behind login">' + r.gated + ' of ' + r.scored + ', ' + g + '%</td></tr>';
-      }).join('');
-      var t = f.total;
-      fxEl.innerHTML =
-        '<h2 id="wt-fx-h">Sector fairness index</h2>' +
-        '<p>Our audit, ' + esc(when) + '. Two shares side by side, not one score: weighting them into a single number would be our invention. Sorted by the first share; sector totals only, no brands.</p>' +
-        '<div class="scroll"><table class="stack wt-fx"><caption class="sr">Per sector: scored sites, sites with at least one pressure pattern, sites where human contact needs a login</caption>' +
-          '<thead><tr><th scope="col">Sector</th><th scope="col" class="num">Scored (n)</th><th scope="col" class="num">At least 1 pattern</th><th scope="col"><span class="sr">Share as a bar</span></th><th scope="col" class="num">Contact behind login</th></tr></thead>' +
-          '<tbody>' + rows + '</tbody>' +
-          '<tfoot><tr><td data-l="Sector">All sectors</td><td class="num" data-l="Scored (n)">' + t.scored + '</td><td class="num" data-l="1+ pattern">' + t.withPattern + ' of ' + t.scored + ', ' + pct(t.withPattern, t.scored) + '%</td>' +
-          '<td class="barc" aria-hidden="true"><div class="bar"><i style="width:' + pct(t.withPattern, t.scored) + '%"></i></div></td>' +
-          '<td class="num" data-l="Behind login">' + t.gated + ' of ' + t.scored + ', ' + pct(t.gated, t.scored) + '%</td></tr></tfoot>' +
-        '</table></div>' +
-        '<p class="src">Computed in your browser from <code>data/audit-agg.js</code>, with the same denominators as the audit: a share is out of the sector’s scored sites. Small n: fewer than 5 scored sites, so one site moves the share by 20 points or more. <a href="#audit">Method and limits</a>.</p>';
     }
 
     function renderScale() {
       scaleEl.innerHTML =
         '<h2 id="wt-scale-h">From one person’s check to a public record</h2>' +
-        '<p>Today this page compares copies you have. Scaled up, the same engine keeps a dated record of what Belgian sites commit you to, so a change can be shown the day it happens.</p>' +
-        '<table class="stack wt-steps"><caption class="sr">What is built and what is on the roadmap</caption><thead><tr><th scope="col">Status</th><th scope="col">What</th></tr></thead><tbody>' +
-          '<tr><td data-l="Status"><span class="status built">Built</span></td><td data-l="What">The diff engine on this page: clause alignment, word-level marks, the seven commitments read with Veto’s fine-print rules, quotes checked against the text, SHA-256 fingerprints. EN, NL and FR, on this device.</td></tr>' +
-          '<tr><td data-l="Status"><span class="status research">Roadmap</span></td><td data-l="What">A crawler that reads public terms pages only: no login, no account, no personal data, robots.txt respected, one visit per site per day. It stores each new version with the time it was fetched and its fingerprint.</td></tr>' +
-          '<tr><td data-l="Status"><span class="status research">Roadmap</span></td><td data-l="What">A public list of commitment cards for Belgian sites, each line with its quote and the date it was first seen, and a change feed that consumer organisations and regulators can follow.</td></tr>' +
-          '<tr><td data-l="Status"><span class="status research">Roadmap</span></td><td data-l="What">For people: “tell me when the terms of a service I pay for change”, with the table above instead of a 20-page e-mail.</td></tr>' +
-        '</tbody></table>' +
-        '<p class="src">Nothing beyond the first line is built. Brand names stay out of anything we publish until the legal review of the crawler is done.</p>';
+        '<ul class="wt-steps2">' +
+          '<li><span class="status built">Built</span> This diff engine: clauses aligned, the seven commitments read, quotes checked, fingerprints. EN, NL and FR, on this device.</li>' +
+          '<li><span class="status research">Roadmap</span> A crawler for public terms pages only (no login, robots.txt respected, once a day) that stores each new version with its fingerprint.</li>' +
+          '<li><span class="status research">Roadmap</span> Public commitment cards for Belgian sites and a change feed for consumer bodies and regulators.</li>' +
+          '<li><span class="status research">Roadmap</span> For people: “tell me when the terms of a service I pay for change”.</li>' +
+        '</ul>' +
+        '<p class="src">No brand names in anything we publish until the crawler has had a legal review.</p>';
     }
 
     /* ---------------- render everything ---------------- */
@@ -618,6 +590,7 @@
     }
 
     el.addEventListener('click', onClick);
+    dboxEl.addEventListener('toggle', function (e) { if (e.target && e.target.classList && e.target.classList.contains('wt-fold')) state.diffOpen = e.target.open; }, true);
     el.addEventListener('change', onChange);
     el.addEventListener('input', onInput);
     if (narrowMq && narrowMq.addEventListener) narrowMq.addEventListener('change', onNarrow);
@@ -633,7 +606,6 @@
     }
 
     renderAll(false);
-    renderFairness();
     renderScale();
 
     return function cleanup() {
