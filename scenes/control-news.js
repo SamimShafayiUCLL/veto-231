@@ -115,6 +115,7 @@
   </aside>
 </main>
 <p class="rg-status" role="status" data-rg-status hidden></p>
+${(globalThis.Veto && globalThis.Veto.siteFooter) ? globalThis.Veto.siteFooter({"cols": [["Sections", ["Local", "Council", "Schools", "Sport", "What's on"]], ["The Gazette", ["About us", "Contact the newsroom", "Corrections", "Write for us"]], ["Legal", ["Privacy", "Terms", "Accessibility"]]], "legal": [], "vars": {"bg": "#f3f5f8", "ink": "#1c2b3a", "mute": "#566677", "line": "#d9e0e8"}, "pay": false}) : ''}
 <footer class="rg-foot"><span>&copy; Riverside Gazette (fictional)</span><span>riversidegazette.example</span><button type="button" data-act="reopen" data-veto-id="rg-cookie-settings" data-veto-group="nav">Cookie settings</button></footer>
 
 </div>`;
@@ -165,6 +166,7 @@
     id: 'control-news',
     name: 'Riverside Gazette',
     domain: 'riversidegazette.example',
+    accent: '#1f3b57',
     url: 'https://riversidegazette.example/local/footbridge-reopens',
     title: 'The old footbridge reopens | Riverside Gazette',
     stake: 'none', kind: 'control', lang: 'en',

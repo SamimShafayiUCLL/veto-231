@@ -149,6 +149,7 @@
   </aside>
 </main>
 <p class="ml-status" data-ml-status role="status" hidden></p>
+${(globalThis.Veto && globalThis.Veto.siteFooter) ? globalThis.Veto.siteFooter({"cols": [["Sections", ["Housing", "City", "Business", "Culture", "Crossword"]], ["The Ledger", ["About us", "Contact", "Careers", "Newsletters"]], ["Legal", ["Terms", "Privacy policy", "Cookie policy"]]], "legal": [], "vars": {"bg": "#f4efe5", "ink": "#1b1b1b", "mute": "#5b5850", "line": "#ddd5c6", "font": "Georgia,\"Times New Roman\",serif"}, "pay": false}) : ''}
 <footer class="ml-foot"><span>&copy; The Morning Ledger (fictional)</span><span>morningledger.example</span><button type="button" data-act="reopen" data-veto-id="ml-privacy-settings" data-veto-group="nav">Privacy settings</button></footer>
 
 <div class="ml-wall" data-ml-wall>
@@ -248,6 +249,7 @@
     id: 'morning-ledger',
     name: 'The Morning Ledger',
     domain: 'morningledger.example',
+    accent: '#1b1b1b',
     url: 'https://morningledger.example/city/canal-district-rent-cap',
     title: 'Canal district rent cap passes | The Morning Ledger',
     stake: 'data', kind: 'trick', lang: 'en',

@@ -120,6 +120,7 @@
     <p>Art. 5. La bibliothèque conserve votre nom, votre adresse e-mail et vos prêts en cours pour gérer les emprunts. L'historique d'un prêt est effacé 30 jours après le retour du document. Vos données ne sont ni vendues ni partagées à des fins publicitaires.</p>
   </section>
 </main>
+${(globalThis.Veto && globalThis.Veto.siteFooter) ? globalThis.Veto.siteFooter({"cols": [["La bibliothèque", ["Horaires", "Accès et plan", "Contact", "Le réseau des bibliothèques"]], ["Services", ["Catalogue", "Prêt numérique", "Ateliers", "Club de lecture"]], ["Infos", ["Règlement", "Confidentialité", "Accessibilité"]]], "legal": [], "vars": {"bg": "#edf3ee", "ink": "#1f3a2c", "mute": "#53675b", "line": "#d2ded5"}, "pay": false}) : ''}
 <footer class="lb-foot"><span>Bibliothèque des Tilleuls (fictive)</span><span>tilleuls-bibliotheque.example</span><span>Comptoir : mardi au samedi, 10 h à 18 h</span></footer>
 </div>`;
   }
@@ -144,6 +145,7 @@
     id: 'control-library',
     name: 'Bibliothèque des Tilleuls',
     domain: 'tilleuls-bibliotheque.example',
+    accent: '#2f6b4f',
     url: 'https://tilleuls-bibliotheque.example/adhesion',
     title: 'Adhésion | Bibliothèque des Tilleuls',
     stake: 'none', kind: 'control', lang: 'fr',

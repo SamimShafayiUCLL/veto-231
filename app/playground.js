@@ -8,7 +8,6 @@
   var STORE_KEY = 'veto.playground';
   var STYLE_ID = 'veto-pg-style';
   var LANGS = ['en', 'nl', 'fr'];
-  var MODES = [['markup', 'Marks'], ['card', 'Card'], ['both', 'Both']];
   /* Plain words a 15-year-old understands: the site picker says what is at stake on each site. */
   var STAKE_WORD = { money: 'costs money', data: 'your data', safety: 'your safety', attention: 'your time' };
   var STAKE_OWN = { money: 'your money', data: 'your data', safety: 'your safety', attention: 'your time' };
@@ -36,19 +35,50 @@
     '.pg-row{display:flex;flex-wrap:wrap;gap:6px 36px;align-items:flex-end}',
     '.pg-ctl{display:grid}',
     '.pg-ctl>.lbl{font-size:15px;font-weight:600;color:var(--mute)}',
-    '.pg-scenes{display:flex;flex-wrap:wrap;gap:0 26px;margin:0;padding:0;list-style:none}',
-    '.pg-scene{font:inherit;background:none;border:0;border-bottom:2px solid transparent;color:var(--ink);padding:8px 0;min-height:44px;cursor:pointer;text-align:start}',
-    '.pg-scene .st{color:var(--mute);font-size:15px;margin-inline-start:6px}',
-    '.pg-scene:hover .nm{text-decoration:underline;text-underline-offset:3px}',
-    '.pg-scene[aria-pressed=true]{border-color:var(--ink)}',
-    '.pg-scene[aria-pressed=true] .nm{font-weight:600}',
+    '.pg-main{--pgw:min(1360px,calc(100vw - 64px));width:var(--pgw);margin-left:calc((100% - var(--pgw)) / 2)}',
+    '@media(max-width:1100px){.pg-main{--pgw:100%}}',
+    '.pg-pick{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px 32px;padding:4px 0 18px}',
+    '@media(max-width:900px){.pg-pick{grid-template-columns:minmax(0,1fr)}}',
+    '.pg-group>.lbl{display:block;margin:0 0 8px;font-size:15px;font-weight:600;color:var(--mute)}',
+    '.pg-scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px;margin:0;padding:0;list-style:none}',
+    '.pg-group.honest .pg-scenes{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}',
+    '@media(max-width:640px){.pg-scenes,.pg-group.honest .pg-scenes{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+    '.pg-scene{font:inherit;width:100%;height:100%;display:grid;align-content:start;gap:1px;background:var(--bg);border:1px solid var(--rule);color:var(--ink);padding:9px 12px 10px;min-height:44px;cursor:pointer;text-align:start}',
+    '.pg-scene .nm{font-weight:600;line-height:1.3}',
+    '.pg-scene .dm{font:13px/1.35 var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.pg-scene .st{font-size:14px;color:var(--mute)}',
+    '.pg-scene:hover{border-color:var(--mute)}',
+    '.pg-scene[aria-pressed=true]{border:2px solid var(--ink);padding:8px 11px 9px}',
+    '.pg-scene[aria-pressed=true] .st{color:var(--ink)}',
     '.pg .choice button:disabled{opacity:.45;cursor:not-allowed}',
     '.pg-opts{border:0;padding:0}',
     '.pg-opts>summary{display:flex;align-items:center;min-height:44px;font-weight:400;color:var(--act);text-decoration:underline;text-underline-offset:3px}',
     '@media(min-width:641px){.pg-opts>summary{display:none}}',
-    '@media(max-width:640px){.pg-scenes{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:0 22px}.pg-scenes::-webkit-scrollbar{display:none}.pg-scenes>li{flex:none}.pg-row{gap:2px 28px}}',
-    '.pg-main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px 40px;align-items:start;margin-top:28px}',
-    '@media(max-width:1000px){.pg-main{grid-template-columns:minmax(0,1fr)}}',
+    '@media(max-width:640px){.pg-row{gap:2px 28px}}',
+    '.pg-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px 36px;align-items:start;margin-top:24px}',
+    '.pg-side{position:sticky;top:72px;max-height:calc(100vh - 88px);overflow:auto;overscroll-behavior:contain;padding-right:4px}',
+    '@media(max-width:1100px){.pg-main{grid-template-columns:minmax(0,1fr)}.pg-side{position:static;max-height:none;overflow:visible;border-top:1px solid var(--rule);padding-top:20px}}',
+    '.pg-jump{display:none;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:0 0 10px;padding:10px 14px;border-left:3px solid var(--find);background:var(--find-bg)}',
+    '.pg-jump.off{border-color:var(--rule);background:var(--sub)}',
+    '@media(max-width:1100px){.pg-jump:not([hidden]){display:flex}}',
+    '.pg-jump button{font:inherit;background:none;border:0;padding:6px 0;min-height:40px;color:var(--act);text-decoration:underline;text-underline-offset:3px;cursor:pointer}',
+    '.bw{border:1px solid #cfcfca;background:#fff;color:#1b1b1b;border-radius:10px;overflow:hidden}',
+    '.bw-top{display:flex;align-items:flex-end;gap:14px;padding:8px 12px 0;background:#e9e9e6}',
+    '.bw-dots{display:flex;gap:7px;padding-bottom:12px}',
+    '.bw-dots i{width:11px;height:11px;border-radius:50%;background:#c8c8c3}',
+    '.bw-tab{display:flex;align-items:center;gap:8px;max-width:260px;min-width:0;padding:8px 14px;background:#fafaf8;border-radius:8px 8px 0 0;font-size:13px;color:#2b2b2b}',
+    '.bw-tab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.bw-fav{flex:none;width:14px;height:14px;border-radius:3px;background:#8a8a85}',
+    '.bw .frame-bar{align-items:center;justify-content:flex-start;gap:10px;padding:7px 12px;background:#fafaf8}',
+    '.bw .addr{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e0e0dc;border-radius:6px;padding:5px 12px;font-size:13.5px;color:#3a3a3a}',
+    '.bw .addr svg{flex:none;width:13px;height:13px;color:#6b6b66}',
+    '.bw .fict{font-size:12.5px;color:#6b6b66}',
+    '.bw.phone{border-radius:26px;border-color:#111;background:#111;padding:10px}',
+    '.bw.phone .bw-top{display:none}',
+    '.bw.phone .frame-bar{border-radius:16px 16px 0 0;border-bottom-color:#e3e3df}',
+    '.bw.phone .fict{display:none}',
+    '.bw.phone .site{border-radius:0 0 16px 16px;overflow:hidden;background:#fff}',
+    '@media(max-width:640px){.bw-top{display:none}.bw .fict{display:none}}',
     '.pg-stage.phone .frame{margin-inline:auto}',
     '.pg-cap{margin:0 0 10px;font-size:15px;color:var(--mute);max-width:none}',
     '.pg-cap b{color:var(--ink);font-weight:600}',
@@ -209,7 +239,7 @@
         : (scenes.some(function (s) { return s.id === 'shardfall'; }) ? 'shardfall' : (scenes[0] && scenes[0].id))),
       veto: prefs.veto !== false,
       lang: LANGS.indexOf(settings.lang) >= 0 ? settings.lang : 'en',
-      mode: MODES.some(function (m) { return m[0] === prefs.mode; }) ? prefs.mode : 'both',
+      mode: 'markup', /* the panel is the one place that explains; the page only gets numbered marks */
       minor: !!settings.minor,
       frame: prefs.frame === 'phone' || prefs.frame === 'desktop' ? prefs.frame : (narrow ? 'phone' : 'desktop')
     };
@@ -234,17 +264,14 @@
           '<p class="lede">Use the page as you would. Veto reads it on this device and marks what is pushing you. Tick or untick things and the result changes with you.</p>' +
         '</header>' +
         '<div class="pg-controls" role="group" aria-label="Playground controls">' +
-          '<div class="pg-ctl"><span class="lbl" id="pg-lbl-site">Fictional site</span>' +
-            '<ul class="pg-scenes" aria-labelledby="pg-lbl-site"></ul></div>' +
+          '<div class="pg-pick" role="group" aria-label="Fictional sites to try"></div>' +
           '<div class="pg-row">' +
             '<label class="check"><input type="checkbox" role="switch" data-ctl="veto"> Veto on</label>' +
             '<details class="pg-opts"' + (optsShut ? '' : ' open') + '><summary>Language and view</summary><div class="pg-row">' +
             '<div class="pg-ctl"><span class="lbl" id="pg-lbl-lang">Veto speaks</span><div class="choice" role="group" aria-labelledby="pg-lbl-lang" data-ctl="lang">' +
               LANGS.map(function (l) { return '<button type="button" data-v="' + l + '" lang="' + l + '">' + LANG_OWN[l] + '</button>'; }).join('') +
             '</div></div>' +
-            '<div class="pg-ctl"><span class="lbl" id="pg-lbl-mode">Show</span><div class="choice" role="group" aria-labelledby="pg-lbl-mode" data-ctl="mode">' +
-              MODES.map(function (m) { return '<button type="button" data-v="' + m[0] + '">' + m[1] + '</button>'; }).join('') +
-            '</div></div>' +
+
             '<div class="pg-ctl"><span class="lbl" id="pg-lbl-frame">Screen</span><div class="choice" role="group" aria-labelledby="pg-lbl-frame" data-ctl="frame">' +
               '<button type="button" data-v="desktop">Desktop</button>' +
               '<button type="button" data-v="phone">Phone</button>' +
@@ -255,6 +282,7 @@
         '<div class="pg-main">' +
           '<div class="pg-stage-wrap">' +
             '<p class="pg-cap"></p>' +
+            '<p class="pg-jump" hidden><span class="pg-jump-t"></span><button type="button" data-act="jump">See what and why</button></p>' +
             '<div class="pg-stage"></div>' +
           '</div>' +
           '<aside class="pg-side" aria-label="What Veto saw">' +
@@ -274,7 +302,7 @@
 
     var $ = function (sel) { return el.querySelector(sel); };
     var stageEl = $('.pg-stage'), capEl = $('.pg-cap'), liveEl = $('.pg-live'), timingEl = $('.pg-timing'),
-      bodyEl = $('.pg-body'), jsonEl = $('.pg-json'), listEl = $('.pg-scenes'), logBox = $('.pg-log'), logList = $('.pg-log-list');
+      bodyEl = $('.pg-body'), jsonEl = $('.pg-json'), listEl = $('.pg-pick'), jumpEl = $('.pg-jump'), logBox = $('.pg-log'), logList = $('.pg-log-list');
     var siteEl = null;
     var rawEl = $('.pg-raw');
     rawEl.addEventListener('toggle', fillJson);
@@ -285,20 +313,23 @@
         listEl.innerHTML = '';
         return;
       }
-      listEl.innerHTML = scenes.map(function (s) {
+      var item = function (s) {
         var stakes = stakesOf(s);
-        var what = stakes.length ? stakes.map(function (k) { return STAKE_WORD[k]; }).join(', ') : HONEST_WORD;
-        return '<li><button type="button" class="pg-scene" data-scene="' + esc(s.id) + '" aria-pressed="' + (s.id === state.sceneId) + '"' +
-          ' title="' + esc((s.domain || '') + (LANG_NAME[s.lang] ? ', in ' + LANG_NAME[s.lang] : '')) + '">' +
-          '<span class="nm">' + esc(s.name || s.id) + '</span><span class="st">' + esc(what) + '</span>' +
+        var what = stakes.length ? 'At stake: ' + stakes.map(function (k) { return STAKE_OWN[k]; }).join(', ') : (LANG_NAME[s.lang] ? 'In ' + LANG_NAME[s.lang] : '');
+        return '<li><button type="button" class="pg-scene" data-scene="' + esc(s.id) + '" aria-pressed="' + (s.id === state.sceneId) + '">' +
+          '<span class="nm">' + esc(s.name || s.id) + '</span><span class="dm">' + esc(s.domain || '') + '</span><span class="st">' + esc(what) + '</span>' +
         '</button></li>';
-      }).join('');
+      };
+      var tricky = scenes.filter(function (s) { return stakesOf(s).length; }), honest = scenes.filter(function (s) { return !stakesOf(s).length; });
+      listEl.innerHTML =
+        '<div class="pg-group"><h2 class="lbl" id="pg-lbl-t">' + tricky.length + ' sites with a trick</h2><ul class="pg-scenes" aria-labelledby="pg-lbl-t">' + tricky.map(item).join('') + '</ul></div>' +
+        (honest.length ? '<div class="pg-group honest"><h2 class="lbl" id="pg-lbl-h">' + honest.length + ' honest sites, for comparison</h2><ul class="pg-scenes" aria-labelledby="pg-lbl-h">' + honest.map(item).join('') + '</ul></div>' : '');
     }
 
     function syncControls() {
       var v = el.querySelector('[data-ctl=veto]'); if (v) v.checked = state.veto;
       var m = el.querySelector('[data-ctl=minor]'); if (m) m.checked = state.minor;
-      ['lang', 'mode', 'frame'].forEach(function (k) {
+      ['lang', 'frame'].forEach(function (k) {
         var g = el.querySelector('[data-ctl=' + k + ']');
         if (!g) return;
         Array.prototype.forEach.call(g.querySelectorAll('button'), function (b) {
@@ -340,7 +371,7 @@
     /* On a wide screen the "What Veto saw" panel sits next to the frame, so the floating bottom sheet would
        only cover the shop and repeat the panel. The reader who picked "Card" still gets the card. */
     var sideMq = root.matchMedia ? root.matchMedia('(min-width: 1001px)') : null;
-    function wantSheet() { return state.mode === 'card' || !(sideMq && sideMq.matches); }
+    function wantSheet() { return false; }
     function mountOpts() {
       return {
         lang: state.lang, mode: state.mode, minor: state.minor, sheet: wantSheet(),
@@ -453,13 +484,17 @@
         renderTiming();
         return;
       }
+      if (V.siteFooter && V.siteFooter.css) injectStyle('veto-site-chrome', V.siteFooter.css);
       injectStyle('veto-scene-css-' + scene.id, scene.css);
       stageEl.className = 'pg-stage' + (state.frame === 'phone' ? ' phone' : '');
       stageEl.innerHTML =
-        '<div class="frame' + (state.frame === 'phone' ? ' phone' : '') + '">' +
+        '<div class="frame bw' + (state.frame === 'phone' ? ' phone' : '') + '">' +
+          '<div class="bw-top" aria-hidden="true"><span class="bw-dots"><i></i><i></i><i></i></span>' +
+            '<span class="bw-tab"><i class="bw-fav" style="background:' + esc(scene.accent || '#8a8a85') + '"></i><span>' + esc(scene.name || '') + '</span></span></div>' +
           '<div class="frame-bar">' +
-            '<span class="url" title="Fictional address">' + esc(scene.domain || '') + '</span>' +
-            '<span class="fict">fictional site</span>' +
+            '<span class="addr"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>' +
+              '<span class="url" title="Fictional address">' + esc(scene.domain || '') + '</span></span>' +
+            '<span class="fict">Fictional site</span>' +
           '</div>' +
           '<div class="site" lang="' + esc(scene.lang || '') + '"></div>' +
         '</div>';
@@ -517,7 +552,23 @@
       return '<p class="pg-verdict verdict ' + d.cls + '">' + esc(d.word) + '</p>' + count;
     }
 
+    /* Narrow screens: the panel sits under the long page, so one line above the page says what Veto found. */
+    function updateJump() {
+      if (!jumpEl) return;
+      var r = state.veto ? report : null;
+      if (!r) { jumpEl.hidden = true; return; }
+      var c = r.counts || {};
+      var n = typeof c.tricks === 'number' ? c.tricks : (r.findings || []).length;
+      var g = typeof c.gaps === 'number' ? c.gaps : (r.truthGaps || []).length;
+      jumpEl.hidden = false;
+      jumpEl.classList.toggle('off', !n && !g);
+      jumpEl.querySelector('.pg-jump-t').textContent = n || g
+        ? 'Veto found ' + n + ' trick' + (n === 1 ? '' : 's') + (g ? ' and ' + g + ' gap' + (g === 1 ? '' : 's') : '') + ' on this page. The numbers on the page match the list.'
+        : 'Veto checked this page and found nothing.';
+    }
+
     function renderPanel() {
+      updateJump();
       var scene = sceneById(state.sceneId);
       if (!scene) { liveEl.innerHTML = ''; bodyEl.innerHTML = '<p class="small">No site selected.</p>'; jsonEl.textContent = 'No report yet.'; return; }
       if (!state.veto) {
@@ -681,6 +732,11 @@
         if (sceneBtn !== state.sceneId) { state.sceneId = sceneBtn; persist(); syncHash(); renderScene(); }
         return;
       }
+      if (t.getAttribute('data-act') === 'jump') {
+        var side = el.querySelector('.pg-side');
+        if (side) { try { side.scrollIntoView({ block: 'start' }); } catch (x) { side.scrollIntoView(); } var hd = side.querySelector('h2'); if (hd) { hd.setAttribute('tabindex', '-1'); hd.focus({ preventScroll: true }); } }
+        return;
+      }
       if (t.getAttribute('data-act') === 'copy') {
         copyText(jsonEl.textContent, jsonEl, el.querySelector('.pg-copy-status'));
         return;
@@ -767,11 +823,7 @@
     renderPicker();
     syncControls();
     renderScene();
-    /* On phones the picker is a horizontal strip: bring the chosen site into view without moving the page. */
-    raf(function () {
-      var on = listEl.querySelector('[aria-pressed=true]');
-      if (on && listEl.scrollWidth > listEl.clientWidth) listEl.scrollLeft = Math.max(0, on.parentNode.offsetLeft - listEl.offsetLeft - 8);
-    });
+
 
     return function cleanup() {
       alive = false;

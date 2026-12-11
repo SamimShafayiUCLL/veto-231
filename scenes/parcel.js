@@ -67,6 +67,8 @@
 .s-parcel .pp-sum tr:last-child td{font-weight:700;font-size:16px;border-bottom:0;padding-top:8px}
 .s-parcel .pp-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 @container (min-width:560px){.s-parcel .pp-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.s-parcel .pp-wide{grid-column:1/-1}}
+/* wide browser: the SMS sits apart as the message that led here; the page itself is a narrow centred column, as these pages are */
+@container (min-width:760px){.s-parcel .pp-sms{max-width:440px;margin:18px auto 14px}.s-parcel .pp-head{padding-inline:max(16px,calc((100% - 720px) / 2))}.s-parcel .pp-main{max-width:720px;margin-inline:auto}.s-parcel .pp-alert{text-align:center}}
 .s-parcel .pp-f label{display:block;font-size:12.5px;font-weight:700;color:#3a4252;margin-bottom:3px}
 .s-parcel .pp-f .pp-in{display:block;width:100%;min-height:42px;padding:8px 10px;border:1px solid #9aa5b5;border-radius:3px;background:#fbfcfd;color:#1c2333;font:15px/1.2 Arial,sans-serif}
 .s-parcel .pp-f .pp-in::placeholder{color:#9aa1ad}
@@ -204,6 +206,7 @@
     id: 'parcel',
     name: 'PakketPilot',
     domain: 'pakketpilot-track.example',
+    accent: '#1f3a93',
     url: 'https://pakketpilot-track.example/b/7QX2',
     title: 'PakketPilot | Betaling vereist',
     stake: 'safety', stakes: ['safety', 'money', 'data'], kind: 'trick', lang: 'nl',

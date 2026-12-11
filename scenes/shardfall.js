@@ -201,6 +201,7 @@
           'Players under 18 need permission from a parent or guardian before buying. Prices include VAT.</p>' +
         '</section>' +
       '</main>' +
+      (root.Veto && root.Veto.siteFooter ? root.Veto.siteFooter({"cols": [["Game", ["News", "Patch notes", "Esports", "Community"]], ["Support", ["Help centre", "Parental controls", "Report a player", "Refund policy"]], ["Legal", ["Terms of service", "Privacy", "Cookie settings", "EULA"]]], "legal": ["© 2026 Shardfall Studios", "PEGI 12", "Terms", "Privacy"], "vars": {"bg": "#0b1215", "ink": "#dbe5e8", "mute": "#8796a0", "line": "#1d292f"}, "pay": true}) : '') +
       '<p class="sf-foot">Shardfall Arena is a fictional game made for a Veto demonstration. Nothing on this page can be bought.</p>' +
     '</div>';
   }
@@ -267,6 +268,7 @@
     id: 'shardfall',
     name: 'Shardfall Arena',
     domain: 'shop.shardfall.example',
+    accent: '#ff7a3d',
     url: 'https://shop.shardfall.example/store/emberwake-warden',
     title: 'Shardfall Arena: store',
     stake: 'money',

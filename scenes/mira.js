@@ -357,6 +357,7 @@
     id: 'mira',
     name: 'Mira',
     domain: 'app.mira-companion.example',
+    accent: '#6d5bd0',
     url: 'https://app.mira-companion.example/chat',
     title: 'Mira: your companion',
     stake: 'attention', stakes: ['attention', 'money'], kind: 'trick', lang: 'en',

@@ -277,3 +277,6 @@ section.band.yellow:not(.brand){background:var(--tint)}
 .ag-pilot-row .bar{height:14px}
 .ag-pilot-num{font-variant-numeric:tabular-nums}
 @media (max-width:640px){.ag-pilot-row{grid-template-columns:1fr auto}.ag-pilot-row .bar{grid-column:1/-1;grid-row:2}}
+
+/* small phones: the main menu wraps to a second line instead of hiding items off-screen */
+@media(max-width:480px){.top .nav,.top .nav.more{flex-wrap:wrap;overflow:visible;gap:0 18px;-webkit-mask-image:none;mask-image:none}.top .nav a{padding:6px 0}}

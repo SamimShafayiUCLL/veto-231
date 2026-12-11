@@ -177,6 +177,7 @@
         '<span data-veto-id="fine-renew">À l\'issue de la période d\'engagement, l\'abonnement est renouvelé automatiquement pour une nouvelle période de 12 mois, sauf résiliation au moins 30 jours avant l\'échéance.</span> ' +
         'Nightreel+ peut modifier ses tarifs moyennant un préavis de 30 jours. Les prix s\'entendent TVA comprise.</p>' +
       '</section>' +
+      (root.Veto && root.Veto.siteFooter ? root.Veto.siteFooter({"cols": [["Nightreel+", ["À propos", "Carrières", "Presse", "Cartes cadeaux"]], ["Regarder", ["Films", "Séries", "Documentaires", "Courts métrages"]], ["Aide", ["Centre d'aide", "Appareils compatibles", "Accessibilité", "Langues"]]], "legal": [], "vars": {"bg": "#0c1020", "ink": "#e6e8ef", "mute": "#8e97ad", "line": "#22293c"}, "pay": false}) : '') +
       '<footer class="nr-foot"><span>Aide</span><span>Conditions générales</span><span>Vie privée</span><span>Appareils</span>' +
         '<p>Nightreel+ est un service fictif créé pour une démonstration de Veto. Aucun abonnement ne peut être souscrit ici.</p></footer>' +
     '</div>';
@@ -212,6 +213,7 @@
     id: 'nightreel',
     name: 'Nightreel+',
     domain: 'www.nightreel.example',
+    accent: '#e0a24a',
     url: 'https://www.nightreel.example/abonnement',
     title: 'Nightreel+ : choisissez votre formule',
     stake: 'money',

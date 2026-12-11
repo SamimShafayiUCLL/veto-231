@@ -189,6 +189,7 @@
         'Het Flex-ticket geeft recht op één kosteloze omboeking tot 15 minuten voor vertrek; een eventueel prijsverschil blijft verschuldigd. ' +
         '<span data-veto-id="terms-seats">Het aantal plaatsen per prijsniveau wordt door Wayline dynamisch bepaald.</span></p>' +
       '</section>' +
+      (root.Veto && root.Veto.siteFooter ? root.Veto.siteFooter({"cols": [["Reizen", ["Bestemmingen", "Dienstregeling", "Groepsreizen", "Treinen en bussen"]], ["Hulp", ["Veelgestelde vragen", "Bagage", "Toegankelijkheid", "Fiets meenemen"]], ["Wayline", ["Over ons", "Duurzaamheid", "Vacatures", "Pers"]]], "legal": ["© 2026 Wayline NV, Gent", "BTW BE 0712.345.678", "Algemene voorwaarden", "Privacy", "Cookies"], "vars": {"bg": "#0a3a46", "ink": "#ffffff", "mute": "#b5ccd1", "line": "#1d5664"}, "pay": true}) : '') +
       '<p class="wl-foot">Wayline is een fictieve vervoerder, gemaakt voor een demonstratie van Veto. Er kan hier niets geboekt of betaald worden.</p>' +
     '</div>';
   }
@@ -261,6 +262,7 @@
     id: 'wayline',
     name: 'Wayline',
     domain: 'boeken.wayline.example',
+    accent: '#0f4c5c',
     url: 'https://boeken.wayline.example/brussel-amsterdam/extras',
     title: 'Wayline: Brussel → Amsterdam, extra\'s kiezen',
     stake: 'money',

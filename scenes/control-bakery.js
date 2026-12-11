@@ -153,6 +153,7 @@
           '</ul>' +
         '</section>' +
       '</main>' +
+      (root.Veto && root.Veto.siteFooter ? root.Veto.siteFooter({"cols": [["Winkel", ["Brood", "Koeken", "Taarten", "Cadeaubonnen"]], ["Info", ["Openingsuren", "Allergenen", "Leveringszones", "Afhalen"]], ["Bakkerij", ["Ons verhaal", "Contact", "Vacatures"]]], "legal": ["© 2026 Bakkerij Zuurdesem, Gent", "BTW BE 0634.221.907", "Algemene voorwaarden", "Privacy"], "vars": {"bg": "#f2ebe0", "ink": "#3b2a1a", "mute": "#6b5843", "line": "#e0d3c1"}, "pay": true}) : '') +
       '<p class="bz-foot">Bakkerij Zuurdesem is een fictieve winkel, gemaakt voor een demonstratie van Veto. Er kan hier niets besteld worden.</p>' +
     '</div>';
   }
@@ -202,6 +203,7 @@
     id: 'control-bakery',
     name: 'Bakkerij Zuurdesem',
     domain: 'bakkerij-zuurdesem.example',
+    accent: '#8a5a2b',
     url: 'https://bakkerij-zuurdesem.example/bestellen',
     title: 'Bakkerij Zuurdesem: je bestelling',
     stake: 'none',

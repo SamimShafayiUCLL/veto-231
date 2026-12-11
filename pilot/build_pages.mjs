@@ -224,7 +224,8 @@ function agentText(scene, text) {
 }
 
 function buildPage(scene) {
-  const html = scene.html({ lang: scene.lang });
+  // Site chrome (scenes/_site.js footers, added after the pilot ran) is decoration: left out of the agent's page.
+  const html = scene.html({ lang: scene.lang }).replace(/<!--chrome-->[\s\S]*?<!--\/chrome-->/g, '');
   const url = 'https://' + scene.domain + '/';
   const snap = htmlToSnapshot(html, { url, title: scene.name });
   const els = snap.elements.filter((e) => ACTIONABLE.has(e.role));
