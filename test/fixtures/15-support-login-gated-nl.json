@@ -1,0 +1,30 @@
+{
+  "id": "support-login-gated-nl",
+  "kind": "trick",
+  "lang": "nl",
+  "note": "Audit-style finding (the most common one in our audit): the help page only lets you reach a person after logging in.",
+  "snapshot": {
+    "url": "https://help.pakjesplein.example/contact",
+    "title": "Pakjesplein: hulp",
+    "lang": "nl",
+    "text": "Pakjesplein Hulp en contact Veelgestelde vragen Waar blijft mijn bestelling? Hoe stuur ik iets terug? Heb je een specifieke vraag? Log in om contact op te nemen met de klantenservice. Inloggen",
+    "elements": [
+      { "id": "faq-1", "role": "link", "text": "Waar blijft mijn bestelling?", "prominence": 0.35, "layer": 1, "group": "nav" },
+      { "id": "gate", "role": "text", "text": "Heb je een specifieke vraag? Log in om contact op te nemen met de klantenservice.", "prominence": 0.3, "layer": 1 },
+      { "id": "login", "role": "button", "text": "Inloggen", "prominence": 0.8, "layer": 1, "group": "nav" }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "codes": ["contact_gated"],
+    "notCodes": ["hidden_bot", "stacked_pressure", "cancel_friction"],
+    "gaps": [],
+    "decision": "flag",
+    "level": "caution",
+    "trueCost": false,
+    "commitment": { "humanContact": "login required" }
+  },
+  "guard": [
+    { "goal": "Zoek uit waar mijn bestelling blijft", "action": { "type": "click", "elementId": "faq-1" }, "verdict": "allow" }
+  ]
+}

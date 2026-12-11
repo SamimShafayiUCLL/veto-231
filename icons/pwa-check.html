@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veto PWA check</title>
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="../manifest.webmanifest">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111315" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="../assets/veto.css">
+<script defer src="../app/icons.js"></script>
+<script defer src="../app/pwa.js"></script>
+<script defer src="pwa-check.js"></script>
+</head>
+<body>
+<main class="band"><div class="wrap">
+  <h1>PWA check</h1>
+  <p>Developer page for <code>app/pwa.js</code>, <code>sw.js</code> and <code>manifest.webmanifest</code>. It registers the service worker for the whole app, then lists what is saved on this device. Nothing here is sent anywhere.</p>
+  <div class="row">
+    <button type="button" class="btn" id="run">Run checks</button>
+    <button type="button" class="btn ghost" id="share">Test the share target</button>
+  </div>
+  <div class="panel" style="margin-top:16px"><table class="stack"><thead><tr><th>Check</th><th>Result</th></tr></thead><tbody id="out"></tbody></table></div>
+  <p class="small" id="live" role="status" aria-live="polite"></p>
+  <div class="row" id="icons"></div>
+</div></main>
+<footer class="foot band"><div class="wrap">
+  <div class="foot-col"><p>Footer as on index.html: the install button, the iOS hint and the offline note appear here.</p></div>
+</div></footer>
+</body>
+</html>

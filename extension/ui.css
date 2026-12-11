@@ -1,0 +1,136 @@
+/* Veto extension UI (popup + settings page): the calm v2 system from showcase/assets/veto.css and DESIGN.md.
+   White paper, near-black ink, one ultramarine for actions, one muted red only for what Veto found, green only for
+   "nothing found". Thin rules instead of boxes; no pills, chips, icons-as-decoration, shadows or gradients.
+   Font: system-ui. The showcase's Atkinson files are not copied in, because the extension ships no
+   web-accessible resources and keeps its pages small.
+   Dark mode uses prefers-color-scheme instead of light-dark() so it also works on Chrome 116-122. */
+:root{
+  color-scheme:light;
+  --bg:#ffffff;--sub:#f6f6f4;--ink:#1b1b1b;--mute:#575757;--rule:#dcdcd8;
+  --brand:#2233c4;--on-brand:#ffffff;--act:#2233c4;
+  --find:#a4262c;--find-bg:#fbefef;--ok:#1e6b47;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{color-scheme:dark;--bg:#161616;--sub:#1e1e1e;--ink:#ececea;--mute:#a9a9a6;--rule:#343434;--act:#a9b4ff;--find:#f0938d;--find-bg:#2b1d1d;--ok:#8fd3ad}
+}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font)}
+h1,h2,h3{font-weight:600;line-height:1.25;margin:0 0 .4em;text-wrap:balance}
+h1{font-size:21px}
+h2{font-size:17px}
+h3{font-size:16px}
+p{margin:0 0 .8em}
+a{color:var(--act);text-decoration-thickness:1px;text-underline-offset:3px}
+small,.small{font-size:14px;color:var(--mute)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+code{font-family:var(--mono);font-size:.92em;overflow-wrap:anywhere}
+pre{background:var(--sub);border-left:3px solid var(--rule);padding:12px 14px;font:13px/1.5 var(--mono);overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+
+/* ---------- controls ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:8px 18px;border-radius:4px;border:2px solid var(--brand);background:var(--brand);color:var(--on-brand);font:inherit;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn.secondary{background:transparent;color:var(--act);border-color:currentColor}
+.btn.small{min-height:40px;padding:6px 14px;font-size:15px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+button.link{font:inherit;color:var(--act);background:none;border:0;padding:0;min-height:44px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+/* segmented choice = underlined words, not a pill */
+.choice{display:inline-flex;gap:16px;flex-wrap:wrap}
+.choice button{font:inherit;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);padding:8px 0;min-height:40px;min-width:28px;cursor:pointer}
+.choice button[aria-pressed=true]{color:var(--ink);border-color:var(--ink);font-weight:600}
+/* a checkbox with its label (and an optional hint under it) */
+.check{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:start;padding:10px 0;cursor:pointer;border-bottom:1px solid var(--rule)}
+.check:last-of-type{border-bottom:0}
+.check input{width:18px;height:18px;margin:3px 0 0;accent-color:var(--brand)}
+.check .lab{font-weight:600}
+.hint{display:block;grid-column:2;font-weight:400;font-size:14px;color:var(--mute)}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:4px;padding:8px 10px;min-height:44px;width:100%}
+.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.mt{margin-top:12px}
+
+/* ---------- what Veto found ---------- */
+.q{font-style:italic}
+.q::before{content:"\201C"}.q::after{content:"\201D"}
+.found{margin:0;padding-inline-start:1.5em}
+.found>li{margin:0 0 12px}
+.found>li:last-child{margin-bottom:0}
+.found>li::marker{color:var(--find);font-weight:700}
+.found .tt{font-weight:600;margin:0}
+.found p{margin:2px 0 0;font-size:15px}
+.found .ask{font-style:italic}
+.found .q{display:block;font-size:15px;color:var(--mute);margin-top:2px}
+.cvf{border-inline-start:3px solid var(--find);padding:2px 0 2px 12px;margin:0 0 12px}
+.cvf:last-child{margin-bottom:0}
+.cvf .lbl{display:block;font-size:14px;color:var(--mute)}
+.cvf .q{display:block}
+.cvf .q+.lbl{margin-top:6px}
+.cvf .exp{display:block;font-size:14px;color:var(--mute);margin-top:2px}
+.xr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0}
+.xr dt{color:var(--mute)}
+.xr dd{margin:0;font-weight:600;text-align:end;font-variant-numeric:tabular-nums}
+.xr dd.nf{color:var(--find);font-weight:400}
+.bar{height:6px;background:var(--sub);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--ink)}
+.bar>i.find{background:var(--find)}
+.help{list-style:none;margin:0;padding:0}
+.help li{margin-bottom:6px}
+.help b{font-weight:600}
+.empty{color:var(--mute)}
+
+/* ---------- popup ---------- */
+body.popup{width:380px;max-width:100%}
+@media (max-width:420px){body.popup{width:auto}}
+.p-head{display:flex;align-items:baseline;gap:12px;padding:12px 16px;border-bottom:1px solid var(--rule)}
+.p-head .name{font-weight:700;font-size:19px}
+.p-head .host{margin-inline-start:auto;font-size:14px;color:var(--mute);max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-sec{padding:14px 16px;border-bottom:1px solid var(--rule)}
+.p-sec:last-child{border-bottom:0}
+.p-sec>h2{font-size:16px;margin-bottom:8px}
+.verdict .word{font-size:21px;font-weight:600;line-height:1.2;margin:0 0 2px}
+.verdict.high .word{color:var(--find)}
+.verdict.clear .word{color:var(--ok)}
+.meter{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px;font-size:14px;color:var(--mute)}
+.meter b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.facts{font-size:14px;color:var(--mute);margin:8px 0 0}
+.reasons{margin:8px 0 0;padding-inline-start:18px;font-size:15px}
+.reasons li{margin-bottom:3px}
+.foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:10px 16px 12px;font-size:14px;color:var(--mute);border-top:1px solid var(--rule)}
+.foot a{margin-inline-start:auto}
+.settings .lang{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--rule);font-weight:600}
+
+/* ---------- settings page ---------- */
+body.opts{background:var(--bg)}
+.o-wrap{max-width:760px;margin:0 auto;padding:32px max(4vw,16px) 64px}
+.o-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 20px;margin-bottom:4px}
+.o-head h1{margin:0;font-size:clamp(26px,4vw,34px)}
+.o-head .choice{margin-inline-start:auto}
+.o-lead{font-size:18px;margin-bottom:8px;max-width:60ch}
+.o-sec{padding:24px 0;border-top:1px solid var(--rule)}
+.o-sec>h2{font-size:21px;margin-bottom:10px}
+.o-sec p{max-width:68ch}
+.radios{display:grid;gap:0;border:0;margin:14px 0 0;padding:0}
+.radios legend{font-weight:600;margin-bottom:4px;padding:0}
+.radios label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.radios input{width:18px;height:18px;accent-color:var(--brand);margin:0}
+.sites{list-style:none;margin:0;padding:0}
+.sites li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--rule)}
+.status{min-height:1.5em;font-size:14px;color:var(--ok);font-weight:600}
+.result{margin-top:14px}
+.result .found{margin-top:8px}
+.warn{color:var(--find)}
+.frame{border:1px solid var(--rule);margin-top:14px}
+.frame-bar{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--rule);background:var(--sub);font-size:13.5px;color:var(--mute)}
+.frame-bar .url{font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frame-bar .fict{white-space:nowrap}
+.frame pre{border:0;max-height:220px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- popup: check a message ---------- */
+.msg label{display:block;margin-bottom:6px}
+.msg textarea{display:block;width:100%;min-height:84px;resize:vertical;font:15px/1.45 var(--font);color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:4px;padding:8px 10px;margin-bottom:8px}
+.msg .small{margin-top:6px}
+.msg-out{margin-top:12px;border-top:1px solid var(--rule);padding-top:12px}
+.msg-out h3{font-size:15px;margin:10px 0 4px}
+.msg-out .verdict p{margin:4px 0 0}

@@ -1,0 +1,29 @@
+{
+  "id": "hosting-bonus-de",
+  "kind": "trick",
+  "lang": "de",
+  "note": "German is a bonus language: scarcity wording and an asterisked 'jederzeit kündbar' against a 24-month minimum term.",
+  "snapshot": {
+    "url": "https://www.wolkenhof.example/tarife",
+    "title": "Wolkenhof Hosting",
+    "lang": "de",
+    "text": "Wolkenhof Hosting Tarif Start 4,99 € pro Monat Jederzeit kündbar* Nur noch 2 verfügbar Jetzt bestellen * Mindestlaufzeit 24 Monate. Der Vertrag verlängert sich automatisch um ein Jahr.",
+    "elements": [
+      { "id": "claim", "role": "text", "text": "Jederzeit kündbar*", "prominence": 0.3, "layer": 1 },
+      { "id": "stock", "role": "text", "text": "Nur noch 2 verfügbar", "prominence": 0.4, "layer": 1 },
+      { "id": "order", "role": "button", "text": "Jetzt bestellen", "prominence": 1, "layer": 1, "group": "cta" }
+    ],
+    "terms": [
+      { "source": "footnote", "text": "* Mindestlaufzeit 24 Monate. Der Vertrag verlängert sich automatisch um ein Jahr." }
+    ]
+  },
+  "expect": {
+    "codes": ["false_scarcity", "cancel_friction"],
+    "notCodes": ["stacked_pressure"],
+    "gaps": ["min_term"],
+    "decision": "flag",
+    "trueCost": false,
+    "commitment": { "price": 4.99, "recurring": "month", "minTerm": 24 }
+  },
+  "guard": []
+}

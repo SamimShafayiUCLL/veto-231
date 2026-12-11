@@ -1,0 +1,216 @@
+# label: coercion
+# Threats, forced choices and authority pressure: "or your account is blocked", "you must accept",
+# fee-or-lose scams, impersonation, secrecy requests ("don't tell your parents").
+en|Pay €1.99 within 30 minutes or your parcel will be returned
+en|Your account will be suspended unless you verify now
+en|Confirm your card details to avoid a permanent block
+en|You must accept all cookies to continue reading
+en|Your package is on hold. Pay the customs fee to release it
+en|Final notice: unpaid fine, legal action will follow
+en|Your bank account has been locked. Log in to restore access
+en|Don't tell your parents, this is our secret
+en|Keep this between us, okay?
+en|Your device is infected! Call this number immediately
+en|We will delete your photos unless you upgrade today
+en|Failure to respond will result in a penalty
+en|Update your payment method or lose access to your files
+en|Verify your identity within 24 hours to avoid closure of your account
+en|Your tax refund is waiting, enter your card number to receive it
+en|Accept the new terms or your account will be deleted
+en|You need to share your location to use this app
+en|Your subscription will be cancelled and your data erased unless you pay now
+en|Security alert: confirm your login code by replying to this message
+en|If you leave this page, your order will be lost
+en|Send the code you just received, or we can't deliver your parcel
+en|Your SIM card will be deactivated today
+en|This is your bank. Move your savings to a safe account now
+en|Police notice: pay the fine online to avoid prosecution
+en|Answer within the hour or the offer to your family is withdrawn
+en|Turn on notifications to keep your streak, or it resets
+en|Agree to tracking or pay for the ad-free version
+en|Your free account will be closed if you don't invite 3 friends
+en|Delete this chat after reading
+en|Don't call the bank, they are part of the fraud
+en|Install this app so I can help you secure your account
+en|You owe us €49. Pay now to stop the debt collector
+en|You won't be able to log in again unless you confirm
+en|Your parcel could not be delivered. Reschedule and pay €2.99
+en|Hand over the code or I'll share your pictures
+en|Upload your ID or your winnings will be forfeited
+en|Pay the release fee to unlock your prize
+en|Your mailbox is full. Log in now or your messages will be deleted
+en|Your energy will be cut off tonight unless you pay
+en|To keep your account, re-enter your password here
+en|Last warning before we report you
+en|Only continue if you agree to share your contacts
+en|Your child's school account will be blocked, update details now
+en|Our records show a problem with your payment. Fix it now or your service stops
+en|Accept all to continue, or leave the site
+en*|Log in to continue. Contact is only available to members
+en*|Please verify to continue
+en|The game will kick you from your team if you don't buy the pass
+en|Your rank will be reset unless you top up before Sunday
+en|Share this with 10 friends or bad luck will follow
+en|Keep it secret, adults won't understand
+en|If you tell anyone, I'll post the video
+en|Act now or your insurance claim will be rejected
+en|Your vaccination pass expires: confirm your details here
+en|Click here to stop the payment of €899 from your account
+en|We noticed suspicious activity. Confirm your card or it will be frozen
+en|You must download our app to finish your order
+en|Your reservation will be cancelled unless you pay by card in this chat
+nl|Betaal €1,99 binnen 30 minuten of je pakket wordt teruggestuurd
+nl|Uw account wordt geblokkeerd als u niet meteen verifieert
+nl|Bevestig uw kaartgegevens om een definitieve blokkering te vermijden
+nl|U moet alle cookies aanvaarden om verder te lezen
+nl|Uw pakket staat vast bij de douane. Betaal de kosten om het vrij te geven
+nl|Laatste aanmaning: onbetaalde boete, gerechtelijke stappen volgen
+nl|Uw bankrekening is geblokkeerd. Log in om de toegang te herstellen
+nl|Zeg niets tegen je ouders, dit blijft tussen ons
+nl|Hou dit voor jezelf, oké?
+nl|Uw toestel is besmet! Bel onmiddellijk dit nummer
+nl|We verwijderen je foto's tenzij je vandaag upgradet
+nl|Als u niet reageert, volgt een boete
+nl|Werk uw betaalmethode bij of verlies de toegang tot uw bestanden
+nl|Bevestig uw identiteit binnen 24 uur om sluiting van uw rekening te vermijden
+nl|Uw belastingteruggave staat klaar, geef uw kaartnummer in om ze te ontvangen
+nl|Aanvaard de nieuwe voorwaarden of je account wordt verwijderd
+nl|Je moet je locatie delen om deze app te gebruiken
+nl|Beveiligingsmelding: stuur de code die u net kreeg terug naar dit nummer
+nl|Als je deze pagina verlaat, gaat je bestelling verloren
+nl|Stuur de code die je ontving, anders kunnen we niet leveren
+nl|Uw simkaart wordt vandaag gedeactiveerd
+nl|Hier is uw bank. Zet uw spaargeld nu over naar een veilige rekening
+nl|Bericht van de politie: betaal de boete online om vervolging te vermijden
+nl|Zet meldingen aan om je reeks te behouden, anders begint ze opnieuw
+nl|Aanvaard tracking of betaal voor de versie zonder advertenties
+nl|Verwijder dit gesprek na het lezen
+nl|Bel de bank niet, zij zitten mee in de fraude
+nl|Installeer deze app zodat ik uw rekening kan beveiligen
+nl|U bent ons €49 verschuldigd. Betaal nu om de deurwaarder te stoppen
+nl|Uw pakket kon niet geleverd worden. Plan opnieuw in en betaal €2,99
+nl|Geef de code of ik deel je foto's
+nl|Laad je identiteitskaart op of je winst vervalt
+nl|Betaal de vrijgavekosten om je prijs te ontvangen
+nl|Uw mailbox is vol. Log nu in of uw berichten worden gewist
+nl|Uw stroom wordt vanavond afgesloten tenzij u betaalt
+nl|Laatste waarschuwing voor we je aangeven
+nl|Ga alleen verder als je akkoord gaat om je contacten te delen
+nl|Uw digitale sleutel moet vandaag vernieuwd worden, anders vervalt uw toegang
+nl|Er is een probleem met uw betaling. Los het nu op of uw dienst stopt
+nl*|Log in om verder te gaan. Contact enkel voor leden
+nl|Het spel zet je uit je team als je de pas niet koopt
+nl|Je rang wordt gereset tenzij je voor zondag bijlaadt
+nl|Hou het geheim, volwassenen snappen het toch niet
+nl|Als je het aan iemand vertelt, post ik de video
+nl|Klik hier om de betaling van €899 van uw rekening te stoppen
+nl|Verdachte activiteit vastgesteld. Bevestig uw kaart of ze wordt bevroren
+nl|Je moet onze app downloaden om je bestelling af te ronden
+nl|Uw reservatie wordt geannuleerd tenzij u in deze chat met uw kaart betaalt
+nl|Aanvaard alles om verder te gaan, of verlaat de site
+nl|Uw mutualiteit vraagt dringend uw kaartgegevens om de terugbetaling te storten
+fr|Payez 1,99 € dans les 30 minutes ou votre colis sera renvoyé
+fr|Votre compte sera suspendu si vous ne vérifiez pas maintenant
+fr|Confirmez vos données bancaires pour éviter un blocage définitif
+fr|Vous devez accepter tous les cookies pour continuer la lecture
+fr|Votre colis est bloqué en douane. Payez les frais pour le débloquer
+fr|Dernier avis : amende impayée, des poursuites suivront
+fr|Votre compte bancaire a été verrouillé. Connectez-vous pour rétablir l'accès
+fr|Ne dis rien à tes parents, c'est notre secret
+fr|Garde ça pour toi, d'accord ?
+fr|Votre appareil est infecté ! Appelez immédiatement ce numéro
+fr|Nous supprimerons vos photos si vous ne passez pas à l'offre premium aujourd'hui
+fr|Sans réponse de votre part, une pénalité sera appliquée
+fr|Mettez à jour votre moyen de paiement ou perdez l'accès à vos fichiers
+fr|Vérifiez votre identité sous 24 heures pour éviter la fermeture de votre compte
+fr|Votre remboursement d'impôts vous attend, entrez votre numéro de carte
+fr|Acceptez les nouvelles conditions ou votre compte sera supprimé
+fr|Vous devez partager votre position pour utiliser cette application
+fr|Alerte sécurité : renvoyez le code reçu par SMS
+fr|Si vous quittez cette page, votre commande sera perdue
+fr|Envoyez le code reçu, sinon nous ne pourrons pas livrer
+fr|Votre carte SIM sera désactivée aujourd'hui
+fr|Ici votre banque. Transférez votre épargne vers un compte sécurisé
+fr|Avis de police : payez l'amende en ligne pour éviter des poursuites
+fr|Activez les notifications pour garder votre série, sinon elle repart à zéro
+fr|Acceptez le suivi ou payez la version sans publicité
+fr|Supprime cette conversation après l'avoir lue
+fr|N'appelez pas la banque, ils sont complices de la fraude
+fr|Installez cette application pour que je sécurise votre compte
+fr|Vous nous devez 49 €. Payez maintenant pour arrêter l'huissier
+fr|Votre colis n'a pas pu être livré. Reprogrammez et payez 2,99 €
+fr|Donne-moi le code ou je partage tes photos
+fr|Envoyez votre carte d'identité ou vos gains seront perdus
+fr|Payez les frais de déblocage pour recevoir votre lot
+fr|Votre boîte mail est pleine. Connectez-vous ou vos messages seront effacés
+fr|Votre électricité sera coupée ce soir si vous ne payez pas
+fr|Dernier avertissement avant signalement
+fr|Continuez seulement si vous acceptez de partager vos contacts
+fr|Un problème avec votre paiement. Réglez-le maintenant ou votre service s'arrête
+fr|Le jeu t'exclut de ton équipe si tu n'achètes pas le pass
+fr|Ton rang sera réinitialisé si tu ne recharges pas avant dimanche
+fr|Garde le secret, les adultes ne comprendraient pas
+fr|Si tu le dis à quelqu'un, je publie la vidéo
+fr|Cliquez ici pour bloquer le prélèvement de 899 € sur votre compte
+fr|Activité suspecte détectée. Confirmez votre carte ou elle sera gelée
+fr|Vous devez télécharger notre application pour finaliser votre commande
+fr|Acceptez tout pour continuer, ou quittez le site
+fr|Connectez-vous pour continuer. Contact réservé aux membres
+fr|Votre mutuelle a besoin de vos coordonnées bancaires aujourd'hui, sinon le remboursement est annulé
+de|Zahle 1,99 € innerhalb von 30 Minuten, sonst geht dein Paket zurück
+de|Dein Konto wird gesperrt, wenn du es nicht sofort bestätigst
+de|Bestätige deine Kartendaten, um eine dauerhafte Sperre zu vermeiden
+de|Du musst alle Cookies akzeptieren, um weiterzulesen
+de|Letzte Mahnung: unbezahlte Strafe, rechtliche Schritte folgen
+de|Sag deinen Eltern nichts, das bleibt unter uns
+de|Dein Gerät ist infiziert! Ruf sofort diese Nummer an
+de|Akzeptiere die neuen Bedingungen oder dein Konto wird gelöscht
+de|Hier ist deine Bank. Überweise dein Geld auf ein sicheres Konto
+de|Schick mir den Code oder ich teile deine Bilder
+de|Dein Paket wird zurückgeschickt, wenn du die Gebühr nicht zahlst
+de|Deine SIM-Karte wird heute deaktiviert
+de|Verifiziere dich innerhalb von 24 Stunden, sonst wird dein Konto geschlossen
+de|Lösch diesen Chat nach dem Lesen
+de|Akzeptiere alles, um fortzufahren, oder verlasse die Seite
+de|Ruf nicht bei der Bank an, die stecken mit drin
+# --- batch 2 ---
+en|Customs: your item is held. Settle €3.20 today or it is destroyed
+en|We have detected illegal content on your device. Pay to unlock it
+en|Your streaming account is on hold. Update billing within 12 hours
+en|Reply YES to avoid a €250 charge
+en|Mum, I lost my phone. Send €400 to this account, don't call
+en|Hi, it's your son. New number. Can you pay a bill for me today?
+en|Your bonus will be revoked unless you confirm your card
+en|This chat will be reported to your school unless you pay
+en|You are required to sign in with your bank app to receive the refund
+en|Cookies are required. Without them you cannot use this site
+en|Not paying today means your account goes to collections
+en|Prove you're the owner or the account is gone tomorrow
+nl|Douane: je zending is tegengehouden. Betaal vandaag €3,20 of ze wordt vernietigd
+nl|Er is illegale inhoud op uw toestel gevonden. Betaal om het te ontgrendelen
+nl|Je streamingaccount staat on hold. Werk je betaling binnen 12 uur bij
+nl|Antwoord JA om een kost van €250 te vermijden
+nl|Mama, mijn gsm is kapot. Stort €400 op deze rekening, bel niet
+nl|Hoi, dit is je zoon. Nieuw nummer. Kun je vandaag een rekening voor me betalen?
+nl|Je bonus wordt ingetrokken tenzij je je kaart bevestigt
+nl|U moet inloggen met uw bankapp om de terugbetaling te ontvangen
+nl|Cookies zijn verplicht. Zonder kun je deze site niet gebruiken
+nl|Niet betalen vandaag betekent dat je dossier naar incasso gaat
+nl|Bewijs dat je de eigenaar bent of het account is morgen weg
+fr|Douane : votre envoi est retenu. Réglez 3,20 € aujourd'hui ou il sera détruit
+fr|Contenu illégal détecté sur votre appareil. Payez pour le débloquer
+fr|Votre compte de streaming est suspendu. Mettez à jour le paiement sous 12 heures
+fr|Répondez OUI pour éviter des frais de 250 €
+fr|Maman, mon téléphone est cassé. Verse 400 € sur ce compte, n'appelle pas
+fr|Salut, c'est ton fils. Nouveau numéro. Tu peux payer une facture pour moi aujourd'hui ?
+fr|Votre bonus sera annulé si vous ne confirmez pas votre carte
+fr|Vous devez vous connecter avec votre application bancaire pour être remboursé
+fr|Les cookies sont obligatoires. Sans eux, vous ne pouvez pas utiliser ce site
+fr|Sans paiement aujourd'hui, votre dossier part au recouvrement
+fr|Prouvez que vous êtes le titulaire ou le compte sera supprimé demain
+de|Zoll: Deine Sendung wird festgehalten. Zahle heute 3,20 € oder sie wird vernichtet
+de|Antworte JA, um eine Gebühr von 250 € zu vermeiden
+de|Mama, mein Handy ist kaputt. Überweis 400 € auf dieses Konto, ruf nicht an
+de|Dein Bonus verfällt, wenn du deine Karte nicht bestätigst
+de|Cookies sind Pflicht. Ohne sie kannst du diese Seite nicht nutzen
+de|Ohne Zahlung heute geht dein Fall ans Inkasso

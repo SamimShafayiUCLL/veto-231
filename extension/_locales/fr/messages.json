@@ -1,0 +1,6 @@
+{
+  "extName": { "message": "Veto", "description": "Extension name. Do not translate." },
+  "extDescription": { "message": "Signale les pièges d'une page avant que vous payiez, vous inscriviez ou cliquiez. Agit dans votre onglet et n'envoie rien.", "description": "Store and add-on manager description, max 132 characters." },
+  "actionTitle": { "message": "Veto : ce qui se cache sur cette page", "description": "Tooltip of the toolbar button." },
+  "commandOpen": { "message": "Ouvrir Veto pour cet onglet", "description": "Keyboard shortcut description." }
+}

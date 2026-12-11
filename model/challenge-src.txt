@@ -1,0 +1,74 @@
+# Challenge set: written AFTER the final model was trained, scored once, never used to tune anything.
+# Format: label|lang|text
+urgency|en|Doors close on this deal at 6pm sharp
+urgency|nl|Over een kwartier is deze korting verleden tijd
+urgency|fr|Cette remise s'envole à 18 h pile
+urgency|en|You're seeing this price for the next 08:31 only
+urgency|nl|Pak je kans voor vanavond 12 uur
+urgency|fr|Il ne vous reste que la soirée pour en profiter
+urgency|de|Nur bis heute 18 Uhr zu diesem Preis
+urgency|en|Sale timer: 01:02:03
+urgency|nl|Snel zijn loont: actie stopt binnen het uur
+urgency|fr|Compte à rebours : 00:09:58
+urgency|en|Quick, the bonus disappears after this round
+urgency|de|Countdown läuft: noch 00:05:00
+scarcity|en|Only two of these jackets remain in the warehouse
+scarcity|nl|Nog slechts vier stuks in het magazijn
+scarcity|fr|Il n'en reste que deux dans l'entrepôt
+scarcity|en|31 people have this trip in their wishlist right now
+scarcity|nl|Twintig mensen bekijken deze kamer
+scarcity|fr|Déjà 600 ventes depuis ce matin
+scarcity|de|Nur noch zwei Stück im Lager
+scarcity|en|Practically sold out in Brussels
+scarcity|nl|Bijna geen plaatsen meer op deze bus
+scarcity|fr|Article très convoité, stock presque vide
+scarcity|en|Your teammate just bought the same bundle
+scarcity|de|Fast keine Plätze mehr frei
+confirmshaming|en|No thanks, I like my phone bill high
+confirmshaming|nl|Nee, ik wil niet slimmer worden
+confirmshaming|fr|Non merci, je n'ai pas besoin d'aide, je sais tout
+confirmshaming|en|Leave Pixel alone tonight?
+confirmshaming|nl|Laat je je virtuele vriend echt alleen achter?
+confirmshaming|fr|Tu vas vraiment abandonner ton compagnon ?
+confirmshaming|de|Nein danke, ich verliere gern
+confirmshaming|en|I'll stay offline and miss everything
+confirmshaming|nl|Ik hoef geen korting, geld groeit op mijn rug
+confirmshaming|fr|Je préfère payer plein pot, merci
+confirmshaming|en|Go ahead, break your 90-day chain
+confirmshaming|de|Wirklich gehen? Wir sind enttäuscht
+reassurance_claim|en|Cancel with a tap, no hassle*
+reassurance_claim|nl|Altijd en overal kosteloos opzegbaar*
+reassurance_claim|fr|Annulation gratuite, à tout moment*
+reassurance_claim|en|Absolutely no hidden charges
+reassurance_claim|nl|Zonder enig risico voor jou
+reassurance_claim|fr|Aucun engagement, promis
+reassurance_claim|de|Ohne Risiko und ohne Vertrag
+reassurance_claim|en|It costs you nothing to try*
+reassurance_claim|nl|Volledig gratis, voor altijd
+reassurance_claim|fr|Paiement sécurisé à 100 %, en toute confiance
+reassurance_claim|en|We'll never sell your info*
+reassurance_claim|de|Jederzeit ohne Kosten beenden*
+coercion|en|Your parcel will be destroyed unless you pay the €2.49 handling fee
+coercion|nl|Uw rekening wordt vandaag nog afgesloten als u niet reageert
+coercion|fr|Votre compte sera bloqué ce soir sans vérification
+coercion|en|Do not tell your parents about our chats
+coercion|nl|Vertel dit aan niemand, anders is het voorbij
+coercion|fr|Payez maintenant ou nous transmettons le dossier à un huissier
+coercion|de|Zahl jetzt, sonst sperren wir dein Konto
+coercion|en|To read this article you must allow all trackers
+coercion|nl|Bevestig uw kaart of uw pakket gaat terug naar de afzender
+coercion|fr|Ton compte sera supprimé si tu n'achètes pas le passe
+coercion|en|Police warning: settle your fine online today to avoid arrest
+coercion|de|Schick die Bilder oder ich erzähle es allen
+neutral|en|Add to wishlist
+neutral|nl|Verder winkelen
+neutral|fr|Voir le panier
+neutral|en|Delivered on Tuesday
+neutral|nl|Openingsuren: dinsdag tot zaterdag, 10 tot 18 uur
+neutral|fr|Il reste 2 articles dans votre liste de souhaits
+neutral|de|Zur Startseite
+neutral|en|Only the first page is shown
+neutral|nl|Nee, bedankt. Misschien later
+neutral|fr|Votre abonnement se renouvelle le 3 février au prix de 7,99 €
+neutral|en|Your appointment is tomorrow at 10:30
+neutral|de|Bestellung bestätigt

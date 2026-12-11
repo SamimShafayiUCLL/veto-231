@@ -1,0 +1,11 @@
+/* Phone chrome for sample screenshots: a status bar and a mobile browser address bar. Fictional. */
+.ph-body{margin:0;background:#fff;color:#111;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.ph-status{display:flex;justify-content:space-between;align-items:center;height:30px;padding:0 22px;font-size:14px;background:#fff;color:#111}
+.ph-icons{display:flex;gap:4px;align-items:flex-end}
+.ph-icons i{display:block;width:3px;background:#111;border-radius:1px}
+.ph-icons i:nth-child(1){height:5px}.ph-icons i:nth-child(2){height:8px}.ph-icons i:nth-child(3){height:11px}
+.ph-icons em{display:block;width:22px;height:11px;border:1.5px solid #111;border-radius:3px;margin-left:6px;background:linear-gradient(90deg,#111 70%,transparent 70%) 1px 1px/calc(100% - 2px) calc(100% - 2px) no-repeat}
+.ph-url{display:flex;align-items:center;gap:8px;margin:4px 12px 8px;padding:7px 14px;border-radius:999px;background:#eef0f2;font-size:13.5px;color:#333}
+.ph-lock{width:9px;height:8px;border:1.5px solid #555;border-radius:2px;position:relative;margin-top:3px}
+.ph-lock::before{content:"";position:absolute;left:1px;top:-6px;width:4px;height:5px;border:1.5px solid #555;border-bottom:0;border-radius:3px 3px 0 0}
+#ph-site{position:relative}

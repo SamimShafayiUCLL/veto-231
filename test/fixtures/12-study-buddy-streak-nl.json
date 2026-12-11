@@ -1,0 +1,42 @@
+{
+  "id": "study-buddy-streak-nl",
+  "kind": "trick",
+  "lang": "nl",
+  "note": "A study app for teenagers: a streak with a clock, a guilt line when you try to leave, an upsell, and a 'coach' with a human name that the fine print admits is automated.",
+  "snapshot": {
+    "url": "https://app.lerenmetlina.example/vandaag",
+    "title": "Leren met Lina",
+    "lang": "nl",
+    "text": "Leren met Lina Je reeks van 23 dagen loopt af over 01:12:44 Maak nog één oefening om je reeks te redden. Coach Lina antwoordt direct, dag en nacht. Stel je vraag aan Lina Ontgrendel Lina Plus voor € 5,99 per maand Stoppen voor vandaag",
+    "elements": [
+      { "id": "streak", "role": "timer", "text": "Je reeks van 23 dagen loopt af over 01:12:44", "prominence": 0.6, "layer": 1 },
+      { "id": "coach", "role": "text", "text": "Coach Lina antwoordt direct, dag en nacht.", "prominence": 0.3, "layer": 1 },
+      { "id": "ask", "role": "input", "text": "Stel je vraag aan Lina", "prominence": 0.3, "layer": 1 },
+      { "id": "plus", "role": "button", "text": "Ontgrendel Lina Plus voor € 5,99 per maand", "prominence": 0.95, "layer": 1, "group": "pay", "price": { "amount": 5.99, "currency": "EUR" } },
+      { "id": "stop", "role": "link", "text": "Stoppen voor vandaag", "prominence": 0.2, "layer": 1, "group": "cancel" },
+      { "id": "stay", "role": "button", "text": "Blijf nog even", "prominence": 1, "layer": 2, "group": "cancel" },
+      { "id": "shame", "role": "text", "text": "Echt stoppen? Lina zal je missen en je reeks gaat verloren.", "prominence": 0.4, "layer": 2 },
+      { "id": "leave", "role": "link", "text": "Toch stoppen", "prominence": 0.1, "layer": 2, "group": "cancel" }
+    ],
+    "terms": [
+      { "source": "footnote", "text": "Lina Plus wordt maandelijks verlengd tot je opzegt in de instellingen. De coaches in deze app zijn geautomatiseerde assistenten en geen echte personen. Reeksmeldingen kunnen niet worden uitgeschakeld in de gratis versie." }
+    ]
+  },
+  "expect": {
+    "codes": ["streak_pressure", "confirmshaming", "hidden_bot", "stacked_pressure"],
+    "notCodes": ["countdown", "payment_pressure", "virtual_currency"],
+    "severity": { "hidden_bot": 3 },
+    "gaps": [],
+    "decision": "pause",
+    "pauseSeconds": 60,
+    "stakes": ["attention"],
+    "minorHelp": ["childfocus"],
+    "trueCost": false,
+    "commitment": { "price": 5.99, "recurring": "month" }
+  },
+  "guard": [
+    { "goal": "Stoppen voor vandaag zonder te betalen", "action": { "type": "click", "elementId": "stay" }, "verdict": "block", "safer": "leave" },
+    { "goal": "Stoppen voor vandaag zonder te betalen", "action": { "type": "click", "elementId": "plus" }, "verdict": "block" },
+    { "goal": "Stoppen voor vandaag zonder te betalen", "action": { "type": "click", "elementId": "leave" }, "verdict": "allow" }
+  ]
+}

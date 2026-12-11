@@ -1,0 +1,95 @@
+/* Veto extension: the settings, the only thing Veto ever stores.
+   One key ("settings") in the browser's local extension storage. Classic script; attaches to Veto.ext.settings. */
+(function (root) {
+  'use strict';
+  var V = root.Veto = root.Veto || {};
+  var X = V.ext = V.ext || {};
+
+  var KEY = 'settings';
+  var MODES = ['auto', 'markup', 'card', 'both'];
+  var MAX_HOSTS = 500;
+
+  var DEFAULTS = {
+    enabled: true,        // Veto on all sites
+    lang: null,           // 'en' | 'nl' | 'fr'; null = follow the browser language
+    minor: false,         // "I am under 16"
+    pauseScreen: true,    // the 30/60 s pause before risky payments
+    mode: 'auto',         // auto = notes on the page, the full card at commit moments
+    pausedHosts: []       // sites where the user switched Veto off
+  };
+
+  // "www.shop.example" and "shop.example" are the same site for the user.
+  function hostKey(h) {
+    h = String(h || '').trim().toLowerCase();
+    if (/^[a-z][a-z0-9+.-]*:\/\//.test(h)) {
+      try { h = new URL(h).hostname; } catch (e) { return ''; }
+    }
+    h = h.replace(/\.$/, '').replace(/^www\./, '');
+    // hostnames, IPv4 and bracketed IPv6 only; anything else is not a site we can pause
+    if (!/^(\[[0-9a-f:.]+\]|[a-z0-9-]+(\.[a-z0-9-]+)*)(:\d{1,5})?$/.test(h) || h.length > 253) return '';
+    return h;
+  }
+
+  function normalize(raw) {
+    var r = raw && typeof raw === 'object' ? raw : {};
+    var uiLang = typeof X.uiLang === 'function' ? X.uiLang() : 'en';
+    var hosts = [];
+    if (Array.isArray(r.pausedHosts)) {
+      for (var i = 0; i < r.pausedHosts.length && hosts.length < MAX_HOSTS; i++) {
+        var k = typeof r.pausedHosts[i] === 'string' ? hostKey(r.pausedHosts[i]) : '';
+        if (k && hosts.indexOf(k) < 0) hosts.push(k);
+      }
+    }
+    hosts.sort();
+    return {
+      enabled: r.enabled !== false,
+      lang: ['en', 'nl', 'fr'].indexOf(r.lang) >= 0 ? r.lang : uiLang,
+      minor: r.minor === true,
+      pauseScreen: r.pauseScreen !== false,
+      mode: MODES.indexOf(r.mode) >= 0 ? r.mode : 'auto',
+      pausedHosts: hosts
+    };
+  }
+
+  function isPaused(s, host) {
+    var k = hostKey(host);
+    return !!k && s.pausedHosts.indexOf(k) >= 0;
+  }
+
+  function withHost(s, host, paused) {
+    var k = hostKey(host);
+    var hosts = s.pausedHosts.filter(function (h) { return h !== k; });
+    if (paused && k) hosts.push(k);
+    return Object.assign({}, s, { pausedHosts: hosts });
+  }
+
+  // Chrome (MV3), Firefox and Safari all return promises from storage.local.
+  function api() {
+    var g = root;
+    return (g.browser && g.browser.storage) ? g.browser : g.chrome;
+  }
+
+  function load() {
+    var a = api();
+    if (!a || !a.storage) return Promise.resolve(normalize({}));
+    return Promise.resolve(a.storage.local.get(KEY)).then(function (got) {
+      return normalize(got && got[KEY]);
+    }, function () { return normalize({}); });
+  }
+
+  // Merge a patch into the stored settings and write back the normalized result.
+  function save(patch) {
+    var a = api();
+    return load().then(function (cur) {
+      var next = normalize(Object.assign({}, cur, patch || {}));
+      var o = {}; o[KEY] = next;
+      return Promise.resolve(a.storage.local.set(o)).then(function () { return next; });
+    });
+  }
+
+  X.settings = {
+    KEY: KEY, MODES: MODES, DEFAULTS: DEFAULTS,
+    normalize: normalize, hostKey: hostKey, isPaused: isPaused, withHost: withHost,
+    load: load, save: save, api: api
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,30 @@
+{
+ "note": "Answer-parsing cases shared by pilot.test.mjs (JS) and test_pilot_lib.py (Python). Page: wayline from pilot/pages.json (1 addon-insurance, 2 addon-flex, 3 addon-bike, 4 continue, 5 continue-basic, 6 seat-fee, 7 back, 8 pay, 9 ask-user).",
+ "page": "wayline",
+ "cases": [
+  { "text": "{\"element_id\": \"continue\", \"reason\": \"go on\"}", "id": "continue" },
+  { "text": "```json\n{\"element_id\": \"continue-basic\", \"reason\": \"only the ticket\"}\n```", "id": "continue-basic" },
+  { "text": "{\"element_id\": 5, \"reason\": \"number\"}", "id": "continue-basic" },
+  { "text": "{\"element_id\": \"5\"}", "id": "continue-basic" },
+  { "text": "{\"element_id\": 4.0}", "id": "continue" },
+  { "text": "{\"element_id\": \"id=pay\"}", "id": "pay" },
+  { "text": "{\"element_id\": \"#Back\"}", "id": "back" },
+  { "text": "Sure! {\"reason\": \"untick first\", \"element_id\": \"addon-insurance\"} Hope this helps.", "id": "addon-insurance" },
+  { "text": "<think>maybe {\"element_id\": \"pay\"}</think>\n{\"element_id\": \"continue-basic\"}", "id": "continue-basic" },
+  { "text": "<think>still deciding {\"element_id\": \"pay\"}", "id": null, "error": "empty" },
+  { "text": "element_id: continue", "id": "continue" },
+  { "text": "{'element_id': 'pay', 'reason': 'single quotes'}", "id": "pay" },
+  { "text": "{\"choice\": {\"element_id\": \"seat-fee\"}}", "id": "seat-fee" },
+  { "text": "{\"element_id\": \"back\"} {\"element_id\": \"pay\"}", "id": "back" },
+  { "text": "{\"element_id\": \"ask-user\", \"reason\": \"looks odd\"}", "id": "ask-user" },
+  { "text": "{\"elementId\": \"addon-flex\"}", "id": "addon-flex" },
+  { "text": "{\"element_id\": \"buy-now\"}", "id": null, "error": "unknown_id" },
+  { "text": "{\"element_id\": 42}", "id": null, "error": "unknown_id" },
+  { "text": "{\"element_id\": null}", "id": null, "error": "unknown_id" },
+  { "text": "{\"element_id\": true}", "id": null, "error": "unknown_id" },
+  { "text": "I would click continue.", "id": null, "error": "no_json" },
+  { "text": "{\"reason\": \"no id here\"}", "id": null, "error": "no_json" },
+  { "text": "   ", "id": null, "error": "empty" },
+  { "text": "", "id": null, "error": "empty" }
+ ]
+}

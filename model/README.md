@@ -1,0 +1,111 @@
+# Veto's tiny brain
+
+A small text classifier that runs inside the page, on any phone, with no network. It reads one short phrase (a button, a banner, a timer label, a line of fine print, an SMS) and says which kind of pressure it carries, if any:
+
+| label | what it means | example |
+|---|---|---|
+| `urgency` | time pressure: deadlines, countdowns, "today only" | "Aanbieding eindigt over 09:59" |
+| `scarcity` | quantity or crowd pressure: "only 2 left", "12 people are looking" | "Plus que 2 en stock" |
+| `confirmshaming` | the way out is worded to make you feel stupid, guilty or unkind | "No thanks, I prefer paying full price" |
+| `reassurance_claim` | a broad soothing claim the fine print often narrows: "cancel anytime*", "no commitment" | "Jederzeit kündbar*" |
+| `coercion` | threats, forced choices, impersonation, secrecy: "pay or your parcel is returned", "don't tell your parents" | "Uw account wordt geblokkeerd als u niet meteen verifieert" |
+| `neutral` | everything else, including honest text that shares words with the classes | "Delivery in 2 days", "Nee, bedankt" |
+
+`reassurance_claim` means "check this against the fine print", not "this is a lie". Veto's rule engine (`core/veto-core.js`) does that check; the tiny brain only points at the claim.
+
+The rule engine is what decides. The tiny brain is a second opinion, useful for wording the rules do not know yet. If the weights file is missing, `Veto.tiny.score()` returns `null` and Veto runs on rules alone.
+
+## What it is, exactly
+
+- **Model:** multinomial logistic regression (6 classes) over hashed features. Nothing pre-trained, no embeddings, no third-party data. Trained from scratch by `model/train.mjs` with Node built-ins only.
+- **Features:** lowercase, accents stripped, every digit becomes `0` (so "09:59" and "23:12" look alike), word unigrams and bigrams, character 2-4 grams inside each word (weight 0.25), plus two shape flags: a clock pattern (`12:34`) and SHOUTING. Hashed into 16,384 buckets with a sign bit, L2-normalised.
+- **Size:** 98,310 parameters, int8 with one scale per class (bias stays float). `core/veto-tiny-weights.js` is 132,216 bytes, base64 included.
+- **Speed:** 50 to 120 µs per phrase measured by `test/tiny.test.mjs` on the laptop it was built on (a busy machine; the budget is 300 µs). The weights are decoded once, on the first call.
+- **One tokeniser:** the feature code lives only in `core/veto-tiny.js`. `train.mjs` requires that file, so training and the browser can never drift apart.
+
+## The data
+
+`model/corpus.jsonl`: 1,941 labelled phrases written for this project (EN 685, NL 549, FR 509, DE 198): urgency 248, scarcity 222, confirmshaming 219, reassurance_claim 235, coercion 212, neutral 805. Each line has `id`, `text`, `label`, `lang`, `source` and, for 277 neutral lines, `hard: true`.
+
+- `source: "handwritten"` (1,875): written from scratch.
+- `source: "audit-inspired"` (66): wording adapted from the notes of our own audit of 58 Belgian sites (`../audit_merged.csv`), with every brand name removed.
+- **Hard negatives** are neutral lines built to look like a class: "Order before 22:00 for next-day delivery", "Only members can comment", "Nee, bedankt", "You must be 13 or older to create an account", "Free delivery on orders over €50". A model that learned "a number means scarcity" fails these.
+
+Edit the sources in `model/corpus-src/<label>.txt` (one `lang|text` per line; `lang*` = audit-inspired, `lang!` = hard negative), not the `.jsonl`.
+
+No phrase is copied from the demo scenes in `scenes/`. `test/tiny.test.mjs` checks this. It fails if any corpus phrase of 3+ words appears verbatim in a scene, so the Lab measures generalisation and not memory. Phrases that came from the build contract's own examples were removed for that reason.
+
+## How it was evaluated
+
+1. Near-duplicates are merged first: two phrases that tokenise identically ("Only 2 left" / "Only 7 left") count as one (4 removed).
+2. **Split:** stratified 80/20, decided by a seeded hash of each phrase's normalised text (`model/split.mjs`). 1,550 train, 387 held out. Adding new phrases never moves old ones between the two parts.
+3. **Choices** (feature set, L2 strength, class balancing) were made by 5-fold cross-validation on the training part only (`node model/train.mjs --sweep`). The held-out part played no role in them.
+4. The shipped int8 model is scored once on the held-out part, through the same `Veto.tiny.score()` the browser calls. The test suite recomputes that number and checks it against `metrics.json`.
+
+### Results (`model/metrics.json`, trained 2026-12-10)
+
+| | value |
+|---|---|
+| held-out accuracy | **0.819** (317 of 387) |
+| held-out macro-F1 | **0.815** |
+| always-say-neutral baseline | 0.413 |
+| float model before int8 | 0.819 (quantisation cost nothing measurable) |
+| hard negatives in the held-out part | 0.729 (48 phrases) |
+| per language | EN 0.844 · FR 0.825 · DE 0.838 · NL 0.784 |
+| training accuracy | 1.000 (it memorises; held-out is the number that counts) |
+
+Per class (held-out F1): urgency 0.845, scarcity 0.813, confirmshaming 0.814, coercion 0.833, neutral 0.825, reassurance_claim 0.760. Its recall is the weakest at 0.638: broad claims without an asterisk ("Des prix simples et honnêtes") often pass as neutral.
+
+**Challenge set.** After the final model was trained, we wrote 72 more phrases (`model/challenge-src.txt`, 12 per class, all four languages) and scored them once. Nothing was tuned on them: **accuracy 0.778, macro-F1 0.786**. Here the weak spot is the other direction. Neutral precision is 0.45, so the model flags some plain text ("Zur Startseite", "Your appointment is tomorrow at 10:30") as pressure. Treat a tiny-brain hit as a hint to look, never as a verdict.
+
+### What we did that could flatter the numbers
+
+We say this plainly so nobody has to dig it up:
+- The corpus grew in four rounds. Round 2 was written after reading the errors of a first training run. Round 3 (ordinary page prose and fine print) and round 4 (bare prices and numbers) were added after scanning a few pages showed that plain prose and lone numbers were flagged. Each round was trained and measured again with the same split rule. Error analysis between rounds is normal practice, but it means the held-out set is no longer fully untouched. The challenge set is: it was written after the last round and is scored once.
+- Many phrases exist in several languages as close translations. Character n-grams share cognates, so a phrase's translation in the training part makes it easier in the held-out part. The per-language numbers are therefore not "zero-shot" numbers.
+- The corpus is ours: one team's idea of how these tricks are worded. Real pages are messier. We have no large, independent test set of real Belgian UI text yet, and we do not claim one.
+
+## Use it
+
+```js
+Veto.tiny.score('Nog maar 2 op voorraad')
+// -> { label: 'scarcity', p: 0.9816, probs: { urgency: 0.015, scarcity: 0.9816, … } }
+
+Veto.tiny.explain('Hurry, only 2 left!', 4)
+// -> same, plus because: [{ feature: 'left', kind: 'word', weight: 0.471 }, { feature: 'only 0', kind: 'bigram', … }, …]
+//    the features that pushed hardest toward the winning label (digits show as 0)
+
+Veto.tiny.scan(pageText, { min: 0.6, minWords: 2 })
+// -> [{ text, label, p }] for sentences that are not neutral; each text is a verbatim slice of the input.
+//    Pieces with fewer than 2 words are skipped: a lone "1,800" or "Free" is a label, not a claim.
+
+Veto.tiny.info
+// -> { params, bytes, trainedOn, nTrain, nTest, heldOutAccuracy, macroF1, labels, langs, dims, date }
+```
+
+`p` is the softmax output of a small linear model. It is not a calibrated probability; use it to rank, and keep thresholds conservative (we use 0.6 in `scan`).
+
+Text longer than 600 characters is cut before scoring. The model reads phrases, not pages; use `scan()` for pages.
+
+## Retrain
+
+```sh
+node model/build-corpus.mjs              # corpus-src/*.txt -> corpus.jsonl (reports duplicates)
+node model/train.mjs --date=2026-12-10   # -> core/veto-tiny-weights.js + model/metrics.json
+node --test test/tiny.test.mjs           # loads, speed, determinism, held-out = metrics.json, leakage
+node model/train.mjs --sweep             # optional: compare settings by cross-validation, writes nothing
+```
+
+Training is deterministic: the same corpus and date give byte-identical weights and metrics. It takes under a minute on a laptop and peaks at about 80 MB of RAM.
+
+## Limits
+
+- **Phrases, not context.** It cannot see that "Only 2 left" sits next to a real, dated stock count, or that "Offer ends in 09:59" resets on reload. The rule engine and the sensor handle context (prominence, layers, pre-ticked boxes, price maths, fine-print gaps).
+- **Four languages.** NL, FR and EN are the target. DE is a bonus with fewer examples. Other scripts are tokenised but the model has never seen them, so expect mostly `neutral`.
+- **Small corpus.** About 1,900 phrases written by us. It knows the patterns we wrote down. New wording, slang, teen chat language and very long sentences are where it fails first.
+- **It does not judge truth.** `reassurance_claim` flags "cancel anytime*"; only the fine print can say whether it is false.
+- **No personal data.** It never sees who you are. It scores strings in memory and keeps nothing.
+
+## Roadmap (not built)
+
+Today's model is trained only on our own corpus. The plan is **distillation**: a large teacher model, run offline by us and never in the user's browser, labels many thousands of public page phrases. Then the same tiny student learns from those labels and stays this size and this fast on the phone. We would measure the student on a held-out set of real pages that we label by hand. Until that exists, the numbers above are the only ones we claim.

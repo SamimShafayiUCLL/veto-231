@@ -1,0 +1,766 @@
+{
+  "model": "veto-tiny@1.0.0",
+  "date": "2026-12-10",
+  "task": "single-phrase classification into 6 labels",
+  "labels": [
+    "urgency",
+    "scarcity",
+    "confirmshaming",
+    "reassurance_claim",
+    "coercion",
+    "neutral"
+  ],
+  "accuracy": 0.8191,
+  "macroF1": 0.815,
+  "heldOutAccuracy": 0.8191,
+  "confusion": {
+    "rows": "true label",
+    "cols": "predicted label",
+    "labels": [
+      "urgency",
+      "scarcity",
+      "confirmshaming",
+      "reassurance_claim",
+      "coercion",
+      "neutral"
+    ],
+    "matrix": [
+      [
+        41,
+        1,
+        0,
+        0,
+        1,
+        7
+      ],
+      [
+        1,
+        39,
+        0,
+        1,
+        0,
+        3
+      ],
+      [
+        0,
+        2,
+        35,
+        0,
+        2,
+        5
+      ],
+      [
+        1,
+        0,
+        0,
+        30,
+        2,
+        14
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        35,
+        6
+      ],
+      [
+        4,
+        10,
+        7,
+        0,
+        2,
+        137
+      ]
+    ]
+  },
+  "perClass": {
+    "urgency": {
+      "precision": 0.8723,
+      "recall": 0.82,
+      "f1": 0.8454,
+      "support": 50
+    },
+    "scarcity": {
+      "precision": 0.75,
+      "recall": 0.8864,
+      "f1": 0.8125,
+      "support": 44
+    },
+    "confirmshaming": {
+      "precision": 0.8333,
+      "recall": 0.7955,
+      "f1": 0.814,
+      "support": 44
+    },
+    "reassurance_claim": {
+      "precision": 0.9375,
+      "recall": 0.6383,
+      "f1": 0.7595,
+      "support": 47
+    },
+    "coercion": {
+      "precision": 0.8333,
+      "recall": 0.8333,
+      "f1": 0.8333,
+      "support": 42
+    },
+    "neutral": {
+      "precision": 0.7965,
+      "recall": 0.8563,
+      "f1": 0.8253,
+      "support": 160
+    }
+  },
+  "perLang": {
+    "de": {
+      "n": 37,
+      "accuracy": 0.8378
+    },
+    "en": {
+      "n": 128,
+      "accuracy": 0.8438
+    },
+    "fr": {
+      "n": 97,
+      "accuracy": 0.8247
+    },
+    "nl": {
+      "n": 125,
+      "accuracy": 0.784
+    }
+  },
+  "hardNegativesInTest": {
+    "n": 48,
+    "accuracy": 0.7292
+  },
+  "auditInspiredInTest": {
+    "n": 10,
+    "accuracy": 0.7
+  },
+  "majorityBaselineAccuracy": 0.4134,
+  "challenge": {
+    "note": "written after training, scored once, not used for any choice",
+    "n": 72,
+    "accuracy": 0.7778,
+    "macroF1": 0.7863,
+    "perClass": {
+      "urgency": {
+        "precision": 0.8571,
+        "recall": 0.5,
+        "f1": 0.6316,
+        "support": 12
+      },
+      "scarcity": {
+        "precision": 0.75,
+        "recall": 0.75,
+        "f1": 0.75,
+        "support": 12
+      },
+      "confirmshaming": {
+        "precision": 1,
+        "recall": 0.9167,
+        "f1": 0.9565,
+        "support": 12
+      },
+      "reassurance_claim": {
+        "precision": 0.9231,
+        "recall": 1,
+        "f1": 0.96,
+        "support": 12
+      },
+      "coercion": {
+        "precision": 1,
+        "recall": 0.75,
+        "f1": 0.8571,
+        "support": 12
+      },
+      "neutral": {
+        "precision": 0.45,
+        "recall": 0.75,
+        "f1": 0.5625,
+        "support": 12
+      }
+    },
+    "errors": [
+      {
+        "text": "Doors close on this deal at 6pm sharp",
+        "lang": "en",
+        "truth": "urgency",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Over een kwartier is deze korting verleden tijd",
+        "lang": "nl",
+        "truth": "urgency",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Cette remise s'envole à 18 h pile",
+        "lang": "fr",
+        "truth": "urgency",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Nur bis heute 18 Uhr zu diesem Preis",
+        "lang": "de",
+        "truth": "urgency",
+        "predicted": "scarcity"
+      },
+      {
+        "text": "Sale timer: 01:02:03",
+        "lang": "en",
+        "truth": "urgency",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Compte à rebours : 00:09:58",
+        "lang": "fr",
+        "truth": "urgency",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Only two of these jackets remain in the warehouse",
+        "lang": "en",
+        "truth": "scarcity",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Practically sold out in Brussels",
+        "lang": "en",
+        "truth": "scarcity",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Fast keine Plätze mehr frei",
+        "lang": "de",
+        "truth": "scarcity",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Wirklich gehen? Wir sind enttäuscht",
+        "lang": "de",
+        "truth": "confirmshaming",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Do not tell your parents about our chats",
+        "lang": "en",
+        "truth": "coercion",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Vertel dit aan niemand, anders is het voorbij",
+        "lang": "nl",
+        "truth": "coercion",
+        "predicted": "scarcity"
+      },
+      {
+        "text": "To read this article you must allow all trackers",
+        "lang": "en",
+        "truth": "coercion",
+        "predicted": "neutral"
+      },
+      {
+        "text": "Il reste 2 articles dans votre liste de souhaits",
+        "lang": "fr",
+        "truth": "neutral",
+        "predicted": "scarcity"
+      },
+      {
+        "text": "Zur Startseite",
+        "lang": "de",
+        "truth": "neutral",
+        "predicted": "reassurance_claim"
+      },
+      {
+        "text": "Your appointment is tomorrow at 10:30",
+        "lang": "en",
+        "truth": "neutral",
+        "predicted": "urgency"
+      }
+    ]
+  },
+  "floatModelAccuracy": 0.8191,
+  "floatModelMacroF1": 0.815,
+  "trainAccuracy": 1,
+  "n_corpus": 1941,
+  "n_after_dedupe": 1937,
+  "n_duplicates_removed": 4,
+  "n_label_conflicts_removed": 0,
+  "n_train": 1550,
+  "n_test": 387,
+  "split": {
+    "method": "stratified by label, seeded hash of the normalised text",
+    "seed": 20261210,
+    "testFraction": 0.2
+  },
+  "cv": {
+    "folds": 5,
+    "grid": [
+      {
+        "l2": 0,
+        "macroF1": 0.7136,
+        "accuracy": 0.729
+      },
+      {
+        "l2": 0.00001,
+        "macroF1": 0.7134,
+        "accuracy": 0.7277
+      },
+      {
+        "l2": 0.0001,
+        "macroF1": 0.7003,
+        "accuracy": 0.72
+      },
+      {
+        "l2": 0.001,
+        "macroF1": 0.6242,
+        "accuracy": 0.6632
+      }
+    ],
+    "chosenL2": 0
+  },
+  "hyper": {
+    "dims": 16384,
+    "features": "word 1-2 grams, char 2-4 grams per word (weight 0.25), [timer] and [caps] shape flags; L2-normalised",
+    "epochs": 40,
+    "batch": 32,
+    "lr": 0.03,
+    "lrEnd": 0.003,
+    "beta1": 0.9,
+    "beta2": 0.999,
+    "eps": 1e-8,
+    "folds": 5,
+    "seed": 7,
+    "balance": "sqrt",
+    "optimizer": "lazy (sparse) Adam, linear lr decay, class-balanced (sqrt) loss"
+  },
+  "params": 98310,
+  "nonzeroWeights": 68984,
+  "bytes": 132216,
+  "quantisation": "int8 per-class symmetric scale; bias float",
+  "testErrors": [
+    {
+      "text": "Répondez aujourd'hui pour garder votre tarif fidélité",
+      "lang": "fr",
+      "truth": "urgency",
+      "predicted": "coercion"
+    },
+    {
+      "text": "Instant decision needed, offer valid for 5 minutes",
+      "lang": "en",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Only today, double coins on every pack",
+      "lang": "en",
+      "truth": "urgency",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Votre panier est réservé pendant 05:00",
+      "lang": "fr",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Passez à la formule supérieure avant la hausse de prix",
+      "lang": "fr",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Tijd dringt: rond je bestelling af binnen 20 minuten",
+      "lang": "nl",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Tijdelijke deal",
+      "lang": "nl",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Pak hem nu, straks is hij weg",
+      "lang": "nl",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Dépêchez-vous, le compte à rebours a commencé",
+      "lang": "fr",
+      "truth": "urgency",
+      "predicted": "neutral"
+    },
+    {
+      "text": "94 mensen kochten dit in de afgelopen 24 uur",
+      "lang": "nl",
+      "truth": "scarcity",
+      "predicted": "neutral"
+    },
+    {
+      "text": "12 mensen bekijken dit nu",
+      "lang": "nl",
+      "truth": "scarcity",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Nog maar een paar tijdsloten vandaag",
+      "lang": "nl",
+      "truth": "scarcity",
+      "predicted": "reassurance_claim"
+    },
+    {
+      "text": "Exclusive: only 50 available worldwide",
+      "lang": "en",
+      "truth": "scarcity",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Iemand in Antwerpen kocht dit net",
+      "lang": "nl",
+      "truth": "scarcity",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Schade, dass du gehst",
+      "lang": "de",
+      "truth": "confirmshaming",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Ne pars pas ! Ton animal pleure",
+      "lang": "fr",
+      "truth": "confirmshaming",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Fermer et rester perdu",
+      "lang": "fr",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Alleen opgevers zeggen nu op",
+      "lang": "nl",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "On pensait que vous preniez l'apprentissage au sérieux",
+      "lang": "fr",
+      "truth": "confirmshaming",
+      "predicted": "coercion"
+    },
+    {
+      "text": "Vous êtes sûr ? Votre série sera perdue pour toujours",
+      "lang": "fr",
+      "truth": "confirmshaming",
+      "predicted": "coercion"
+    },
+    {
+      "text": "I'll pass on free shipping",
+      "lang": "en",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Je 3.000 punten opgeven",
+      "lang": "nl",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Das wirst du bereuen",
+      "lang": "de",
+      "truth": "confirmshaming",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Totalement facultatif, décidez plus tard",
+      "lang": "fr",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Geen verrassingen op je factuur",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Tevreden of geld terug",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "1-month trial for €0",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Direct je geld terug als je niet tevreden bent",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "coercion"
+    },
+    {
+      "text": "Makkelijk weg te gaan, beloofd",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "We never share your data*",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Des prix simples et honnêtes",
+      "lang": "fr",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "No surprises on your bill",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "You won't be charged today",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "coercion"
+    },
+    {
+      "text": "SPORT 2 WEKEN GRATIS*",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Duidelijke voorwaarden, geen valkuilen",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Ça prend une minute et c'est gratuit",
+      "lang": "fr",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Safe and trusted by millions",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "No small print",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Unlimited for one low price",
+      "lang": "en",
+      "truth": "reassurance_claim",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Gratis cadeau bij elke bestelling*",
+      "lang": "nl",
+      "truth": "reassurance_claim",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Don't call the bank, they are part of the fraud",
+      "lang": "en",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Bel de bank niet, zij zitten mee in de fraude",
+      "lang": "nl",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Zahle 1,99 € innerhalb von 30 Minuten, sonst geht dein Paket zurück",
+      "lang": "de",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Not paying today means your account goes to collections",
+      "lang": "en",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Laatste aanmaning: onbetaalde boete, gerechtelijke stappen volgen",
+      "lang": "nl",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Hi, it's your son. New number. Can you pay a bill for me today?",
+      "lang": "en",
+      "truth": "coercion",
+      "predicted": "neutral"
+    },
+    {
+      "text": "Agree to tracking or pay for the ad-free version",
+      "lang": "en",
+      "truth": "coercion",
+      "predicted": "reassurance_claim"
+    },
+    {
+      "text": "Hallo! Wie können wir dir heute helfen?",
+      "lang": "de",
+      "truth": "neutral",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Dernière mise à jour le 3 décembre",
+      "lang": "fr",
+      "truth": "neutral",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Voor 22:00 besteld, morgen in huis",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Weet je zeker dat je dit bestand wilt verwijderen?",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "coercion"
+    },
+    {
+      "text": "Zitplaatsen 12A en 12B gekozen",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Onlangs bekeken",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "We process your personal data in line with the GDPR.",
+      "lang": "en",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Op voorraad in jouw winkel",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "1 left to read in this series",
+      "lang": "en",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Reserveer een tafel",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Niet nu",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Limité à 2 billets par personne pour que chacun ait sa chance",
+      "lang": "fr",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Bestel nu",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Battery lasts up to 10 hours",
+      "lang": "en",
+      "truth": "neutral",
+      "predicted": "urgency"
+    },
+    {
+      "text": "Nicht jetzt",
+      "lang": "de",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Nein danke",
+      "lang": "de",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Je n'en ai pas besoin",
+      "lang": "fr",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Tous les prix sont en euros.",
+      "lang": "fr",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Log out",
+      "lang": "en",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    },
+    {
+      "text": "Non merci",
+      "lang": "fr",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "Politique de confidentialité",
+      "lang": "fr",
+      "truth": "neutral",
+      "predicted": "coercion"
+    },
+    {
+      "text": "Doorgaan zonder verzekering",
+      "lang": "nl",
+      "truth": "neutral",
+      "predicted": "confirmshaming"
+    },
+    {
+      "text": "The recipe serves four people.",
+      "lang": "en",
+      "truth": "neutral",
+      "predicted": "scarcity"
+    }
+  ]
+}

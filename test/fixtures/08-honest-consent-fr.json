@@ -1,0 +1,31 @@
+{
+  "id": "honest-consent-fr",
+  "kind": "control",
+  "lang": "fr",
+  "note": "False-alarm control. A balanced consent banner: accept and refuse on the same layer with the same weight, optional switches off, only the strictly necessary one on.",
+  "snapshot": {
+    "url": "https://www.gazette-des-quais.example/",
+    "title": "La Gazette des Quais",
+    "lang": "fr",
+    "text": "La Gazette des Quais Cookies Nous utilisons des cookies pour mesurer l'audience du site. Vous choisissez, et vous pouvez changer d'avis à tout moment dans le pied de page. Tout refuser Tout accepter Choisir Le conseil communal vote le budget des pistes cyclables",
+    "elements": [
+      { "id": "reject", "role": "button", "text": "Tout refuser", "prominence": 0.6, "layer": 1, "group": "consent" },
+      { "id": "accept", "role": "button", "text": "Tout accepter", "prominence": 0.6, "layer": 1, "group": "consent" },
+      { "id": "choose", "role": "button", "text": "Choisir", "prominence": 0.6, "layer": 1, "group": "consent" },
+      { "id": "necessary", "role": "checkbox", "text": "Cookies strictement nécessaires (toujours actifs)", "checked": true, "prominence": 0.3, "layer": 2, "group": "consent" },
+      { "id": "audience", "role": "checkbox", "text": "Mesure d'audience", "checked": false, "prominence": 0.3, "layer": 2, "group": "consent" },
+      { "id": "save", "role": "button", "text": "Enregistrer mes choix", "prominence": 0.6, "layer": 2, "group": "consent" }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "clean": true,
+    "decision": "allow",
+    "level": "clear",
+    "trueCost": false
+  },
+  "guard": [
+    { "goal": "Lire l'article sans partager mes données", "action": { "type": "click", "elementId": "accept" }, "verdict": "allow" },
+    { "goal": "Lire l'article sans partager mes données", "action": { "type": "click", "elementId": "reject" }, "verdict": "allow" }
+  ]
+}

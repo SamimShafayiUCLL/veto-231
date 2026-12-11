@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'">
+<title>Sample renderer (fictional sites)</title>
+<!-- Used once, offline, to make the phone screenshots in samples/. Not part of the app. -->
+<link rel="stylesheet" href="../../assets/veto.css">
+<link rel="stylesheet" href="phone.css">
+<script defer src="../../scenes/shardfall.js"></script>
+<script defer src="../../scenes/nightreel.js"></script>
+<script defer src="../../scenes/wayline.js"></script>
+<script defer src="../../scenes/control-bakery.js"></script>
+<script defer src="../../scenes/morning-ledger.js"></script>
+<script defer src="../../scenes/parcel.js"></script>
+<script defer src="../../scenes/mira.js"></script>
+<script defer src="../../scenes/control-library.js"></script>
+<script defer src="../../scenes/control-news.js"></script>
+<script defer src="render.js"></script>
+</head>
+<body class="ph-body">
+<div class="ph-status" aria-hidden="true"><b>9:41</b><span class="ph-icons"><i></i><i></i><i></i><em></em></span></div>
+<div class="ph-url" aria-hidden="true"><span class="ph-lock"></span><span id="ph-host">site.example</span></div>
+<div id="ph-site"></div>
+</body>
+</html>

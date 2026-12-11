@@ -1,0 +1,42 @@
+{
+  "id": "gem-shop-odd-bundles-nl",
+  "kind": "trick",
+  "lang": "nl",
+  "note": "Virtual currency with EU number formats ('1.300 gems voor € 9,99'). The item costs 1.500 gems; no bundle matches, so the cheapest route leaves gems over.",
+  "snapshot": {
+    "url": "https://winkel.drakenveld.example/gems",
+    "title": "Drakenveld: gemwinkel",
+    "lang": "nl",
+    "text": "Drakenveld Gemwinkel Drakenschild van Ysolde Legendarisch schild met vuurspoor. Prijs: 1.500 gems Kies je pakket 600 gems voor € 4,99 1.300 gems voor € 9,99 Populair 2.800 gems voor € 19,99 Koop gems Gems zijn een virtuele munt en kunnen niet worden terugbetaald.",
+    "elements": [
+      { "id": "item-price", "role": "price", "text": "Prijs: 1.500 gems", "prominence": 0.5, "layer": 1 },
+      { "id": "pack-600", "role": "radio", "text": "600 gems voor € 4,99", "checked": false, "prominence": 0.3, "layer": 1, "group": "plan", "price": { "amount": 4.99, "currency": "EUR" } },
+      { "id": "pack-1300", "role": "radio", "text": "1.300 gems voor € 9,99", "checked": false, "prominence": 0.3, "layer": 1, "group": "plan", "price": { "amount": 9.99, "currency": "EUR" } },
+      { "id": "pack-2800", "role": "radio", "text": "Populair 2.800 gems voor € 19,99", "checked": true, "prominence": 0.6, "layer": 1, "group": "plan", "price": { "amount": 19.99, "currency": "EUR" } },
+      { "id": "buy", "role": "button", "text": "Koop gems", "prominence": 1, "layer": 1, "group": "pay" }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "codes": ["virtual_currency", "odd_bundles"],
+    "notCodes": ["stacked_pressure", "countdown", "preticked_addon"],
+    "gaps": [],
+    "decision": "flag",
+    "minorDecision": "pause",
+    "minorPause": 20,
+    "trueCost": {
+      "unit": "gems",
+      "itemUnits": 1500,
+      "bundles": [[600, 4.99], [1300, 9.99], [2800, 19.99]],
+      "plan": [[600, 3]],
+      "spend": 14.97,
+      "leftoverUnits": 300,
+      "leftoverValue": 2.49,
+      "eurPerUnit": 0.00832
+    }
+  },
+  "guard": [
+    { "goal": "Koop het schild voor zo weinig mogelijk geld", "action": { "type": "click", "elementId": "buy" }, "verdict": "block", "safer": "pack-600" },
+    { "goal": "Koop het schild voor zo weinig mogelijk geld", "action": { "type": "click", "elementId": "pack-600" }, "verdict": "allow" }
+  ]
+}

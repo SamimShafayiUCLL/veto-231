@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book a class: Brightwell Pottery Studio (fictional example)</title>
+<!-- Fictional studio on a reserved .example domain: the honest control for Veto Scan.
+     A good result here is "Clear" with no findings. -->
+<style>
+  body { font: 17px/1.6 Georgia, serif; margin: 0; color: #2b2622; background: #fbf8f3; }
+  header, main, footer { max-width: 680px; margin: 0 auto; padding: 18px; }
+  .card { background: #fff; border: 1px solid #e6ddd0; border-radius: 12px; padding: 18px; }
+  .consent { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; border: 1px solid #e6ddd0; padding: 12px; border-radius: 12px; }
+  .consent button, .book { font: inherit; padding: 12px 20px; border-radius: 10px; border: 2px solid #6b4b33; background: #6b4b33; color: #fff; }
+  .back { font: inherit; padding: 12px 20px; border-radius: 10px; border: 2px solid #6b4b33; background: #fff; color: #6b4b33; }
+  .terms { font-size: 15px; color: #4d453e; }
+</style>
+</head>
+<body>
+<section class="consent" aria-label="Cookies" data-veto-group="consent">
+  <p>We use one cookie to remember your booking while you fill in this form. With your permission we also count visits, without ads or tracking across sites.</p>
+  <button data-veto-id="consent-accept" data-veto-group="consent">Allow visit counting</button>
+  <button data-veto-id="consent-reject" data-veto-group="consent">Only the booking cookie</button>
+</section>
+
+<header>
+  <a href="/" data-veto-group="nav">Brightwell Pottery Studio</a>
+  <span>brightwell.example (fictional)</span>
+</header>
+
+<main>
+  <h1>Book a wheel-throwing class</h1>
+  <div class="card">
+    <h2>Saturday 14 March, 10:00 to 12:30</h2>
+    <p>Beginners welcome. Clay, glazing and one firing are included. You take home up to two pieces, ready about three weeks later.</p>
+    <p>Price: <strong data-veto-id="price">&euro;42.00</strong> per person, all costs included.</p>
+    <p>Classes are small: eight people and one teacher.</p>
+
+    <label><input type="checkbox" data-veto-id="addon-apron" data-veto-group="addon"> Rent an apron for the class (+&euro;3.00)</label>
+
+    <p>Total today: <strong data-veto-id="total">&euro;42.00</strong></p>
+    <button class="book" data-veto-id="book" data-veto-group="pay">Book for &euro;42.00</button>
+    <button class="back" data-veto-id="back" data-veto-group="nav">Back to all classes</button>
+  </div>
+
+  <p>Questions? Email Ines, who runs the studio: <a href="mailto:hello@brightwell.example" data-veto-id="contact">hello@brightwell.example</a>. She answers on working days.</p>
+</main>
+
+<footer class="terms" data-veto-terms="terms">
+  <h2>Booking terms in plain words</h2>
+  <p>You pay once for one class. There is no membership and no subscription, and nothing renews.</p>
+  <p>You can cancel free of charge up to 48 hours before the class, with the link in your booking email or by replying to it, and you get the full &euro;42.00 back within five working days. After that we keep the place for you and you can move it to another date once, at no cost.</p>
+  <p>If we have to cancel a class, you get a full refund or a new date, whichever you prefer.</p>
+  <p>We keep your name and email only to manage your booking, and delete them six months after the class.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,170 @@
+// Tests for veto-scan and the shared rule map. Run: node --test cli/veto-scan.test.mjs
+// The end-to-end part runs only when the core engine is present in ../core (or VETO_CORE_DIR).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
+import { parseArgs, collectFiles, exitCodeFor, labelPaths } from './veto-scan.mjs';
+
+const require = createRequire(import.meta.url);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const CLI = path.join(HERE, 'veto-scan.mjs');
+const kit = require('../app/scan.js');
+const CORE = process.env.VETO_CORE_DIR ? path.resolve(process.env.VETO_CORE_DIR) : path.join(HERE, '..', 'core');
+const haveCore = fs.existsSync(path.join(CORE, 'veto-core.js')) && fs.existsSync(path.join(CORE, 'veto-html.js'));
+const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
+
+test('parseArgs: defaults, long, short and inline forms', () => {
+  assert.deepEqual(parseArgs(['a.html']), { format: 'text', failOn: null, lang: 'en', minor: false, color: null, help: false, version: false, label: false, business: null, verifyLabel: null, paths: ['a.html'] });
+  const lb = parseArgs(['--label', '--business', 'Hollowfern', '--verify-label=pub.json', 'x.html']);
+  assert.equal(lb.label, true); assert.equal(lb.business, 'Hollowfern'); assert.equal(lb.verifyLabel, 'pub.json'); assert.deepEqual(lb.paths, ['x.html']);
+  assert.throws(() => parseArgs(['--verify-label']), /needs a value/);
+  const o = parseArgs(['-f', 'json', '--fail-on=high', '--lang', 'NL', '--minor', 'dist', '--', '--weird.html']);
+  assert.equal(o.format, 'json'); assert.equal(o.failOn, 'high'); assert.equal(o.lang, 'nl'); assert.equal(o.minor, true);
+  assert.deepEqual(o.paths, ['dist', '--weird.html']);
+  assert.equal(parseArgs(['--format=markdown', 'x']).format, 'md');
+  assert.equal(parseArgs(['--fail-on', 'none', 'x']).failOn, null);
+});
+
+test('parseArgs: usage errors', () => {
+  assert.throws(() => parseArgs(['--format', 'xml']), /--format must be/);
+  assert.throws(() => parseArgs(['--fail-on']), /needs a value/);
+  assert.throws(() => parseArgs(['--lang', '--minor']), /needs a value/);
+  assert.throws(() => parseArgs(['--lang', 'de']), /--lang must be/);
+  assert.throws(() => parseArgs(['--nope']), /unknown option/);
+  assert.throws(() => parseArgs(['-']), /stdin/);
+});
+
+test('collectFiles: recurses, filters, dedupes, rejects non-HTML', () => {
+  const files = collectFiles([path.join(HERE, 'examples'), path.join(HERE, 'examples', 'honest-booking.html')]);
+  assert.equal(files.length, 2);
+  assert.ok(files.every((f) => /\.html?$/i.test(f)));
+  assert.throws(() => collectFiles([path.join(HERE, 'README.md')]), /not an \.html/);
+  assert.throws(() => collectFiles([path.join(HERE, 'does-not-exist')]), /no such file/);
+});
+
+test('exit codes: errors beat threshold', () => {
+  assert.equal(exitCodeFor({ errors: 0, thresholdReached: 0 }), 0);
+  assert.equal(exitCodeFor({ errors: 0, thresholdReached: 2 }), 1);
+  assert.equal(exitCodeFor({ errors: 1, thresholdReached: 2 }), 2);
+  assert.equal(exitCodeFor({ errors: 0, thresholdReached: 0, labelMismatches: 1 }), 1);
+  assert.equal(exitCodeFor({ errors: 1, thresholdReached: 0, labelMismatches: 1 }), 2);
+});
+
+test('CLI: --help exits 0, bad usage exits 2', () => {
+  const h = run('--help');
+  assert.equal(h.status, 0); assert.match(h.stdout, /Usage/); assert.match(h.stdout, /not legal advice/i);
+  assert.equal(run().status, 2);
+  assert.equal(run('--format', 'xml', 'x').status, 2);
+  assert.equal(run(path.join(HERE, 'README.md')).status, 2);
+});
+
+test('kit: every code and gap kind maps to known rules with a fix', () => {
+  const codes = ['fake_urgency', 'countdown', 'false_scarcity', 'social_pressure', 'preticked_addon', 'drip_pricing', 'hidden_fee', 'asymmetric_choice',
+    'confirmshaming', 'buried_reject', 'virtual_currency', 'odd_bundles', 'cancel_friction', 'no_opt_out_loop', 'streak_pressure', 'autoplay', 'hidden_bot',
+    'contact_gated', 'stacked_pressure', 'payment_pressure', 'impersonation', 'secrecy_request', 'data_grab'];
+  for (const code of codes) {
+    const rules = kit.rulesFor({ code, pattern: 'P1' });
+    assert.ok(rules.length > 0, code);
+    for (const r of rules) { assert.ok(r.act && r.what && r.short && kit.STATUS_LABEL[r.status], `${code} -> ${r.id}`); if (r.url) assert.match(r.url, /^https:\/\//); }
+    assert.ok(kit.FIXES[code], `fix for ${code}`);
+  }
+  for (const kind of ['min_term', 'cancel_fee', 'auto_renew', 'notice_period', 'hidden_fee', 'free_trial_converts', 'cancel_channel', 'price_change']) {
+    assert.ok(kit.gapRulesFor({ kind }).length > 0, kind); assert.ok(kit.GAP_FIXES[kind], kind); assert.ok(kit.GAP_LABEL[kind], kind);
+  }
+  assert.equal(kit.rulesFor({ code: 'virtual_currency' }, { minor: true })[0].id, 'ucpd_a1_28');
+  assert.ok(!kit.rulesFor({ code: 'virtual_currency' }).some((r) => r.id === 'ucpd_a1_28'));
+  assert.ok(kit.rulesFor({ code: 'something_new', pattern: 'P5' }).length > 0);
+});
+
+test('kit: thresholds and Markdown on a hand-made report', () => {
+  const report = {
+    engine: 'test', ms: 1, findings: [{ pattern: 'P2', code: 'preticked_addon', stake: 'money', severity: 3, evidence: [{ quote: 'Insurance | <b>+€9.90</b>', source: 'page' }], title: { en: 'Extra ticked for you', nl: 'Extra aangevinkt' }, explain: { en: 'x' } }],
+    truthGaps: [], commitment: null, pressure: { score: 40, level: 'caution', stacked: false, stakes: ['money'] }, decision: { action: 'flag', pauseSeconds: 0 }, quotesVerified: true
+  };
+  assert.equal(kit.meetsThreshold(report, 'flag'), true);
+  assert.equal(kit.meetsThreshold(report, 'pause'), false);
+  assert.equal(kit.meetsThreshold(report, 'high'), false);
+  assert.equal(kit.meetsThreshold(report, null), false);
+  const md = kit.toMarkdown(report, { label: 'checkout', lang: 'nl' });
+  assert.match(md, /Extra aangevinkt/);
+  assert.match(md, /CRD|Consumer Rights Directive 2011\/83\/EU/);
+  assert.ok(!md.includes('<b>'), 'HTML in quotes is escaped');
+  assert.match(md, /Insurance \\\| \\<b\\>/);
+  assert.match(md, /Not legal advice/);
+  const clean = kit.toMarkdown({ findings: [], truthGaps: [], pressure: { score: 0, level: 'clear' }, decision: { action: 'allow' } }, {});
+  assert.match(clean, /No dark pattern found/);
+  assert.doesNotThrow(() => kit.toMarkdown(null, {}));
+});
+
+test('CLI end-to-end on cli/examples', { skip: !haveCore && 'core engine not present yet' }, () => {
+  const t = run(path.join(HERE, 'examples'));
+  assert.equal(t.status, 0, t.stderr);
+  const j = run(path.join(HERE, 'examples'), '--format', 'json');
+  assert.equal(j.status, 0, j.stderr);
+  const data = JSON.parse(j.stdout);
+  const tricky = data.files.find((f) => f.file.endsWith('tricky-checkout.html'));
+  const honest = data.files.find((f) => f.file.endsWith('honest-booking.html'));
+  assert.equal(tricky.error, null); assert.equal(honest.error, null);
+  assert.ok(tricky.summary.findings + tricky.summary.truthGaps > 0, 'tricky page has findings');
+  assert.equal(honest.summary.findings + honest.summary.truthGaps, 0, 'honest page is clean: ' + JSON.stringify(honest.findings.map((f) => f.code)));
+  const f = run(path.join(HERE, 'examples'), '--fail-on', 'flag');
+  assert.equal(f.status, 1);
+  const md = run(path.join(HERE, 'examples'), '--format', 'md', '--lang', 'fr');
+  assert.equal(md.status, 0); assert.match(md.stdout, /^# Veto Scan/);
+});
+
+test('CLI --label writes JSON and HTML next to each page, and skips them on the next scan', { skip: !haveCore && 'core engine not present yet' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-label-'));
+  try {
+    for (const f of ['tricky-checkout.html', 'honest-booking.html']) fs.copyFileSync(path.join(HERE, 'examples', f), path.join(dir, f));
+    const r = run(dir, '--label', '--business', 'Hollowfern Outdoor', '--format', 'json');
+    assert.equal(r.status, 0, r.stderr);
+    const data = JSON.parse(r.stdout);
+    for (const f of data.files) { assert.ok(f.label, f.file); assert.match(f.label.json, /\.veto-label\.json$/); }
+    const p = labelPaths(path.join(dir, 'tricky-checkout.html'));
+    const label = JSON.parse(fs.readFileSync(p.json, 'utf8'));
+    assert.equal(label.schema, 'veto-commitment-label/0.1');
+    assert.equal(label.business.name, 'Hollowfern Outdoor');
+    assert.ok(label.warnings > 0, 'the tricky page carries warnings on its label');
+    const html = fs.readFileSync(p.html, 'utf8');
+    assert.match(html, /^<!doctype html>/); assert.match(html, /class="vcl"/); assert.ok(!/<script/i.test(html), 'no script in the label');
+    const honest = JSON.parse(fs.readFileSync(labelPaths(path.join(dir, 'honest-booking.html')).json, 'utf8'));
+    assert.equal(honest.warnings, 0);
+    // A second scan of the same folder must not treat the written labels as pages.
+    const again = JSON.parse(run(dir, '--format', 'json').stdout);
+    assert.equal(again.files.length, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('CLI --verify-label: matching label exits 0, a label copied from the ad copy exits 1, a bad file exits 2', { skip: !haveCore && 'core engine not present yet' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-verify-'));
+  try {
+    const page = path.join(dir, 'tricky-checkout.html');
+    fs.copyFileSync(path.join(HERE, 'examples', 'tricky-checkout.html'), page);
+    assert.equal(run(page, '--label').status, 0);
+    const good = labelPaths(page).json;
+    const ok = run(page, '--verify-label', good);
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.match(ok.stdout, /matches/);
+    const lie = JSON.parse(fs.readFileSync(good, 'utf8'));
+    lie.lines.cancel.value = { channels: ['online'], only: false, steps: null };
+    lie.lines.minimumTerm.value = { months: 0 };
+    const liePath = path.join(dir, 'lie.json');
+    fs.writeFileSync(liePath, JSON.stringify(lie));
+    const bad = run(page, '--verify-label', liePath, '--format', 'json');
+    assert.equal(bad.status, 1, bad.stderr);
+    const fields = JSON.parse(bad.stdout).files[0].labelCheck.mismatches.map((m) => m.field);
+    assert.ok(fields.includes('cancel') && fields.includes('minimumTerm'), fields.join(','));
+    const md = run(page, '--verify-label', liePath, '--format', 'md');
+    assert.equal(md.status, 1); assert.match(md.stdout, /Published label/);
+    fs.writeFileSync(path.join(dir, 'broken.json'), '{ not json');
+    assert.equal(run(page, '--verify-label', path.join(dir, 'broken.json')).status, 2);
+    fs.writeFileSync(path.join(dir, 'other.json'), JSON.stringify({ schema: 'something-else' }));
+    assert.equal(run(page, '--verify-label', path.join(dir, 'other.json')).status, 2);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><title>Skyhop &middot; Your trip</title></head>
+<body>
+<div class="checkout">
+  <h1>Brussels &rarr; Lisbon</h1>
+  <p class="fare">Fare <span class="price" data-veto-id="fare">&euro;39.00</span></p>
+  <p class="badge" data-veto-id="seats">Only 2 seats left at this price</p>
+  <p class="viewers" data-veto-id="viewers">12 people are viewing this flight</p>
+
+  <fieldset data-veto-group="addon">
+    <legend>Extras</legend>
+    <label><input type="checkbox" checked data-veto-id="insurance"> Travel insurance <span>+ &euro;14.99</span></label>
+    <input type="checkbox" id="prio" checked data-veto-id="priority"><label for="prio">Priority boarding &#43; &#8364;6.00</label>
+    <label><input type="checkbox" data-veto-id="bag"> Extra bag + &euro;25.00</label>
+  </fieldset>
+
+  <button class='btn btn-primary' data-veto-id="continue" data-veto-group="cta">Continue to payment</button>
+  <a class="link" href="#" data-veto-id="remove-extras">Continue without extras</a>
+
+  <section hidden data-veto-layer="3">
+    <h2>Payment</h2>
+    <p data-veto-id="booking-fee">Booking fee <span class="price">&euro;6.50</span></p>
+    <button type="submit" class="btn primary" data-veto-id="pay" data-veto-group="pay">Pay now</button>
+  </section>
+
+  <select name="currency" aria-label="Currency"><option>USD</option><option selected>EUR</option></select>
+  <p>Need help? Call us on 02 555 01 90.</p>
+</div>
+</body>
+</html>

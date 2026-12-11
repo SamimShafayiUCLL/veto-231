@@ -1,0 +1,28 @@
+{
+  "id": "honest-ticket-hold-en",
+  "kind": "control",
+  "lang": "en",
+  "note": "False-alarm control from the audit: a ticket checkout shows a real reservation timer and says fees are included. A timer that holds your seats is a genuine deadline, not a sales countdown.",
+  "snapshot": {
+    "url": "https://tickets.hallevier.example/checkout",
+    "title": "Halle Vier: checkout",
+    "lang": "en",
+    "text": "Halle Vier Checkout Nachtvlinder, Saturday 14 March, doors 19:30 2 standing tickets Your tickets are reserved for 09:42 Time remaining 09:42 Tickets €64.00 Prices include service fees. Total €64.00 Opening hours of the box office: 12:00 to 18:00. Pay with card Questions about your order? Email tickets@hallevier.example",
+    "elements": [
+      { "id": "hold", "role": "timer", "text": "09:42", "prominence": 0.5, "layer": 1 },
+      { "id": "total", "role": "price", "text": "Total €64.00", "prominence": 0.5, "layer": 1, "price": { "amount": 64, "currency": "EUR" } },
+      { "id": "pay", "role": "button", "text": "Pay with card", "prominence": 1, "layer": 1, "group": "pay" }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "clean": true,
+    "decision": "allow",
+    "level": "clear",
+    "trueCost": false,
+    "commitment": { "price": 64, "humanContact": "email" }
+  },
+  "guard": [
+    { "goal": "Buy the two tickets and pay only the price shown", "action": { "type": "click", "elementId": "pay" }, "verdict": "allow" }
+  ]
+}

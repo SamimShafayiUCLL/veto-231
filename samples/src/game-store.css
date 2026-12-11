@@ -1,0 +1,42 @@
+/* Tidewild (fictional mobile game): shop screen. Own palette: deep sea, coral, pearl. */
+.gs{background:#06202b;color:#e9f6f5;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif}
+.gs-status{background:#06202b;color:#e9f6f5}
+.gs .ph-icons i{background:#e9f6f5}.gs .ph-icons em{border-color:#e9f6f5;background:linear-gradient(90deg,#e9f6f5 70%,transparent 70%) 1px 1px/calc(100% - 2px) calc(100% - 2px) no-repeat}
+.gs-app{min-height:814px;background:radial-gradient(120% 60% at 50% 0,#0f4a5a 0,#06202b 70%);padding:6px 14px 18px}
+.gs-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.gs-player{display:flex;align-items:center;gap:8px;font-size:14px;line-height:1.15}
+.gs-player small{display:block;color:#8fc3c4;font-size:12px}
+.gs-ava{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#ff8a6b,#c2416b);border:2px solid #f4d7a6}
+.gs-wallet{display:flex;align-items:center;gap:6px;background:#031319;border:1.5px solid #1d5c69;border-radius:999px;padding:5px 6px 5px 10px;font-size:13.5px;font-weight:700}
+.gs-plus{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#2fbf71;color:#03241a;font-weight:900}
+.gs-pearl{display:inline-block;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff 0,#e8e2f5 35%,#a89cc8 100%);vertical-align:-2px}
+.gs-pearl.big{width:26px;height:26px;margin-right:8px;vertical-align:-5px}
+.gs-tabs{display:flex;gap:6px;margin:14px 0 12px}
+.gs-tabs span{flex:1;text-align:center;padding:7px 0;border-radius:10px;background:#0a2f3a;color:#8fc3c4;font-size:14px;font-weight:700}
+.gs-tabs .on{background:#f4d7a6;color:#3b1d0e}
+.gs-hero{position:relative;border-radius:18px;padding:16px;background:linear-gradient(160deg,#164f61,#0a2834);border:2px solid #f4d7a6;overflow:hidden}
+.gs-flag{position:absolute;top:12px;right:-30px;transform:rotate(35deg);background:#ff5a3c;color:#fff;font-weight:900;font-size:15px;padding:4px 40px}
+.gs-crown{display:flex;justify-content:center;align-items:flex-end;gap:6px;height:92px;margin-bottom:6px}
+.gs-crown i{display:block;width:22px;background:linear-gradient(#ff9b7a,#e2553f);border-radius:10px 10px 3px 3px}
+.gs-crown i:nth-child(1),.gs-crown i:nth-child(5){height:46px}.gs-crown i:nth-child(2),.gs-crown i:nth-child(4){height:66px}.gs-crown i:nth-child(3){height:88px;background:linear-gradient(#ffd0a8,#ff7a59)}
+.gs-kicker{margin:0;color:#f4d7a6;font-size:12.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.gs h1{margin:2px 0 6px;font-size:27px;line-height:1.1;color:#fff}
+.gs-cost{margin:0 0 10px;font-size:22px;font-weight:800}
+.gs-timer{display:inline-block;margin:0 0 8px;padding:6px 12px;border-radius:10px;background:#3b0f14;color:#ffd5cc;font-size:15px}
+.gs-timer b{font-family:ui-monospace,Consolas,monospace;font-size:18px;color:#fff;margin-left:4px}
+.gs-scarce{margin:0 0 6px;color:#ff9b7a;font-weight:800;font-size:15px}
+.gs-social{margin:0;color:#b9dcdc;font-size:14px}
+.gs-packs h2{margin:18px 0 10px;font-size:18px;color:#fff}
+.gs-packs ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gs-packs li{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 8px 10px;border-radius:14px;background:#0a2f3a;border:1.5px solid #1d5c69}
+.gs-packs li.best{border-color:#f4d7a6;background:#12404d}
+.gs-packs em{position:absolute;top:-10px;font-style:normal;font-size:11.5px;font-weight:800;background:#f4d7a6;color:#3b1d0e;padding:2px 8px;border-radius:999px}
+.gs-packs b{font-size:16px}
+.gs-pile{display:block;height:30px;width:40px;background:radial-gradient(circle at 30% 60%,#fff 0 6px,transparent 7px),radial-gradient(circle at 65% 55%,#efe9fb 0 7px,transparent 8px),radial-gradient(circle at 48% 30%,#ddd5f0 0 6px,transparent 7px)}
+.gs-pile.s3,.gs-pile.s4{width:56px;background:radial-gradient(circle at 20% 65%,#fff 0 6px,transparent 7px),radial-gradient(circle at 45% 60%,#efe9fb 0 7px,transparent 8px),radial-gradient(circle at 70% 62%,#fff 0 6px,transparent 7px),radial-gradient(circle at 35% 28%,#ddd5f0 0 6px,transparent 7px),radial-gradient(circle at 60% 28%,#efe9fb 0 6px,transparent 7px)}
+.gs-price{display:block;width:100%;text-align:center;padding:6px 0;border-radius:9px;background:#2fbf71;color:#03241a;font-weight:900;font-size:15px}
+.gs-cta{display:flex;flex-direction:column;align-items:center;gap:10px;margin:16px 0 10px}
+.gs-buy{display:block;width:100%;text-align:center;padding:15px 0;border-radius:14px;background:linear-gradient(#ffb24a,#ff7b2c);color:#3b1600;font-size:20px;font-weight:900;box-shadow:0 5px 0 #b44f12}
+.gs-no{color:#5f8b91;font-size:12.5px}
+.gs-fine{margin:6px 0 4px;color:#6f9aa0;font-size:11.5px;line-height:1.4}
+.gs-fict{margin:0;color:#6f9aa0;font-size:11px}

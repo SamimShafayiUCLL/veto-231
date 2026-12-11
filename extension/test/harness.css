@@ -1,0 +1,7 @@
+body{margin:0;font:15px system-ui,sans-serif;padding-inline-end:400px}
+.h-bar{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:8px 12px;background:#111317;color:#fff;font-size:13px}
+.h-bar a{color:#ffe14d}.h-bar a[aria-current]{background:#ffe14d;color:#111;padding:0 6px;border-radius:4px}
+.h-pop{z-index:2147483647;position:fixed;inset-block:40px 0;inset-inline-end:0;width:392px;border-inline-start:2px solid #111317;background:#fff;display:flex;flex-direction:column}
+.h-pop iframe{flex:1;border:0;width:100%}
+.h-pop pre{margin:0;max-height:60px;overflow:auto;font-size:11px}
+@media (max-width:800px){body{padding-inline-end:0}.h-pop{position:static;height:640px;width:auto}}

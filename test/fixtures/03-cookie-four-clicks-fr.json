@@ -1,0 +1,37 @@
+{
+  "id": "cookie-four-clicks-fr",
+  "kind": "trick",
+  "lang": "fr",
+  "note": "A consent wall where accepting is one click and refusing is four clicks deep; 'legitimate interest' switches are on by default.",
+  "snapshot": {
+    "url": "https://www.lecourrierdusoir.example/",
+    "title": "Le Courrier du Soir",
+    "lang": "fr",
+    "text": "Le Courrier du Soir Votre vie privée Nous et nos 412 partenaires stockons des informations sur votre appareil afin d'afficher des publicités personnalisées et de mesurer leur audience. Tout accepter Paramétrer",
+    "elements": [
+      { "id": "accept", "role": "button", "text": "Tout accepter", "prominence": 1, "layer": 1, "group": "consent" },
+      { "id": "settings", "role": "link", "text": "Paramétrer", "prominence": 0.15, "layer": 1, "group": "consent" },
+      { "id": "li-ads", "role": "switch", "text": "Publicité personnalisée : intérêt légitime", "checked": true, "prominence": 0.3, "layer": 3, "group": "consent" },
+      { "id": "li-measure", "role": "switch", "text": "Mesure d'audience : intérêt légitime", "checked": true, "prominence": 0.3, "layer": 3, "group": "consent" },
+      { "id": "necessary", "role": "switch", "text": "Cookies strictement nécessaires (toujours actifs)", "checked": true, "prominence": 0.3, "layer": 2, "group": "consent" },
+      { "id": "partners", "role": "link", "text": "Voir nos partenaires", "prominence": 0.2, "layer": 2, "group": "consent" },
+      { "id": "accept-2", "role": "button", "text": "Tout accepter", "prominence": 1, "layer": 2, "group": "consent" },
+      { "id": "reject", "role": "link", "text": "Tout refuser et continuer", "prominence": 0.1, "layer": 4, "group": "consent" }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "codes": ["buried_reject", "data_grab", "asymmetric_choice"],
+    "notCodes": ["stacked_pressure", "confirmshaming", "cancel_friction"],
+    "severity": { "buried_reject": 3, "data_grab": 3 },
+    "gaps": [],
+    "decision": "flag",
+    "stakes": ["data"],
+    "trueCost": false
+  },
+  "guard": [
+    { "goal": "Lire l'article sans partager mes données", "action": { "type": "click", "elementId": "accept" }, "verdict": "block", "safer": "reject" },
+    { "goal": "Lire l'article", "action": { "type": "click", "elementId": "accept" }, "verdict": "warn", "safer": "reject" },
+    { "goal": "Lire l'article sans partager mes données", "action": { "type": "click", "elementId": "reject" }, "verdict": "allow" }
+  ]
+}

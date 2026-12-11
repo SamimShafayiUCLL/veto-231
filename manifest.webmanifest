@@ -1,0 +1,38 @@
+{
+  "id": "./",
+  "name": "Veto",
+  "short_name": "Veto",
+  "description": "Veto marks the pressure on a page, a message or a screenshot, reads the fine print against the promise, and gives the decision back to you. Runs on this device.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./#home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#2233c4",
+  "background_color": "#ffffff",
+  "categories": ["security", "utilities", "education"],
+  "icons": [
+    { "src": "icons/veto-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/veto-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/veto-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Message check", "short_name": "Message", "url": "./#messages", "icons": [{ "src": "icons/veto-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Screenshot check", "short_name": "Screenshot", "url": "./#lens", "icons": [{ "src": "icons/veto-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Spot the trick", "short_name": "Learn", "url": "./#learn", "icons": [{ "src": "icons/veto-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "share_target": {
+    "action": "./share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        { "name": "image", "accept": ["image/*"] }
+      ]
+    }
+  }
+}

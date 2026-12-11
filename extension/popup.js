@@ -1,0 +1,338 @@
+/* Veto toolbar popup: asks the content script in the active tab what Veto found, shows it in the
+   user's language, and holds the four quick settings. Talks only to the tab; no network (CSP: connect-src 'none'). */
+(function () {
+  'use strict';
+  var X = globalThis.Veto.ext;
+  var S = X.settings;
+  var api = S.api();
+  var h = X.h;
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var st = { settings: null, tab: null, url: '', host: '', summary: null, asked: false, busy: false, msgText: '', msgRes: null };
+
+  function L() { return st.settings ? st.settings.lang : X.uiLang(); }
+  function t(k, v) { return X.t(k, L(), v); }
+  function say(msg) { live.textContent = ''; setTimeout(function () { live.textContent = msg; }, 30); }
+
+  function isWeb(url) { return /^(https?|file):/i.test(url || ''); }
+
+  function ask(type) {
+    if (!st.tab || st.tab.id == null) return Promise.resolve(null);
+    return Promise.resolve(api.tabs.sendMessage(st.tab.id, { type: type })).then(function (r) {
+      return r && r.v === 1 ? r : null;
+    }, function () { return null; });   // no content script in this tab
+  }
+
+  // ---------- rendering (calm v2: words, thin rules, one red for what Veto found) ----------
+  function head() {
+    var host = (st.summary && st.summary.host) || st.host;
+    return h('header', { class: 'p-head' },
+      h('span', { class: 'name', text: 'Veto' }),
+      host ? h('span', { class: 'host', title: host, text: host }) : null);
+  }
+
+  function stateBlock(title, lines, extra) {
+    return h('section', { class: 'p-sec' },
+      h('h1', { text: title }),
+      lines.map(function (l) { return h('p', { class: 'small', text: l }); }),
+      extra || null);
+  }
+
+  function verdict(sum) {
+    var r = sum.report;
+    var nF = r.findings.length, nG = r.truthGaps.length;
+    var p = r.pressure || { score: 0, level: nF ? 'caution' : 'clear', stakes: [] };
+    var level = nF + nG === 0 ? 'clear' : (p.level === 'high' ? 'high' : 'caution');
+    var dec = r.decision || {};
+    var subs = [];
+    if (nF) subs.push(X.tn('tricks', nF, L()));
+    if (nG) subs.push(X.tn('gaps', nG, L()));
+    var score = Math.max(0, Math.min(100, Math.round(p.score || 0)));
+
+    var sec = h('section', { class: 'p-sec' },
+      h('div', { class: 'verdict ' + level },
+        h('h1', { class: 'word', text: t('level.' + level) }),
+        level === 'clear'
+          ? h('p', { class: 'small', text: t('nothingFound') + ' ' + t('nothingFoundSub') })
+          : h('p', { class: 'small', text: subs.join(' · ') })),
+      level === 'clear' ? null : h('div', { class: 'meter' },
+        h('span', { text: t('pressure') }),
+        h('div', { class: 'bar', role: 'img', 'aria-label': t('pressure') + ' ' + score + '/100' },
+          h('i', { class: level === 'high' ? 'find' : '' })),
+        h('b', { text: score + '/100' })));
+    // width set through CSSOM (extension CSP has no style-src restrictions, but this keeps markup clean)
+    var bar = sec.querySelector('.bar > i');
+    if (bar) bar.style.width = Math.max(score, 3) + '%';
+
+    // what kind of moment, what is at stake, what Veto will do: one plain line, not a row of badges
+    var facts = [];
+    if (sum.commit) facts.push(t('commit.' + sum.commit));
+    if ((p.stakes || []).length) facts.push(t('atStake') + ': ' + p.stakes.map(function (s) { return t('stake.' + s).toLowerCase(); }).join(', '));
+    if (dec.action === 'pause' && !r.pauseSkipped) facts.push(t('pauseFor', { s: dec.pauseSeconds || 30 }));
+    else if (level !== 'clear') facts.push(t('decision.' + (!dec.action || dec.action === 'pause' ? 'flag' : dec.action)));
+    if (facts.length) sec.appendChild(h('p', { class: 'facts', text: facts.join(' · ') }));
+
+    if (dec.action === 'pause' && Array.isArray(dec.reasons) && dec.reasons.length) {
+      sec.appendChild(h('ul', { class: 'reasons' }, dec.reasons.map(function (x) { return h('li', { text: X.pick(x, L()) }); })));
+    }
+    if (r.pauseSkipped) sec.appendChild(h('p', { class: 'small mt', text: t('pauseOffNote') }));
+
+    var actions = h('div', { class: 'row mt' });
+    if (level !== 'clear') {
+      actions.appendChild(h('button', { class: 'btn small', type: 'button', 'data-k': 'show', on: { click: onShow } }, t('showOnPage')));
+    }
+    actions.appendChild(h('button', { class: 'btn secondary small', type: 'button', 'data-k': 'recheck', on: { click: onRecheck } }, t('recheck')));
+    sec.appendChild(actions);
+
+    var meta = t('checkedIn', { ms: X.num(sum.ms, L()) });
+    if (!sum.auto) meta += ' ' + t('slowNote');
+    sec.appendChild(h('p', { class: 'small mt', text: meta }));
+    sec.lastChild.style.marginBottom = '0';
+    return { el: sec, text: t('level.' + level) + '. ' + subs.join('. ') };
+  }
+
+  // numbered like the markers on the page: title, one sentence, the quote, the question in italic
+  function findingsBlock(r) {
+    if (!r.findings.length) return null;
+    return h('section', { class: 'p-sec' }, h('h2', { text: t('tricksHead') }),
+      h('ol', { class: 'found' }, r.findings.map(function (f) {
+        return h('li', null,
+          h('p', { class: 'tt', text: X.pick(f.title, L()) }),
+          f.explain ? h('p', { text: X.pick(f.explain, L()) }) : null,
+          f.quote ? h('span', { class: 'q', text: f.quote }) : null,
+          f.ask ? h('p', { class: 'ask' }, h('span', { class: 'sr', text: t('askYourself') + ': ' }), X.pick(f.ask, L())) : null);
+      })));
+  }
+
+  // One promise is often broken several ways ("cancel any time*": minimum term, fee, auto-renewal):
+  // show each claim once, with every fine-print fact that contradicts it.
+  function gapsBlock(r) {
+    if (!r.truthGaps.length) return null;
+    var groups = [], byClaim = {};
+    r.truthGaps.forEach(function (g) {
+      var k = g.claim || '';
+      if (!byClaim[k]) { byClaim[k] = { claim: g.claim, facts: [], seen: {} }; groups.push(byClaim[k]); }
+      var gr = byClaim[k], f = gr.seen[g.fact];
+      if (!f) { f = gr.seen[g.fact] = { fact: g.fact, explains: [] }; gr.facts.push(f); }
+      if (g.explain) f.explains.push(g.explain);
+    });
+    return h('section', { class: 'p-sec' }, h('h2', { text: t('gapsHead') }),
+      groups.map(function (gr) {
+        return h('div', { class: 'cvf' },
+          gr.claim ? [h('span', { class: 'lbl', text: t('claimLabel') }), h('span', { class: 'q', text: gr.claim })] : null,
+          gr.facts.map(function (g) {
+            return [h('span', { class: 'lbl', text: t('factLabel') }), h('span', { class: 'q', text: g.fact }),
+              g.explains.slice(0, 1).map(function (x) { return h('span', { class: 'exp', text: X.pick(x, L()) }); })];
+          }));
+      }));
+  }
+
+  var FIELDS = ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'];
+  function xrayBlock(r, commit) {
+    var c = r.commitment;
+    if (!c) return null;
+    var nf = Array.isArray(c.notFound) ? c.notFound : [];
+    // On a one-off purchase "no renewal found" is good news, not a warning: list the subscription rows only
+    // when the page sells a subscription (something recurs or binds you) or asks you to sign up.
+    var subscription = !!(c.recurring || c.minTerm || commit === 'signup' || commit === 'cancel');
+    var rows = FIELDS.filter(function (f) {
+      if (c[f]) return true;
+      if (nf.indexOf(f) < 0) return false;
+      return subscription || f === 'price' || f === 'humanContact';
+    });
+    var anyFound = rows.some(function (f) { return !!c[f]; });
+    if (!rows.length || (!anyFound && !commit && !r.findings.length)) return null;   // nothing to say on a plain article page
+    return h('section', { class: 'p-sec' }, h('h2', { text: t('xray') }),
+      h('dl', { class: 'xr' }, rows.map(function (f) {
+        var v = c[f];
+        return [h('dt', { text: t('x.' + f) }),
+          v ? h('dd', { text: X.fmtEntry(f, v, L()) || t('yes') }) : h('dd', { class: 'nf', text: t('notFound') })];
+      })));
+  }
+
+  function costBlock(r) {
+    var c = r.trueCost;
+    if (!c || !c.spend) return null;
+    var spend = X.money(c.spend, L());
+    var line = c.leftoverUnits > 0
+      ? t('trueCostLine', { spend: spend, left: X.num(c.leftoverUnits, L()), unit: c.unit || '', value: X.money(c.leftoverValue, L()) })
+      : t('trueCostSpend', { spend: spend });
+    return h('section', { class: 'p-sec' }, h('h2', { text: t('trueCost') }), h('p', { text: line }));
+  }
+
+  function helpBlock(r) {
+    var help = (r.decision && r.decision.help) || [];
+    if (!help.length) return null;
+    return h('section', { class: 'p-sec' }, h('h2', { text: t('helpHead') }),
+      h('ul', { class: 'help' }, help.map(function (x) {
+        return h('li', null, h('b', { text: x.name || '' }), x.contact ? ': ' + x.contact : '',
+          x.url && /^https:\/\//.test(x.url) ? h('div', null, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: x.url.replace(/^https:\/\//, '') })) : null);
+      })));
+  }
+
+  // ---------- check a message (text the user pasted or selected on the page) ----------
+  function checker() { var V = globalThis.Veto; return V && typeof V.checkMessage === 'function' ? V.checkMessage : null; }
+  function msgBlock() {
+    if (!checker()) return null;
+    var ta = h('textarea', { id: 'msg-in', 'data-k': 'msg-in', rows: 4, maxlength: 5000, spellcheck: 'false', value: st.msgText,
+      'aria-describedby': 'msg-priv', on: { input: function () { st.msgText = ta.value; } } });
+    return h('section', { class: 'p-sec msg' }, h('h2', { text: t('msgHead') }),
+      h('label', { for: 'msg-in', class: 'small', text: t('msgLabel') }), ta,
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small', 'data-k': 'msg-go', on: { click: onMsg } }, t('msgCheck'))),
+      h('p', { class: 'small', id: 'msg-priv', text: t('msgPrivacy') }),
+      st.msgRes ? msgResult(st.msgRes) : null);
+  }
+  function msgResult(r) {
+    var lang = L();
+    var level = r.verdict === 'safe' ? 'clear' : (r.verdict === 'suspicious' ? 'caution' : 'high');
+    var steps = Array.isArray(r.steps) ? r.steps : ((r.steps && (r.steps[lang] || r.steps.en)) || []);
+    var risky = (r.links || []).filter(function (l) { return l.risk && l.risk !== 'low'; });
+    return h('div', { class: 'msg-out' },
+      h('div', { class: 'verdict ' + level },
+        h('p', { class: 'word', text: t('msg.' + r.verdict) }),
+        r.lead ? h('p', { text: X.pick(r.lead, lang) }) : null,
+        r.ask && r.verdict !== 'safe' ? h('p', { class: 'small q', text: X.pick(r.ask, lang) }) : null),
+      (r.findings || []).length ? h('ol', { class: 'found mt' }, r.findings.map(function (f) {
+        var q = f.evidence && f.evidence[0] && f.evidence[0].quote;
+        return h('li', null, h('p', { class: 'tt', text: X.pick(f.title, lang) }),
+          f.explain ? h('p', { text: X.pick(f.explain, lang) }) : null, q ? h('span', { class: 'q', text: q }) : null);
+      })) : null,
+      risky.length ? h('div', null, h('h3', { text: t('msgLinks') }), h('ul', { class: 'reasons' }, risky.map(function (l) {
+        return h('li', null, h('code', { text: l.host || '' }), ' \u00b7 ' + t('risk.' + l.risk) + (l.why && l.why[0] ? ': ' + X.pick(l.why[0], lang) : ''));
+      }))) : null,
+      r.verdict !== 'safe' && steps.length ? h('div', null, h('h3', { text: t('msgSteps') }), h('ol', { class: 'reasons' }, steps.map(function (s) { return h('li', { text: s }); }))) : null,
+      r.verdict !== 'safe' && (r.help || []).length ? h('ul', { class: 'help mt' }, r.help.map(function (x) {
+        return h('li', null, h('b', { text: x.name || '' }), x.contact ? ': ' + x.contact : '');
+      })) : null);
+  }
+  function onMsg() {
+    var text = String(st.msgText || '').trim();
+    var run = checker();
+    if (!run) return;
+    if (!text) { st.msgRes = null; render(t('msgEmpty')); return; }
+    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor) }); } catch (e) { st.msgRes = null; render(t('errorHead')); return; }
+    render(t('msg.' + st.msgRes.verdict));
+  }
+
+  function settingsBlock() {
+    var s = st.settings;
+    var host = (st.summary && st.summary.host) || st.host;
+    var canSite = !!S.hostKey(host);
+    var langSeg = h('div', { class: 'choice', role: 'group', 'aria-label': t('language') }, X.LANGS.map(function (l) {
+      return h('button', { type: 'button', lang: l, 'data-k': 'lang-' + l, 'aria-pressed': String(s.lang === l), on: { click: function () { change({ lang: l }); } } }, l.toUpperCase());
+    }));
+    return h('section', { class: 'p-sec settings' }, h('h2', { text: t('settingsHead') }),
+      h('div', { class: 'lang' }, h('span', { text: t('language') }), langSeg),
+      canSite ? sw('site', t('siteOn'), !S.isPaused(s, host), null, function (on) {
+        return change(S.withHost(s, host, !on));
+      }) : null,
+      sw('minor', t('minor'), s.minor, t('minorHint'), function (on) { return change({ minor: on }); }),
+      sw('pause', t('pauseScreen'), s.pauseScreen, t('pauseHint'), function (on) { return change({ pauseScreen: on }); }));
+  }
+
+  // a plain checkbox with its label and an optional hint
+  function sw(key, label, checked, hint, onChange) {
+    var id = 'sw-' + key;
+    var input = h('input', { type: 'checkbox', id: id, 'data-k': key, checked: !!checked,
+      'aria-describedby': hint ? id + '-h' : null,
+      on: { change: function () { onChange(input.checked); } } });
+    return h('label', { class: 'check', for: id }, input,
+      h('span', { class: 'lab', id: id + '-l', text: label }), hint ? h('span', { class: 'hint', id: id + '-h', text: hint }) : null);
+  }
+
+  function foot() {
+    return h('footer', { class: 'foot' }, h('span', { text: t('privacyLine') }),
+      h('a', { href: '#', 'data-k': 'opts', on: { click: function (e) { e.preventDefault(); api.runtime.openOptionsPage(); } }, text: t('allSettings') }));
+  }
+
+  function render(announce) {
+    var focusKey = document.activeElement && document.activeElement.getAttribute('data-k');
+    document.documentElement.lang = L();
+    X.clear(app);
+    app.appendChild(head());
+    var sum = st.summary;
+    var spoken = '';
+    if (!sum) {
+      var lines = [(!st.url || isWeb(st.url)) ? t('unreachableReload') : t('unreachableBrowser')];
+      app.appendChild(stateBlock(t('unreachableHead'), lines));
+      spoken = t('unreachableHead');
+    } else if (sum.state === 'nocore') {
+      app.appendChild(stateBlock(t('errorHead'), [t('noCore')]));
+      spoken = t('errorHead');
+    } else if (sum.state === 'off') {
+      app.appendChild(stateBlock(t('allOffHead'), [t('everywhereHint')],
+        sw('all', t('everywhere'), false, null, function (on) { return change({ enabled: on }); })));
+      spoken = t('allOffHead');
+    } else if (sum.state === 'paused') {
+      app.appendChild(stateBlock(t('siteOffHead'), [t('siteOffSub', { host: sum.host })]));
+      spoken = t('siteOffHead');
+    } else if (sum.state === 'error' || sum.state === 'pending' || !sum.report) {
+      var err = sum.state === 'error';
+      app.appendChild(stateBlock(t(err ? 'errorHead' : 'pendingHead'), err && sum.error ? [sum.error] : [],
+        h('button', { class: 'btn secondary small', type: 'button', 'data-k': 'recheck', on: { click: onRecheck } }, t('recheck'))));
+      spoken = t(err ? 'errorHead' : 'pendingHead');
+    } else {
+      var r = sum.report;
+      var v = verdict(sum);
+      app.appendChild(v.el);
+      spoken = v.text;
+      [findingsBlock(r), gapsBlock(r), xrayBlock(r, sum.commit), costBlock(r), helpBlock(r)].forEach(function (b) { if (b) app.appendChild(b); });
+    }
+    var mb = msgBlock();
+    if (mb) app.appendChild(mb);
+    if (!sum || sum.state !== 'off') app.appendChild(settingsBlock());
+    app.appendChild(foot());
+    if (focusKey) {
+      var f = app.querySelector('[data-k="' + focusKey + '"]');
+      if (f) f.focus();
+    }
+    if (announce) say(announce === true ? spoken : announce);
+  }
+
+  // ---------- actions ----------
+  function change(patch) {
+    if (st.busy) return Promise.resolve();
+    st.busy = true;
+    return S.save(patch).then(function (next) {
+      st.settings = next;
+      return ask('veto:rerun');
+    }).then(function (sum) {
+      if (sum) st.summary = sum;
+      st.busy = false;
+      render(t('saved'));
+    }, function () { st.busy = false; render(); });
+  }
+
+  function onRecheck() {
+    ask('veto:rerun').then(function (sum) { st.summary = sum; render(true); });
+  }
+
+  function onShow() {
+    ask('veto:show').then(function (sum) {
+      if (sum) st.summary = sum;
+      // Close the popup so the card on the page is visible (desktop). Mobile popups are full-screen tabs.
+      try { globalThis.close(); } catch (e) { render(); }
+    });
+  }
+
+  // ---------- start ----------
+  S.load().then(function (s) {
+    st.settings = s;
+    return Promise.resolve(api.tabs.query({ active: true, currentWindow: true }));
+  }).then(function (tabs) {
+    st.tab = tabs && tabs[0] || null;
+    st.url = st.tab && st.tab.url || '';
+    try { st.host = st.url ? new URL(st.url).hostname : ''; } catch (e) { st.host = ''; }
+    return ask('veto:get');
+  }).then(function (sum) {
+    st.summary = sum;
+    return ask('veto:selection');
+  }).then(function (sel) {
+    if (sel && typeof sel.text === 'string' && sel.text) st.msgText = sel.text;
+    render(true);
+  }).catch(function () {
+    st.summary = null;
+    render(true);
+  });
+})();

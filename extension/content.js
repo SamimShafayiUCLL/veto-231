@@ -1,0 +1,544 @@
+/* Veto browser extension: content script (top frame of every page, isolated world).
+   1. waits until the page is idle and visible,
+   2. snapshots document.body with Veto.sensor.snapshot (the same sensor as the showcase),
+   3. tags commit moments (pay / sign up / cancel) so the core can apply its checkout rules,
+   4. runs Veto.analyze (the same core as the showcase, the agent guard and the CLI),
+   5. marks up the page with Veto.sensor.mount only when something is found, and stays quiet otherwise,
+   6. re-checks on real DOM changes: debounced, at most once every 2 s, never while the tab is hidden.
+   It sends nothing anywhere and stores nothing; the toolbar popup asks it for a summary over runtime messaging. */
+(function () {
+  'use strict';
+  var G = globalThis;
+  if (G.top !== G.self) return;                 // top frame only (manifest also says all_frames: false)
+  if (G.__vetoExtension) return;                // injected twice (extension reload): keep the first
+  G.__vetoExtension = true;                     // isolated world: the page cannot see this flag
+
+  var api = (G.browser && G.browser.runtime) ? G.browser : G.chrome;
+  var V = G.Veto || {};
+  var X = V.ext || {};
+  var S = X.settings;
+  if (!api || !api.runtime || !S || !X.t) return;
+
+  var CORE_OK = typeof V.analyze === 'function' && !!V.sensor &&
+    typeof V.sensor.snapshot === 'function' && typeof V.sensor.mount === 'function';
+
+  var MIN_GAP = 2000;        // ms between two analyses, at least
+  var DEBOUNCE = 400;        // ms of quiet after a change before we look
+  var SLOW_MS = 400;         // one analysis slower than this: stop auto re-checks on this page
+  var PAUSE_HOLD = 180000;   // while a pause screen is up, do not touch it (max 3 min)
+
+  var st = {
+    settings: S.normalize({}),
+    report: null, commit: null, error: null,
+    ms: 0, snapMs: 0, runs: 0, lastRun: -Infinity, gap: MIN_GAP, auto: true,
+    textLen: 0, elCount: 0,
+    mount: null, mountSig: '', pauseActive: false, pauseSince: 0,
+    pauseDone: new Set(), closed: new Set(), forceCard: new Set(), pillClosed: new Set(),
+    pill: null, timer: 0, pendingHidden: false, started: false
+  };
+  var own = new WeakSet();   // nodes Veto itself put in the page: their mutations are not page changes
+  var mo = null;
+
+  function pageKey() { return location.origin + location.pathname; }
+  function sitePaused() { return S.isPaused(st.settings, location.hostname); }
+  function active() {
+    return CORE_OK && st.settings.enabled && !sitePaused() && !!document.body &&
+      document.body.nodeName === 'BODY';
+  }
+  function now() { return performance.now(); }
+
+  // ---------- own DOM operations: remember what we add, swallow the mutations we cause ----------
+  function isOwn(n) {
+    for (var x = n; x; x = x.parentNode || x.host) if (own.has(x)) return true;
+    return false;
+  }
+  function ownOp(fn) {
+    if (mo) { var pre = mo.takeRecords(); if (pre.length && meaningful(pre)) schedule('dom'); }
+    try { return fn(); } finally {
+      if (mo) {
+        mo.takeRecords().forEach(function (r) {
+          if (r.type === 'childList') for (var i = 0; i < r.addedNodes.length; i++) own.add(r.addedNodes[i]);
+        });
+      }
+    }
+  }
+
+  // ---------- change detection ----------
+  var digits = /[0-9]/g;
+  function sameButDigits(a, b) { return String(a || '').replace(digits, '') === String(b || '').replace(digits, ''); }
+  function textOf(list) {
+    var s = '';
+    for (var i = 0; i < list.length; i++) { if (list[i].nodeType !== 3) return null; s += list[i].data; }
+    return s;
+  }
+  // A countdown that ticks is not a new page: changes that only swap digits are ignored.
+  function meaningful(records) {
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (isOwn(r.target)) continue;
+      if (r.type === 'characterData') {
+        if (!sameButDigits(r.oldValue, r.target.data)) return true;
+        continue;
+      }
+      if (r.type === 'attributes') return true;
+      var added = textOf(r.addedNodes), removed = textOf(r.removedNodes);
+      if (added !== null && removed !== null) {
+        if (!sameButDigits(added, removed)) return true;
+        continue;
+      }
+      var lists = [r.addedNodes, r.removedNodes];
+      for (var l = 0; l < 2; l++) {
+        for (var j = 0; j < lists[l].length; j++) {
+          var n = lists[l][j];
+          if (own.has(n)) continue;
+          if (n.nodeType === 1 && !/^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/.test(n.nodeName)) return true;
+          if (n.nodeType === 3 && n.data.trim()) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function observe() {
+    if (mo || typeof MutationObserver !== 'function') return;
+    mo = new MutationObserver(function (records) {
+      if (!active() || !st.auto) return;
+      if (meaningful(records)) schedule('dom');
+    });
+    mo.observe(document.documentElement, {
+      childList: true, subtree: true, characterData: true, characterDataOldValue: true, attributes: true,
+      attributeFilter: ['hidden', 'open', 'checked', 'selected', 'disabled', 'aria-checked', 'aria-hidden', 'aria-expanded']
+    });
+    // Ticking a checkbox changes a property, not an attribute: listen for it directly.
+    document.addEventListener('change', function (e) {
+      var path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
+      for (var i = 0; i < path.length; i++) if (own.has(path[i])) return;
+      if (active()) schedule('input');
+    }, true);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && st.pendingHidden) { st.pendingHidden = false; schedule('visible'); }
+    });
+  }
+
+  function schedule(why) {
+    if (!active()) return;
+    if (document.hidden) { st.pendingHidden = true; return; }
+    if (st.timer) return;
+    var wait = Math.max(DEBOUNCE, st.lastRun + st.gap - now());
+    st.timer = setTimeout(function () { st.timer = 0; run(why); }, wait);
+  }
+
+  function hasPaymentField() {
+    try {
+      return !!document.querySelector(
+        'input[autocomplete^="cc-"],input[name*="cardnumber" i],input[name*="card_number" i],input[id*="cardnumber" i],' +
+        'input[name*="iban" i],iframe[title*="card" i],iframe[name*="card" i],iframe[title*="payment" i]');
+    } catch (e) { return false; }
+  }
+
+  // ---------- the analysis ----------
+  function run(why) {
+    if (!active()) { teardown(); return; }
+    if (document.hidden && why !== 'popup') { st.pendingHidden = true; return; }
+    if (st.timer) { clearTimeout(st.timer); st.timer = 0; }
+    var t0 = now();
+    try {
+      var snap = V.sensor.snapshot(document.body, { url: location.href, title: document.title });
+      var t1 = now();
+      var commit = X.commit ? X.commit.detect(snap, { url: location.href, paymentField: hasPaymentField() }) : null;
+      if (commit && commit.kind) X.commit.tag(snap, commit);
+      var report = V.analyze(snap, { useTiny: true, context: { minor: st.settings.minor, agent: false } });
+      st.snapMs = t1 - t0;
+      st.report = report;
+      st.commit = commit;
+      st.textLen = (snap.text || '').length;
+      st.elCount = (snap.elements || []).length;
+      st.error = null;
+      st.runs++;
+      st.ms = now() - t0;
+      render();
+    } catch (e) {
+      st.error = String((e && e.message) || e).slice(0, 200);
+    }
+    st.lastRun = now();
+    // The first pass pays for compiling the engine and the page's first layout, so it does not count.
+    // After that, a heavier page gets looked at less often, and two slow passes in a row stop auto re-checks.
+    var cost = st.lastRun - t0;
+    if (st.runs > 1) {
+      st.gap = Math.max(MIN_GAP, Math.round(cost * 40));
+      st.slow = cost > SLOW_MS ? (st.slow || 0) + 1 : 0;
+      if (st.slow >= 2) st.auto = false;
+    }
+  }
+
+  // What the person gets to see: their settings applied on top of the engine's decision.
+  function effective(r) {
+    var d = r.decision || { action: 'allow', pauseSeconds: 0, reasons: [], help: [] };
+    var action = d.action === 'block' ? 'pause' : d.action;   // people are never blocked; agents are
+    var secs = d.pauseSeconds || 0;
+    // Already paused once on this page and the person chose: do not pause them again (also across remounts).
+    // With the pause switched off the decision stays 'pause' and the sensor shows its short "pause skipped" note.
+    if (action === 'pause' && st.pauseDone.has(pageKey())) { action = 'flag'; secs = 0; }
+    if (action === 'pause' && !secs) secs = 30;
+    return Object.assign({}, r, { decision: Object.assign({}, d, { action: action, pauseSeconds: secs }) });
+  }
+
+  function foundSomething(r) {
+    return !!r && ((r.findings || []).length + (r.truthGaps || []).length) > 0;
+  }
+
+  function modeFor(eff) {
+    var m = st.settings.mode;
+    if (m !== 'auto') return m;
+    var commit = st.commit && st.commit.kind;
+    return (st.forceCard.has(pageKey()) || commit || eff.decision.action === 'pause') ? 'both' : 'markup';
+  }
+
+  function render() {
+    var r = st.report;
+    if (!r) return;
+    var key = pageKey();
+    if (foundSomething(r) && !st.closed.has(key)) {
+      hidePill();
+      mountOrUpdate(effective(r));
+    } else {
+      unmount();
+      if (!foundSomething(r) && st.commit && st.commit.kind && !st.pillClosed.has(key)) showPill(r, st.commit.kind);
+      else hidePill();
+    }
+  }
+
+  function mountOrUpdate(eff) {
+    var s = st.settings;
+    var mode = modeFor(eff);
+    var sig = [mode, s.lang, s.minor, s.pauseScreen].join('|');
+    if (st.mount && st.mountSig === sig) {
+      if (st.pauseActive) {
+        if (now() - st.pauseSince < PAUSE_HOLD) return;   // let the pause run its course
+        st.pauseActive = false; st.pauseDone.add(pageKey());   // it has been up long enough: never restart it
+        eff = effective(st.report);
+      }
+      try { ownOp(function () { st.mount.update(eff); }); } catch (e) { st.error = String(e && e.message || e); }
+    } else {
+      unmount();
+      try {
+        st.mount = ownOp(function () {
+          return V.sensor.mount(document.body, eff, {
+            lang: s.lang, mode: mode, minor: s.minor,
+            skipPause: !s.pauseScreen, commit: st.commit && st.commit.kind, onAction: onAction
+          });
+        });
+        st.mountSig = sig;
+      } catch (e) { st.mount = null; st.error = String(e && e.message || e); return; }
+    }
+    if (eff.decision.action === 'pause' && s.pauseScreen && !st.pauseActive) { st.pauseActive = true; st.pauseSince = now(); }
+  }
+
+  // The sensor tells us what the person chose. Accept a string or { type } / { action }.
+  function onAction(a) {
+    var type = String(typeof a === 'string' ? a : (a && (a.type || a.action || a.id)) || '').toLowerCase();
+    var key = pageKey();
+    if (/continue|proceed|anyway|skip|back|leave|done|resume/.test(type)) {
+      st.pauseActive = false; st.pauseDone.add(key);
+    }
+    if (/close|dismiss|hide/.test(type)) {
+      st.pauseActive = false; st.pauseDone.add(key); st.closed.add(key);
+      setTimeout(unmount, 0);
+    }
+  }
+
+  function unmount() {
+    if (!st.mount) return;
+    var m = st.mount;
+    st.mount = null; st.mountSig = ''; st.pauseActive = false;
+    try { ownOp(function () { m.destroy(); }); } catch (e) { /* already gone */ }
+  }
+
+  function teardown() {
+    if (st.timer) { clearTimeout(st.timer); st.timer = 0; }
+    unmount();
+    hidePill();
+    st.report = null; st.commit = null;
+  }
+
+  // ---------- the commit-moment note (only when the page is clean but money or a contract is at stake) ----------
+  var PILL_CSS = [
+    ':host{all:initial;position:fixed;inset-block-end:16px;inset-inline-end:16px;z-index:2147483646;',
+    'font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;',
+    '--bg:#fff;--sub:#f6f6f4;--ink:#1b1b1b;--mute:#575757;--rule:#dcdcd8;--edge:#8a8a86;--act:#2233c4;--find:#a4262c;--ok:#1e6b47;color-scheme:light}',
+    '@media (prefers-color-scheme:dark){:host{--bg:#161616;--sub:#1e1e1e;--ink:#ececea;--mute:#a9a9a6;--rule:#343434;--edge:#77777a;--act:#a9b4ff;--find:#f0938d;--ok:#8fd3ad;color-scheme:dark}}',
+    '*{box-sizing:border-box}',
+    '.box{width:min(360px,calc(100vw - 24px));background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:4px;overflow:hidden}',
+    '.bar{display:flex;align-items:stretch}',
+    'button{font:inherit;color:inherit;cursor:pointer}',
+    '.toggle{flex:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:48px;padding:8px 14px;background:transparent;border:0;text-align:start}',
+    '.toggle .k{font-weight:600}',
+    '.toggle .s{color:var(--mute);font-size:14px}',
+    '.x{flex:none;width:48px;min-height:48px;background:transparent;border:0;border-inline-start:1px solid var(--rule);display:grid;place-items:center;color:var(--mute)}',
+    'button:focus-visible{outline:3px solid var(--act);outline-offset:-3px}',
+    '.d{border-top:1px solid var(--rule);padding:10px 14px 12px}',
+    '.d[hidden]{display:none}',
+    '.d p{margin:0 0 8px}',
+    'ul{list-style:none;margin:0 0 10px;padding:0}',
+    'li{padding:7px 0;border-bottom:1px solid var(--rule)}',
+    'li .top{display:flex;justify-content:space-between;gap:10px}',
+    'li .l{color:var(--mute)}',
+    'li .v{font-weight:600;text-align:end;font-variant-numeric:tabular-nums}',
+    'li.nf .v{color:var(--find)}',
+    '.q{display:block;margin-top:3px;font-style:italic;font-size:14px;color:var(--ink)}',
+    '.q::before{content:"\\201C"}.q::after{content:"\\201D"}',
+    '.tip{background:var(--sub);padding:8px 10px}',
+    '.btn{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px}',
+    '.priv{margin:6px 0 0 !important;color:var(--mute);font-size:14px}',
+    '.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
+    '.ring{position:fixed;pointer-events:none;border:2px solid var(--act);outline:2px solid #fff;border-radius:3px;z-index:2147483647}',
+    '@media (max-width:480px){:host{inset-inline:8px;inset-block-end:8px}.box{width:100%}}'
+  ].join('');
+
+  function adoptCss(shadow, doc) {
+    try {
+      var sheet = new CSSStyleSheet();
+      sheet.replaceSync(PILL_CSS);
+      shadow.adoptedStyleSheets = [sheet];   // not subject to the page's style-src policy
+      return;
+    } catch (e) { /* Firefox content scripts may refuse a sheet from the isolated world */ }
+    var tag = doc.createElement('style');
+    tag.textContent = PILL_CSS;
+    shadow.appendChild(tag);
+  }
+
+  function xrayRows(r, kind) {
+    var c = r.commitment || {};
+    var nf = Array.isArray(c.notFound) ? c.notFound : [];
+    var recurring = !!c.recurring;
+    var fields;
+    if (kind === 'cancel') fields = ['cancelPath', 'humanContact', 'minTerm'];
+    else if (kind === 'signup') fields = ['price', 'recurring', 'minTerm', 'cancelPath'];
+    else fields = recurring || c.minTerm ? ['price', 'recurring', 'minTerm', 'cancelPath'] : ['price'];
+    return fields.map(function (f) {
+      var v = c[f];
+      return { field: f, found: !!v, value: v ? X.fmtEntry(f, v, st.settings.lang) : '', quote: v && v.quote,
+        missing: !v && (nf.indexOf(f) >= 0 || !(f in c)) };
+    }).filter(function (row) { return row.found || row.missing; });
+  }
+
+  function showPill(r, kind) {
+    var lang = st.settings.lang, h = X.h, doc = document;
+    var rows = xrayRows(r, kind);
+    var toCheck = rows.filter(function (x) { return !x.found; }).length;
+    var sub = X.t('commitQuiet', lang) + (toCheck ? ' ' + X.tn('commitCheck', toCheck, lang) : '');
+    var sig = [kind, lang, sub, rows.map(function (x) { return x.field + x.found + x.value; }).join(',')].join('|');
+    if (st.pill && st.pill.sig === sig) return;
+    var wasOpen = !!(st.pill && st.pill.open);
+    hidePill();
+
+    var host = doc.createElement('veto-note');
+    host.setAttribute('data-veto-ignore', '');   // the sensor never reads Veto's own UI
+    var shadow = host.attachShadow({ mode: 'closed' });
+    adoptCss(shadow, doc);
+    var details, toggle;
+    var lead = kind === 'cancel' ? 'beforeCancel' : kind === 'signup' ? 'beforeSignup' : 'beforePay';
+
+    toggle = h('button', { doc: doc, class: 'toggle', type: 'button', 'aria-expanded': String(wasOpen), on: { click: function () {
+      var open = toggle.getAttribute('aria-expanded') !== 'true';
+      toggle.setAttribute('aria-expanded', String(open));
+      details.hidden = !open;
+      if (st.pill) st.pill.open = open;
+    } } },
+      h('span', { doc: doc, class: 'k', text: 'Veto: ' + X.t('commit.' + kind, lang) }),
+      h('span', { doc: doc, class: 's', text: sub }));
+
+    var list = h('ul', { doc: doc }, rows.map(function (row) {
+      return h('li', { doc: doc, class: row.found ? 'ok' : 'nf' },
+        h('div', { doc: doc, class: 'top' },
+          h('span', { doc: doc, class: 'l', text: X.t('x.' + row.field, lang) }),
+          row.found ? h('span', { doc: doc, class: 'v', text: row.value || X.t('yes', lang) })
+            : h('span', { doc: doc, class: 'v', text: X.t('notFound', lang) })),
+        row.quote ? h('span', { doc: doc, class: 'q', text: X.clip(row.quote, 160) }) : null);
+    }));
+
+    details = h('div', { doc: doc, class: 'd', hidden: !wasOpen },
+      rows.length ? h('p', { doc: doc, text: X.t(lead, lang) }) : null,
+      rows.length ? list : null,
+      kind === 'cancel' ? h('p', { doc: doc, class: 'tip', text: X.t('cancelTip', lang) }) : null,
+      commitButton(kind) ? h('button', { doc: doc, class: 'btn', type: 'button', on: { click: function () { pointAt(kind, shadow); } } },
+        X.t('showButton', lang)) : null,
+      h('p', { doc: doc, class: 'priv', text: X.t('privacyLine', lang) }));
+
+    var box = h('div', { doc: doc, class: 'box', role: 'region', 'aria-label': 'Veto: ' + X.t('commit.' + kind, lang), lang: lang },
+      h('div', { doc: doc, class: 'bar' }, toggle,
+        h('button', { doc: doc, class: 'x', type: 'button', 'aria-label': X.t('close', lang), on: { click: function () {
+          st.pillClosed.add(pageKey()); hidePill();
+        } } }, X.icon('x', { doc: doc, size: 18 }))),
+      details);
+    shadow.appendChild(box);
+    // A polite announcement for screen readers, once per note.
+    var live = h('div', { doc: doc, class: 'sr', 'aria-live': 'polite' });
+    shadow.appendChild(live);
+    ownOp(function () { (doc.body || doc.documentElement).appendChild(host); });
+    own.add(host);
+    setTimeout(function () { live.textContent = 'Veto. ' + X.t('commit.' + kind, lang) + '. ' + sub; }, 250);
+    st.pill = { host: host, sig: sig, open: wasOpen };
+  }
+
+  function hidePill() {
+    if (!st.pill) return;
+    var host = st.pill.host;
+    st.pill = null;
+    ownOp(function () { if (host.parentNode) host.parentNode.removeChild(host); });
+  }
+
+  // Scroll the commit button into view and ring it for a moment. Never focuses or clicks it.
+  function commitButton(kind) {
+    var sel = 'button,[role="button"],input[type="submit"],input[type="button"],a[href]';
+    var list = document.querySelectorAll(sel);
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      if (isOwn(el)) continue;
+      var label = el.getAttribute('aria-label') || el.value || el.textContent || '';
+      if (!X.commit.matchButton(label, kind)) continue;
+      var b = el.getBoundingClientRect();
+      if (b.width > 0 && b.height > 0) return el;
+    }
+    return null;
+  }
+
+  function pointAt(kind, shadow) {
+    var target = commitButton(kind);
+    if (!target) return;
+    var reduce = G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' });
+    var old = shadow.querySelector('.ring');
+    if (old) old.parentNode.removeChild(old);
+    var ring = document.createElement('div');
+    ring.className = 'ring';
+    var place = function () {
+      var b = target.getBoundingClientRect();
+      ring.style.left = (b.left - 6) + 'px'; ring.style.top = (b.top - 6) + 'px';
+      ring.style.width = (b.width + 12) + 'px'; ring.style.height = (b.height + 12) + 'px';
+    };
+    // Wait for the smooth scroll to settle (or 1.2 s), then ring the button; the ring follows any later scroll.
+    var t0 = now(), last = null, still = 0;
+    (function tick() {
+      var top = target.getBoundingClientRect().top;
+      still = last !== null && Math.abs(top - last) < 0.5 ? still + 1 : 0;
+      last = top;
+      if (still < 3 && now() - t0 < 1200) { G.requestAnimationFrame(tick); return; }
+      place();
+      shadow.appendChild(ring);
+      G.addEventListener('scroll', place, { capture: true, passive: true });
+      setTimeout(function () {
+        G.removeEventListener('scroll', place, true);
+        if (ring.parentNode) ring.parentNode.removeChild(ring);
+      }, 2600);
+    })();
+  }
+
+  // ---------- what the popup gets ----------
+  function compact(r) {
+    if (!r) return null;
+    var e = effective(r);
+    return {
+      engine: e.engine, lang: e.lang, quotesVerified: e.quotesVerified,
+      findings: (e.findings || []).map(function (f) {
+        var ev = (f.evidence || [])[0];
+        return { pattern: f.pattern, code: f.code, stake: f.stake, severity: f.severity,
+          title: f.title, explain: f.explain, ask: f.ask,
+          quote: ev ? X.clip(ev.quote, 240) : '', source: ev ? ev.source : '' };
+      }),
+      truthGaps: (e.truthGaps || []).map(function (g) {
+        return { kind: g.kind, claim: g.claim ? X.clip(g.claim.quote, 200) : '',
+          fact: g.fact ? X.clip(g.fact.quote, 280) : '', explain: g.explain };
+      }),
+      commitment: e.commitment || null,
+      pressure: e.pressure || null,
+      decision: e.decision || null,
+      pauseSkipped: !!(e.decision && e.decision.action === 'pause' && !st.settings.pauseScreen),
+      trueCost: e.trueCost || null
+    };
+  }
+
+  function summary() {
+    var state = !CORE_OK ? 'nocore' : !st.settings.enabled ? 'off' : sitePaused() ? 'paused'
+      : st.report ? 'ok' : st.error ? 'error' : 'pending';
+    return {
+      v: 1, state: state, host: location.hostname, title: String(document.title || '').slice(0, 120),
+      error: st.error, ms: Math.round(st.ms * 10) / 10, snapMs: Math.round(st.snapMs * 10) / 10,
+      runs: st.runs, auto: st.auto, gap: st.gap, textLen: st.textLen, elCount: st.elCount,
+      commit: st.commit && st.commit.kind || null,
+      shown: !!st.mount, closed: st.closed.has(pageKey()),
+      report: state === 'ok' ? compact(st.report) : null
+    };
+  }
+
+  function reloadSettings() {
+    return S.load().then(function (s) { st.settings = s; return s; });
+  }
+
+  api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+    if (!msg || typeof msg.type !== 'string' || msg.type.indexOf('veto:') !== 0) return false;
+    if (sender && sender.id && sender.id !== api.runtime.id) return false;
+    var key = pageKey();
+    if (msg.type === 'veto:selection') {
+      // The popup's "Check a message" box: the text the user selected on this page, nothing else.
+      var sel = '';
+      try { sel = String(document.getSelection ? document.getSelection() : '').trim().slice(0, 5000); } catch (e) { sel = ''; }
+      sendResponse({ v: 1, text: sel });
+      return false;
+    }
+    if (msg.type === 'veto:get') {
+      if (!st.report && active()) run('popup');   // asked before the first idle pass: do it now
+      sendResponse(summary());
+      return false;
+    }
+    if (msg.type === 'veto:rerun' || msg.type === 'veto:show') {
+      reloadSettings().then(function () {
+        if (msg.type === 'veto:show') { st.closed.delete(key); st.forceCard.add(key); unmount(); }
+        if (active()) run('popup'); else teardown();
+        sendResponse(summary());
+      }, function () { sendResponse(summary()); });
+      return true;   // async response
+    }
+    return false;
+  });
+
+  if (api.storage && api.storage.onChanged) {
+    api.storage.onChanged.addListener(function (changes, area) {
+      if (area !== 'local' || !changes[S.KEY]) return;
+      var prev = st.settings;
+      st.settings = S.normalize(changes[S.KEY].newValue);
+      if (!active()) { teardown(); return; }
+      var s = st.settings;
+      if (prev.lang !== s.lang || prev.minor !== s.minor || prev.pauseScreen !== s.pauseScreen || prev.mode !== s.mode || !st.report) {
+        unmount(); hidePill();
+        st.lastRun = -Infinity;
+        schedule('settings');
+      }
+    });
+  }
+
+  // ---------- start: after load, when the main thread is idle, and only once the tab is visible ----------
+  function start() {
+    if (st.started) return;
+    st.started = true;
+    observe();
+    run('load');
+  }
+  reloadSettings().then(function () {
+    if (!active()) { observe(); return; }
+    var go = function () {
+      if (document.hidden) {
+        var onVis = function () {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', onVis);
+          start();
+        };
+        document.addEventListener('visibilitychange', onVis);
+        return;
+      }
+      start();
+    };
+    if (typeof G.requestIdleCallback === 'function') G.requestIdleCallback(go, { timeout: 1500 });
+    else setTimeout(go, 200);
+  });
+})();

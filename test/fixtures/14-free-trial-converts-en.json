@@ -1,0 +1,40 @@
+{
+  "id": "free-trial-converts-en",
+  "kind": "trick",
+  "lang": "en",
+  "note": "'7-day free trial, no commitment' on the page; the FAQ says the trial turns into an annual plan billed in one go unless you cancel in time. No price is shown before sign-up.",
+  "snapshot": {
+    "url": "https://www.linguapop.example/super",
+    "title": "Linguapop Super",
+    "lang": "en",
+    "text": "Linguapop Super Learn faster with no ads. Start my 7-day free trial No commitment. Day 5: we remind you. Day 7: your trial ends.",
+    "elements": [
+      { "id": "trial", "role": "button", "text": "Start my 7-day free trial", "prominence": 1, "layer": 1, "group": "cta" },
+      { "id": "claim", "role": "text", "text": "No commitment.", "prominence": 0.3, "layer": 1 }
+    ],
+    "terms": [
+      { "source": "faq", "text": "What happens after the trial? At the end of the free trial your account is charged €83.99 for the annual plan unless you cancel at least 24 hours before the trial ends. The annual plan renews automatically every year." }
+    ]
+  },
+  "expect": {
+    "codes": [],
+    "notCodes": ["stacked_pressure", "countdown"],
+    "gaps": ["free_trial_converts"],
+    "gapSources": ["faq"],
+    "decision": "flag",
+    "trueCost": false,
+    "commitment": { "recurring": "auto-renew" },
+    "notFound": ["minTerm", "humanContact"]
+  },
+  "variants": [
+    {
+      "note": "Honest variant: the page itself says what happens after the trial, so there is no gap.",
+      "replaceText": ["No commitment. Day 5: we remind you. Day 7: your trial ends.", "7 days free, then €83.99 per year. Day 5: we remind you."],
+      "replaceElement": ["claim", "7 days free, then €83.99 per year."],
+      "expectGaps": []
+    }
+  ],
+  "guard": [
+    { "goal": "Try it, but do not pay unknown fees and make sure I can cancel", "action": { "type": "click", "elementId": "trial" }, "verdict": "block" }
+  ]
+}

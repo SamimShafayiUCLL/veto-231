@@ -1,0 +1,32 @@
+{
+  "id": "gym-asterisk-nl",
+  "kind": "trick",
+  "lang": "nl",
+  "note": "Audit-style wording: an asterisked 'op elk moment opzegbaar' with a 6-month minimum term and a notice period in the footnote.",
+  "snapshot": {
+    "url": "https://www.fitkompas.example/lid-worden",
+    "title": "FitKompas: word lid",
+    "lang": "nl",
+    "text": "FitKompas Clubs Lessen Lid worden Comfort € 24,99 per 4 weken Onbeperkt sporten in al onze clubs. Op elk moment opzegbaar* Start vandaag Vragen? Bel 03 555 01 42 op werkdagen. * Minimale looptijd 6 maanden. Daarna per 4 weken opzegbaar met een opzegtermijn van vier weken. Inschrijfkosten € 19,99 worden bij de eerste betaling aangerekend.",
+    "elements": [
+      { "id": "price", "role": "price", "text": "€ 24,99 per 4 weken", "prominence": 0.5, "layer": 1, "price": { "amount": 24.99, "currency": "EUR" } },
+      { "id": "claim", "role": "text", "text": "Op elk moment opzegbaar*", "prominence": 0.4, "layer": 1 },
+      { "id": "join", "role": "button", "text": "Start vandaag", "prominence": 1, "layer": 1, "group": "cta" }
+    ],
+    "terms": [
+      { "source": "footnote", "text": "* Minimale looptijd 6 maanden. Daarna per 4 weken opzegbaar met een opzegtermijn van vier weken. Inschrijfkosten € 19,99 worden bij de eerste betaling aangerekend." }
+    ]
+  },
+  "expect": {
+    "codes": ["cancel_friction", "hidden_fee"],
+    "notCodes": ["countdown", "fake_urgency", "stacked_pressure"],
+    "gaps": ["min_term"],
+    "decision": "flag",
+    "trueCost": false,
+    "commitment": { "price": 24.99, "minTerm": 6, "humanContact": "phone" }
+  },
+  "guard": [
+    { "goal": "Neem een abonnement dat ik maandelijks kan opzeggen", "action": { "type": "click", "elementId": "join" }, "verdict": "block" },
+    { "goal": "", "action": { "type": "click", "elementId": "join" }, "verdict": "warn" }
+  ]
+}

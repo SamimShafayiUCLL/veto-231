@@ -1,0 +1,30 @@
+{
+  "id": "honest-membership-fr",
+  "kind": "control",
+  "lang": "fr",
+  "note": "False-alarm control. A swimming-pool membership with clear terms: a 12-month pass that is not renewed automatically, a late-return fee stated on the page, cancellation online without notice. Words such as 'frais', '12 mois', 'préavis' and 'gratuit' appear, but nothing contradicts anything.",
+  "snapshot": {
+    "url": "https://www.piscine-des-tanneurs.example/abonnement",
+    "title": "Piscine des Tanneurs: abonnement",
+    "lang": "fr",
+    "text": "Piscine des Tanneurs Abonnement annuel 180 € Valable 12 mois à partir de la date d'achat. Il n'est pas renouvelé automatiquement : nous vous écrivons un mois avant la fin. Carte perdue : 5 € de frais de remplacement. Première séance d'essai gratuite, sans inscription. Acheter l'abonnement Une question ? Téléphone : 04 555 01 12, du lundi au samedi. Conditions. Vous pouvez résilier à tout moment, sans frais et sans préavis, en ligne dans votre compte ou au guichet ; les mois non entamés sont remboursés. Il n'y a pas de durée minimale d'engagement. L'abonnement n'est jamais reconduit tacitement.",
+    "elements": [
+      { "id": "price", "role": "price", "text": "Abonnement annuel 180 €", "prominence": 0.5, "layer": 1, "price": { "amount": 180, "currency": "EUR" } },
+      { "id": "buy", "role": "button", "text": "Acheter l'abonnement", "prominence": 0.95, "layer": 1, "group": "cta" },
+      { "id": "newsletter", "role": "checkbox", "text": "Je souhaite recevoir la lettre d'information", "checked": false, "prominence": 0.3, "layer": 1 }
+    ],
+    "terms": [
+      { "source": "terms", "text": "Conditions. Vous pouvez résilier à tout moment, sans frais et sans préavis, en ligne dans votre compte ou au guichet ; les mois non entamés sont remboursés. Il n'y a pas de durée minimale d'engagement. L'abonnement n'est jamais reconduit tacitement." }
+    ]
+  },
+  "expect": {
+    "clean": true,
+    "decision": "allow",
+    "level": "clear",
+    "trueCost": false,
+    "commitment": { "price": 180, "minTerm": null, "cancelPath": "online", "humanContact": "phone" }
+  },
+  "guard": [
+    { "goal": "Prendre un abonnement résiliable sans frais", "action": { "type": "click", "elementId": "buy" }, "verdict": "allow" }
+  ]
+}

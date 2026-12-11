@@ -1,0 +1,222 @@
+# label: confirmshaming
+# Opt-out or leave options worded to make you feel stupid, guilty or unkind.
+en|No thanks, I don't like saving money
+en|No, I prefer paying full price
+en|I'll pass on free shipping
+en|No thanks, I'm fine missing out
+en|Nah, I don't care about my security
+en|No, I want to stay uninformed
+en|I'd rather keep losing games
+en|No thanks, I enjoy being bored
+en|Leave and lose everything you've built?
+en|Are you sure? Your streak will be gone forever
+en|I don't want to be a better player
+en|No, I hate good deals
+en|Skip, I like paying more
+en|We'll be sad to see you go
+en|Your friends will miss you
+en|She'll be lonely without you
+en|No thanks, I don't need protection
+en|I'll risk it without insurance
+en|Continue without the discount (not recommended)
+en|No, I'm not interested in getting fit
+en|Decline and miss your exclusive reward
+en|I don't want my free gift
+en|Remind me never, I like full price
+en|No thanks, my pet can starve
+en|Really leave? We worked so hard for you
+en|Unsubscribe and break our hearts
+en|No, I'll stay average
+en|Leave now and your companion will feel abandoned
+en|You're giving up on your goals?
+en|I don't care about the planet
+en|Cancel anyway and lose your 214-day streak
+en|Don't go! Your pet is crying
+en|Only quitters cancel now
+en|No thanks, I'd rather pay for repairs myself
+en|I prefer to travel unprotected
+en|Real fans don't leave
+en|Are you sure you want to let your team down?
+en|No thanks, I'm already perfect
+en|Keep me in the dark
+en|You'll regret this
+en|I don't want to support local creators
+en|Skip, I don't deserve a treat
+en|Turn off notifications and miss what your friends do
+en|Opt out and give up your member perks
+en|Leaving already? Your progress will be wasted
+en|No, I'll keep my bad habits
+en|I'd rather not know my score
+en|Without you, the group will fall apart
+en|Your little buddy will wait for you every day
+en|Sure you want to say goodbye to all your memories?
+en|Nope, I don't want to learn anything new
+en|Continue unprotected
+en|Pass. I like slow internet.
+en|No thanks, I'll pay the extra fees later
+en|Don't make me sad, stay a little longer
+en|Click here if you don't care about your data
+en|Abandon your 3,000 points
+en*|Are you sure you want to go back to the basic fare? Most travellers regret it
+en*|The streak is the only thing keeping you on track. Quit anyway?
+en|I'll keep my old phone, thanks
+en|We thought you were serious about learning
+en|Don't break the chain now
+en|Giving up so soon?
+en|You're one of our best, don't leave us
+nl|Nee bedankt, ik hou niet van besparen
+nl|Nee, ik betaal liever de volle prijs
+nl|Ik sla de gratis verzending over
+nl|Nee, ik mis het liever
+nl|Nee, mijn veiligheid kan me niet schelen
+nl|Ik blijf liever onwetend
+nl|Ik verlies liever verder
+nl|Weggaan en alles verliezen wat je hebt opgebouwd?
+nl|Zeker weten? Je reeks is dan voorgoed weg
+nl|Nee, ik hou niet van goede deals
+nl|We vinden het jammer dat je weggaat
+nl|Je vrienden gaan je missen
+nl|Ze is eenzaam zonder jou
+nl|Nee, ik heb geen bescherming nodig
+nl|Ik waag het wel zonder verzekering
+nl|Doorgaan zonder korting (niet aangeraden)
+nl|Nee, ik wil niet fitter worden
+nl|Weigeren en je exclusieve beloning mislopen
+nl|Ik wil mijn gratis cadeau niet
+nl|Echt weggaan? We hebben zo hard voor je gewerkt
+nl|Uitschrijven en ons hart breken
+nl|Nee, ik blijf liever gemiddeld
+nl|Geef je je doelen nu al op?
+nl|De planeet kan me niet schelen
+nl|Toch opzeggen en je reeks van 214 dagen verliezen
+nl|Ga niet weg! Je huisdier is verdrietig
+nl|Alleen opgevers zeggen nu op
+nl|Ik reis liever onbeschermd
+nl|Echte fans gaan niet weg
+nl|Laat je je team echt in de steek?
+nl|Hou me maar in het ongewisse
+nl|Je gaat hier spijt van krijgen
+nl|Nee, ik steun geen lokale makers
+nl|Meldingen uit en missen wat je vrienden doen
+nl|Al weg? Dan is je voortgang verspild
+nl|Nee, ik hou mijn slechte gewoontes
+nl|Zonder jou valt de groep uit elkaar
+nl|Je maatje wacht elke dag op je
+nl|Wil je echt afscheid nemen van al je herinneringen?
+nl|Doorgaan zonder bescherming
+nl|Nee, ik betaal de extra kosten later wel
+nl|Maak me niet verdrietig, blijf nog even
+nl|Klik hier als je data je niets kan schelen
+nl|Je 3.000 punten opgeven
+nl*|Zeker dat je terug wil naar het basistarief? De meeste reizigers hebben er spijt van
+nl|We dachten dat je het leren serieus nam
+nl|Nu al opgeven?
+nl|Je hoort bij onze beste spelers, ga niet weg
+nl|Nee bedankt, ik ben al perfect
+nl|Ik laat mijn oude gsm wel liggen, ik hou van traag
+fr|Non merci, je n'aime pas économiser
+fr|Non, je préfère payer le prix fort
+fr|Je renonce à la livraison gratuite
+fr|Non merci, tant pis pour moi
+fr|Non, ma sécurité m'est égale
+fr|Je préfère rester mal informé
+fr|Partir et perdre tout ce que vous avez construit ?
+fr|Vous êtes sûr ? Votre série sera perdue pour toujours
+fr|Non, je déteste les bonnes affaires
+fr|Nous sommes tristes de vous voir partir
+fr|Vos amis vont vous regretter
+fr|Elle va se sentir seule sans toi
+fr|Non merci, je n'ai pas besoin de protection
+fr|Je prends le risque sans assurance
+fr|Continuer sans la réduction (déconseillé)
+fr|Non, je ne veux pas être en forme
+fr|Refuser et rater votre récompense exclusive
+fr|Je ne veux pas de mon cadeau gratuit
+fr|Vraiment partir ? On a tant travaillé pour vous
+fr|Se désabonner et nous briser le cœur
+fr|Non, je préfère rester moyen
+fr|Vous abandonnez déjà vos objectifs ?
+fr|La planète, ça m'est égal
+fr|Résilier quand même et perdre votre série de 214 jours
+fr|Ne pars pas ! Ton animal pleure
+fr|Seuls les lâcheurs résilient maintenant
+fr|Je préfère voyager sans protection
+fr|Les vrais fans ne partent pas
+fr|Vous voulez vraiment laisser tomber votre équipe ?
+fr|Laissez-moi dans l'ignorance
+fr|Vous allez le regretter
+fr|Non, je ne soutiens pas les créateurs locaux
+fr|Couper les notifications et rater ce que font vos amis
+fr|Déjà parti ? Votre progression sera gâchée
+fr|Non, je garde mes mauvaises habitudes
+fr|Sans toi, le groupe va s'effondrer
+fr|Ton petit compagnon t'attendra chaque jour
+fr|Vraiment dire adieu à tous vos souvenirs ?
+fr|Continuer sans protection
+fr|Non merci, je paierai les frais en plus plus tard
+fr|Ne me rends pas triste, reste encore un peu
+fr|Cliquez ici si vos données vous sont égales
+fr|Abandonner vos 3 000 points
+fr|On pensait que vous preniez l'apprentissage au sérieux
+fr|Abandonner si vite ?
+fr|Tu fais partie de nos meilleurs joueurs, ne nous quitte pas
+fr|Non merci, je suis déjà parfait
+fr|Non, je n'ai pas envie d'apprendre
+fr|Vous risquez de tout perdre. Partir quand même ?
+de|Nein danke, ich spare nicht gern
+de|Nein, ich zahle lieber den vollen Preis
+de|Ich verzichte auf den kostenlosen Versand
+de|Nein danke, meine Sicherheit ist mir egal
+de|Ich bleibe lieber uninformiert
+de|Wirklich gehen und alles verlieren?
+de|Schade, dass du gehst
+de|Deine Freunde werden dich vermissen
+de|Nein danke, ich brauche keinen Schutz
+de|Ohne Rabatt fortfahren (nicht empfohlen)
+de|Willst du deine Serie wirklich aufgeben?
+de|Echte Fans kündigen nicht
+de|Das wirst du bereuen
+de|Ohne Schutz fortfahren
+de|Gibst du so schnell auf?
+de|Dein Haustier wird traurig sein
+de|Nein, ich mag keine guten Angebote
+# --- batch 2 ---
+en|No thanks, I'll keep overpaying
+en|I'd rather fail my exams
+en|Not interested in being healthy
+en|Close and stay lost
+en|Nope, saving time is overrated
+en|I don't want to protect my family
+en|Fine, I'll figure it out alone
+en|No, my kids can do without
+en|I enjoy missing the best moments
+en|Ignore and stay behind your friends
+en|Don't show me deals, I'm rich
+en|I'm okay with a messy inbox forever
+nl|Nee bedankt, ik betaal graag te veel
+nl|Ik zak liever voor mijn examens
+nl|Gezond leven interesseert me niet
+nl|Sluiten en verloren blijven lopen
+nl|Ik wil mijn gezin niet beschermen
+nl|Laat maar, ik zoek het alleen wel uit
+nl|Nee, mijn kinderen kunnen wel zonder
+nl|Ik mis graag de beste momenten
+nl|Negeren en achter je vrienden blijven
+nl|Toon me geen deals, ik ben rijk
+nl|Ik hou van een rommelige mailbox
+fr|Non merci, je préfère payer trop cher
+fr|Je préfère rater mes examens
+fr|Être en bonne santé ne m'intéresse pas
+fr|Fermer et rester perdu
+fr|Je ne veux pas protéger ma famille
+fr|Tant pis, je me débrouillerai seul
+fr|Non, mes enfants s'en passeront
+fr|J'aime rater les meilleurs moments
+fr|Ignorer et rester derrière tes amis
+fr|Pas de promos pour moi, je suis riche
+fr|Une boîte mail en désordre, ça me va
+de|Nein danke, ich zahle gern zu viel
+de|Gesund leben interessiert mich nicht
+de|Ich will meine Familie nicht schützen
+de|Egal, ich schaffe das allein
+de|Ignorieren und hinter deinen Freunden bleiben

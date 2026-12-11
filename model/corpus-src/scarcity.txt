@@ -1,0 +1,225 @@
+# label: scarcity
+# Quantity or popularity pressure: "only 2 left", "12 people are looking", "almost sold out", "high demand".
+en|Only 2 left in stock
+en|Only 3 seats left at this price
+en|Almost sold out
+en|12 people are looking at this right now
+en|Selling fast!
+en|High demand: 48 bought in the last hour
+en|Just 1 room left on our site
+en|Low stock, order soon
+en|5 other shoppers have this in their basket
+en|Popular! Booked 31 times today
+en|In high demand, prices may sell out
+en|Last one in your size
+en|Only a handful of tickets remain
+en|Going fast: 87% claimed
+en|Someone in Ghent just bought this
+en|This item is in 23 carts right now
+en|Limited stock available
+en|Only 4 spots left in this cohort
+en|Hot item: 120 sold in 24 hours
+en|Few left at this price
+en|Nearly gone
+en|Limited edition, only 500 made
+en|You're lucky, we found the last 2 seats
+en|Over 300 people viewed this today
+en|Stock running low
+en|Only 7 codes left for the bonus pack
+en|Our most wanted item, almost out
+en|Reserved by 9 people, grab yours
+en|Just restocked, won't last long
+en|The last few units at this price
+en|Demand is high in your area
+en|Only 1 left. 6 people are watching.
+en|Most popular plan: chosen by 82% of players
+en|Join 14 others booking this trip right now
+en|This flight is filling up fast
+en|Hurry, only 2 left
+en|Rare drop: only 1% of players will get this skin
+en|Limited seats for the live session
+en*|X left
+en*|X people viewing
+en*|Items in your basket are not reserved
+en*|Due to high demand, stock is limited
+en*|100K+ sold
+en*|POPULAR
+en*|1,000+ sold in the past 30 days
+en*|LIMITED EDITION
+en|Only 3 left at the early price
+en|This deal is almost fully claimed
+en|We only have stock for 2 more orders
+en|8 people added this to their cart in the last hour
+en|Spots are filling up quickly
+en|Our last room with a sea view
+en|Bestseller, low stock
+en|Sold out soon at this price
+en|Only a few slots left today
+en|Only members who act now get the remaining passes
+en|Trending: 2,400 people bought this week
+en|Next delivery batch is nearly full
+en|Few tickets left for Saturday
+en|Exclusive: only 50 available worldwide
+en|While stocks last
+en|Hurry, 3 others are booking the same date
+en|In 18 wishlists today
+nl|Nog maar 2 op voorraad
+nl|Bijna uitverkocht
+nl|12 mensen bekijken dit nu
+nl|Gaat snel!
+nl|Veel gevraagd: 48 keer verkocht in het laatste uur
+nl|Nog 1 kamer beschikbaar op onze site
+nl|Beperkte voorraad, bestel snel
+nl|5 andere klanten hebben dit in hun winkelmand
+nl|Populair! Vandaag 31 keer geboekt
+nl|Laatste exemplaar in jouw maat
+nl|Nog maar een handvol tickets
+nl|Iemand in Antwerpen kocht dit net
+nl|Dit artikel zit nu in 23 winkelmandjes
+nl|Nog 4 plekken vrij in deze groep
+nl|Weinig voorraad
+nl|Bijna op
+nl|Gelimiteerde editie, slechts 500 stuks
+nl|Meer dan 300 mensen bekeken dit vandaag
+nl|De voorraad raakt op
+nl|Nog 7 codes voor het bonuspakket
+nl|Door 9 mensen gereserveerd, pak de jouwe
+nl|Pas aangevuld, op is op
+nl|Nog maar 1. 6 mensen kijken mee.
+nl|Populairste formule: gekozen door 82% van de spelers
+nl|Deze vlucht raakt snel vol
+nl|Zeldzame drop: slechts 1% van de spelers krijgt deze skin
+nl*|2 stoelen over voor deze prijs
+nl*|De artikelen in je winkelwagen zijn niet voor jou gereserveerd
+nl*|Artikelen in het winkelmandje zijn niet gereserveerd
+nl*|1000+ verkocht laatste 30 dagen
+nl*|100K+ verkocht
+nl*|Bijna vol
+nl*|131 beschikbaar
+nl*|MEEST GEKOZEN
+nl|Nog maar 3 aan de vroegboekprijs
+nl|Deze actie is bijna volledig geclaimd
+nl|We hebben nog voorraad voor 2 bestellingen
+nl|8 mensen legden dit het laatste uur in hun mandje
+nl|De plaatsen raken snel op
+nl|Onze laatste kamer met zeezicht
+nl|Bestseller, beperkte voorraad
+nl|Nog maar een paar tijdsloten vandaag
+nl|Trending: 2.400 mensen kochten dit deze week
+nl|Nog weinig tickets voor zaterdag
+nl|Exclusief: wereldwijd slechts 50 stuks
+nl|Zolang de voorraad strekt
+nl|3 anderen boeken dezelfde datum
+nl|Al in 18 verlanglijstjes vandaag
+nl|Het laatste exemplaar aan deze prijs
+nl|Veel interesse in jouw regio
+fr|Plus que 2 en stock
+fr|Plus que 3 places à ce prix
+fr|Presque épuisé
+fr|12 personnes regardent cet article en ce moment
+fr|Part vite !
+fr|Très demandé : 48 ventes dans la dernière heure
+fr|Il ne reste qu'une chambre sur notre site
+fr|Stock limité, commandez vite
+fr|5 autres clients ont cet article dans leur panier
+fr|Populaire ! Réservé 31 fois aujourd'hui
+fr|Dernier article dans votre taille
+fr|Il ne reste qu'une poignée de billets
+fr|Quelqu'un à Liège vient de l'acheter
+fr|Cet article est dans 23 paniers
+fr|Plus que 4 places dans ce groupe
+fr|Stock faible
+fr|Bientôt épuisé
+fr|Édition limitée, seulement 500 exemplaires
+fr|Plus de 300 personnes ont vu cet article aujourd'hui
+fr|Le stock s'épuise
+fr|Plus que 7 codes pour le pack bonus
+fr|Réservé par 9 personnes, prenez le vôtre
+fr|Réassort récent, ça ne va pas durer
+fr|Plus qu'un. 6 personnes le regardent.
+fr|Formule la plus populaire : choisie par 82 % des joueurs
+fr|Ce vol se remplit rapidement
+fr|Drop rare : seulement 1 % des joueurs obtiendront ce skin
+fr|Places limitées pour la session en direct
+fr|Dans la limite des stocks disponibles
+fr|Plus que 3 au prix de lancement
+fr|Cette offre est presque entièrement réclamée
+fr|Nous n'avons du stock que pour 2 commandes
+fr|8 personnes l'ont ajouté au panier dans l'heure
+fr|Les places partent vite
+fr|Notre dernière chambre avec vue sur mer
+fr|Best-seller, stock limité
+fr|Plus que quelques créneaux aujourd'hui
+fr|Tendance : 2 400 achats cette semaine
+fr|Peu de billets restants pour samedi
+fr|Exclusif : seulement 50 exemplaires dans le monde
+fr|3 autres personnes réservent la même date
+fr|Déjà dans 18 listes d'envies aujourd'hui
+fr|Les articles de votre panier ne sont pas réservés
+fr|Forte demande dans votre région
+fr|Plus que 2 au prix affiché
+de|Nur noch 2 auf Lager
+de|Nur noch 3 Plätze zu diesem Preis
+de|Fast ausverkauft
+de|12 Personen sehen sich das gerade an
+de|Sehr gefragt: 48 Mal in der letzten Stunde gekauft
+de|Nur noch 1 Zimmer auf unserer Seite
+de|Begrenzter Vorrat, schnell bestellen
+de|Beliebt! Heute 31 Mal gebucht
+de|Nur noch wenige Tickets
+de|Limitierte Auflage, nur 500 Stück
+de|Solange der Vorrat reicht
+de|Geht schnell weg!
+de|Dieser Artikel liegt in 23 Warenkörben
+de|Nur noch 1. 6 Personen schauen zu.
+de|Artikel im Warenkorb sind nicht reserviert
+de|Wenig Bestand
+de|3 andere buchen gerade dasselbe Datum
+de|Bestseller, nur noch wenige verfügbar
+# --- batch 2 ---
+en|Lisa from Leuven bought this 4 minutes ago
+en|Your size is selling out
+en|Last 3 boxes of the winter edition
+en|Booked out on most dates, a few remain
+en|Everyone's grabbing this one
+en|Only 9% of stock remains
+en|Seen by 1,204 people today
+en|Most chosen by families like yours
+en|Waiting list likely after these last spots
+en|Rarely available: only 2 tables left tonight
+en|Others in your class already own this skin
+en|Only a few left in the vault
+en|94 people bought this in the past 24 hours
+en|Very limited: we can't promise it again
+nl|Lisa uit Leuven kocht dit 4 minuten geleden
+nl|Jouw maat raakt uitverkocht
+nl|Laatste 3 dozen van de wintereditie
+nl|De meeste data zijn volgeboekt, enkele blijven over
+nl|Iedereen wil deze hebben
+nl|Nog maar 9% van de voorraad over
+nl|Vandaag door 1.204 mensen bekeken
+nl|Het vaakst gekozen door gezinnen zoals het jouwe
+nl|Na deze laatste plaatsen komt er een wachtlijst
+nl|Nog maar 2 tafels vrij vanavond
+nl|Anderen uit je klas hebben deze skin al
+nl|94 mensen kochten dit in de afgelopen 24 uur
+nl|Zeer beperkt: we kunnen niet beloven dat het terugkomt
+fr|Lisa de Namur l'a acheté il y a 4 minutes
+fr|Votre taille est presque épuisée
+fr|Les 3 dernières boîtes de l'édition hiver
+fr|Complet à la plupart des dates, il en reste quelques-unes
+fr|Tout le monde se l'arrache
+fr|Il reste seulement 9 % du stock
+fr|Vu par 1 204 personnes aujourd'hui
+fr|Le plus choisi par les familles comme la vôtre
+fr|Liste d'attente probable après ces dernières places
+fr|Plus que 2 tables ce soir
+fr|D'autres élèves de ta classe ont déjà ce skin
+fr|94 personnes l'ont acheté ces dernières 24 heures
+fr|Très limité : nous ne pouvons pas promettre son retour
+de|Lisa aus Köln hat das vor 4 Minuten gekauft
+de|Deine Größe ist fast ausverkauft
+de|Nur noch 9 % des Bestands übrig
+de|Heute von 1.204 Personen angesehen
+de|Andere aus deiner Klasse haben den Skin schon
+de|94 Personen haben das in den letzten 24 Stunden gekauft

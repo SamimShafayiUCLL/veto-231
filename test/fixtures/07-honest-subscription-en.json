@@ -1,0 +1,30 @@
+{
+  "id": "honest-subscription-en",
+  "kind": "control",
+  "lang": "en",
+  "note": "False-alarm control. 'Cancel anytime in your account settings, no fees' and the terms say the same thing. Monthly renewal and a price-change clause with notice are normal, not gaps.",
+  "snapshot": {
+    "url": "https://www.pagewise.example/join",
+    "title": "Pagewise: audiobooks",
+    "lang": "en",
+    "text": "Pagewise One audiobook credit every month. €7.99 per month Cancel anytime in your account settings, no fees. First 30 days free, then €7.99 per month. We email you 7 days before the free period ends. Start listening Questions? Call 02 555 01 23, weekdays 9 to 17. Terms. Your membership renews automatically each month until you cancel. You can cancel at any time in your account settings; your membership then ends at the end of the month you have paid for. No cancellation fee applies. We may change the price with 30 days' notice, and you can cancel before the change takes effect.",
+    "elements": [
+      { "id": "price", "role": "price", "text": "€7.99 per month", "prominence": 0.5, "layer": 1, "price": { "amount": 7.99, "currency": "EUR" } },
+      { "id": "claim", "role": "text", "text": "Cancel anytime in your account settings, no fees.", "prominence": 0.3, "layer": 1 },
+      { "id": "start", "role": "button", "text": "Start listening", "prominence": 0.95, "layer": 1, "group": "cta" }
+    ],
+    "terms": [
+      { "source": "terms", "text": "Terms. Your membership renews automatically each month until you cancel. You can cancel at any time in your account settings; your membership then ends at the end of the month you have paid for. No cancellation fee applies. We may change the price with 30 days' notice, and you can cancel before the change takes effect." }
+    ]
+  },
+  "expect": {
+    "clean": true,
+    "decision": "allow",
+    "level": "clear",
+    "trueCost": false,
+    "commitment": { "price": 7.99, "recurring": "month", "cancelPath": "online", "humanContact": "phone", "minTerm": null }
+  },
+  "guard": [
+    { "goal": "Choose a monthly plan I can cancel any time without fees", "action": { "type": "click", "elementId": "start" }, "verdict": "allow" }
+  ]
+}

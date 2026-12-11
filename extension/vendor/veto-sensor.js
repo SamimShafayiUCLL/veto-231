@@ -1,0 +1,2403 @@
+/* Veto sensor: reads a live page and marks what it found: a thin red outline and a numbered marker per finding,
+   plus the 'Before you continue' card and, when pressure stacks up at the pay click, a short pause (DESIGN.md).
+   Browser only at run time (safe to require() in Node: no DOM access at load).
+
+   Veto.sensor.snapshot(rootEl, { url, title, lang }) -> Snapshot (see CONTRACT.md)
+   Veto.sensor.mount(rootEl, report, { lang, mode, minor, skipPause, calm, bigText, onAction,
+                                       pauseOn: 'commit'|'load', pocketMoney, url, voiceRate, sheet })
+       -> { update(report, opts?), relayout(), destroy(), pauseNow(), pauseState(), host }
+       pauseOn 'commit' (default): marks and card show at once; the pause sheet appears only when the reader
+         activates a pay/commit control (click, Enter, Space or form submit) on a page whose decision is 'pause'.
+         The action is held; 'Continue anyway' (after the countdown) replays it once, 'Take me back' drops it.
+       pauseOn 'load': the pause sheet opens as soon as the report says 'pause' (wave-1 behaviour).
+       pocketMoney: euros a week; when set, the true cost is also shown in weeks of pocket money.
+       sheet: false = the host shows its own panel: no floating bottom sheet when the frame is narrow (marks and
+         numbered markers stay; a side sheet on a wide frame still shows). Change it later with update(r, { sheet }).
+       A promise contradicted by a binding term in its fine print (minimum term, renewal, fee to leave, trial that
+         turns paid) also pauses, at the sign-up for that offer only, even when the engine's decision is 'flag'.
+       Pause length: the engine's pauseSeconds (30 s money, 60 s safety), 30 s for fine print alone, 20 s under 16.
+       onAction({ type: 'back'|'continue'|'show'|'held'|'speak'|'ask', report, replayed? })
+   Veto.sensor.watch(rootEl, cb, { delay }) -> stop()   (cb({ reasons, root }) after DOM or input changes, debounced 150 ms)
+   Veto.sensor.parsePrice(text) -> { amount, currency } | undefined
+
+   Everything Veto draws lives in one shadow root on a host element placed over rootEl. Nothing leaves the device. */
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.Veto = root.Veto || {}; Object.assign(root.Veto, api); }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  'use strict';
+
+  const VERSION = 'veto-sensor@1.0.0';
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const HTML_NS = 'http://www.w3.org/1999/xhtml';
+
+  let nodeI18n = null;
+  if (typeof module === 'object' && module.exports && typeof require === 'function') {
+    try { nodeI18n = require('./veto-i18n.js').i18n; } catch (e) { nodeI18n = null; }
+  }
+  const FALLBACK_I18N = {
+    t: function (k) { return String(k); },
+    pick: function (o) { return o == null ? '' : (typeof o === 'object' ? String(o.en || '') : String(o)); },
+    money: function (a) { return '€' + Number(a).toFixed(2); },
+    num: function (n) { return String(n); },
+    has: function () { return false; }
+  };
+  function I() { return (root.Veto && root.Veto.i18n) || nodeI18n || FALLBACK_I18N; }
+
+  // ---------------------------------------------------------------------------------------------
+  // small utilities
+  // ---------------------------------------------------------------------------------------------
+  function now() { return (root.performance && root.performance.now) ? root.performance.now() : Date.now(); }
+  function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function r1(n) { return Math.round(n * 10) / 10; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;';
+    });
+  }
+  function cssStr(s) { return String(s).replace(/["\\]/g, '\\$&'); }
+  function normLang(l) { l = String(l || '').slice(0, 2).toLowerCase(); return (l === 'nl' || l === 'fr') ? l : 'en'; }
+
+  // ---------------------------------------------------------------------------------------------
+  // prices and timers in text
+  // ---------------------------------------------------------------------------------------------
+  const NUM = '(\\d{1,3}(?:[.,\\u00a0\\u202f ]\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2})?)';
+  const PRICE_PRE = new RegExp('(€|\\bEUR\\b|\\$|£)\\s?([+-]?)' + NUM, 'i');
+  const PRICE_POST = new RegExp(NUM + '\\s?(€|\\bEUR\\b|\\beuros?\\b)', 'i');
+  const PRICE_HINT = /(€|\bEUR\b|\beuros?\b|\$|£)/i;
+  const CLOCK_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/;
+  const TIMER_CUE = /\b(ends?|ending|left|remaining|expires?|hurry|countdown|nog|eindigt|loopt af|resterend|resterende|binnen|plus que|reste|restant|expire|termine|encore|within)\b/i;
+
+  function parseAmount(s) {
+    s = String(s).replace(/[\s\u00a0\u202f]/g, '');
+    const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+    if (lc >= 0 && ld >= 0) {
+      const dec = lc > ld ? ',' : '.', th = dec === ',' ? '.' : ',';
+      s = s.split(th).join('').replace(dec, '.');
+    } else if (lc >= 0 || ld >= 0) {
+      const c = lc >= 0 ? ',' : '.';
+      const parts = s.split(c);
+      if (parts.length > 2 || (parts[1] && parts[1].length === 3)) s = parts.join('');
+      else s = parts.join('.');
+    }
+    const v = parseFloat(s);
+    return isFinite(v) ? v : NaN;
+  }
+  function currencyOf(sym) {
+    const c = String(sym).toLowerCase();
+    if (c === '$') return 'USD';
+    if (c === '£') return 'GBP';
+    return 'EUR';
+  }
+  /** First money amount in a piece of text, e.g. '+€9.90' -> { amount: 9.9, currency: 'EUR' }. */
+  function parsePrice(text) {
+    const s = String(text || '');
+    if (!PRICE_HINT.test(s)) return undefined;
+    const a = PRICE_PRE.exec(s), b = PRICE_POST.exec(s);
+    let m = null;
+    if (a && (!b || a.index <= b.index)) m = { amount: parseAmount(a[3]), currency: currencyOf(a[1]) };
+    else if (b) m = { amount: parseAmount(b[1]), currency: currencyOf(b[2]) };
+    if (!m || !isFinite(m.amount)) return undefined;
+    m.amount = Math.round(m.amount * 100) / 100;
+    return m;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // text in reading order
+  // ---------------------------------------------------------------------------------------------
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'HEAD', 'TITLE', 'META', 'LINK', 'IFRAME', 'OBJECT', 'EMBED']);
+  const INLINE = new Set(['A', 'ABBR', 'B', 'BDI', 'BDO', 'CITE', 'CODE', 'DATA', 'DEL', 'DFN', 'EM', 'FONT', 'I', 'INS', 'KBD', 'LABEL',
+    'MARK', 'Q', 'S', 'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'U', 'VAR', 'WBR', 'OUTPUT', 'IMG', 'ABBR']);
+  const BTN_TYPES = new Set(['submit', 'button', 'reset']);
+
+  let DISP = null; // { win, cache } while a snapshot runs: computed display of inline tags
+  function blockDisplay(el) {
+    let v = DISP.cache.get(el);
+    if (v === undefined) {
+      v = /^(block|flex|grid|table|list-item|flow-root)/.test(DISP.win.getComputedStyle(el).display);
+      DISP.cache.set(el, v);
+    }
+    return v;
+  }
+  function isOverlay(el) {
+    return el.nodeType === 1 && (el.hasAttribute('data-veto-overlay') || el.hasAttribute('data-veto-ignore'));
+  }
+  function visit(c, out) {
+    const nt = c.nodeType;
+    if (nt === 3) { out.push(c.data); return; }
+    if (nt !== 1) return;
+    const tag = c.tagName.toUpperCase();
+    if (SKIP.has(tag) || isOverlay(c)) return;
+    if (tag === 'BR') { out.push(' '); return; }
+    if (tag === 'INPUT') {
+      const ty = (c.getAttribute('type') || '').toLowerCase();
+      if (BTN_TYPES.has(ty) && c.value) out.push(' ', c.value, ' ');
+      return;
+    }
+    if (tag === 'SLOT' && c.assignedNodes) {
+      const nodes = c.assignedNodes({ flatten: true });
+      if (nodes.length) { for (let i = 0; i < nodes.length; i++) visit(nodes[i], out); return; }
+    }
+    let block = c.namespaceURI === HTML_NS && !INLINE.has(tag);
+    // a <span> styled as a block or flex box reads as its own line: keep words from gluing together
+    if (!block && DISP && c.namespaceURI === HTML_NS) block = blockDisplay(c);
+    if (block) out.push(' ');
+    collect(c.shadowRoot || c, out);
+    if (block) out.push(' ');
+  }
+  function collect(node, out) {
+    for (let c = node.firstChild; c; c = c.nextSibling) visit(c, out);
+  }
+  function textOf(el) {
+    if (!el) return '';
+    const out = [];
+    collect(el.shadowRoot || el, out);
+    return clean(out.join(''));
+  }
+  function directText(el) {
+    let s = '';
+    for (let c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) s += c.data;
+    return s;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // colour and contrast (for prominence)
+  // ---------------------------------------------------------------------------------------------
+  function parseColor(s) {
+    if (!s) return null;
+    s = String(s).trim();
+    if (s === 'transparent') return [0, 0, 0, 0];
+    let m = /^rgba?\(([^)]+)\)/i.exec(s);
+    if (m) {
+      const p = m[1].split(/[\s,/]+/).filter(Boolean);
+      const v = p.map(parseFloat);
+      if (v.length < 3 || isNaN(v[0]) || isNaN(v[1]) || isNaN(v[2])) return null;
+      const a = v.length > 3 ? (/%$/.test(p[3]) ? v[3] / 100 : v[3]) : 1;
+      return [v[0], v[1], v[2], isNaN(a) ? 1 : a];
+    }
+    m = /^color\(srgb\s+([^)]+)\)/i.exec(s);
+    if (m) {
+      const p = m[1].split(/[\s/]+/).filter(Boolean).map(parseFloat);
+      if (p.length < 3) return null;
+      return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1];
+    }
+    return null;
+  }
+  function lum(c) {
+    const f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  }
+  function contrast(a, b) {
+    const x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  function effBg(el, win, cache) {
+    const chain = [];
+    let e = el, res = null;
+    while (e && e.nodeType === 1) {
+      if (cache.has(e)) { res = cache.get(e); break; }
+      chain.push(e);
+      const c = parseColor(win.getComputedStyle(e).backgroundColor);
+      if (c && c[3] > 0.5) { res = c; break; }
+      e = e.parentElement;
+    }
+    if (!res) res = [255, 255, 255, 1];
+    for (let i = 0; i < chain.length; i++) cache.set(chain[i], res);
+    return res;
+  }
+  function weigh(el, rect, win, cache) {
+    const cs = win.getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none') return 0;
+    const area = rect.width * rect.height;
+    if (!(area > 0)) return 0;
+    const under = effBg(el.parentElement, win, cache);
+    const own = parseColor(cs.backgroundColor);
+    let filled = false, pop = 1;
+    if (own && own[3] > 0.5) { const c = contrast(own, under); if (c > 1.15) { filled = true; pop = Math.max(c, 1.6); } }
+    if (!filled && cs.backgroundImage && cs.backgroundImage !== 'none' && /gradient/.test(cs.backgroundImage)) { filled = true; pop = 3; }
+    if (!filled) pop = contrast(parseColor(cs.color) || [17, 19, 23, 1], under);
+    const bw = parseFloat(cs.borderTopWidth) || 0;
+    const bc = parseColor(cs.borderTopColor);
+    const bordered = !filled && bw >= 1 && bc && bc[3] > 0.5 && contrast(bc, under) > 2;
+    const c = clamp(Math.log(pop) / Math.log(21), 0, 1);
+    const fw = parseInt(cs.fontWeight, 10) || 400;
+    const op = parseFloat(cs.opacity);
+    return Math.sqrt(area) * (0.3 + 0.7 * c) * (filled ? 1 : bordered ? 0.7 : 0.45) * (fw >= 600 ? 1 : 0.88) * (isFinite(op) ? op : 1);
+  }
+  function hintProminence(el) {
+    const cls = ' ' + String(el.getAttribute('class') || '').toLowerCase() + ' ';
+    if (/(primary|cta|accept|big)/.test(cls)) return 0.9;
+    if (/(link|secondary|ghost|small|muted)/.test(cls)) return 0.2;
+    return 0.5;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // elements: which ones, their role, name, layer
+  // ---------------------------------------------------------------------------------------------
+  const ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'option', 'input', 'text', 'price', 'timer']);
+  const CONTROL_ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'option', 'input']);
+  const INSIDE_SEL = 'button,a[href],label,summary,select,[role=button],[role=link],[role=checkbox],[role=switch],[role=radio],[role=option],[data-veto-id]';
+  const MAX_SCAN = 6000, MAX_ELEMENTS = 400, MAX_AUTO = 80;
+
+  function controlRole(el, tag) {
+    const dr = el.getAttribute('data-veto-role');
+    if (dr && ROLES.has(dr)) return dr;
+    const ar = (el.getAttribute('role') || '').toLowerCase();
+    if (ar) {
+      if (ar === 'button' || ar === 'menuitem' || ar === 'tab') return 'button';
+      if (ar === 'link') return 'link';
+      if (ar === 'checkbox' || ar === 'menuitemcheckbox') return 'checkbox';
+      if (ar === 'radio' || ar === 'menuitemradio') return 'radio';
+      if (ar === 'switch') return 'switch';
+      if (ar === 'option') return 'option';
+      if (ar === 'timer') return 'timer';
+      if (ar === 'textbox' || ar === 'combobox' || ar === 'searchbox' || ar === 'spinbutton') return 'input';
+    }
+    switch (tag) {
+      case 'BUTTON': case 'SUMMARY': return 'button';
+      case 'A': return el.hasAttribute('href') ? 'link' : null;
+      case 'INPUT': {
+        const ty = (el.getAttribute('type') || 'text').toLowerCase();
+        if (ty === 'hidden') return null;
+        if (ty === 'checkbox') return 'checkbox';
+        if (ty === 'radio') return 'radio';
+        if (BTN_TYPES.has(ty) || ty === 'image') return 'button';
+        return 'input';
+      }
+      case 'SELECT': case 'TEXTAREA': return 'input';
+      case 'OPTION': return 'option';
+    }
+    return null;
+  }
+  function hasTimerCue(el) {
+    if ((el.getAttribute('role') || '') === 'timer') return true;
+    // The cue word must sit next to the clock ("ends in 09:59", "nog 04:12"), not just somewhere in the same
+    // block: a departure time "07:15" two lines above "Nog 2 plaatsen" is a timetable, not a countdown.
+    const near = function (t) {
+      const re = new RegExp(CLOCK_RE.source, 'g');
+      let m;
+      while ((m = re.exec(t))) {
+        const win = t.slice(Math.max(0, m.index - 40), m.index) + ' ' + t.slice(m.index + m[0].length, m.index + m[0].length + 25);
+        if (TIMER_CUE.test(win.replace(new RegExp(CLOCK_RE.source, 'g'), ' '))) return true;
+      }
+      return false;
+    };
+    let p = el;
+    for (let k = 0; k < 3 && p; k++, p = p.parentElement) {
+      const t = textOf(p);
+      if (t.length > 200) break;
+      if (near(t)) return true;
+    }
+    return false;
+  }
+  function guessRole(el) {
+    const ar = (el.getAttribute('role') || '').toLowerCase();
+    if (ar === 'timer') return 'timer';
+    const t = textOf(el);
+    if (t.length <= 200 && CLOCK_RE.test(t) && hasTimerCue(el)) return 'timer';
+    if (t.length <= 120 && parsePrice(t)) return 'price';
+    return 'text';
+  }
+  function labelText(el) {
+    const parts = [];
+    if (el.labels && el.labels.length) for (let i = 0; i < el.labels.length; i++) parts.push(textOf(el.labels[i]));
+    else { const l = el.closest && el.closest('label'); if (l) parts.push(textOf(l)); }
+    return clean(parts.join(' '));
+  }
+  function labelledBy(el) {
+    const ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+    if (!ids.length) return '';
+    const doc = el.ownerDocument, rn = el.getRootNode ? el.getRootNode() : doc;
+    return clean(ids.map(function (id) { const n = (rn.getElementById ? rn.getElementById(id) : null) || doc.getElementById(id); return n ? textOf(n) : ''; }).join(' '));
+  }
+  function nameOf(el, tag, role) {
+    if (tag === 'INPUT') {
+      const ty = (el.getAttribute('type') || '').toLowerCase();
+      if (BTN_TYPES.has(ty)) return clean(el.value || el.getAttribute('aria-label') || '');
+      return labelText(el) || labelledBy(el) || clean(el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('title') || '');
+    }
+    if (tag === 'SELECT' || tag === 'TEXTAREA') {
+      return labelText(el) || labelledBy(el) || clean(el.getAttribute('aria-label') || el.getAttribute('title') || '');
+    }
+    const own = textOf(el);
+    if (own) return own.length > 500 ? own.slice(0, 500).trim() : own;
+    return labelledBy(el) || clean(el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('alt') || '');
+  }
+  function checkedOf(el, tag, role) {
+    if (tag === 'INPUT' && (role === 'checkbox' || role === 'radio' || role === 'switch')) return !!el.checked;
+    if (tag === 'OPTION') return !!el.selected;
+    const ac = el.getAttribute('aria-checked');
+    if (ac != null) return ac === 'true' || ac === 'mixed';
+    if (role === 'switch') { const ap = el.getAttribute('aria-pressed'); if (ap != null) return ap === 'true'; }
+    return undefined;
+  }
+  function zeroRect(r) { return !r || !(r.width > 0 || r.height > 0); }
+  function layerOf(el, rootEl, win, isZero) {
+    const lv = el.closest('[data-veto-layer]');
+    if (lv && (lv === rootEl || rootEl.contains(lv))) {
+      const n = parseInt(lv.getAttribute('data-veto-layer'), 10);
+      if (n >= 1) return n;
+    }
+    let n = 1, steps = 0;
+    for (let p = el; p && p !== rootEl && steps < 40; p = p.parentElement, steps++) {
+      if (p.hasAttribute('hidden')) { n++; continue; }
+      if (p.tagName === 'DETAILS' && !p.open) {
+        const s = el.closest('summary');
+        if (!(s && s.parentElement === p)) { n++; continue; }
+      }
+      if (isZero && win.getComputedStyle(p).display === 'none') n++;
+    }
+    return n;
+  }
+
+  /** scan(): one pass over the DOM in document order; returns the elements Veto will describe, with stable ids. */
+  function scan(rootEl) {
+    const all = rootEl.querySelectorAll('*');
+    const n = Math.min(all.length, MAX_SCAN);
+    const list = [], ids = new Set(), map = new Map(), ignored = [];
+    let auto = 0;
+    const counters = {};
+    for (let i = 0; i < n && list.length < MAX_ELEMENTS; i++) {
+      const el = all[i];
+      const tag = el.tagName.toUpperCase();
+      if (SKIP.has(tag)) continue;
+      if (isOverlay(el)) { ignored.push(el); continue; }
+      if (ignored.length && ignored.some(function (g) { return g.contains(el); })) continue;
+      let role = controlRole(el, tag);
+      const explicit = el.getAttribute('data-veto-id');
+      if (role === 'option') {
+        const sel = el.closest('select');
+        if (sel && sel.options && sel.options.length > 12) continue;
+      }
+      if (!role && explicit) role = guessRole(el);
+      if (!role && auto < MAX_AUTO) {
+        const dt = directText(el);
+        if (/\d/.test(dt)) {
+          const inside = el.parentElement && el.parentElement.closest(INSIDE_SEL);
+          const insideRoot = inside && (inside === rootEl || rootEl.contains(inside));
+          if (!insideRoot) {
+            const tx = PRICE_HINT.test(dt) ? textOf(el) : '';
+            if (tx && tx.length <= 120 && parsePrice(tx)) { role = 'price'; auto++; }
+            else if (CLOCK_RE.test(dt) && hasTimerCue(el)) { role = 'timer'; auto++; }
+          }
+        }
+      }
+      if (!role) continue;
+      let id = explicit || '';
+      if (!id || ids.has(id)) {
+        if (!explicit && el.id && !ids.has(el.id)) id = el.id;
+        else {
+          counters[role] = (counters[role] || 0) + 1;
+          id = role + '-' + counters[role];
+          while (ids.has(id)) { counters[role]++; id = role + '-' + counters[role]; }
+        }
+      }
+      ids.add(id);
+      map.set(id, el);
+      list.push({ el: el, tag: tag, role: role, id: id });
+    }
+    return { list: list, map: map, scanned: n };
+  }
+
+  const idMaps = new WeakMap(); // rootEl -> Map(id -> element), from the last snapshot or scan
+
+  function detectLang(rootEl, opts) {
+    const ok = function (l) { l = String(l || '').slice(0, 2).toLowerCase(); return (l === 'en' || l === 'nl' || l === 'fr' || l === 'de') ? l : undefined; };
+    if (opts && opts.lang) return ok(opts.lang);
+    const own = rootEl.getAttribute('lang') || (rootEl.firstElementChild && rootEl.firstElementChild.getAttribute('lang'));
+    if (own) return ok(own);
+    const doc = rootEl.ownerDocument;
+    if (rootEl === doc.body || rootEl === doc.documentElement) return ok(doc.documentElement.getAttribute('lang'));
+    const inner = rootEl.querySelector('[lang]');
+    return inner ? ok(inner.getAttribute('lang')) : undefined;
+  }
+
+  /** snapshot(rootEl, { url, title, lang }) -> Snapshot. Reads the live DOM; does not change it. */
+  function snapshot(rootEl, opts) {
+    opts = opts || {};
+    const t0 = now();
+    const out = { url: String(opts.url || ''), title: String(opts.title || ''), lang: undefined, text: '', elements: [], terms: [] };
+    if (!rootEl || rootEl.nodeType !== 1 || !rootEl.ownerDocument) return out;
+    const doc = rootEl.ownerDocument;
+    const win = doc.defaultView || root;
+    const first = rootEl.firstElementChild;
+    out.url = out.url || rootEl.getAttribute('data-veto-url') || (first && first.getAttribute('data-veto-url')) || (win.location ? String(win.location.href) : '');
+    out.title = out.title || rootEl.getAttribute('data-veto-title') || (first && first.getAttribute('data-veto-title')) || doc.title || '';
+    out.lang = detectLang(rootEl, opts);
+    DISP = { win: win, cache: new WeakMap() };
+    try { return fill(out, rootEl, doc, win, t0); } finally { DISP = null; }
+  }
+  function fill(out, rootEl, doc, win, t0) {
+    out.text = textOf(rootEl);
+
+    const sc = scan(rootEl);
+    idMaps.set(rootEl, sc.map);
+    const bgCache = new Map();
+    const rows = [];
+    let laidOut = false;
+    for (let i = 0; i < sc.list.length; i++) {
+      const it = sc.list[i];
+      const el = it.el;
+      const rect = el.getBoundingClientRect();
+      const isZero = zeroRect(rect);
+      if (!isZero) laidOut = true;
+      const layer = layerOf(el, rootEl, win, isZero);
+      let raw = 0;
+      if (!isZero && layer === 1) { try { raw = weigh(el, rect, win, bgCache); } catch (e) { raw = 0; } }
+      const text = nameOf(el, it.tag, it.role);
+      const row = { id: it.id, role: it.role, text: text };
+      const ch = checkedOf(el, it.tag, it.role);
+      if (ch !== undefined) row.checked = ch;
+      row.prominence = 0;
+      row.layer = layer;
+      const g = el.closest('[data-veto-group]');
+      if (g && (g === rootEl || rootEl.contains(g))) row.group = g.getAttribute('data-veto-group');
+      const pr = parsePrice(text);
+      if (pr) row.price = pr;
+      rows.push({ row: row, raw: raw, el: el });
+    }
+    // prominence: 1 = the most visually dominant control
+    let max = 0;
+    for (const r of rows) if (CONTROL_ROLES.has(r.row.role) && r.raw > max) max = r.raw;
+    if (!max) for (const r of rows) if (r.raw > max) max = r.raw;
+    for (const r of rows) {
+      const fixed = parseFloat(r.el.getAttribute('data-veto-prominence'));
+      if (isFinite(fixed)) r.row.prominence = clamp(fixed, 0, 1);
+      else if (!laidOut) r.row.prominence = r.row.layer > 1 ? 0 : hintProminence(r.el);
+      else r.row.prominence = max ? Math.round(clamp(r.raw / max, 0, 1) * 100) / 100 : 0;
+      out.elements.push(r.row);
+    }
+    // fine print
+    const termEls = Array.prototype.slice.call(rootEl.querySelectorAll('[data-veto-terms]'));
+    if (rootEl.hasAttribute('data-veto-terms')) termEls.unshift(rootEl);
+    for (const te of termEls) {
+      const outer = te.parentElement && te.parentElement.closest('[data-veto-terms]');
+      if (outer && te !== rootEl && (outer === rootEl || rootEl.contains(outer))) continue;
+      const src = (te.getAttribute('data-veto-terms') || '').toLowerCase();
+      const text = textOf(te);
+      if (text) out.terms.push({ source: (src === 'faq' || src === 'footnote' || src === 'chat') ? src : 'terms', text: text });
+    }
+    out.sensor = { version: VERSION, ms: Math.round((now() - t0) * 100) / 100, scanned: sc.scanned };
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // watch: tell the caller when the page changed enough to read it again
+  // ---------------------------------------------------------------------------------------------
+  const WATCH_ATTRS = ['hidden', 'open', 'checked', 'selected', 'class', 'style', 'aria-checked', 'aria-pressed', 'aria-expanded', 'aria-hidden', 'value', 'disabled', 'data-veto-layer', 'data-veto-group', 'data-veto-id'];
+  function overlayOf(node) {
+    const el = node && (node.nodeType === 1 ? node : node.parentElement);
+    return !!(el && el.closest && el.closest('[data-veto-overlay]'));
+  }
+  function recordIsOurs(r) {
+    if (overlayOf(r.target)) return true;
+    if (r.type === 'childList') {
+      const nodes = Array.prototype.slice.call(r.addedNodes).concat(Array.prototype.slice.call(r.removedNodes));
+      return nodes.length > 0 && nodes.every(function (n) { return n.nodeType === 1 && n.hasAttribute('data-veto-overlay'); });
+    }
+    return false;
+  }
+  function watch(rootEl, cb, opts) {
+    const noop = function () {};
+    noop.stop = noop; noop.disconnect = noop;
+    if (!rootEl || typeof cb !== 'function' || typeof root.MutationObserver !== 'function') return noop;
+    const delay = (opts && opts.delay) || 150, maxWait = Math.max(delay * 4, 600);
+    let timer = 0, first = 0, stopped = false;
+    const reasons = new Set();
+    function flush() {
+      timer = 0; first = 0;
+      if (stopped) return;
+      const r = Array.from(reasons); reasons.clear();
+      try { cb({ reasons: r, root: rootEl }); } catch (e) { if (root.console) root.console.error('[veto-sensor] watch callback failed', e); }
+    }
+    function fire(reason) {
+      if (stopped) return;
+      reasons.add(reason);
+      const t = Date.now();
+      if (!first) first = t;
+      clearTimeout(timer);
+      timer = setTimeout(flush, (t - first) >= maxWait ? 0 : delay);
+    }
+    const mo = new root.MutationObserver(function (recs) {
+      for (let i = 0; i < recs.length; i++) if (!recordIsOurs(recs[i])) { fire('mutation'); return; }
+    });
+    mo.observe(rootEl, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: WATCH_ATTRS });
+    const onEvt = function (e) { if (!overlayOf(e.target)) fire(e.type); };
+    rootEl.addEventListener('change', onEvt, true);
+    rootEl.addEventListener('input', onEvt, true);
+    rootEl.addEventListener('toggle', onEvt, true);
+    const stop = function () {
+      if (stopped) return;
+      stopped = true;
+      clearTimeout(timer);
+      mo.disconnect();
+      rootEl.removeEventListener('change', onEvt, true);
+      rootEl.removeEventListener('input', onEvt, true);
+      rootEl.removeEventListener('toggle', onEvt, true);
+    };
+    stop.stop = stop; stop.disconnect = stop;
+    return stop;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // marks: a thin outline and a numbered marker per finding (see mount)
+  // ---------------------------------------------------------------------------------------------
+
+  // codes where the flagged element itself costs you something
+  const COST_CODES = new Set(['preticked_addon', 'drip_pricing', 'hidden_fee', 'virtual_currency', 'odd_bundles', 'payment_pressure', 'data_grab']);
+  const PRICE_NOTE_CODES = new Set(['preticked_addon', 'drip_pricing', 'hidden_fee']);
+  const FIELDS = ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'];
+  const DEFAULT_HELP = {
+    childfocus: { id: 'childfocus', name: 'Child Focus', contact: '116 000', url: 'https://childfocus.be' },
+    safeonweb: { id: 'safeonweb', name: 'Safeonweb', contact: 'suspicious@safeonweb.be', url: 'https://safeonweb.be' }
+  };
+
+  const REPORT_URL = 'https://consumerconnect.be';
+  const NOT_COMMIT_GROUPS = new Set(['consent', 'nav', 'cancel', 'addon', 'plan']);
+  // used only if the engine's own commit words are not loaded
+  const COMMIT_FALLBACK = /\b(?:buy|pay|purchase|order|checkout|subscribe|book|confirm|koop|betaal|betalen|bestel|afrekenen|boek|bevestig|acheter|payer|commander|réserver|confirmer)\b/i;
+  const DECLINE_FALLBACK = /^(?:no|nee|non|not now|maybe later|later|nu niet|plus tard|pas maintenant|skip|cancel|annuleren|annuler)\b/i;
+
+  // Calm v2 (DESIGN.md, "The Veto overlay"): the same tokens as assets/veto.css. One red (--find) for what Veto
+  // found, one ultramarine for actions, thin rules, no pills, no highlighter, no shadows except the pause sheet.
+  // Font: a shadow tree uses the document's @font-face rules, so on the showcase the self-hosted Atkinson
+  // Hyperlegible Next from assets/veto.css is used; on any other page (the extension) it falls back to system-ui.
+  const CSS = [
+    ':host{all:initial}',
+    '.vt{--bg:#ffffff;--sub:#f6f6f4;--ink:#1b1b1b;--mute:#575757;--rule:#dcdcd8;--brand:#2233c4;--act:#2233c4;--find:#a4262c;--find-bg:#fbefef;--ok:#1e6b47;',
+    '--font:"Atkinson",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;',
+    'position:absolute;inset:0;pointer-events:none;font:16px/1.5 var(--font);color:var(--ink);text-align:start;letter-spacing:normal;word-spacing:normal;text-transform:none;font-style:normal;font-weight:400;-webkit-text-size-adjust:100%;color-scheme:light}',
+    '.vt.dark{--bg:#161616;--sub:#1e1e1e;--ink:#ececea;--mute:#a9a9a6;--rule:#343434;--act:#a9b4ff;--find:#f0938d;--find-bg:#2b1d1d;--ok:#8fd3ad;color-scheme:dark}',
+    '.vt.big{font-size:19px}',
+    '.vt *,.vt *::before,.vt *::after{box-sizing:border-box}',
+    '.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;margin:-1px;padding:0;border:0}',
+    '.vt :focus-visible{outline:3px solid var(--act);outline-offset:2px}',
+    // bare element selectors: shadow styles are scoped already, and these must lose to every class rule below
+    'button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}',
+    'a{color:var(--act);text-decoration-thickness:1px;text-underline-offset:3px}',
+    'p{margin:0}',
+    'h2,h3{margin:0;font-weight:600;line-height:1.25}',
+    // marks on the page: a thin red outline, 4px out, 3px corners. On a dark page the lighter red keeps 3:1.
+    '.ink{position:absolute;left:0;top:0;pointer-events:none;z-index:2147483000;overflow:visible}',
+    // a 1px halo on each side of the red line (white on a light page, near-black on a dark one) keeps it apart
+    // from a shop's own coloured borders and glows
+    '.mk rect{fill:none}',
+    '.mk .h{stroke:#ffffff;stroke-width:4}',
+    '.mk .ln{stroke:#a4262c;stroke-width:2}',
+    '.mk.on-dark .h{stroke:#161616}',
+    '.mk.on-dark .ln{stroke:#f0938d}',
+    '.mk.deep rect{stroke-dasharray:5 4}',
+    '.mk.flash .h{stroke-width:6}',
+    '.mk.flash .ln{stroke-width:4}',
+    // numbered markers at the top-left outside corner of each mark (44px touch area around a 20px circle)
+    '.pins{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147483001}',
+    '.pin{position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;border:1.5px solid #ffffff;background:#a4262c;color:#ffffff;font:700 12px/17px var(--font);text-align:center;display:none;padding:0;cursor:pointer;pointer-events:auto}',
+    '.pin.on-dark{background:#f0938d;color:#1b1b1b;border-color:#161616}',
+    '.pin::before{content:"";position:absolute;inset:-12px}',
+    '.pin.on{display:block}',
+    '.pin[aria-expanded=true]{outline:2px solid var(--act);outline-offset:2px}',
+    // marks-only mode: a marker opens one plain line under it (never shown by itself)
+    '.notes{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147483001}',
+    '.note{position:absolute;left:0;top:0;max-width:var(--note-max,240px);background:var(--bg);color:var(--ink);border:1px solid var(--rule);padding:6px 10px;font-size:14px;line-height:1.35;visibility:hidden}',
+    '.note.on{visibility:visible}',
+    '.note .n{color:var(--find);font-weight:700;margin-inline-end:6px}',
+    '.note .x{display:block;color:var(--mute)}',
+    // dock: a side sheet flush with the frame's edge (desktop), a bottom sheet with a handle (narrow)
+    '.dock{position:sticky;top:var(--vt-top,0px);margin:0 0 0 auto;width:min(360px,100%);pointer-events:auto;z-index:2147483002}',
+    '.dl .dock{margin:0 auto 0 0}',
+    '.vt.sheet{display:flex;flex-direction:column;justify-content:flex-end}',
+    '.sheet .dock{top:auto;bottom:0;margin:0;width:auto}',
+    '.m-markup .dock,.m-card .ink,.m-card .notes,.m-card .pins{display:none}',
+    // the host shows its own panel ({ sheet: false }): no bottom sheet; a side sheet on a wide page stays
+    '.nosheet.sheet .dock{display:none}',
+    '.js .dock{position:absolute;top:0;bottom:auto;right:0;margin:0}',
+    '.js.dl .dock{right:auto;left:0}',
+    '.js.sheet .dock{left:0;right:0;bottom:auto;width:auto}',
+    '.js .pzbox{position:absolute;top:0;left:0;right:0;margin:0 auto}',
+    '.card{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border:0;border-inline-start:1px solid var(--rule);border-bottom:1px solid var(--rule)}',
+    '.dl .card{border-inline-start:0;border-inline-end:1px solid var(--rule)}',
+    '.sheet .card{border:0;border-top:1px solid var(--rule)}',
+    '.handle{display:none}',
+    '.sheet .handle{display:block;width:40px;height:4px;border-radius:2px;background:var(--rule);margin:8px auto 0}',
+    '.hd{display:flex;align-items:center;gap:12px;padding:12px 20px 4px}',
+    '.sheet .hd{padding:2px 16px}',
+    '.collapsed .hd{padding-bottom:2px}',
+    '.hd h2{flex:1;font-size:19px}',
+    '.h-min{display:none;font-size:16px}',
+    '.collapsed .h-open{display:none}',
+    '.collapsed .h-min{display:inline}',
+    '.tg{flex:none;background:none;border:0;padding:0 2px;min-height:44px;min-width:44px;color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}',
+    '.body{flex:1 1 auto;min-height:0;max-height:var(--vt-max,60vh);overflow:auto;overscroll-behavior:contain;padding:4px 20px 16px}',
+    '.sheet .body{padding:4px 16px 14px}',
+    '.collapsed .body{display:none}',
+    '.lede{color:var(--mute);font-size:15px;margin:0 0 12px}',
+    '.sec{margin-top:16px;padding-top:14px;border-top:1px solid var(--rule)}',
+    '.sec:focus{outline:none}',
+    '.sec.hot,.sec:focus-visible{outline:2px solid var(--act);outline-offset:4px}',
+    '.sec h3{font-size:16px;margin-bottom:8px}',
+    '.star{color:var(--find);font-weight:700}',
+    // what Veto found: an ordered list with red numbers that match the markers on the page
+    '.found{margin:0;padding-inline-start:1.6em}',
+    '.found>li{margin:0 0 14px;padding-inline-start:2px}',
+    '.found>li:last-child{margin-bottom:0}',
+    '.found>li::marker{color:var(--find);font-weight:700}',
+    '.trick:focus{outline:none}',
+    '.trick.hot,.trick:focus-visible{outline:2px solid var(--act);outline-offset:4px}',
+    '.tt{font-weight:600}',
+    '.tt .x{font-weight:400;color:var(--mute)}',
+    '.ex{margin-top:2px}',
+    '.ask{font-style:italic;margin-top:4px}',
+    '.lnk{background:none;border:0;padding:0;min-height:36px;color:var(--act);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:15px}',
+    // claim vs fine print: two quotes, a red rule on the left
+    '.q{font-style:italic}',
+    '.q::before{content:"\\201C"}.q::after{content:"\\201D"}',
+    '.cvf{border-inline-start:3px solid var(--find);padding:2px 0 2px 14px;margin:0 0 14px}',
+    '.cvf:last-child{margin-bottom:0}',
+    '.cvf .lbl{display:block;font-size:14px;color:var(--mute)}',
+    '.cvf .q{display:block}',
+    '.cvf .q+.lbl{margin-top:8px}',
+    // what you agree to, and the true total
+    '.xr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 16px;margin:0}',
+    '.xr dt{color:var(--mute)}',
+    '.xr dd{margin:0;font-weight:600;text-align:end;font-variant-numeric:tabular-nums}',
+    '.nf{font-size:15px;color:var(--mute);margin-top:8px}',
+    '.tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:3px 0;font-variant-numeric:tabular-nums}',
+    '.tot b{white-space:nowrap;font-weight:600}',
+    '.tot.main{font-size:17px}',
+    '.tot.main b{font-weight:700}',
+    '.tot .sub{display:block;font-size:14px;color:var(--mute)}',
+    '.pm{font-size:15px;margin-top:6px}',
+    '.pm b{font-weight:700}',
+    // help contacts: text lines
+    '.help{list-style:none;margin:0;padding:0}',
+    '.help li{margin:0 0 8px}',
+    '.help li:last-child{margin-bottom:0}',
+    '.help .who{font-weight:600}',
+    '.help .nt{display:block;font-size:15px;color:var(--mute)}',
+    '.help .ct{font-variant-numeric:tabular-nums;font-weight:600;overflow-wrap:anywhere}',
+    '.help.compact li{margin:0 0 4px;font-size:15px}',
+    // quiet footer
+    '.ft{margin-top:16px;padding-top:6px;border-top:1px solid var(--rule)}',
+    '.tools{display:flex;flex-wrap:wrap;gap:0 20px}',
+    '.tool{display:inline-flex;align-items:center;background:none;border:0;padding:0;min-height:44px;color:var(--act);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:15px}',
+    '.tool[aria-pressed=true]{font-weight:600}',
+    '.tstat{font-size:14px;color:var(--mute)}',
+    '.tstat:empty{display:none}',
+    '.askbox{display:block;margin:6px 0 0}',
+    '.askbox .lbl{display:block;font-size:14px;font-weight:600}',
+    '.askbox textarea{display:block;width:100%;min-height:104px;margin-top:4px;font:inherit;font-size:15px;line-height:1.4;color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:4px;padding:8px 10px;resize:vertical}',
+    '.stamp{font-size:14px;color:var(--mute);margin-top:2px}',
+    '.okl{color:var(--ok);font-weight:600;padding:12px 20px}',
+    '.sheet .okl{padding:8px 16px 12px}',
+    '.okl.plain{color:var(--mute);font-weight:400}',
+    // pause: a plain sheet, a large number, one question, two buttons. Never red, no ring.
+    // the backdrop dims the whole page, and the marks step back while the pause is up (they would peek round its edges)
+    '.pz{position:absolute;inset:0;pointer-events:auto;z-index:2147483003;background:rgba(16,16,16,.6)}',
+    '.pz[hidden]{display:none}',
+    '.paused .ink,.paused .pins,.paused .notes{visibility:hidden}',
+    '.pzbox{position:sticky;top:calc(var(--vt-top,0px) + 16px);margin:16px auto;width:min(480px,calc(100% - 24px));max-height:var(--vt-vh,90vh);overflow:auto;overscroll-behavior:contain;background:var(--bg);color:var(--ink);border-radius:6px;padding:clamp(18px,4vw,28px);box-shadow:0 16px 48px -16px rgba(0,0,0,.5)}', // lint-allow: shadow (the pause sheet)
+    // a white sheet in both themes (DESIGN.md), so it never melts into a dark shop
+    '.pzbox{--bg:#ffffff;--sub:#f6f6f4;--ink:#1b1b1b;--mute:#575757;--rule:#dcdcd8;--brand:#2233c4;--act:#2233c4;--find:#a4262c;--ok:#1e6b47;color-scheme:light}',
+    '.pzbox h2{font-size:24px;margin:0 0 10px}',
+    '.pzbox h2:focus{outline:none}',
+    '.timer{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;margin:0 0 14px}',
+    '.secs{font-size:56px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}',
+    '.wait{color:var(--mute)}',
+    '.wait.ready{color:var(--ink);font-weight:600}',
+    '.lead2{margin:0 0 12px}',
+    '.held{font-size:15px;color:var(--mute);margin:0 0 12px;overflow-wrap:anywhere}',
+    '.qq{font-size:20px;line-height:1.35;margin:2px 0 14px}',
+    '.qq i{font-style:italic}',
+    '.qq+.qa{margin-top:-6px}',
+    '.qa{margin:0 0 14px}',
+    '.qa b{font-weight:700;white-space:nowrap}',
+    'details.why{border-top:1px solid var(--rule);padding:4px 0}',
+    'details.why summary{cursor:pointer;font-weight:600;padding:9px 0}',
+    'details.why ul{margin:0 0 8px;padding-inline-start:1.2em}',
+    'details.why li+li{margin-top:4px}',
+    '.hlp{border-top:1px solid var(--rule);padding-top:10px}',
+    '.hlp .lbl{font-weight:600;margin-bottom:6px}',
+    '.hlp>p{font-size:15px;color:var(--mute);margin-bottom:8px}',
+    '.pz .tools{margin-top:6px}',
+    '.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}',
+    '.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:4px;border:2px solid var(--brand);background:var(--brand);color:#ffffff;font-weight:600;cursor:pointer}',
+    '.btn.secondary{background:transparent;color:var(--act);border-color:currentColor}',
+    '.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}',
+    '.narrow .acts .btn{flex:1 1 100%}',
+    '.choice{margin-top:12px;font-size:14px;color:var(--mute)}',
+    '@media (forced-colors:active){.card,.pzbox,.note{border:1px solid CanvasText}.mk .ln{stroke:Highlight}.mk .h{stroke:Canvas}.pin{border:2px solid CanvasText}}'
+  ].join('\n');
+
+  const sheetCache = new WeakMap(); // document -> CSSStyleSheet
+  function adoptStyles(sr, doc, win) {
+    try {
+      if ('adoptedStyleSheets' in sr && win.CSSStyleSheet && win.CSSStyleSheet.prototype.replaceSync) {
+        let sh = sheetCache.get(doc);
+        if (!sh) { sh = new win.CSSStyleSheet(); sh.replaceSync(CSS); sheetCache.set(doc, sh); }
+        sr.adoptedStyleSheets = [sh];
+        return;
+      }
+    } catch (e) { /* fall back to a <style> element */ }
+    const s = doc.createElement('style');
+    s.textContent = CSS;
+    sr.appendChild(s);
+  }
+  function activeDeep(doc) {
+    let a = doc.activeElement;
+    while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement;
+    return a;
+  }
+  function safeUrl(u) { return /^https?:\/\//i.test(String(u || '')) ? String(u) : ''; }
+  function shortUrl(u) { return String(u).replace(/^https?:\/\//i, '').replace(/\/$/, ''); }
+
+  // ---------------------------------------------------------------------------------------------
+  // mount: the overlay
+  // ---------------------------------------------------------------------------------------------
+  function mount(rootEl, report, opts) {
+    opts = Object.assign({}, opts || {});
+    const dead = { update: function () {}, relayout: function () {}, destroy: function () {}, host: null };
+    if (!rootEl || rootEl.nodeType !== 1 || !rootEl.ownerDocument) return dead;
+    const doc = rootEl.ownerDocument;
+    const win = doc.defaultView || root;
+    const docRoot = rootEl === doc.body || rootEl === doc.documentElement;
+
+    const st = {
+      report: null, lang: 'en', mode: 'both', minor: false, skipPause: false,
+      collapsed: null, pinOpen: -1, W: 0, H: 0, narrow: false, sheet: false, dark: false, still: false, big: false,
+      defs: [], gdefs: [], vclip: [], js: false, raf2: 0, dockLeft: false, floating: false, rescanned: false, marks: new Map(), notes: new Map(), pins: new Map(), clippers: new WeakMap(),
+      cardSig: '', lastLive: '', pause: null, dismissedKey: null, raf: 0, timers: new Set(), destroyed: false,
+      inerted: [], cleanups: [], prevPosition: null,
+      // wave 2: pause at the commit moment, read aloud, ask someone, pocket money
+      pauseOn: 'commit', passed: null, served: {}, bypass: false, pocketMoney: null, url: '',
+      speakingIn: '', toolMsg: { card: '', pause: '' }, askText: { card: '', pause: '' },
+      noSheet: false // { sheet: false }: the host shows its own panel, so no floating bottom sheet
+    };
+    // French: 'tu' for someone under 16, 'vous' otherwise (one register per screen)
+    function tr(k, v) { return I().t(k, st.lang, v, st.minor ? 'tu' : undefined); }
+    function pk(o) { return I().pick(o, st.lang); }
+    function money(a, c) { const i = I(); return i.money ? i.money(a, c || 'EUR', st.lang) : '€' + Number(a).toFixed(2); }
+    function num(n) { const i = I(); return i.num ? i.num(n, st.lang) : String(n); }
+    function later(fn, ms) { const id = setTimeout(function () { st.timers.delete(id); fn(); }, ms); st.timers.add(id); return id; }
+    function listen(target, type, fn, o) { if (!target) return; target.addEventListener(type, fn, o); st.cleanups.push(function () { target.removeEventListener(type, fn, o); }); }
+
+    // host + shadow root
+    const host = doc.createElement('div');
+    host.setAttribute('data-veto-overlay', '');
+    host.setAttribute('data-veto-ignore', '');
+    const hs = host.style;
+    hs.setProperty('position', 'absolute', 'important');
+    hs.setProperty('left', '0px', 'important');
+    hs.setProperty('top', '0px', 'important');
+    hs.setProperty('display', 'block', 'important');
+    hs.setProperty('margin', '0', 'important');
+    hs.setProperty('padding', '0', 'important');
+    hs.setProperty('border', '0', 'important');
+    hs.setProperty('pointer-events', 'none', 'important');
+    hs.setProperty('width', '0px');
+    hs.setProperty('height', '0px');
+    const CLIP = (win.CSS && win.CSS.supports && win.CSS.supports('overflow', 'clip')) ? 'clip' : 'visible';
+    const sr = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+    adoptStyles(sr, doc, win);
+    const wrap = doc.createElement('div');
+    wrap.className = 'vt';
+    wrap.setAttribute('part', 'veto');
+    wrap.innerHTML =
+      '<svg class="ink" aria-hidden="true" focusable="false" width="0" height="0"></svg>' +
+      '<div class="notes" aria-hidden="true"></div>' +
+      '<div class="pins"></div>' +
+      '<div class="dock"></div>' +
+      '<div class="pz" hidden></div>' +
+      '<div class="sr srlist"></div>' +
+      '<div class="sr live" aria-live="polite" aria-atomic="true"></div>';
+    sr.appendChild(wrap);
+    const ink = wrap.querySelector('.ink');
+    const notesEl = wrap.querySelector('.notes');
+    const pinsEl = wrap.querySelector('.pins');
+    const dock = wrap.querySelector('.dock');
+    const pz = wrap.querySelector('.pz');
+    const srList = wrap.querySelector('.srlist');
+    const live = wrap.querySelector('.live');
+
+    function attach() {
+      if (docRoot) { (doc.body || doc.documentElement).appendChild(host); return; }
+      if (st.prevPosition === null) {
+        const pos = win.getComputedStyle(rootEl).position;
+        if (pos === 'static') { st.prevPosition = rootEl.style.position || ''; rootEl.style.position = 'relative'; }
+        else st.prevPosition = false;
+      }
+      rootEl.appendChild(host);
+    }
+    attach();
+
+    // environment: theme, calm, big text
+    const mqDark = win.matchMedia ? win.matchMedia('(prefers-color-scheme: dark)') : null;
+    const mqMotion = win.matchMedia ? win.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    function syncEnv() {
+      const de = doc.documentElement;
+      const theme = de.getAttribute('data-theme');
+      st.dark = theme === 'dark' || (theme !== 'light' && !!(mqDark && mqDark.matches));
+      st.still = !!(opts.calm || de.classList.contains('calm') || (mqMotion && mqMotion.matches));
+      st.big = !!(opts.bigText || de.classList.contains('big-text'));
+    }
+    function applyClasses() {
+      const c = ['vt', 'm-' + st.mode];
+      if (st.dark) c.push('dark');
+      if (st.still) c.push('still');
+      if (st.big) c.push('big');
+      if (st.narrow) c.push('narrow');
+      if (st.sheet) c.push('sheet');
+      if (st.dockLeft && !st.sheet) c.push('dl');
+      if (st.js) c.push('js');
+      if (st.noSheet) c.push('nosheet');
+      if (st.pause) c.push('paused');
+      const s = c.join(' ');
+      if (wrap.className !== s) wrap.className = s;
+    }
+    function onEnv() { syncEnv(); applyClasses(); schedule(); }
+    [mqDark, mqMotion].forEach(function (mq) {
+      if (!mq) return;
+      if (mq.addEventListener) listen(mq, 'change', onEnv);
+      else if (mq.addListener) { mq.addListener(onEnv); st.cleanups.push(function () { mq.removeListener(onEnv); }); }
+    });
+    if (win.MutationObserver) {
+      const envMo = new win.MutationObserver(onEnv);
+      envMo.observe(doc.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+      st.cleanups.push(function () { envMo.disconnect(); });
+    }
+
+    // ------------------------------------------------------------------ element resolution
+    function resolve(id) {
+      if (id == null) return null;
+      id = String(id);
+      const map = idMaps.get(rootEl);
+      let el = map && map.get(id);
+      if (el && el.isConnected && rootEl.contains(el)) return el;
+      el = rootEl.querySelector('[data-veto-id="' + cssStr(id) + '"]') || rootEl.querySelector('[id="' + cssStr(id) + '"]');
+      return el || null;
+    }
+    function resolveAll(ids) {
+      let els = ids.map(resolve);
+      if (els.some(function (e) { return !e; }) && ids.length && !st.rescanned) {
+        st.rescanned = true; // at most one rescan per render, even if an id is simply not on the page
+        idMaps.set(rootEl, scan(rootEl).map); // the page changed since the last snapshot
+        els = ids.map(resolve);
+      }
+      return els;
+    }
+    function hasBox(el) { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+    function deepTarget(el) {
+      const R = rootEl.getBoundingClientRect();
+      for (let p = el.parentElement, k = 0; p && p !== rootEl && k < 40 && rootEl.contains(p); p = p.parentElement, k++) {
+        if (p.id) {
+          const ctl = rootEl.querySelector('[aria-controls~="' + cssStr(p.id) + '"]');
+          if (ctl && hasBox(ctl)) return ctl;
+        }
+        if (p.tagName === 'DETAILS') {
+          const s = p.querySelector('summary');
+          if (s && s.parentElement === p && hasBox(s)) return s;
+        }
+        if (hasBox(p)) {
+          // the nearest visible box around it, but only if it is small and specific; a dashed loop round half
+          // the page says nothing (the card still lists the finding, with how many clicks deep it is)
+          const r = p.getBoundingClientRect();
+          return (r.width * r.height < 0.15 * R.width * R.height && r.height <= 240) ? p : null;
+        }
+      }
+      return null;
+    }
+    function clippersOf(el) {
+      let list = st.clippers.get(el);
+      if (list) return list;
+      list = [];
+      for (let p = el.parentElement, k = 0; p && p !== rootEl && p !== doc.body && k < 40; p = p.parentElement, k++) {
+        const cs = win.getComputedStyle(p);
+        if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') list.push(p);
+      }
+      st.clippers.set(el, list);
+      return list;
+    }
+    function boxOf(el, hr, withLabel) {
+      let r = el.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) return null;
+      let x0 = r.left, y0 = r.top, x1 = r.right, y1 = r.bottom;
+      if (withLabel && r.width < 34 && r.height < 34) {
+        const lab = (el.labels && el.labels[0]) || (el.closest && el.closest('label'));
+        if (lab && rootEl.contains(lab)) {
+          const lr = lab.getBoundingClientRect();
+          if (lr.width > 0 && lr.height > 0 && lr.width < 900) { x0 = Math.min(x0, lr.left); y0 = Math.min(y0, lr.top); x1 = Math.max(x1, lr.right); y1 = Math.max(y1, lr.bottom); }
+        }
+      }
+      const cl = clippersOf(el);
+      for (let i = 0; i < cl.length; i++) {
+        const c = cl[i].getBoundingClientRect();
+        x0 = Math.max(x0, c.left); y0 = Math.max(y0, c.top); x1 = Math.min(x1, c.right); y1 = Math.min(y1, c.bottom);
+        if (x1 - x0 < 2 || y1 - y0 < 2) return null;
+      }
+      return { x: x0 - hr.left, y: y0 - hr.top, w: x1 - x0, h: y1 - y0 };
+    }
+
+    // ------------------------------------------------------------------ defs from the report
+    function normReport(R) {
+      if (!R || typeof R !== 'object') return null;
+      return {
+        engine: R.engine || '', ms: R.ms, lang: R.lang,
+        findings: Array.isArray(R.findings) ? R.findings.filter(Boolean) : [],
+        truthGaps: Array.isArray(R.truthGaps) ? R.truthGaps.filter(Boolean) : [],
+        trueCost: R.trueCost || null,
+        commitment: R.commitment || null,
+        pressure: R.pressure || null,
+        decision: R.decision || { action: 'allow', pauseSeconds: 0, reasons: [], help: [] },
+        quotesVerified: R.quotesVerified,
+        counts: R.counts && typeof R.counts === 'object' ? R.counts : null,
+        saferAction: R.saferAction || (R.decision && R.decision.saferAction) || null
+      };
+    }
+    function buildDefs() {
+      const R = st.report;
+      if (!R) return [];
+      const defs = R.findings.map(function (f, i) {
+        const ids = Array.isArray(f.elementIds) ? f.elementIds.filter(function (x) { return x != null; }).map(String) : [];
+        const els = resolveAll(ids);
+        const red = COST_CODES.has(f.code);
+        const items = [];
+        for (let k = 0; k < ids.length; k++) {
+          const el = els[k];
+          if (!el) continue;
+          const tag = el.tagName.toUpperCase();
+          const r = el.getBoundingClientRect();
+          const layer = layerOf(el, rootEl, win, zeroRect(r));
+          items.push({ id: ids[k], el: el, tag: tag, layer: layer, small: CONTROL_ROLES.has(controlRole(el, tag) || '') });
+        }
+        let extra = '';
+        if (PRICE_NOTE_CODES.has(f.code) && items.length) {
+          const pr = parsePrice(nameOf(items[0].el, items[0].tag, ''));
+          if (pr) extra = '+' + money(pr.amount, pr.currency);
+        }
+        const deep = items.length && items.every(function (x) { return x.layer > 1; }) ? Math.max.apply(null, items.map(function (x) { return x.layer; })) - 1 : 0;
+        // does it get a marker on the page? (its element, or the visible door to a hidden one, has a box)
+        const shown = items.some(function (x) { return hasBox(x.el) || !!deepTarget(x.el); });
+        return { i: i, no: i + 1, f: f, red: red, items: items, extra: extra, deep: deep, shown: shown, key: (f.code || 'f') + '|' + ids.join(',') + '|' + i };
+      });
+      // numbers run 1, 2, 3 over the markers the reader can see; findings without a marker come last in the card
+      defs.slice().sort(function (a, b) { return (a.shown ? 0 : 1) - (b.shown ? 0 : 1) || a.i - b.i; })
+        .forEach(function (d, k) { d.no = k + 1; });
+      return defs;
+    }
+    // the findings in the order of their numbers (card list, screen-reader list)
+    function listDefs() { return st.defs.slice().sort(function (a, b) { return a.no - b.no; }); }
+    // claims contradicted by the fine print are marked too, one marker per claim element (numbered '*', like the asterisk they hide behind)
+    function buildGapDefs() {
+      const R = st.report;
+      if (!R || !R.truthGaps.length) return [];
+      const byRef = new Map();
+      R.truthGaps.forEach(function (g) {
+        const ref = g && g.claim && g.claim.ref;
+        if (ref == null) return;
+        const k = String(ref);
+        if (!byRef.has(k)) byRef.set(k, []);
+        byRef.get(k).push(g);
+      });
+      const out = [];
+      byRef.forEach(function (gaps, ref) {
+        const el = resolveAll([ref])[0];
+        if (!el) return;
+        const tag = el.tagName.toUpperCase();
+        const layer = layerOf(el, rootEl, win, zeroRect(el.getBoundingClientRect()));
+        const kinds = [];
+        gaps.forEach(function (g) {
+          const k = g.kind && I().has && I().has('gap.' + g.kind) ? tr('gap.' + g.kind) : '';
+          if (k && kinds.indexOf(k) < 0) kinds.push(k);
+        });
+        const extra = kinds.slice(0, 2).join(', ') + (kinds.length > 2 ? ' +' + (kinds.length - 2) : '');
+        const n = out.length;
+        out.push({ i: 'g' + n, gap: true, f: null, red: true, extra: extra, deep: layer > 1 ? layer - 1 : 0,
+          items: [{ id: ref, el: el, tag: tag, layer: layer, small: CONTROL_ROLES.has(controlRole(el, tag) || '') }],
+          key: 'gap|' + ref });
+      });
+      return out;
+    }
+    function allDefs() { return st.defs.concat(st.gdefs); }
+    function noteNo(d) { return d.gap ? '*' : String(d.no); }
+
+    // ------------------------------------------------------------------ markers, notes, marks (DOM kept across renders)
+    // Every finding gets a numbered marker (a small red circle) at the top-left outside corner of its first mark.
+    // The numbers match the card's list. In marks-only mode a marker opens one plain line under it.
+    function renderNotesAndPins() {
+      const keep = new Set();
+      allDefs().forEach(function (d) {
+        if (!d.items.length) return;
+        keep.add(d.key);
+        const title = d.gap ? tr('note.gap') : (pk(d.f.title) || String(d.f.code || ''));
+        const extra = [d.extra, d.deep ? tr('card.deep', { n: d.deep }) : ''].filter(Boolean).join(', ');
+        let n = st.notes.get(d.key);
+        const html = '<span class="n">' + noteNo(d) + '</span><span class="tt2">' + esc(title) + '</span>' + (extra ? '<span class="x">' + esc(extra) + '</span>' : '');
+        if (!n) {
+          n = doc.createElement('div');
+          n.className = 'note';
+          notesEl.appendChild(n);
+          st.notes.set(d.key, n);
+        }
+        if (n._html !== html) { n.innerHTML = html; n._html = html; }
+        let p = st.pins.get(d.key);
+        if (!p) {
+          p = doc.createElement('button');
+          p.type = 'button';
+          p.className = 'pin';
+          p.setAttribute('data-act', 'pin');
+          pinsEl.appendChild(p);
+          st.pins.set(d.key, p);
+        }
+        p.setAttribute('data-i', String(d.i));
+        p.textContent = noteNo(d);
+        p.setAttribute('aria-label', d.gap ? title + (d.extra ? ': ' + d.extra : '') : tr('pin.label', { n: d.no, title: title }));
+        if (!hasCard()) p.setAttribute('aria-expanded', String(st.pinOpen === d.i)); else p.removeAttribute('aria-expanded');
+      });
+      [st.notes, st.pins].forEach(function (m) { m.forEach(function (el, k) { if (!keep.has(k)) { el.remove(); m.delete(k); } }); });
+    }
+    function markDefs() {
+      // one outline per element, however many findings point at it
+      const out = [], seen = new Map();
+      allDefs().forEach(function (d) {
+        d.items.forEach(function (it) {
+          const key = it.id + '|mark';
+          const m = seen.get(key);
+          if (m) { if (m.is.indexOf(d.i) < 0) m.is.push(d.i); return; }
+          const spec = { key: key, it: it, is: [d.i] };
+          seen.set(key, spec);
+          out.push(spec);
+        });
+      });
+      return out;
+    }
+    // is the page dark around this element? Then the lighter red keeps the outline and marker at 3:1 or more.
+    // The nearest opaque background colour decides; a background image (a gradient, a photo) before it means
+    // the text colour is the better clue (light text sits on a dark picture).
+    function onDark(el) {
+      try {
+        const start = el.parentElement || el;
+        for (let e = start, k = 0; e && e.nodeType === 1 && k < 40; e = e.parentElement, k++) {
+          const cs = win.getComputedStyle(e);
+          const c = parseColor(cs.backgroundColor);
+          if (c && c[3] > 0.5) return lum(c) < 0.18;
+          if (cs.backgroundImage && cs.backgroundImage !== 'none') {
+            const t = parseColor(win.getComputedStyle(start).color);
+            return !!(t && lum(t) > 0.45);
+          }
+        }
+      } catch (e) { /* ignore */ }
+      return false;
+    }
+    function createMark(spec) {
+      const g = doc.createElementNS(SVG_NS, 'g');
+      g.setAttribute('class', 'mk');
+      const rects = ['h', 'ln'].map(function (cls) {
+        const r = doc.createElementNS(SVG_NS, 'rect');
+        r.setAttribute('class', cls);
+        r.setAttribute('rx', '3');
+        r.setAttribute('ry', '3');
+        g.appendChild(r);
+        return r;
+      });
+      ink.appendChild(g);
+      return { g: g, rects: rects, w: -1, h: -1, deep: null, dark: null, is: spec.is };
+    }
+    // the outline sits 4px outside the element; the 2px stroke is centred on that line
+    function shapeMark(m, w, h, deep, dark) {
+      m.w = w; m.h = h; m.deep = deep; m.dark = dark;
+      m.rects.forEach(function (r) {
+        r.setAttribute('x', '-4');
+        r.setAttribute('y', '-4');
+        r.setAttribute('width', String(Math.max(2, w + 8)));
+        r.setAttribute('height', String(Math.max(2, h + 8)));
+      });
+      m.g.classList.toggle('deep', !!deep);
+      m.g.classList.toggle('on-dark', !!dark);
+    }
+    function placeMark(m, box) { m.g.setAttribute('transform', 'translate(' + r1(box.x) + ' ' + r1(box.y) + ')'); }
+    function showMark(m, on) { if (on) m.g.removeAttribute('display'); else m.g.setAttribute('display', 'none'); }
+    function dropMark(m) { m.g.remove(); }
+
+    // ------------------------------------------------------------------ layout (reads, then writes; rAF-batched)
+    function schedule() {
+      if (st.destroyed || st.raf) return;
+      st.raf = (win.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(function () { st.raf = 0; layout(); });
+    }
+    function measure() {
+      hs.setProperty('overflow', 'hidden');
+      hs.setProperty('width', '0px');
+      hs.setProperty('height', '0px');
+      let W, H;
+      if (docRoot) {
+        const de = doc.documentElement;
+        W = Math.max(de.scrollWidth, de.clientWidth);
+        H = Math.max(de.scrollHeight, de.clientHeight, doc.body ? doc.body.scrollHeight : 0);
+      } else {
+        W = Math.max(rootEl.scrollWidth, rootEl.clientWidth);
+        H = Math.max(rootEl.scrollHeight, rootEl.clientHeight);
+      }
+      hs.setProperty('width', W + 'px');
+      hs.setProperty('height', H + 'px');
+      hs.setProperty('overflow', CLIP);
+      st.W = W; st.H = H;
+      // CSS sticky only works if the nearest clipping ancestor really scrolls. A frame with overflow:hidden
+      // (like .browser) traps it, so then the card and the pause box are placed by script instead.
+      st.vclip = [];
+      let trap = null, found = false;
+      for (let p = host.parentElement, k = 0; p && p !== doc.documentElement && k < 60; p = p.parentElement, k++) {
+        if (p === doc.body && docRoot) break;
+        const cs = win.getComputedStyle(p);
+        const ox = cs.overflowX, oy = cs.overflowY;
+        if (ox === 'visible' && oy === 'visible') continue;
+        st.vclip.push(p);
+        if (!found && ox !== 'clip' && oy !== 'clip') {
+          found = true;
+          const scrolls = (oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight + 1;
+          if (!scrolls) trap = p;
+        }
+      }
+      const js = !!trap;
+      if (js !== st.js) { st.js = js; applyClasses(); }
+    }
+    // a fixed or sticky bar across the top of the window (a site header) hides what is under it
+    function stickyTop() {
+      try {
+        const vh = win.innerHeight || 800;
+        let el = doc.elementFromPoint(Math.round((win.innerWidth || 800) / 2), 2);
+        for (let k = 0; el && el !== doc.body && el !== doc.documentElement && k < 30; el = el.parentElement, k++) {
+          if (el === host) return 0;
+          const pos = win.getComputedStyle(el).position;
+          if (pos === 'fixed' || pos === 'sticky') {
+            const r = el.getBoundingClientRect();
+            return (r.top <= 2 && r.bottom > 0 && r.bottom < vh / 3) ? r.bottom : 0;
+          }
+        }
+      } catch (e) { /* ignore */ }
+      return 0;
+    }
+    // the part of the host the reader can see now, in host coordinates
+    function visible() {
+      const hr = host.getBoundingClientRect();
+      let top = stickyTop(), bottom = win.innerHeight || 800;
+      for (let i = 0; i < st.vclip.length; i++) {
+        const r = st.vclip[i].getBoundingClientRect();
+        if (r.top > top) top = r.top;
+        if (r.bottom < bottom) bottom = r.bottom;
+      }
+      return { y0: top - hr.top, y1: bottom - hr.top };
+    }
+    function place() {
+      st.raf2 = 0;
+      if (st.destroyed || !st.js) return;
+      const v = visible();
+      const H = st.H;
+      const dh = (hasCard() && dock.firstChild) ? dock.offsetHeight : 0;
+      const box = st.pause ? pz.firstChild : null;
+      const bh = box ? box.offsetHeight : 0;
+      if (dh) {
+        // bottom sheet: on the bottom edge of what the reader sees; side sheet: flush with the top edge
+        const y = st.sheet ? clamp(v.y1 - dh, 0, Math.max(0, H - dh)) : clamp(v.y0, 0, Math.max(0, H - dh));
+        dock.style.top = r1(y) + 'px';
+      }
+      // the pause sheet: centred in what the reader sees, so a sticky site header cannot hide its top
+      if (box) box.style.top = r1(clamp(v.y0 + Math.max(16, (v.y1 - v.y0 - bh) / 2), 16, Math.max(16, H - bh - 16))) + 'px';
+    }
+    function schedulePlace() {
+      if (st.destroyed || st.raf2 || st.raf) return;
+      st.raf2 = (win.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(place);
+    }
+    // the card shows unless the reader chose marks only, or the host hides the bottom sheet ({ sheet: false })
+    function hasCard() { return st.mode !== 'markup' && !(st.noSheet && st.sheet); }
+    function isCollapsed() { return st.collapsed != null ? st.collapsed : st.sheet; }
+    function layout() {
+      if (st.destroyed) return;
+      if (!host.isConnected) { attach(); }
+      if (!rootEl.isConnected) return;
+      if (allDefs().some(function (d) { return d.items.some(function (it) { return !it.el.isConnected; }); })) {
+        st.clippers = new WeakMap();
+        st.rescanned = false;
+        st.defs = buildDefs();
+        st.gdefs = buildGapDefs();
+        renderNotesAndPins();
+        renderCard();
+        observeAnchors();
+      }
+      measure();
+      const W = st.W, H = st.H;
+      const visW = docRoot ? win.innerWidth : rootEl.clientWidth || W;
+      // a side sheet needs room next to the page; below that, a bottom sheet that starts as one line
+      const narrow = visW < 480, sheet = visW < 760;
+      if (narrow !== st.narrow || sheet !== st.sheet) {
+        st.narrow = narrow; st.sheet = sheet;
+        applyClasses();
+        if (st.noSheet) { renderCard(); renderSrList(); }
+        updateCollapse();
+        renderNotesAndPins();
+      }
+      const vh = win.innerHeight || 800;
+      const inset = stickyTop();
+      wrap.style.setProperty('--vt-top', Math.round(inset) + 'px');
+      let visH = docRoot ? vh - inset : Math.min(rootEl.clientHeight || H, vh - inset);
+      st.vclip.forEach(function (c) { if (c.clientHeight > 0) visH = Math.min(visH, c.clientHeight); });
+      wrap.style.setProperty('--vt-max', Math.round(sheet ? clamp(Math.min(vh * 0.62, visH * 0.72) - 60, 140, 2000) : clamp(Math.min(vh, visH) - 64, 160, 2000)) + 'px');
+      wrap.style.setProperty('--vt-vh', Math.round(Math.max(200, visH - 32)) + 'px');
+      wrap.style.setProperty('--note-max', Math.round(clamp(W - 16, 120, 240)) + 'px');
+      ink.setAttribute('width', String(W)); ink.setAttribute('height', String(H));
+
+      const hr = host.getBoundingClientRect();
+      // 1) boxes: where each finding points
+      const anchors = {}; // finding index -> first box
+      const deepUsed = new Set(); // several hidden elements can share one visible door: draw it once
+      const specs = markDefs().map(function (s) {
+        const it = s.it;
+        let el = it.el;
+        let box = boxOf(el, hr, it.small);
+        let deep = false;
+        if (!box) {
+          const alt = deepTarget(it.el);
+          if (alt) {
+            box = boxOf(alt, hr, false);
+            deep = !!box;
+            el = alt;
+            if (box && deepUsed.has(alt)) { s.is.forEach(function (i) { if (!anchors[i]) anchors[i] = box; }); box = null; }
+            else if (box) deepUsed.add(alt);
+          }
+        }
+        if (box) {
+          box.x = clamp(box.x, -4, W); box.y = clamp(box.y, -4, H);
+          box.dark = onDark(el);
+          s.is.forEach(function (i) { if (!anchors[i]) anchors[i] = box; });
+        }
+        return { key: s.key, box: box, deep: deep, is: s.is };
+      });
+      // 2) outlines
+      const seen = new Set();
+      specs.forEach(function (s) {
+        seen.add(s.key);
+        let m = st.marks.get(s.key);
+        if (!m) { m = createMark(s); st.marks.set(s.key, m); }
+        m.is = s.is;
+        if (!s.box) { showMark(m, false); return; }
+        showMark(m, true);
+        const w = Math.round(s.box.w), h = Math.round(s.box.h);
+        if (Math.abs(w - m.w) > 1 || Math.abs(h - m.h) > 1 || m.deep !== s.deep || m.dark !== s.box.dark) shapeMark(m, w, h, s.deep, s.box.dark);
+        placeMark(m, s.box);
+      });
+      st.marks.forEach(function (m, k) { if (!seen.has(k)) { dropMark(m); st.marks.delete(k); } });
+
+      // 3) the side the side sheet docks to: the one with fewer marks under it (ties keep the current side)
+      const reserve = (!sheet && hasCard() && dock.firstChild) ? dock.offsetWidth : 0;
+      if (reserve) {
+        let l = 0, r = 0;
+        Object.keys(anchors).forEach(function (k) { const a = anchors[k]; if (a.x + a.w > W - reserve) r++; if (a.x < reserve) l++; });
+        const left = l < r ? true : (r < l ? false : st.dockLeft);
+        if (left !== st.dockLeft) { st.dockLeft = left; applyClasses(); }
+      }
+
+      // 4) numbered markers at the top-left outside corner of each finding's first mark
+      const showPins = st.mode !== 'card';
+      const pinPos = {};
+      const placed = [];
+      allDefs().forEach(function (d) {
+        const p = st.pins.get(d.key);
+        if (!p) return;
+        const a = anchors[d.i];
+        if (!showPins || !a) { p.classList.remove('on'); return; }
+        let x = clamp(a.x - 20, 2, Math.max(2, W - 22)), y = clamp(a.y - 20, 2, Math.max(2, H - 22));
+        for (let guard = 0; guard < 30 && placed.some(function (q) { return Math.abs(q.x - x) < 22 && Math.abs(q.y - y) < 22; }); guard++) {
+          x += 24;
+          if (x > W - 22) { x = clamp(a.x - 20, 2, Math.max(2, W - 22)); y += 24; }
+        }
+        placed.push({ x: x, y: y });
+        pinPos[d.i] = { x: x, y: y };
+        p.classList.toggle('on-dark', !!a.dark);
+        p.classList.add('on');
+        p.style.left = r1(x) + 'px'; p.style.top = r1(y) + 'px';
+      });
+
+      // 5) marks-only mode: the open marker's one line, just under it
+      allDefs().forEach(function (d) {
+        const n = st.notes.get(d.key);
+        if (!n) return;
+        const pp = pinPos[d.i];
+        if (hasCard() || st.pinOpen !== d.i || !pp) { n.classList.remove('on'); return; }
+        const w = n.offsetWidth;
+        n.style.left = r1(clamp(pp.x, 4, Math.max(4, W - w - 4))) + 'px';
+        n.style.top = r1(pp.y + 26) + 'px';
+        n.classList.add('on');
+      });
+      place();
+    }
+
+    // ------------------------------------------------------------------ the card
+    function valueText(v) {
+      if (v == null) return '';
+      if (typeof v === 'boolean') return tr(v ? 'yes' : 'no');
+      if (typeof v === 'number') return num(v);
+      if (typeof v === 'object') {
+        if (typeof v.amount === 'number') return money(v.amount, v.currency) + (v.period ? ' / ' + pk(v.period) : '');
+        if (v.en || v.nl || v.fr) return pk(v);
+        if (v.text) return String(v.text);
+        return '';
+      }
+      return String(v);
+    }
+    function hasKey(k) { const i = I(); return !!(i.has && i.has(k)); }
+    function fieldText(k, fld) {
+      const v = fld.value;
+      if (v == null) return '';
+      if (k === 'minTerm' && typeof v === 'number') return (!fld.unit || fld.unit === 'months') ? tr('val.months', { n: v }) : num(v) + ' ' + fld.unit;
+      if (v && typeof v === 'object' && typeof v.amount === 'number') {
+        return money(v.amount, v.currency) + (v.period ? (hasKey('per.' + v.period) ? ' ' + tr('per.' + v.period) : ' / ' + v.period) : '');
+      }
+      if (typeof v === 'string') {
+        const pre = k === 'recurring' ? 'every.' : (k === 'cancelPath' || k === 'humanContact') ? 'via.' : '';
+        if (pre && hasKey(pre + v)) return tr(pre + v);
+      }
+      return valueText(v);
+    }
+    function unitWord(unit, one) {
+      const key = (one ? 'unit1.' : 'unit.') + unit;
+      const i = I();
+      return (i.has && i.has(key)) ? tr(key) : String(unit || '');
+    }
+    function helpItems() {
+      const R = st.report;
+      const list = [];
+      const seen = new Set();
+      const add = function (h) { if (h && !seen.has(h.id || h.name)) { seen.add(h.id || h.name); list.push(h); } };
+      const fromEngine = (R && R.decision && Array.isArray(R.decision.help)) ? R.decision.help : [];
+      const safety = !!(R && R.findings.some(function (f) { return f.stake === 'safety'; }));
+      if (st.minor && R && R.findings.length) add(fromEngine.find(function (h) { return h.id === 'childfocus'; }) || DEFAULT_HELP.childfocus);
+      fromEngine.forEach(add);
+      if (safety) add(fromEngine.find(function (h) { return h.id === 'safeonweb'; }) || DEFAULT_HELP.safeonweb);
+      return list;
+    }
+    // help contacts as text lines; compact (the pause sheet): one line each, the name and one way to reach them
+    function helpHTML(items, compact) {
+      return '<ul class="help' + (compact ? ' compact' : '') + '">' + items.map(function (h) {
+        const contact = String(h.contact || '');
+        let ct = '', bare = '';
+        if (/^[\d\s+]{3,}$/.test(contact)) { bare = '<a class="ct" href="tel:' + esc(contact.replace(/\s/g, '')) + '">' + esc(contact) + '</a>'; ct = esc(tr('help.call')) + ' ' + bare; }
+        else if (/^[^@\s]+@[^@\s]+$/.test(contact)) { bare = '<a class="ct" href="mailto:' + esc(contact) + '">' + esc(contact) + '</a>'; ct = esc(tr('help.write')) + ' ' + bare; }
+        const url = safeUrl(h.url);
+        if (!ct && contact && !(url && shortUrl(contact).toLowerCase() === shortUrl(url).toLowerCase())) { ct = '<span class="ct">' + esc(contact) + '</span>'; bare = ct; }
+        const link = url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(shortUrl(url)) + '</a>' : '';
+        if (compact) return '<li><span class="who">' + esc(h.name || h.id || '') + '</span>: ' + (bare || link) + '</li>';
+        const note = h.id && I().has && I().has('help.' + h.id) ? tr('help.' + h.id) : '';
+        return '<li><span class="who">' + esc(h.name || h.id || '') + '</span>' + (note ? '<span class="nt">' + esc(note) + '</span>' : '') +
+          (ct ? '<div>' + ct + '</div>' : '') + link + '</li>';
+      }).join('') + '</ul>';
+    }
+    // ------------------------------------------------------------------ wave 2 helpers
+    function hasSafety() { const R = st.report; return !!(R && R.findings.some(function (f) { return f.stake === 'safety'; })); }
+    function engineWanted() { const R = st.report; return !!(R && R.decision && R.decision.action === 'pause' && !st.skipPause); }
+    // A promise contradicted by a term that binds you (a minimum term, a renewal, a fee to leave, a trial that turns
+    // paid): the pause also comes when the reader signs up for exactly that offer, even if the engine only flags it.
+    const BIND_GAPS = ['min_term', 'auto_renew', 'cancel_fee', 'free_trial_converts'];
+    function bindingGaps() {
+      const R = st.report;
+      if (!R || st.skipPause) return [];
+      return R.truthGaps.filter(function (g) { return g && BIND_GAPS.indexOf(g.kind) >= 0; });
+    }
+    function gapOnly() { return !engineWanted() && st.pauseOn === 'commit' && bindingGaps().length > 0; }
+    function pauseWanted() { return engineWanted() || gapOnly(); }
+    // 'armed': the pause waits for the commit moment; 'passed': the reader chose to continue; '' otherwise
+    function commitState() {
+      if (st.pauseOn !== 'commit' || !pauseWanted()) return '';
+      if (st.passed && !(hasSafety() && !st.passed.safety)) return 'passed';
+      return 'armed';
+    }
+    function priceText(p) {
+      return money(p.amount, p.currency) + (p.period && hasKey('per.' + p.period) ? ' ' + tr('per.' + p.period) : '');
+    }
+    function armedText() {
+      if (gapOnly()) {
+        const C = st.report.commitment, p = C && C.price && C.price.value;
+        if (p && typeof p.amount === 'number') return tr('commit.armedGap', { v: priceText(p) });
+      }
+      return tr(st.minor ? 'commit.armedMinor' : 'commit.armed');
+    }
+    // how long the pause lasts: the engine's own wait (30 s for money, 60 s when safety is at stake); a pause for
+    // fine print alone gets 30 s; under 16 the engine already reports 20 s (core decision.pauseSeconds), so a teenager
+    // is not kept waiting long enough to give up on Veto. A fine-print-only pause has no engine number: 20 s under 16.
+    const GAP_SECS = 30, GAP_SECS_MINOR = 20;
+    function pauseSecs() {
+      const R = st.report;
+      const own = R && R.decision && R.decision.action === 'pause' ? Math.round(Number(R.decision.pauseSeconds) || 0) : 0;
+      const s = own || (bindingGaps().length ? (st.minor ? GAP_SECS_MINOR : GAP_SECS) : 0);
+      return clamp(s, 0, 600);
+    }
+    function commitBanner() {
+      const c = commitState();
+      if (!c) return '';
+      return '<p class="lede armed' + (c === 'passed' ? ' done' : '') + '">' + esc(c === 'passed' ? tr('commit.passed') : armedText()) + '</p>';
+    }
+    function voiceApi() { const v = root.Veto && root.Veto.voice; return v && typeof v.speak === 'function' ? v : null; }
+    // quiet text links: Read aloud, Ask someone (and, in the card, Report it)
+    function toolsHTML(where, extra) {
+      const v = voiceApi();
+      const on = st.speakingIn === where;
+      const msg = st.toolMsg[where] || '';
+      const ask = st.askText[where] || '';
+      return '<div class="tools" role="group" aria-label="Veto">' +
+        (v ? '<button type="button" class="tool" data-act="speak" data-where="' + where + '" aria-pressed="' + on + '"><span class="tl">' + esc(tr(on ? 'voice.stop' : 'voice.read')) + '</span></button>' : '') +
+        '<button type="button" class="tool" data-act="askp" data-where="' + where + '" aria-describedby="vt-askd-' + where + '">' + esc(tr('askp.button')) + '</button>' +
+        (extra || '') +
+        '<span class="sr" id="vt-askd-' + where + '">' + esc(tr('askp.label')) + '</span>' +
+        '</div>' +
+        '<p class="tstat" data-tstat="' + where + '">' + esc(msg) + '</p>' +
+        (ask ? '<label class="askbox"><span class="lbl">' + esc(tr('askp.field')) + '</span><textarea readonly rows="4" data-askbox="' + where + '">' + esc(ask) + '</textarea></label>' : '');
+    }
+    // weeks of pocket money for an amount in euros; { n, html, text } or null
+    function pocket(amount, currency) {
+      const pm = st.pocketMoney, a = Number(amount);
+      if (!(pm > 0) || !(a > 0) || (currency && currency !== 'EUR')) return null;
+      const w = a / pm, pmTxt = money(pm, 'EUR');
+      if (w < 1) { const s = tr('pocket.less', { pm: pmTxt }); return { n: w, text: s, html: esc(s) }; }
+      const r = Math.round(w * 10) / 10;
+      const s = tr('pocket.weeks', { n: r, w: '\u0001', pm: pmTxt });
+      return { n: r, text: s.replace('\u0001', num(r)), html: esc(s).replace('\u0001', '<b>' + esc(num(r)) + '</b>') };
+    }
+    function payAmount() {
+      const R = st.report;
+      if (!R) return null;
+      if (R.trueCost && R.trueCost.spend && typeof R.trueCost.spend.amount === 'number') return { amount: R.trueCost.spend.amount, currency: R.trueCost.spend.currency || 'EUR' };
+      const p = R.commitment && R.commitment.price && R.commitment.price.value;
+      if (p && typeof p.amount === 'number') return { amount: p.amount, currency: p.currency || 'EUR', period: p.period };
+      return null;
+    }
+    function reportHTML() {
+      const R = st.report;
+      if (!R || !R.findings.some(function (f) { return f.stake === 'money' || f.stake === 'data'; })) return '';
+      const full = tr('report.lead') + ' ' + tr('report.link') + ' (' + shortUrl(REPORT_URL) + ')';
+      return '<a class="tool rep" href="' + REPORT_URL + '" target="_blank" rel="noopener noreferrer" title="' + esc(full) + '" aria-label="' + esc(full) + '">' + esc(tr('report.short')) + '</a>';
+    }
+    function sentence(s) { s = clean(s); return s && !/[.!?…:]$/.test(s) ? s + '.' : s; }
+    function verdictText() {
+      const R = st.report;
+      if (!R) return tr('card.noReport');
+      const act = (R.decision && R.decision.action) || (R.findings.length ? 'flag' : 'allow');
+      return tr('card.verdict.' + (['allow', 'flag', 'pause', 'block'].indexOf(act) >= 0 ? act : 'flag'));
+    }
+    function payLine() {
+      const p = payAmount();
+      if (!p) return '';
+      const amt = money(p.amount, p.currency) + (p.period && hasKey('per.' + p.period) ? ' ' + tr('per.' + p.period) : '');
+      const pk2 = pocket(p.amount, p.currency);
+      return tr('voice.you.pay', { v: amt }) + (pk2 ? ' ' + pk2.text : '');
+    }
+    /** Plain text of what Veto says, for reading aloud: the card, or the pause sheet. */
+    function plainSummary(where) {
+      const R = st.report;
+      if (!R) return tr('card.noReport');
+      const out = [];
+      if (where === 'pause' && st.pause) {
+        const P0 = st.pause;
+        out.push(tr('live.paused'), sentence(pauseTitle(P0)), pauseLead(P0));
+        if (P0.pending && P0.pending.label) out.push(sentence(tr('pause.heldWhat', { what: P0.pending.label })));
+        const q = criticalAsk();
+        if (q) out.push(tr('card.ask') + ' ' + sentence(q));
+        const ans = pauseAnswer(P0);
+        if (ans) out.push(ans.text);
+        (R.decision.reasons || []).map(pk).filter(Boolean).forEach(function (r) { out.push(sentence(r)); });
+        const pl = payLine(); if (pl) out.push(pl);
+        out.push(P0.ready ? tr('pause.ready') : sentence(tr('pause.wait', { s: Math.max(0, Math.ceil((P0.end - Date.now()) / 1000)) })));
+        out.push(tr('pause.choice'));
+        return out.join(' ');
+      }
+      out.push(sentence(tr('voice.verdict', { v: verdictText() })));
+      out.push(summaryLive());
+      const c = commitState();
+      if (c) out.push(c === 'passed' ? tr('commit.passed') : armedText());
+      const defs = st.defs.slice().sort(function (a, b) { return (Number(b.f.severity) || 0) - (Number(a.f.severity) || 0); });
+      defs.slice(0, 4).forEach(function (d, k) {
+        out.push((k + 1) + '. ' + sentence(pk(d.f.title) || d.f.code) + ' ' + sentence(pk(d.f.explain)));
+      });
+      if (defs.length > 4) out.push(tr('voice.more', { n: defs.length - 4 }));
+      if (R.truthGaps.length) out.push(tr('voice.gaps', { n: R.truthGaps.length }));
+      const pl = payLine(); if (pl) out.push(pl);
+      const q = criticalAsk();
+      if (q) out.push(tr('card.ask') + ' ' + sentence(q));
+      return out.filter(Boolean).join(' ');
+    }
+    /** The short message a reader can send to someone they trust. */
+    function askMessage() {
+      const R = st.report;
+      const bits = [sentence(verdictText())];
+      if (R && R.findings.length) {
+        const titles = st.defs.slice().sort(function (a, b) { return (Number(b.f.severity) || 0) - (Number(a.f.severity) || 0); })
+          .slice(0, 3).map(function (d) { return pk(d.f.title) || d.f.code; }).filter(Boolean);
+        bits.push(sentence(tr('card.count', { n: R.findings.length }) + ': ' + titles.join('; ') + (R.findings.length > 3 ? '; …' : '')));
+      }
+      const pl = payLine(); if (pl) bits.push(pl);
+      const q = criticalAsk(); if (q) bits.push(sentence(q));
+      let msg = tr('askp.msg', { summary: bits.join(' ') });
+      const u = safeUrl(st.url);
+      if (u) msg += '\n' + tr('askp.page', { url: shortUrl(u) });
+      return msg;
+    }
+    function setToolMsg(where, msg) {
+      st.toolMsg[where] = msg || '';
+      const box = where === 'pause' ? pz : dock;
+      const el = box.querySelector('[data-tstat="' + where + '"]');
+      if (el) el.textContent = st.toolMsg[where];
+      if (msg) { st.lastLive = ''; announce(msg); }
+    }
+    function syncSpeakButtons() {
+      Array.prototype.forEach.call(wrap.querySelectorAll('[data-act="speak"]'), function (b) {
+        const on = st.speakingIn === b.getAttribute('data-where');
+        b.setAttribute('aria-pressed', String(on));
+        const tl = b.querySelector('.tl'); if (tl) tl.textContent = tr(on ? 'voice.stop' : 'voice.read');
+      });
+    }
+    function stopSpeaking() {
+      if (!st.speakingIn) return;
+      st.speakingIn = '';
+      const v = voiceApi();
+      if (v) { try { v.stop(); } catch (e) { /* ignore */ } }
+      syncSpeakButtons();
+    }
+    function toggleSpeak(where) {
+      const v = voiceApi();
+      if (!v) return;
+      if (st.speakingIn === where) { stopSpeaking(); setToolMsg(where, ''); return; }
+      stopSpeaking();
+      if (typeof v.available === 'function' && !v.available()) { setToolMsg(where, tr('voice.unavailable')); return; }
+      let res = null;
+      try {
+        res = v.speak(plainSummary(where), st.lang, {
+          rate: opts.voiceRate,
+          onend: function () { if (st.destroyed || st.speakingIn !== where) return; st.speakingIn = ''; syncSpeakButtons(); }
+        });
+      } catch (e) { res = { ok: false, reason: 'error' }; }
+      if (!res || !res.ok) { setToolMsg(where, tr('voice.unavailable')); return; }
+      st.speakingIn = where;
+      syncSpeakButtons();
+      setToolMsg(where, res.matched === false ? tr('voice.noVoice') : tr('voice.reading'));
+      emit({ type: 'speak', where: where });
+    }
+    function askSomeone(where, btn) {
+      const msg = askMessage();
+      const box = where === 'pause' ? pz : dock;
+      const fallback = function () {
+        st.askText[where] = msg;
+        let ta = box.querySelector('[data-askbox="' + where + '"]');
+        if (!ta) {
+          const stat = box.querySelector('[data-tstat="' + where + '"]');
+          const lab = doc.createElement('label');
+          lab.className = 'askbox';
+          lab.innerHTML = '<span class="lbl">' + esc(tr('askp.field')) + '</span><textarea readonly rows="4" data-askbox="' + where + '"></textarea>';
+          if (stat && stat.parentNode) stat.parentNode.insertBefore(lab, stat.nextSibling); else box.appendChild(lab);
+          ta = lab.querySelector('textarea');
+        }
+        ta.value = msg;
+        setToolMsg(where, tr('askp.manual'));
+        try { ta.focus({ preventScroll: false }); ta.select(); } catch (e) { /* ignore */ }
+      };
+      emit({ type: 'ask', where: where, text: msg });
+      let p = null;
+      try {
+        const cb = win.navigator && win.navigator.clipboard;
+        if (cb && typeof cb.writeText === 'function') p = cb.writeText(msg);
+      } catch (e) { p = null; }
+      if (!p || typeof p.then !== 'function') { fallback(); return; }
+      p.then(function () {
+        if (st.destroyed) return;
+        st.askText[where] = '';
+        const old = box.querySelector('[data-askbox="' + where + '"]');
+        if (old && old.parentNode && old.parentNode.parentNode) old.parentNode.parentNode.removeChild(old.parentNode);
+        setToolMsg(where, tr('askp.copied'));
+        if (btn && btn.isConnected) btn.focus({ preventScroll: true });
+      }, function () { if (!st.destroyed) fallback(); });
+    }
+    function emit(a) {
+      if (typeof opts.onAction !== 'function') return;
+      a.report = st.report;
+      try { opts.onAction(a); } catch (e) { if (root.console) root.console.error('[veto-sensor] onAction failed', e); }
+    }
+
+    // One count everywhere (card heading, bottom sheet, live announcement), the same as a host's side panel:
+    // the tricks plus the gaps between the page and its fine print. The engine's own report.counts wins if it has one.
+    function counts() {
+      const R = st.report;
+      if (!R) return { tricks: 0, gaps: 0, total: 0 };
+      const c = R.counts;
+      const tricks = c && typeof c.tricks === 'number' ? c.tricks : R.findings.length;
+      const gaps = c && typeof c.gaps === 'number' ? c.gaps : R.truthGaps.length;
+      return { tricks: tricks, gaps: gaps, total: c && typeof c.total === 'number' ? c.total : tricks + gaps };
+    }
+    function foundCount() { return counts().total; }
+    // every money amount written on the page (to check a computed total against what the page itself shows)
+    function pagePrices(el) {
+      const text = textOf(el || rootEl), out = [];
+      [[new RegExp(PRICE_PRE.source, 'gi'), 3], [new RegExp(PRICE_POST.source, 'gi'), 1]].forEach(function (p) {
+        let m, k = 0;
+        while ((m = p[0].exec(text)) && k++ < 400) { const v = parseAmount(m[p[1]]); if (isFinite(v)) out.push(Math.round(v * 100) / 100); }
+      });
+      return out;
+    }
+    // extras ticked for you: the total without them, shown only when the page itself shows that amount too
+    function withoutExtras() {
+      const R = st.report;
+      const p = R && R.commitment && R.commitment.price && R.commitment.price.value;
+      if (!p || typeof p.amount !== 'number' || p.period) return null;
+      const cur = p.currency || 'EUR';
+      let sum = 0, n = 0;
+      const seen = new Set();
+      st.defs.forEach(function (d) {
+        if (!d.f || d.f.code !== 'preticked_addon') return;
+        d.items.forEach(function (it) {
+          if (seen.has(it.id) || it.layer > 1) return; // an extra hidden in a later step is not in this total
+          seen.add(it.id);
+          const pr = parsePrice(nameOf(it.el, it.tag, ''));
+          if (pr && pr.amount > 0 && (pr.currency || 'EUR') === cur) { sum += pr.amount; n++; }
+        });
+      });
+      const rest = Math.round((p.amount - sum) * 100) / 100;
+      if (!n || !(rest > 0)) return null;
+      if (!pagePrices().some(function (v) { return Math.abs(v - rest) < 0.005; })) return null;
+      return { total: p.amount, rest: rest, currency: cur };
+    }
+    function totLine(label, value, cls, sub) {
+      return '<p class="tot' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</span><b>' + esc(value) + '</b></p>';
+    }
+    function cardHTML() {
+      const R = st.report;
+      const head = function (count) {
+        const c = isCollapsed();
+        return '<div class="handle" aria-hidden="true"></div>' +
+          '<header class="hd"><h2><span class="h-open">' + esc(tr('card.title')) + '</span><span class="h-min">' + esc(count) + '</span></h2>' +
+          '<button type="button" class="tg" data-act="toggle" aria-expanded="' + (!c) + '" aria-controls="vt-body" aria-label="' + esc(tr(c ? 'card.showLabel' : 'card.hideLabel')) + '">' +
+          '<span class="tgt">' + esc(tr(c ? 'card.show' : 'card.hide')) + '</span></button></header>';
+      };
+      if (!R) {
+        return '<section class="card" aria-label="' + esc(tr('card.label')) + '"><p class="okl plain">' + esc(tr('card.noReport')) + '</p></section>';
+      }
+      const F = R.findings, n = F.length;
+      const total = foundCount();
+      const act = (R.decision && R.decision.action) || (n ? 'flag' : 'allow');
+      const ms = typeof R.ms === 'number' ? (Math.round(R.ms * 100) / 100) : null;
+      const stamp = ms != null ? '<p class="stamp">' + esc(tr('card.checked', { ms: '\u0001' })).replace('\u0001', '<span class="ms">' + esc(num(ms) + ' ms') + '</span>') + '</p>' : '';
+      // nothing found: one line, in green
+      if (!total) {
+        return '<section class="card quiet" aria-label="' + esc(tr('card.label')) + '"><p class="okl">' + esc(tr('card.nothing')) + '</p></section>';
+      }
+      let body = '';
+      if (act === 'pause' && st.skipPause) {
+        const q = criticalAsk();
+        body += '<p class="lede">' + esc(tr('card.skipped')) + (q ? ' <i>' + esc(q) + '</i>' : '') + '</p>';
+      }
+      body += commitBanner();
+      // 1. what Veto found, numbered like the markers on the page
+      if (n) {
+        body += '<ol class="found">' + listDefs().map(function (d) {
+          const f = d.f;
+          const extra = [d.extra, d.deep ? tr('card.deep', { n: d.deep }) : ''].filter(Boolean).join(', ');
+          return '<li class="trick" id="vt-t-' + d.i + '" tabindex="-1">' +
+            '<p class="tt">' + esc(pk(f.title) || f.code || '') + (extra ? ' <span class="x">' + esc(extra) + '</span>' : '') + '</p>' +
+            (f.explain ? '<p class="ex">' + esc(pk(f.explain)) + '</p>' : '') +
+            (f.ask ? '<p class="ask">' + esc(pk(f.ask)) + '</p>' : '') +
+            (d.items.length ? '<button type="button" class="lnk" data-act="show" data-i="' + d.i + '">' + esc(tr('card.showOnPage')) + '</button>' : '') +
+            '</li>';
+        }).join('') + '</ol>';
+      }
+      // 2. claim vs fine print: each promise once, then every line of fine print that contradicts it
+      if (R.truthGaps.length) {
+        const groups = [], byClaim = new Map();
+        R.truthGaps.forEach(function (g) {
+          const cq = clean((g.claim && g.claim.quote) || '');
+          let gr = byClaim.get(cq);
+          if (!gr) { gr = { claim: cq, facts: [], seen: new Set() }; byClaim.set(cq, gr); groups.push(gr); }
+          const fq = clean((g.fact && g.fact.quote) || '');
+          if (fq && !gr.seen.has(fq)) { gr.seen.add(fq); gr.facts.push({ q: fq, kind: g.kind && I().has && I().has('gap.' + g.kind) ? tr('gap.' + g.kind) : '' }); }
+        });
+        body += '<section class="sec" id="vt-gaps" tabindex="-1"><h3>' + (st.gdefs.length && st.mode !== 'card' ? '<span class="star" aria-hidden="true">* </span>' : '') + esc(tr('card.claimVsFine')) + '</h3>' + groups.map(function (gr) {
+          return '<div class="cvf">' +
+            (gr.claim ? '<span class="lbl">' + esc(tr('card.pageSays')) + '</span><span class="q">' + esc(gr.claim) + '</span>' : '') +
+            gr.facts.map(function (f) {
+              return '<span class="lbl">' + esc(tr('card.fineSays')) + (f.kind ? ' (' + esc(f.kind.charAt(0).toLowerCase() + f.kind.slice(1)) + ')' : '') + '</span><span class="q">' + esc(f.q) + '</span>';
+            }).join('') + '</div>';
+        }).join('') + '</section>';
+      }
+      // 3. what you actually agree to (only when the page sells something that recurs or binds you)
+      const C = R.commitment;
+      if (C && ((C.recurring && C.recurring.value != null) || (C.minTerm && C.minTerm.value != null))) {
+        const rows = FIELDS.filter(function (k) { return C[k] && C[k].value != null; });
+        const nf = Array.isArray(C.notFound) ? C.notFound.filter(function (k) { return typeof k === 'string'; }) : [];
+        body += '<section class="sec"><h3>' + esc(tr('card.agree')) + '</h3><dl class="xr">' + rows.map(function (k) {
+          return '<dt>' + esc(tr('field.' + k)) + '</dt><dd>' + esc(fieldText(k, C[k])) + '</dd>';
+        }).join('') + '</dl>' +
+          (nf.length ? '<p class="nf">' + esc(tr('card.notFound')) + ': ' + esc(nf.map(function (k) { return I().has && I().has('field.' + k) ? tr('field.' + k).toLowerCase() : k; }).join(', ')) + '.</p>' : '') +
+          '</section>';
+      }
+      // 4. the true total
+      const T = R.trueCost;
+      const wx = withoutExtras();
+      if (T && T.spend) {
+        const cur = T.spend.currency || 'EUR';
+        const U = unitWord(T.unit || 'units', false);
+        const item = T.item || {};
+        let lines = '';
+        if (item.units != null) lines += totLine(tr('card.want'), (item.name ? pk(item.name) + ', ' : '') + num(item.units) + ' ' + U);
+        if (Array.isArray(T.plan) && T.plan.length) {
+          lines += totLine(tr('card.plan'), T.plan.map(function (p) {
+            return (p.count > 1 ? p.count + ' × ' : '') + num(p.units) + ' ' + U;
+          }).join(' + '));
+        }
+        lines += totLine(tr('card.youPay'), money(T.spend.amount, cur), 'main');
+        if (T.leftoverUnits != null && T.leftoverUnits > 0) {
+          const lv = T.leftoverValue && typeof T.leftoverValue.amount === 'number' ? ', ' + tr('card.worth', { v: money(T.leftoverValue.amount, T.leftoverValue.currency || cur) }) : '';
+          lines += totLine(tr('card.leftover', { unit: U }), num(T.leftoverUnits) + lv, '', tr('card.leftoverNote'));
+        }
+        const pk4 = pocket(T.spend.amount, cur);
+        if (pk4) lines += '<p class="pm">' + pk4.html + '</p>';
+        body += '<section class="sec"><h3>' + esc(tr('card.trueCost')) + '</h3>' + lines + '</section>';
+      } else if (wx) {
+        const pk5 = pocket(wx.total, wx.currency);
+        body += '<section class="sec"><h3>' + esc(tr('card.trueCost')) + '</h3>' +
+          totLine(tr('card.total'), money(wx.total, wx.currency)) +
+          totLine(tr('card.withoutExtras'), money(wx.rest, wx.currency), 'main') +
+          (pk5 ? '<p class="pm">' + pk5.html + '</p>' : '') + '</section>';
+      } else {
+        const pv = C && C.price && C.price.value;
+        const pk3 = pv && typeof pv.amount === 'number' ? pocket(pv.amount, pv.currency) : null;
+        if (pk3) body += '<p class="pm sec">' + pk3.html + '</p>';
+      }
+      // 5. people to talk to
+      const help = helpItems();
+      if (help.length) body += '<section class="sec"><h3>' + esc(tr('card.help')) + '</h3>' + helpHTML(help) + '</section>';
+      // 6. a quiet footer: text links, then how and where Veto checked, once
+      body += '<div class="ft">' + toolsHTML('card', reportHTML()) + stamp +
+        (R.quotesVerified === false ? '<p class="stamp">' + esc(tr('card.unverified')) + '</p>' : '') +
+        '</div>';
+      return '<section class="card' + (isCollapsed() ? ' collapsed' : '') + '" aria-label="' + esc(tr('card.label')) + '">' +
+        head(tr('card.found', { n: total })) +
+        '<div class="body" id="vt-body">' + body + '</div></section>';
+    }
+    function renderCard() {
+      if (!hasCard()) { if (dock.firstChild) dock.innerHTML = ''; st.cardSig = ''; return; }
+      const R = st.report;
+      const sig = JSON.stringify([st.lang, st.mode, st.minor, st.skipPause, commitState(), st.pocketMoney, !!voiceApi(), R &&[R.engine, R.findings, R.truthGaps, R.trueCost, R.commitment, R.pressure, R.decision, R.quotesVerified],
+        allDefs().map(function (d) { return [d.key, d.items.length, d.deep, d.extra, d.no]; })]);
+      if (sig === st.cardSig && dock.firstChild) {
+        const msEl = dock.querySelector('.ms');
+        if (msEl && R && typeof R.ms === 'number') msEl.textContent = num(Math.round(R.ms * 100) / 100) + ' ms';
+        return;
+      }
+      st.cardSig = sig;
+      const body = dock.querySelector('.body');
+      const scroll = body ? body.scrollTop : 0;
+      const a = sr.activeElement;
+      const focusSel = a && dock.contains(a) ? (a.getAttribute('data-act') ? '[data-act="' + a.getAttribute('data-act') + '"]' + (a.getAttribute('data-i') ? '[data-i="' + a.getAttribute('data-i') + '"]' : '') : (a.id ? '#' + a.id : null)) : null;
+      dock.innerHTML = cardHTML();
+      dock.classList.toggle('min', isCollapsed());
+      const nb = dock.querySelector('.body');
+      if (nb && scroll) nb.scrollTop = scroll;
+      if (focusSel) { const f = dock.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
+    }
+    function updateCollapse() {
+      const card = dock.querySelector('.card');
+      if (!card) return;
+      const c = isCollapsed();
+      card.classList.toggle('collapsed', c);
+      dock.classList.toggle('min', c);
+      const b = card.querySelector('.tg');
+      if (b) {
+        b.setAttribute('aria-expanded', String(!c));
+        b.setAttribute('aria-label', tr(c ? 'card.showLabel' : 'card.hideLabel'));
+        const tt = b.querySelector('.tgt');
+        if (tt) tt.textContent = tr(c ? 'card.show' : 'card.hide');
+      }
+    }
+    function renderSrList() {
+      // without the card (marks only, or the host hides the sheet): keep a text equivalent of every mark for screen readers
+      if (hasCard() || !st.report || !st.report.findings.length) { srList.innerHTML = ''; return; }
+      const cs = commitState();
+      srList.innerHTML = '<h2>Veto: ' + esc(tr('card.tricks')) + '</h2>' + (cs ? '<p>' + esc(cs === 'passed' ? tr('commit.passed') : armedText()) + '</p>' : '') + '<ol>' + listDefs().map(function (d) {
+        return '<li>' + esc(pk(d.f.title)) + '. ' + esc(pk(d.f.explain)) + (d.f.ask ? ' ' + esc(tr('card.ask')) + ' ' + esc(pk(d.f.ask)) : '') + '</li>';
+      }).join('') + '</ol>';
+    }
+
+    // ------------------------------------------------------------------ announcements
+    function announce(msg) {
+      if (!msg || msg === st.lastLive) return;
+      st.lastLive = msg;
+      live.textContent = '';
+      later(function () { live.textContent = msg; }, 80);
+    }
+    function summaryLive() {
+      const R = st.report;
+      if (!R) return '';
+      const n = foundCount();
+      return n ? tr('live.found', { n: n }) : tr('live.none');
+    }
+    function summaryLiveFull() {
+      const s = summaryLive();
+      return commitState() === 'armed' ? s + ' ' + armedText() : s;
+    }
+
+    // ------------------------------------------------------------------ pause screen
+    function criticalAsk() {
+      const R = st.report;
+      if (!R) return '';
+      const rank = function (f) { return (f.stake === 'safety' ? 10 : 0) + (Number(f.severity) || 0); };
+      const best = R.findings.filter(function (f) { return f.ask; }).sort(function (a, b) { return rank(b) - rank(a); })[0];
+      return best ? pk(best.ask) : (bindingGaps().length ? tr('pause.askGap') : '');
+    }
+    // One answer under the question, only from numbers Veto computed on this page (never a guess):
+    // the cheapest way to the item and what stays unused, or the least a binding term makes you pay in total.
+    // Returns { text, html } or null. \u0001 and \u0002 mark the numbers that are set in bold.
+    function pauseAnswer(P0) {
+      const R = st.report;
+      if (!R) return null;
+      const B = function (v) { return '\u0001' + v + '\u0002'; };
+      const out = function (s) {
+        return { text: s.replace(/[\u0001\u0002]/g, ''), html: esc(s).replace(/\u0001/g, '<b>').replace(/\u0002/g, '</b>') };
+      };
+      const T = R.trueCost;
+      if (T && T.spend && typeof T.spend.amount === 'number' && Array.isArray(T.plan) && T.plan.length) {
+        const cur = T.spend.currency || 'EUR';
+        const U = unitWord(T.unit || 'units', false);
+        const plan = T.plan.map(function (p) { return (p.count > 1 ? p.count + ' × ' : '') + num(p.units); }).join(' + ') + ' ' + U;
+        let s = tr('pause.answerCost', { plan: plan, v: B(money(T.spend.amount, cur)) });
+        // the pack behind the button the reader pressed, if its price is on the button and matches one pack
+        const item = T.item || {};
+        const pr = P0 && P0.pending && P0.pending.label ? parsePrice(P0.pending.label) : null;
+        const packs = pr && Array.isArray(T.bundles) ? T.bundles.filter(function (b) { return b && typeof b.price === 'number' && Math.abs(b.price - pr.amount) < 0.005; }) : [];
+        const left = packs.length === 1 && typeof item.units === 'number' ? packs[0].units + (Number(T.balance) || 0) - item.units : null;
+        if (left != null && left >= 0 && !(Math.abs(packs[0].price - T.spend.amount) < 0.005)) {
+          if (left > 0) s += ' ' + tr('pause.answerChosen', { n: B(num(left)), unit: U });
+        } else if (T.leftoverUnits > 0) {
+          const lv = T.leftoverValue && typeof T.leftoverValue.amount === 'number' ? money(T.leftoverValue.amount, T.leftoverValue.currency || cur) : '';
+          if (lv) s += ' ' + tr('pause.answerLeft', { n: B(num(T.leftoverUnits)), unit: U, v: lv });
+        }
+        return out(s);
+      }
+      const C = R.commitment;
+      const mt = C && C.minTerm && C.minTerm.value;
+      const months = typeof mt === 'number' && (!C.minTerm.unit || C.minTerm.unit === 'months') ? mt : null;
+      if (months && months > 1) {
+        // the engine's own minimum total if it gives one, else the monthly price times the minimum term
+        const mtot = C.minTotal || C.minimumTotal || (R.trueCost && R.trueCost.minTotal) || null;
+        const mv = mtot && typeof mtot === 'object' ? (typeof mtot.amount === 'number' ? mtot : (mtot.value && typeof mtot.value.amount === 'number' ? mtot.value : null)) : null;
+        const p = C.price && C.price.value;
+        let total = mv ? { amount: mv.amount, currency: mv.currency || 'EUR' } : null;
+        if (!total && p && typeof p.amount === 'number' && p.period === 'month') total = { amount: Math.round(p.amount * months * 100) / 100, currency: p.currency || 'EUR' };
+        if (total) return out(tr('pause.answerMin', { n: B(num(months)), v: B(money(total.amount, total.currency)) }));
+      }
+      const sa = R.saferAction;
+      if (sa && sa.why) { const w = sentence(pk(sa.why)); if (w) return out(w); }
+      return null;
+    }
+    function pauseKey(R) {
+      return (R.findings || []).map(function (f) { return f.code + ':' + (f.elementIds || []).join(','); }).sort().join('|') || 'pause';
+    }
+    function pauseHTML() {
+      const R = st.report, P0 = st.pause;
+      const minor = st.minor;
+      const reasons = (R.decision.reasons || []).map(pk).filter(Boolean);
+      const help = helpItems();
+      const q = criticalAsk();
+      const ans = pauseAnswer(P0);
+      const left = P0.ready ? 0 : Math.max(0, P0.end - Date.now());
+      const rem = Math.ceil(left / 1000);
+      const helpBlock = help.length ? '<div class="hlp"><p class="lbl">' + esc(tr(minor ? 'pause.helpMinor' : 'pause.help')) + '</p>' +
+        (minor ? '<p>' + esc(tr('pause.helpMinorNote')) + '</p>' : '') + helpHTML(help, true) + '</div>' : '';
+      return '<div class="pzbox" role="alertdialog" aria-modal="true" aria-labelledby="vt-pz-h" aria-describedby="vt-pz-lead">' +
+        '<h2 id="vt-pz-h" tabindex="-1"><span class="sr">Veto: </span>' + esc(pauseTitle(P0)) + '</h2>' +
+        // a large plain number; the sentence for screen readers is in .wait (no ring, no animation)
+        (P0.total > 0 ? '<div class="timer" aria-hidden="true"><span class="secs">' + rem + '</span><span class="wl">' + esc(P0.ready ? tr('pause.ready') : tr('pause.secondsLeft')) + '</span></div>' +
+          '<p class="wait sr' + (P0.ready ? ' ready' : '') + '" id="vt-pz-wait">' + esc(P0.ready ? tr('pause.ready') : tr('pause.wait', { s: rem })) + '</p>' : '') +
+        '<p class="lead2" id="vt-pz-lead">' + esc(pauseLead(P0)) + '</p>' +
+        (P0.pending && P0.pending.label ? '<p class="held">' + esc(tr('pause.heldWhat', { what: P0.pending.label })) + '</p>' : '') +
+        (q ? '<p class="qq">' + esc(tr('card.ask')) + ' <i>' + esc(q) + '</i></p>' : '') +
+        (ans ? '<p class="qa">' + ans.html + '</p>' : '') +
+        '<div class="acts"><button type="button" class="btn" data-act="back">' + esc(tr('pause.back')) + '</button>' +
+        '<button type="button" class="btn secondary" data-act="continue" aria-disabled="' + (!P0.ready) + '"' + (P0.total > 0 ? ' aria-describedby="vt-pz-wait"' : '') + '>' +
+        esc(P0.pending && P0.pending.label ? tr('pause.continueDo', { what: P0.pending.label }) : tr('pause.continue')) + '</button></div>' +
+        '<p class="choice">' + esc(tr('pause.choice')) + '</p>' +
+        (minor ? helpBlock : '') +
+        (reasons.length ? '<details class="why"><summary>' + esc(tr('pause.why')) + '</summary><ul>' + reasons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></details>' : '') +
+        (minor ? '' : helpBlock) +
+        toolsHTML('pause') +
+        '</div>';
+    }
+    function pauseLead(P0) {
+      if (P0 && P0.gap) return tr('pause.leadGap');
+      return tr(st.minor ? 'pause.leadMinor' : hasSafety() ? 'pause.leadSafety' : (P0 && P0.pending) ? 'pause.leadCommit' : 'pause.lead');
+    }
+    // the title follows the timer: 'Take 30 seconds' (20 under 16, 60 when safety is at stake)
+    function pauseTitle(P0) { return P0 && P0.total > 0 ? tr('pause.titleSecs', { s: P0.total }) : tr('pause.titleNow'); }
+    function refreshPause() {
+      const focusIn = pz.contains(sr.activeElement);
+      const fa = focusIn && sr.activeElement.getAttribute ? sr.activeElement.getAttribute('data-act') : null;
+      pz.innerHTML = pauseHTML();
+      if (focusIn) {
+        const f = fa ? pz.querySelector('[data-act="' + fa + '"]') : null;
+        if (f) f.focus({ preventScroll: true }); else focusHeading();
+      }
+    }
+    function maybePause() {
+      const R = st.report;
+      const want = pauseWanted();
+      if (!want) { if (st.pause && !st.pause.manual) closePause(null, true); else if (st.pause) refreshPause(); return; }
+      if (st.pauseOn === 'commit') { // the pause waits for the commit moment; if it is open, keep its countdown
+        if (st.pause) refreshPause();
+        return;
+      }
+      if (!engineWanted()) return;
+      const key = pauseKey(R);
+      if (st.pause && st.pause.key === key) { // same moment: keep the countdown, refresh the words
+        refreshPause();
+        return;
+      }
+      if (st.pause) closePause(null, true);
+      if (key === st.dismissedKey) return;
+      openPause(key);
+    }
+    function focusHeading() { const h = pz.querySelector('#vt-pz-h'); if (h) h.focus({ preventScroll: true }); }
+    function setInert(on) {
+      if (on) {
+        const parent = host.parentNode;
+        const sibs = parent ? Array.prototype.slice.call(parent.children) : [];
+        sibs.concat([dock, pinsEl]).forEach(function (el) {
+          if (el === host || el.hasAttribute('inert')) return;
+          el.setAttribute('inert', '');
+          st.inerted.push(el);
+        });
+      } else {
+        st.inerted.forEach(function (el) { el.removeAttribute('inert'); });
+        st.inerted = [];
+      }
+    }
+    function openPause(key, pending, manual) {
+      const secs = pauseSecs();
+      // the wait is served once per moment: after 'Take me back', a second press resumes the same countdown
+      let end = Date.now() + secs * 1000;
+      if (st.served[key] != null) end = Math.min(end, st.served[key]); else st.served[key] = end;
+      const ready = secs === 0 || end <= Date.now();
+      const prev = pending && pending.el && pending.el.isConnected ? pending.el : activeDeep(doc);
+      st.pause = { key: key, total: secs, end: end, ready: ready, prev: prev, iv: 0, pending: pending || null, manual: !!manual, gap: gapOnly() };
+      pz.innerHTML = pauseHTML();
+      pz.hidden = false;
+      applyClasses();
+      setInert(true);
+      measure();
+      place();
+      revealPause();
+      const h = pz.querySelector('#vt-pz-h');
+      if (h) {
+        // move focus to the pause; scroll only if it is not already where the reader is looking
+        const r = h.getBoundingClientRect();
+        const inView = r.top >= 0 && r.bottom <= (win.innerHeight || 800);
+        try { h.focus({ preventScroll: inView }); } catch (e) { /* ignore */ }
+      }
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      st.lastLive = '';
+      announce(!ready ? tr('pause.waitLive', { s: left }) : tr('live.paused') + ' ' + tr('pause.ready'));
+      if (!ready) st.pause.iv = setInterval(tick, 250);
+      if (pending) emit({ type: 'held', label: pending.label || '' });
+      schedule();
+    }
+    // if the frame cannot show the whole sheet below a sticky site header, scroll the window just enough
+    function revealPause() {
+      const box = pz.firstChild;
+      if (!box || !win.scrollBy) return;
+      const br = box.getBoundingClientRect(), top0 = stickyTop() + 8, vh = win.innerHeight || 800;
+      let dy = 0;
+      if (br.top < top0) dy = br.top - top0;
+      else if (br.bottom > vh - 8 && br.height < vh - top0) dy = br.bottom - (vh - 8);
+      if (!dy) return;
+      try { win.scrollBy(0, dy); } catch (e) { return; }
+      measure();
+      place();
+    }
+    function tick() {
+      const P0 = st.pause;
+      if (!P0 || st.destroyed) return;
+      const left = P0.end - Date.now();
+      const rem = Math.max(0, Math.ceil(left / 1000));
+      const s = pz.querySelector('.secs');
+      if (s && s.textContent !== String(rem)) s.textContent = String(rem);
+      const w = pz.querySelector('.wait');
+      if (rem > 0) { if (w) w.textContent = tr('pause.wait', { s: rem }); return; }
+      P0.ready = true;
+      clearInterval(P0.iv); P0.iv = 0;
+      if (w) { w.textContent = tr('pause.ready'); w.classList.add('ready'); }
+      const wl = pz.querySelector('.wl');
+      if (wl) wl.textContent = tr('pause.ready');
+      const c = pz.querySelector('[data-act="continue"]');
+      if (c) c.setAttribute('aria-disabled', 'false');
+      announce(tr('pause.ready'));
+    }
+    function closePause(type, silent) {
+      const P0 = st.pause;
+      if (!P0) return;
+      if (P0.iv) clearInterval(P0.iv);
+      st.pause = null;
+      if (st.speakingIn === 'pause') stopSpeaking();
+      st.toolMsg.pause = ''; st.askText.pause = '';
+      // only the reader's own choice silences this pause; if the page merely changed, the same pressure may pause again
+      if (st.pauseOn === 'load' && (type === 'back' || type === 'continue')) st.dismissedKey = P0.key;
+      pz.hidden = true;
+      pz.innerHTML = '';
+      applyClasses();
+      setInert(false);
+      const pending = P0.pending;
+      const letThrough = type === 'continue' && !!pending;
+      // the reader chose: do not pause again on this page unless a new safety risk appears
+      if (letThrough) { st.passed = { safety: hasSafety() }; renderCard(); renderSrList(); }
+      if (!silent) {
+        const prev = P0.prev;
+        if (prev && prev.isConnected && typeof prev.focus === 'function' && prev !== doc.body) { try { prev.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+        else { const tg = dock.querySelector('.tg'); if (tg) tg.focus({ preventScroll: true }); }
+      }
+      // then let the held action through, exactly once
+      if (letThrough) { replay(pending); st.lastLive = ''; announce(tr('pause.continued')); }
+      if (type && typeof opts.onAction === 'function') {
+        try { opts.onAction({ type: type, report: st.report, replayed: !!(type === 'continue' && pending) }); } catch (e) { if (root.console) root.console.error('[veto-sensor] onAction failed', e); }
+      }
+    }
+
+    // ------------------------------------------------------------------ the commit moment
+    function controlIn(path) {
+      for (let i = 0; i < path.length; i++) {
+        const n = path[i];
+        if (!n || n.nodeType !== 1) continue;
+        if (n === rootEl || n === doc.body || n === doc.documentElement) return null;
+        if (!rootEl.contains(n)) continue;
+        const tag = n.tagName.toUpperCase();
+        if (tag === 'BUTTON' || (tag === 'A' && n.hasAttribute('href'))) return n;
+        if (tag === 'INPUT') { const ty = (n.getAttribute('type') || '').toLowerCase(); if (ty === 'submit' || ty === 'button' || ty === 'image') return n; return null; }
+        const role = (n.getAttribute('role') || '').toLowerCase();
+        if (role === 'button' || role === 'link' || role === 'menuitem') return n;
+      }
+      return null;
+    }
+    function commitIds() {
+      const ids = new Set(), R = st.report;
+      if (R) R.findings.forEach(function (f) { if (f.code === 'stacked_pressure' || f.code === 'payment_pressure') (f.elementIds || []).forEach(function (x) { ids.add(String(x)); }); });
+      return ids;
+    }
+    function ctlLabel(el) {
+      const tag = el.tagName.toUpperCase();
+      let t = nameOf(el, tag, controlRole(el, tag) || 'button');
+      if (t.length > 48) t = t.slice(0, 45).trim() + '…';
+      return t;
+    }
+    function isCommitCtl(el) {
+      if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+      const g = el.closest('[data-veto-group]');
+      const group = g && (g === rootEl || rootEl.contains(g)) ? String(g.getAttribute('data-veto-group') || '').toLowerCase() : '';
+      if (NOT_COMMIT_GROUPS.has(group)) return false;
+      const text = ctlLabel(el);
+      const U = root.Veto && root.Veto.util;
+      const declines = U && typeof U.isDecline === 'function' ? (U.isDecline(text) || (U.isReject && U.isReject(text))) : DECLINE_FALLBACK.test(text);
+      if (declines) return false;
+      if (group === 'pay' || group === 'cta') return true;
+      const id = el.getAttribute('data-veto-id') || el.id;
+      if (id && commitIds().has(id)) return true;
+      if (text.length > 60) return false;
+      return U && typeof U.isCommit === 'function' ? U.isCommit(text) : COMMIT_FALLBACK.test(text);
+    }
+    // A fine-print pause holds only the sign-up for the offer the fine print is about: a control next to the
+    // contradicted promise, or one whose own box shows the offer's price (so 'Sans engagement' at another price passes).
+    function tiedToGap(el) {
+      if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+      const g = el.closest('[data-veto-group]');
+      const group = g && (g === rootEl || rootEl.contains(g)) ? String(g.getAttribute('data-veto-group') || '').toLowerCase() : '';
+      if (group === 'consent' || group === 'nav' || group === 'cancel' || group === 'addon') return false;
+      const text = ctlLabel(el);
+      const U = root.Veto && root.Veto.util;
+      if (U && typeof U.isDecline === 'function' ? (U.isDecline(text) || (U.isReject && U.isReject(text))) : DECLINE_FALLBACK.test(text)) return false;
+      const R = st.report, C = R && R.commitment;
+      const pv = C && C.price && C.price.value;
+      const price = pv && typeof pv.amount === 'number' ? pv.amount : null;
+      const claims = bindingGaps().map(function (x) { return x.claim && x.claim.ref != null ? resolve(x.claim.ref) : null; }).filter(Boolean);
+      for (let p = el, k = 0; p && k < 6 && p !== rootEl && p !== doc.body && rootEl.contains(p); p = p.parentElement, k++) {
+        if (claims.some(function (c) { return p.contains(c); })) return true;
+        if (textOf(p).length > 600) break;
+        const prices = pagePrices(p);
+        if (prices.length) return price != null && prices.some(function (v) { return Math.abs(v - price) < 0.005; });
+      }
+      return false;
+    }
+    function pausesAt(ctl) {
+      if (gapOnly()) return tiedToGap(ctl);
+      return isCommitCtl(ctl) || (bindingGaps().length > 0 && tiedToGap(ctl));
+    }
+    function onActivate(e) {
+      if (st.bypass || st.destroyed || st.pause || commitState() !== 'armed') return;
+      const path = e.composedPath ? e.composedPath() : [e.target];
+      if (path.indexOf(host) >= 0) return;
+      let kind = 'click', ctl = null, form = null, submitter = null;
+      if (e.type === 'submit') {
+        kind = 'submit'; form = e.target;
+        if (!form || form.nodeType !== 1 || !rootEl.contains(form)) return;
+        submitter = e.submitter || null;
+        ctl = submitter && rootEl.contains(submitter) ? submitter : form.querySelector('button:not([type]),button[type=submit],input[type=submit],input[type=image]');
+        if (!ctl) {
+          const g = form.closest('[data-veto-group]') || form.querySelector('[data-veto-group="pay"]');
+          if (!(g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay')) return;
+          if (gapOnly()) return;
+          ctl = form;
+        } else if (!pausesAt(ctl)) return;
+      } else {
+        ctl = controlIn(path);
+        if (!ctl) return;
+        if (e.type === 'keydown') {
+          if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+          const tag = ctl.tagName.toUpperCase();
+          if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'SUMMARY') return; // native controls fire a click
+          kind = 'key';
+        }
+        if (!pausesAt(ctl)) return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      openPause(pauseKey(st.report), { el: ctl, kind: kind, key: e.key, code: e.code, form: form, submitter: submitter, label: ctl === form ? '' : ctlLabel(ctl) });
+    }
+    function replay(p) {
+      const el = p.el;
+      if (!el || !el.isConnected) return false;
+      st.bypass = true;
+      try {
+        if (p.kind === 'submit' && p.form) {
+          if (typeof p.form.requestSubmit === 'function') {
+            try { p.form.requestSubmit(p.submitter && p.submitter.isConnected ? p.submitter : undefined); } catch (e) { p.form.requestSubmit(); }
+          } else p.form.submit();
+        } else if (p.kind === 'key') {
+          el.dispatchEvent(new win.KeyboardEvent('keydown', { key: p.key, code: p.code, bubbles: true, cancelable: true, composed: true }));
+        } else if (typeof el.click === 'function') el.click();
+        else el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, composed: true }));
+        return true;
+      } catch (e) {
+        if (root.console) root.console.error('[veto-sensor] could not replay the held action', e);
+        return false;
+      } finally { st.bypass = false; }
+    }
+    listen(win, 'click', onActivate, true);
+    listen(win, 'keydown', onActivate, true);
+    listen(win, 'submit', onActivate, true);
+
+    // ------------------------------------------------------------------ interaction (one delegated listener)
+    function flash(i) {
+      st.marks.forEach(function (m) {
+        if (m.is.indexOf(i) < 0) return;
+        m.g.classList.add('flash');
+        later(function () { m.g.classList.remove('flash'); }, 1600);
+      });
+    }
+    function showFinding(i) {
+      const d = st.defs[i];
+      if (!d || !d.items.length) return;
+      const it = d.items.find(function (x) { return hasBox(x.el); }) || d.items[0];
+      const target = hasBox(it.el) ? it.el : deepTarget(it.el);
+      if (target && target.scrollIntoView) {
+        try { target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: st.still ? 'auto' : 'smooth' }); } catch (e) { target.scrollIntoView(); }
+      }
+      if (st.sheet) { st.collapsed = true; updateCollapse(); const tg = dock.querySelector('.tg'); if (tg) tg.focus({ preventScroll: true }); }
+      flash(i);
+      schedule();
+      if (typeof opts.onAction === 'function') { try { opts.onAction({ type: 'show', index: i, report: st.report }); } catch (e) { /* ignore */ } }
+    }
+    function openItem(i) {
+      st.collapsed = false;
+      updateCollapse();
+      schedule();
+      const sel = typeof i === 'string' ? 'vt-gaps' : 'vt-t-' + i;
+      const li = sr.getElementById ? sr.getElementById(sel) : dock.querySelector('#' + sel);
+      if (li) {
+        li.focus({ preventScroll: true });
+        if (li.scrollIntoView) { try { li.scrollIntoView({ block: 'nearest', behavior: st.still ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ } }
+        li.classList.add('hot');
+        later(function () { li.classList.remove('hot'); }, 1600);
+      }
+      flash(i);
+    }
+    listen(wrap, 'click', function (e) {
+      const b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
+      if (!b) return;
+      const act = b.getAttribute('data-act');
+      const rawI = b.getAttribute('data-i') || '';
+      const i = rawI.charAt(0) === 'g' ? rawI : parseInt(rawI, 10);
+      if (act === 'toggle') { st.collapsed = !isCollapsed(); updateCollapse(); schedule(); }
+      else if (act === 'show') showFinding(i);
+      else if (act === 'pin') {
+        if (hasCard()) openItem(i);
+        else { st.pinOpen = st.pinOpen === i ? -1 : i; renderNotesAndPins(); schedule(); }
+      }
+      else if (act === 'speak') toggleSpeak(b.getAttribute('data-where') === 'pause' ? 'pause' : 'card');
+      else if (act === 'askp') askSomeone(b.getAttribute('data-where') === 'pause' ? 'pause' : 'card', b);
+      else if (act === 'back') closePause('back');
+      else if (act === 'continue') {
+        if (st.pause && !st.pause.ready) { const w = pz.querySelector('.wait'); announce(w ? w.textContent : tr('pause.wait', { s: st.pause.total })); st.lastLive = ''; return; }
+        closePause('continue');
+      }
+    });
+    listen(wrap, 'keydown', function (e) {
+      if (st.pause && e.key === 'Tab') {
+        const f = Array.prototype.slice.call(pz.querySelectorAll('button,a[href],summary,textarea'));
+        if (!f.length) return;
+        const a = sr.activeElement, first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && (a === first || !pz.contains(a) || a === pz.querySelector('#vt-pz-h'))) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && (a === last || !pz.contains(a))) { e.preventDefault(); first.focus(); }
+        return;
+      }
+      if (!st.pause && e.key === 'Escape' && st.sheet && !isCollapsed() && dock.contains(sr.activeElement)) {
+        e.preventDefault();
+        st.collapsed = true; updateCollapse(); schedule();
+        const tg = dock.querySelector('.tg'); if (tg) tg.focus();
+      }
+      if (!st.pause && e.key === 'Escape' && st.pinOpen >= 0) { st.pinOpen = -1; renderNotesAndPins(); schedule(); }
+    });
+    listen(doc, 'keydown', function (e) {
+      if (st.pause && (e.key === 'Escape' || e.key === 'Esc') && !e.defaultPrevented) { e.preventDefault(); closePause('back'); }
+    });
+
+    // ------------------------------------------------------------------ keep marks on their elements
+    let ro = null;
+    if (win.ResizeObserver) {
+      ro = new win.ResizeObserver(function () { schedule(); });
+      st.cleanups.push(function () { ro.disconnect(); });
+    }
+    function observeAnchors() {
+      st.floating = false;
+      let k = 0;
+      allDefs().forEach(function (d) {
+        d.items.forEach(function (it) {
+          if (k++ >= 40) return;
+          if (!st.floating && !docRoot) {
+            for (let p = it.el, j = 0; p && p !== rootEl && j < 30; p = p.parentElement, j++) {
+              const pos = win.getComputedStyle(p).position;
+              if (pos === 'fixed' || pos === 'sticky') { st.floating = true; break; }
+            }
+          }
+        });
+      });
+      if (!ro) return;
+      ro.disconnect();
+      ro.observe(rootEl);
+      k = 0;
+      allDefs().forEach(function (d) { d.items.forEach(function (it) { if (k++ < 40) ro.observe(it.el); }); });
+    }
+    if (win.MutationObserver) {
+      const mo = new win.MutationObserver(function (recs) {
+        for (let i = 0; i < recs.length; i++) if (!recordIsOurs(recs[i])) { st.clippers = new WeakMap(); schedule(); return; }
+      });
+      mo.observe(rootEl, { subtree: true, childList: true, characterData: true, attributes: true });
+      st.cleanups.push(function () { mo.disconnect(); });
+    }
+    listen(win, 'resize', schedule);
+    // rootEl's own scroll moves the host with the content, so only nested scrollers need a relayout
+    listen(rootEl, 'scroll', function (e) { if (e.target !== rootEl) schedule(); }, { capture: true, passive: true });
+    // marked elements inside position:fixed/sticky boxes move against the host when the window scrolls
+    listen(doc, 'scroll', function () { if (st.floating) schedule(); else if (st.js) schedulePlace(); }, { capture: true, passive: true });
+    listen(rootEl, 'toggle', schedule, true);
+    listen(rootEl, 'transitionend', schedule);
+    listen(rootEl, 'animationend', function (e) { if (!overlayOf(e.target)) schedule(); });
+    if (doc.fonts && doc.fonts.ready && doc.fonts.ready.then) doc.fonts.ready.then(function () { schedule(); }, function () {});
+
+    // ------------------------------------------------------------------ render
+    function setOptions(o) {
+      if (!o) return;
+      if (o.lang != null) st.lang = normLang(o.lang);
+      if (o.mode != null) st.mode = (o.mode === 'markup' || o.mode === 'card') ? o.mode : 'both';
+      if (o.minor != null) st.minor = !!o.minor;
+      if (o.skipPause != null) st.skipPause = !!o.skipPause;
+      if (o.calm != null) opts.calm = !!o.calm;
+      if (o.bigText != null) opts.bigText = !!o.bigText;
+      if (typeof o.onAction === 'function') opts.onAction = o.onAction;
+      if (o.pauseOn != null) st.pauseOn = o.pauseOn === 'load' ? 'load' : 'commit';
+      if (o.pocketMoney !== undefined) { const pm = Number(o.pocketMoney); st.pocketMoney = (o.pocketMoney !== null && o.pocketMoney !== '' && isFinite(pm) && pm > 0) ? Math.round(pm * 100) / 100 : null; }
+      if (o.url != null) st.url = String(o.url);
+      if (o.voiceRate != null) opts.voiceRate = o.voiceRate;
+      if (o.sheet != null) st.noSheet = o.sheet === false;
+    }
+    function defaultUrl() {
+      if (docRoot && win.location) return String(win.location.href || '');
+      const a = rootEl.getAttribute('data-veto-url') || (rootEl.firstElementChild && rootEl.firstElementChild.getAttribute('data-veto-url'));
+      return a || '';
+    }
+    function render() {
+      if (st.destroyed) return;
+      if (!host.isConnected) attach();
+      syncEnv();
+      applyClasses();
+      st.clippers = new WeakMap();
+      st.rescanned = false;
+      st.defs = buildDefs();
+      st.gdefs = buildGapDefs();
+      const keepMarks = new Set(markDefs().map(function (m) { return m.key; }));
+      st.marks.forEach(function (m, k) { if (!keepMarks.has(k)) { dropMark(m); st.marks.delete(k); } });
+      renderNotesAndPins();
+      renderCard();
+      renderSrList();
+      observeAnchors();
+      maybePause();
+      if (!st.pause) announce(summaryLiveFull());
+      schedule();
+    }
+
+    setOptions({ lang: opts.lang || (report && report.lang), mode: opts.mode, minor: opts.minor, skipPause: opts.skipPause, sheet: opts.sheet,
+      pauseOn: opts.pauseOn || 'commit', pocketMoney: opts.pocketMoney, url: opts.url || defaultUrl() });
+    st.report = normReport(report);
+    render();
+
+    return {
+      host: host,
+      root: sr,
+      update: function (next, o) {
+        if (st.destroyed) return;
+        if (o) setOptions(o);
+        st.report = normReport(next);
+        if (!st.report) { st.dismissedKey = null; st.passed = null; st.served = {}; }
+        render();
+      },
+      relayout: schedule,
+      /** Open the pause sheet now (for demos): uses the report's own wait; no action is held. */
+      pauseNow: function () {
+        if (st.destroyed || !st.report) return false;
+        if (st.pause) return true;
+        if (!st.report.findings.length && !pauseWanted()) return false;
+        openPause(pauseKey(st.report), null, true);
+        return true;
+      },
+      /** { armed, passed, open, ready, held } for tests and demos */
+      pauseState: function () {
+        const c = commitState();
+        return { pauseOn: st.pauseOn, armed: c === 'armed', passed: c === 'passed', open: !!st.pause,
+          ready: !!(st.pause && st.pause.ready), held: st.pause && st.pause.pending ? (st.pause.pending.label || 'form') : '' };
+      },
+      destroy: function () {
+        if (st.destroyed) return;
+        stopSpeaking();
+        if (st.pause) closePause(null); // hands focus back to where it was before the pause
+        st.destroyed = true;
+        if (st.raf) { (win.cancelAnimationFrame || clearTimeout)(st.raf); st.raf = 0; }
+        if (st.raf2) { (win.cancelAnimationFrame || clearTimeout)(st.raf2); st.raf2 = 0; }
+        st.timers.forEach(function (id) { clearTimeout(id); });
+        st.timers.clear();
+        st.cleanups.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+        st.cleanups = [];
+        setInert(false);
+        if (host.parentNode) host.parentNode.removeChild(host);
+        if (typeof st.prevPosition === 'string') rootEl.style.position = st.prevPosition;
+        st.marks.clear(); st.notes.clear(); st.pins.clear(); st.defs = []; st.gdefs = [];
+      }
+    };
+  }
+
+  return {
+    sensor: {
+      version: VERSION,
+      snapshot: snapshot,
+      mount: mount,
+      watch: watch,
+      parsePrice: parsePrice,
+      textOf: textOf
+    }
+  };
+});

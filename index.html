@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Veto: one firewall for you and your AI</title>
+<meta name="claude:search" content="Veto is a working showcase of a cognitive firewall that spots dark patterns on web pages, such as fake countdowns, pre-ticked extras and cancel traps. It renders fictional shops, analyses them on this device and explains each trick in English, Dutch and French. The same engine also stops AI agents from being pushed into the same tricks. The page makes no requests to other hosts.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Veto marks the pressure on a page, reads the fine print against the promise, and gives the decision back to you or to the AI agent working for you. Runs on this device.">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%232233c4'/%3E%3Cpath d='M8.4 8.2 14 20.2l5.6-12' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2233c4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/atkinson-hyperlegible-next-latin-600-normal.woff2">
+<link rel="stylesheet" href="assets/veto.css">
+<script defer src="core/veto-i18n.js"></script>
+<script defer src="core/veto-tiny-weights.js"></script>
+<script defer src="core/veto-tiny.js"></script>
+<script defer src="core/veto-core.js"></script>
+<script defer src="core/veto-html.js"></script>
+<script defer src="core/veto-guard.js"></script>
+<script defer src="core/veto-sensor.js"></script>
+<script defer src="core/veto-msg.js"></script>
+<script defer src="core/veto-ocr.js"></script>
+<script defer src="core/veto-explain.js"></script>
+<script defer src="core/veto-diff.js"></script>
+<script defer src="core/veto-voice.js"></script>
+<script defer src="core/veto-label.js"></script>
+<script defer src="scenes/shardfall.js"></script>
+<script defer src="scenes/nightreel.js"></script>
+<script defer src="scenes/wayline.js"></script>
+<script defer src="scenes/control-bakery.js"></script>
+<script defer src="scenes/morning-ledger.js"></script>
+<script defer src="scenes/parcel.js"></script>
+<script defer src="scenes/mira.js"></script>
+<script defer src="scenes/control-library.js"></script>
+<script defer src="scenes/control-news.js"></script>
+<script defer src="data/audit-agg.js"></script>
+<script defer src="data/terms-history.js"></script>
+<script defer src="data/pilot-results.js"></script>
+<script defer src="data/msg-cases.js"></script>
+<script defer src="data/real-wording.js"></script>
+<script defer src="app/icons.js"></script>
+<script defer src="app/home.js"></script>
+<script defer src="app/playground.js"></script>
+<script defer src="app/messages.js"></script>
+<script defer src="app/lens.js"></script>
+<script defer src="app/agent.js"></script>
+<script defer src="app/scan.js"></script>
+<script defer src="app/watch.js"></script>
+<script defer src="app/lab.js"></script>
+<script defer src="app/learn.js"></script>
+<script defer src="app/audit.js"></script>
+<script defer src="app/ai.js"></script>
+<script defer src="app/how.js"></script>
+<script defer src="app/pitch.js"></script>
+<script defer src="app/pwa.js"></script>
+<script defer src="app/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#view" id="skip">Skip to content</a>
+<header class="top" id="top">
+  <div class="top-in">
+    <a class="logo" href="#home">Veto</a>
+    <nav class="nav" id="nav" aria-label="Sections"></nav>
+    <div class="top-tools" id="top-tools"></div>
+  </div>
+</header>
+
+<main id="view" tabindex="-1">
+  <noscript>
+    <div class="wrap page-head">
+      <h1>Veto needs JavaScript</h1>
+      <p class="lede">This showcase runs in your browser and makes no requests to other hosts, but it needs JavaScript to show the fictional sites and check them. Turn JavaScript on and reload.</p>
+    </div>
+  </noscript>
+  <div class="wrap page-head boot" id="boot">
+    <p class="small boot-wait">Loading the showcase on this device.</p>
+    <div class="boot-late">
+      <p>This is taking longer than it should. Part of the showcase may not have loaded, for example on a slow connection.</p>
+      <p><a class="btn" href="">Reload the page</a></p>
+    </div>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="foot-help">If something online scares you: Child Focus <a href="tel:116000">116 000</a> (free, 24/7). <a href="#messages">Check a message</a></p>
+    <p class="foot-links"><a href="#pitch">Pitch mode</a><button type="button" class="link" id="ext-btn" aria-expanded="false" aria-controls="ext-note">Browser extension</button><a href="#how">Privacy</a></p>
+    <p class="foot-line">A student project for the Sopra Steria International Student Challenge 2026–27. All shops shown are fictional.</p>
+    <p class="ext-note" id="ext-note" hidden>The browser extension is in the <code>extension/</code> folder of this project. In Chrome or Edge, open the extensions page, turn on Developer mode, choose Load unpacked and pick that folder. It runs the same checks on the pages you visit, on your device.</p>
+  </div>
+</footer>
+</body>
+</html>

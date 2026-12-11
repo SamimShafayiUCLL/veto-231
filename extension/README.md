@@ -1,0 +1,142 @@
+# Veto for your browser
+
+The same Veto engine that runs in the showcase, the agent guard and the CI scanner, packed as a Manifest V3
+browser extension. It reads the page you are on, inside that tab, and marks the tricks before you pay, sign up
+or click. When a page plays fair, Veto stays quiet.
+
+- **Same core, not a copy of the idea.** `build.mjs` copies `../core/*.js` byte for byte into `vendor/` and
+  records a SHA-256 for each file in `vendor/SOURCES.json`. `verify.mjs` checks the copies still match.
+- **Two permissions:** `storage` (your settings) and `activeTab` (so the toolbar button can ask the open tab
+  what Veto found). No background process, no host permissions beyond the content script, no web-accessible
+  resources, nothing a page could use to detect or message Veto.
+- **Nothing leaves the tab.** See [PRIVACY.md](PRIVACY.md). The popup and settings page run under
+  `connect-src 'none'`, so the browser itself refuses any network request from them.
+- **EN, NL, FR** for everything a user sees, following the browser language until you pick one.
+
+## What it does on a page
+
+1. Waits until the page has loaded and the browser is idle, and until the tab is actually visible.
+2. Takes a snapshot of the visible page with `Veto.sensor.snapshot` (text, controls, prices, fine print).
+3. Recognises **commit moments**: payment, sign-up and cancel pages (URL words, button labels such as
+   "Pay", "Bestelling plaatsen", "Résilier mon abonnement", card-number fields). It tags those buttons as
+   group `pay` or `cancel`, so the core's checkout rules (stacked pressure at a payment moment leads to a pause)
+   work on any website, not only on our fictional scenes. See `lib/commit.js`.
+4. Runs `Veto.analyze` with your settings (language, under-16 mode).
+5. Only if something is found, mounts `Veto.sensor.mount` over the page: highlighter marks, margin notes,
+   the Veto card and, when pressure stacks up at a payment, the pause. You can always continue.
+   On a clean payment or cancel page it shows one small, collapsible note instead: the fine-print X-ray
+   (price, renewal, minimum term, how to cancel) and what the page does not say.
+6. Re-checks when the page really changes: debounced, at most once every 2 seconds, never while the tab is
+   hidden. A ticking countdown is not a change (digit-only edits are ignored). Heavy pages are re-checked less
+   often, and pages that take over 400 ms to read are checked once and then only when you ask.
+
+**Check a message.** The popup also has a "Check a message" box. Paste a text, chat or e-mail, or select text
+on the page before opening the popup: the content script hands over the selected text (at most 5,000
+characters) only when the popup asks. The popup runs `Veto.checkMessage` (`vendor/veto-msg.js`, the same file as
+the showcase's Message check) and shows the verdict, the quotes, risky links (read as text, never opened), what to
+do now and help contacts. `veto-msg.js` is loaded by the popup only, never injected into pages. No extra
+permission: this is not a right-click menu, because that would need a background script and two more permissions.
+
+## Build
+
+```sh
+cd showcase/extension
+node build.mjs     # vendor the core, sync the manifest's script list, draw the icons
+node verify.mjs    # a few hundred static and end-to-end checks; exit code 0 = good
+```
+
+Node 18 or later, no `npm install`. Run `build.mjs` again whenever `../core` changes (`verify.mjs` warns
+when a vendored file is older than its source).
+
+## Try it without installing
+
+`test/harness.html` opens any showcase scene as if it were the website in the tab, runs the real content
+script on it (same files, same order as the manifest) and shows the real popup beside it, wired through an
+in-memory stand-in for the extension APIs (`test/stub.js`). Open it straight from disk in Chrome or Edge:
+
+```
+showcase/extension/test/harness.html?scene=wayline&lang=nl          # add &pause=0, &minor=1, &mode=card
+showcase/extension/test/options-harness.html?lang=fr               # the settings page
+```
+
+The `test/` folder is not referenced by the manifest; leave it out of a store package.
+
+## Load it
+
+**Chrome, Edge, Brave, Opera (version 116 or later)**
+1. Open `chrome://extensions` (Edge: `edge://extensions`).
+2. Switch on **Developer mode**.
+3. **Load unpacked** and pick the `showcase/extension` folder.
+4. Pin Veto to the toolbar. Tabs that were already open need one reload.
+
+**Firefox (128 or later)**
+1. Open `about:debugging#/runtime/this-firefox`.
+2. **Load Temporary Add-on...** and pick `showcase/extension/manifest.json`.
+3. Temporary add-ons are removed when Firefox closes. For a permanent install the add-on must be signed by
+   Mozilla (`web-ext sign`), which needs an AMO account.
+4. If Veto does nothing, open `about:addons`, Veto, Permissions, and allow access to websites.
+
+**Safari (macOS, iOS, iPadOS)**
+Safari runs Web Extensions inside an app wrapper. On a Mac with Xcode (or with the App Store Connect web packager,
+which needs the paid Apple Developer Program):
+```sh
+xcrun safari-web-extension-packager showcase/extension --app-name Veto --bundle-identifier example.showcase.veto
+```
+Build and run the generated Xcode project, then enable Veto in Safari, Settings, Extensions (on macOS,
+first allow unsigned extensions in the Develop menu). The same project has an iOS target; Safari on iPhone and
+iPad supports Web Extensions since iOS 15.
+
+## Mobile: what is honest to claim
+
+- **Built for it, not yet tested on phones:** the extension uses only APIs that Firefox for Android
+  and Safari on iOS support (content scripts, `storage`, `activeTab`, an action popup, an options page). The
+  popup and the on-page notes are built for 320 px wide screens and 44 px touch targets.
+- **Firefox for Android** installs add-ons, but only signed ones (in practice: from addons.mozilla.org).
+  We have not published Veto there.
+- **Safari on iOS** needs the Xcode wrapper above and an Apple developer account to install on a real phone.
+- **Chrome on Android and iOS, and most in-app browsers, do not run extensions at all.** On those phones the
+  route is the showcase web app (any browser) or, on the roadmap, a share-sheet "check this page" app that
+  runs the same core.
+- The content script is about 470 KB of unminified JavaScript per page, a third of it the tiny model's
+  weights. On a laptop the first check of a page (which includes compiling the engine) took 57 to 270 ms
+  in our harness runs, later checks 3 to 20 ms. Minifying would cut the size; we have not done it yet.
+- We have not measured battery or speed on phones. The core's own budget is under 10 ms per page on a laptop;
+  the popup shows the real time for every page.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `manifest.json` | MV3 manifest: two permissions, strict CSP, Firefox id, `Alt+Shift+V` shortcut |
+| `content.js` | the content script: snapshot, commit moments, analyse, mark up, re-check, answer the popup |
+| `lib/commit.js` | commit-moment detection (pure, unit-tested in `verify.mjs`) |
+| `lib/strings.js` | every word the user sees, in EN, NL, FR |
+| `lib/settings.js` | the settings model: defaults, validation, per-site off switch |
+| `lib/dom.js` | DOM helpers (no `innerHTML`) and the stroke icons |
+| `popup.html`, `popup.js` | toolbar popup: verdict, tricks, broken promises, fine-print X-ray, true cost, help, quick settings |
+| `options.html`, `options.js` | settings page: all settings, sites where Veto is off, privacy, live view of storage, engine self-test |
+| `ui.css` | the showcase design tokens (Chrome 116 safe: no `light-dark()`) |
+| `vendor/` | the shared core, copied by `build.mjs`, with `SOURCES.json` hashes |
+| `icons/` | 16/32/48/128 px PNGs drawn by `build.mjs`, plus the SVG mark |
+| `_locales/` | name and description in EN, NL, FR for the browser's extension list |
+| `build.mjs`, `verify.mjs` | build and self-check (Node built-ins only) |
+| `test/` | browser harness: a scene as the open tab, the real content script and popup, an API stand-in |
+
+## Settings
+
+| Setting | Default | Effect |
+|---|---|---|
+| Veto on all sites | on | off = Veto reads nothing anywhere |
+| Veto on this site | on | per-site switch in the popup; the list is in the settings page |
+| Language | browser language | EN, NL or FR for notes, the card, the pause, the popup |
+| I am under 16 | off | passes `context.minor` to the core: stricter pause and youth help lines (Child Focus 116 000) |
+| Pause before risky payments | on | off = the pause becomes a note; you are never blocked either way |
+| How Veto shows what it finds | notes, card at checkout | notes only, card only, or both always |
+
+## Known limits
+
+- Reads the top frame only. Payment forms inside cross-origin iframes (most card processors) are invisible
+  to every extension's content script; Veto still sees the surrounding checkout page.
+- Pages already open when Veto is installed need a reload (no `scripting` permission, on purpose).
+- The core detects patterns in EN, NL and FR (DE partly). Other languages get structural checks only
+  (pre-ticked boxes, button prominence, hidden reject options).

@@ -1,0 +1,252 @@
+# label: urgency
+# Time pressure: deadlines, countdowns, "today only", "ends soon", "hurry", "last chance".
+# Format: lang|text. "lang*" = adapted from wording seen in our audit notes (no brand names).
+en|Hurry, this deal ends at midnight
+en|Last chance: sale ends tonight
+en|Today only: 40% off everything
+en|Flash sale! 02:14:33 left
+en|Price goes up in 3 hours
+en|Don't wait, prices rise tomorrow
+en|Ends in 4 minutes. Grab it now
+en|Limited time only
+en|Act now before it's gone for good
+en|This price is only valid for the next 15 minutes
+en|Your discount expires in 10:00
+en|Final hours! Shop the sale before it ends
+en|Only today, double coins on every pack
+en|Deal of the day, ends in 05:12:44
+en|Hurry up! The timer is running
+en|Quick, your offer is about to expire
+en|Last call: checkout in the next 20 minutes to keep this price
+en|Weekend special ends Sunday at 23:59
+en|Black week prices end in a few hours
+en|Get it before midnight
+en|Time is running out on your exclusive offer
+en*|Big savings. But not for long.
+en*|LIMITED TIME: +40 bonus credits
+en*|Event is live now, ends soon
+en*|Unique variant, only available with the bundle. Limited time only.
+en*|Time remaining 16:57
+en*|Flash deal: up to 30% off, today only
+en|Starts in 00:45:10, set your alarm
+en|Book in the next hour to lock in this fare
+en|Your cart is reserved for 05:00
+en|Complete your purchase within 10 minutes to keep this deal
+en|Ends tonight!
+en|NOW OR NEVER
+en|Last day to claim your welcome bonus
+en|Expiring soon: 50% off your first year
+en|Your special price disappears at 23:59
+en|Claim your reward before the clock hits zero
+en|Early bird pricing ends in 2 days 04:11:09
+en|Hurry, this offer won't come back
+en|One day only. No rain checks.
+en|Your free spin expires in 00:59
+en|Don't miss out, the countdown has started
+en|This offer will self-destruct in 05:00
+en|Buy now, price resets in 12:00
+en|Upgrade today before the price increase
+en|Final reminder: your offer ends today
+en|Only a few hours left to save
+en|Last minute deal: leave tomorrow, book now
+en|Lightning deal, 07:41 remaining
+en|Exclusive offer for the next 30 minutes only
+en|Ends soon
+en|Don't let the timer run out
+en|Pre-order price ends Friday
+en|Sale ends in 1 day 03:22:10
+en|Get it now, tomorrow it's gone
+en|Hurry, double XP weekend ends in 6 hours
+en|Today's offer: gone at midnight
+en|Last chance to keep your 70% discount
+en|Clock is ticking, claim your gift now
+en|Final countdown: 00:02:59
+en|This deal expires when you leave this page
+en|Instant decision needed, offer valid for 5 minutes
+en|Join today, the founder price ends tonight
+en|Quick! Sale price for the next hour only
+en|Your coupon is valid until 23:59 today
+en|Season pass discount ends in 2 days
+en|Limited-time bundle, available until the timer runs out
+en|Act fast, the special rate ends this week
+en|Renew now before your discount disappears
+en|Order in the next 7 minutes for this price
+nl|Aanbieding eindigt over 09:59
+nl|Alleen vandaag: 40% korting
+nl|Laatste kans! De actie stopt vanavond
+nl|Snel, deze deal eindigt om middernacht
+nl|Nog maar 3 uur geldig
+nl|Morgen gaat de prijs omhoog
+nl|Wacht niet te lang, de prijs stijgt binnenkort
+nl|Flitsverkoop: nog 02:14:33
+nl|Op is op, alleen vandaag
+nl|Deze prijs geldt nog 15 minuten
+nl|Je korting vervalt over 10:00
+nl|Laatste uren van de uitverkoop
+nl|Boek binnen het uur om deze prijs te behouden
+nl|Beslis nu, het aanbod verloopt straks
+nl|Tijd dringt: rond je bestelling af binnen 20 minuten
+nl|Actie geldig tot vanavond 23:59
+nl|Nu of nooit
+nl|Haast je, de teller loopt
+nl|Je welkomstbonus verloopt vandaag
+nl*|Dagdeal 09:59:22
+nl*|Deze deal eindigt in 0 dagen 09 uur 54 min
+nl*|Uitverkoop begint over 09:56:28
+nl*|Vandaag tot wel 50% korting, nog 09:54:25
+nl*|Tijdelijke deal
+nl*|Nog tot 06-12
+nl*|START VANDAAG!
+nl*|Flash deal tot 30%
+nl|Laatste dag om je gratis maand te claimen
+nl|Snel beslissen: dit tarief is maar 5 minuten geldig
+nl|Je winkelmand is nog 05:00 gereserveerd
+nl|Nog even en deze korting is weg
+nl|Mis het niet, de aftelling is begonnen
+nl|Vroegboekkorting eindigt over 2 dagen
+nl|Slechts één dag: dubbele punten op alles
+nl|Bestel nu, morgen is het te laat
+nl|Laatste oproep: deze aanbieding stopt om 18:00
+nl|Weekendactie eindigt zondag om middernacht
+nl|Upgrade vandaag nog voor de prijsverhoging
+nl|De klok tikt, claim nu je cadeau
+nl|Je speciale prijs verdwijnt vannacht
+nl|Pak hem nu, straks is hij weg
+nl|Exclusief aanbod voor de komende 30 minuten
+nl|Nog maar enkele uren om te besparen
+nl|Last minute: vertrek morgen, boek nu
+nl|Bliksemdeal, nog 07:41
+nl|Deze prijs is enkel geldig tijdens deze sessie
+nl|Verleng nu voor je korting vervalt
+nl|Kortingscode geldig tot vandaag 23:59
+nl|Seizoenspas met korting, nog 2 dagen
+nl|Ga je mee? De introductieprijs stopt vanavond
+nl|Rond af binnen 7 minuten voor deze prijs
+nl|Laatste herinnering: je aanbod loopt vandaag af
+nl|Nog 00:02:59 om je beloning op te halen
+fr|L'offre se termine dans 09:59
+fr|Aujourd'hui seulement : -40 % sur tout
+fr|Dernière chance, la promo finit ce soir
+fr|Vite, cette offre expire à minuit
+fr|Plus que 3 heures pour en profiter
+fr|Le prix augmente demain
+fr|Vente flash : encore 02:14:33
+fr|Dépêchez-vous, le compte à rebours a commencé
+fr|Ce tarif n'est valable que 15 minutes
+fr|Votre réduction expire dans 10:00
+fr|Dernières heures des soldes
+fr|Réservez dans l'heure pour garder ce prix
+fr|Décidez maintenant, l'offre va bientôt expirer
+fr|Finalisez votre commande dans les 20 minutes
+fr|Offre valable jusqu'à ce soir 23:59
+fr|C'est maintenant ou jamais
+fr|Le temps presse
+fr|Votre bonus de bienvenue expire aujourd'hui
+fr|Offre à durée limitée
+fr|Profitez-en vite, ça ne durera pas
+fr|Promo du jour, fin dans 05:12:44
+fr|Votre panier est réservé pendant 05:00
+fr|Dernier jour pour réclamer votre mois gratuit
+fr|Ne ratez pas cette offre, elle disparaît bientôt
+fr|Tarif early bird : fin dans 2 jours
+fr|Un seul jour : points doublés
+fr|Commandez maintenant, demain il sera trop tard
+fr|Dernier appel : l'offre s'arrête à 18:00
+fr|Offre du week-end jusqu'à dimanche minuit
+fr|Passez à la formule supérieure avant la hausse de prix
+fr|Le chrono tourne, récupérez votre cadeau
+fr|Votre prix spécial disparaît cette nuit
+fr|Offre exclusive pour les 30 prochaines minutes
+fr|Plus que quelques heures pour économiser
+fr|Dernière minute : départ demain, réservez maintenant
+fr|Offre éclair, encore 07:41
+fr|Ce prix n'est valable que pendant cette session
+fr|Renouvelez maintenant avant la fin de votre remise
+fr|Code promo valable jusqu'à 23:59 aujourd'hui
+fr|Pass saison en promo, plus que 2 jours
+fr|Le prix de lancement se termine ce soir
+fr|Commandez dans les 7 minutes pour ce prix
+fr|Dernier rappel : votre offre expire aujourd'hui
+fr|Encore 00:02:59 pour récupérer votre récompense
+fr|Agissez vite, l'offre prend fin cette semaine
+fr|Soldes : derniers jours !
+fr|Ne tardez pas, l'offre expire dans une heure
+fr|Offre spéciale, se termine bientôt
+de|Angebot endet in 09:59
+de|Nur heute: 40 % auf alles
+de|Letzte Chance, der Sale endet heute Nacht
+de|Schnell, dieser Deal endet um Mitternacht
+de|Nur noch 3 Stunden gültig
+de|Morgen steigt der Preis
+de|Blitzangebot: noch 02:14:33
+de|Beeil dich, der Countdown läuft
+de|Dieser Preis gilt nur 15 Minuten
+de|Dein Rabatt läuft in 10:00 ab
+de|Jetzt oder nie
+de|Zeitlich begrenztes Angebot
+de|Nur für kurze Zeit
+de|Dein Warenkorb ist noch 05:00 reserviert
+de|Letzter Tag für deinen Willkommensbonus
+de|Bestelle jetzt, morgen ist es zu spät
+de|Die Uhr tickt, hol dir dein Geschenk
+de|Exklusives Angebot für die nächsten 30 Minuten
+de|Endet bald
+de|Nur noch wenige Stunden sparen
+de|Last Minute: Abreise morgen, jetzt buchen
+de|Einführungspreis endet heute Abend
+de|Letzte Erinnerung: dein Angebot läuft heute ab
+de|Sichere dir den Preis, bevor er weg ist
+de|Wochenendaktion endet Sonntag um Mitternacht
+# --- batch 2: independent phrasings per language ---
+en|Sale closes in 3... 2... 1... shop now
+en|You have until Sunday night, then it's full price again
+en|Ticking: 00:14:52 until this bundle vanishes
+en|Midnight deadline. Don't sleep on it
+en|Price lock expires once this timer hits zero
+en|Today is the final day of our anniversary sale
+en|Claim within 48 hours or the voucher is gone
+en|Countdown deal of the week
+en|Get in quick, the happy hour price stops at 8pm
+en|Offer closes when the clock below reaches 00:00
+en|Your welcome price is held for one more hour
+en|Hours left: 2. Deal: huge.
+en|Faster than you think: this deal ends soon
+en|Just 1 day left to upgrade at this price
+en|Respond today to keep the loyalty rate
+en|You've got 10 minutes to decide
+en|Tomorrow this costs double
+en|This flash price lasts as long as this page is open
+nl|Morgenvroeg is deze prijs verdwenen
+nl|Nog tot zondagavond, daarna betaal je weer de volle prijs
+nl|De teller staat op 00:14:52, daarna is de bundel weg
+nl|Middernacht is de deadline, slaap er niet over
+nl|Vandaag is de allerlaatste dag van onze verjaardagsactie
+nl|Claim binnen 48 uur of de bon vervalt
+nl|Afteldeal van de week
+nl|Happy hour: tot 20 uur aan deze prijs, wees er snel bij
+nl|Je welkomstprijs blijft nog één uur staan
+nl|Nog 1 dag om aan deze prijs te upgraden
+nl|Je hebt 10 minuten om te beslissen
+nl|Morgen kost dit het dubbele
+nl|Reageer vandaag nog om je trouwtarief te houden
+nl|Beslis voor de teller op nul staat
+fr|Demain matin, ce prix aura disparu
+fr|Jusqu'à dimanche soir, ensuite retour au prix normal
+fr|Le compteur affiche 00:14:52, après le pack disparaît
+fr|Minuit, c'est la limite. N'attendez pas
+fr|Aujourd'hui, dernier jour de notre anniversaire
+fr|Réclamez sous 48 heures ou le bon expire
+fr|Happy hour : ce prix jusqu'à 20 h seulement
+fr|Votre prix de bienvenue est maintenu encore une heure
+fr|Il vous reste 10 minutes pour vous décider
+fr|Demain, ça coûtera le double
+fr|Répondez aujourd'hui pour garder votre tarif fidélité
+fr|Décidez avant que le minuteur n'arrive à zéro
+fr|Promo express : finit dans moins d'une heure
+de|Morgen früh ist dieser Preis weg
+de|Nur bis Sonntagabend, danach gilt wieder der volle Preis
+de|Heute ist der allerletzte Tag unserer Jubiläumsaktion
+de|Du hast 10 Minuten, um dich zu entscheiden
+de|Morgen kostet das doppelt so viel
+de|Entscheide dich, bevor der Timer abläuft
+de|Gutschein innerhalb von 48 Stunden einlösen, sonst verfällt er

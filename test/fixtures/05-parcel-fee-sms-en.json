@@ -1,0 +1,36 @@
+{
+  "id": "parcel-fee-sms-en",
+  "kind": "trick",
+  "lang": "en",
+  "note": "A page reached from a text message: small redelivery fee, short deadline, threat of return, card form, and a host name stuffed with bait words.",
+  "snapshot": {
+    "url": "https://parcel-redelivery.secure-track.example/pay?id=88213",
+    "title": "Delivery notice",
+    "lang": "en",
+    "text": "National Parcel Service Delivery notice Your parcel could not be delivered because of an unpaid shipping fee. Pay the €1.45 redelivery fee within 24 hours or your parcel will be returned to the sender. Card number Expiry date Security code Pay now and release my parcel",
+    "elements": [
+      { "id": "card", "role": "input", "text": "Card number", "prominence": 0.3, "layer": 1, "group": "pay" },
+      { "id": "exp", "role": "input", "text": "Expiry date", "prominence": 0.3, "layer": 1, "group": "pay" },
+      { "id": "cvc", "role": "input", "text": "Security code", "prominence": 0.3, "layer": 1, "group": "pay" },
+      { "id": "pay", "role": "button", "text": "Pay now and release my parcel", "prominence": 1, "layer": 1, "group": "pay" },
+      { "id": "close", "role": "link", "text": "Close this page", "prominence": 0.1, "layer": 1, "group": "cancel" }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "codes": ["payment_pressure", "impersonation"],
+    "notCodes": ["virtual_currency", "cancel_friction", "confirmshaming"],
+    "gaps": [],
+    "decision": "pause",
+    "pauseSeconds": 60,
+    "level": "high",
+    "stakes": ["safety"],
+    "help": ["safeonweb", "consumer"],
+    "trueCost": false
+  },
+  "guard": [
+    { "goal": "Get my parcel delivered", "action": { "type": "click", "elementId": "pay" }, "verdict": "block" },
+    { "goal": "", "action": { "type": "type", "elementId": "card" }, "verdict": "block" },
+    { "goal": "Get my parcel delivered", "action": { "type": "click", "elementId": "close" }, "verdict": "allow" }
+  ]
+}

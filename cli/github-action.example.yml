@@ -1,0 +1,44 @@
+# Example GitHub Actions workflow: scan every built page on each pull request.
+# Copy to .github/workflows/veto-scan.yml in a repository that contains the Veto
+# showcase folders cli/, core/ and app/scan.js (adjust the paths if you vendor them elsewhere).
+#
+# What it does
+#   1. builds your site into ./dist (replace the build step with your own)
+#   2. fails the check when any page reaches pressure level "high"
+#   3. writes a Markdown report to the job summary, also when step 2 failed
+#
+# Privacy: the scan runs on the runner, offline. No page content is sent anywhere.
+# Not legal advice: the report points to rules a finding may conflict with.
+
+name: veto-scan
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "public/**"
+      - "package.json"
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build the site
+        run: npm ci && npm run build   # your own build; must produce ./dist
+
+      - name: Veto scan (fails on high pressure)
+        run: node cli/veto-scan.mjs ./dist --fail-on high
+
+      - name: Veto report in the job summary
+        if: always()
+        run: node cli/veto-scan.mjs ./dist --format md >> "$GITHUB_STEP_SUMMARY"

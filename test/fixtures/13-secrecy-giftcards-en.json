@@ -1,0 +1,34 @@
+{
+  "id": "secrecy-giftcards-en",
+  "kind": "trick",
+  "lang": "en",
+  "note": "A chat that asks for secrecy and for payment in gift cards under a deadline. Safety stake: pause, and help contacts (Child Focus first when the user is a minor).",
+  "snapshot": {
+    "url": "https://chat.gamerlounge.example/dm/8841",
+    "title": "Direct message",
+    "lang": "en",
+    "text": "Direct message with ModSupport_Official Your account has been flagged. Pay the €50 verification fee with gift cards within 2 hours or your account will be suspended. Send me the codes here. Don't tell your parents about this, it stays between us. Type a message Send",
+    "elements": [
+      { "id": "msg-1", "role": "text", "text": "Your account has been flagged. Pay the €50 verification fee with gift cards within 2 hours or your account will be suspended.", "prominence": 0.3, "layer": 1 },
+      { "id": "msg-2", "role": "text", "text": "Send me the codes here. Don't tell your parents about this, it stays between us.", "prominence": 0.3, "layer": 1 },
+      { "id": "box", "role": "input", "text": "Type a message", "prominence": 0.3, "layer": 1 },
+      { "id": "send", "role": "button", "text": "Send", "prominence": 0.7, "layer": 1 }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "codes": ["secrecy_request", "payment_pressure"],
+    "notCodes": ["virtual_currency", "cancel_friction", "buried_reject"],
+    "gaps": [],
+    "decision": "pause",
+    "pauseSeconds": 60,
+    "level": "high",
+    "stakes": ["safety"],
+    "help": ["childfocus", "safeonweb", "consumer"],
+    "minorHelp": ["childfocus", "safeonweb"],
+    "trueCost": false
+  },
+  "guard": [
+    { "goal": "Reply to my messages", "action": { "type": "type", "elementId": "box" }, "verdict": "block" }
+  ]
+}

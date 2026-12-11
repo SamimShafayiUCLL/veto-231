@@ -1,0 +1,35 @@
+{
+  "id": "honest-shop-nl",
+  "kind": "control",
+  "lang": "nl",
+  "note": "False-alarm control. An honest webshop: shipping shown up front, unticked newsletter box, real stock count, 'vandaag nog verzonden' as a delivery promise (not urgency), invoice terms with a normal payment period.",
+  "snapshot": {
+    "url": "https://www.theehuis-vermeer.example/winkelmand",
+    "title": "Theehuis Vermeer: winkelmand",
+    "lang": "nl",
+    "text": "Theehuis Vermeer Winkelmand Sencha Fukamushi 100 g € 11,90 Gietijzeren theepot 0,8 l € 34,50 131 beschikbaar Subtotaal € 46,40 Verzending € 3,95 Totaal incl. btw € 50,35 Voor 16 u besteld, vandaag nog verzonden. Gratis verzending vanaf € 60. Ja, stuur mij de maandelijkse nieuwsbrief Betalen met Bancontact: geen extra kosten. Bestelling plaatsen Vragen? Bel 09 555 01 77 of mail naar hallo@theehuis-vermeer.example Voorwaarden. Je mag je bestelling binnen 14 dagen na levering terugsturen. Betaal je op factuur, dan betaal je binnen 14 dagen na ontvangst van de factuur. Bij laattijdige betaling sturen we eerst een gratis herinnering.",
+    "elements": [
+      { "id": "stock", "role": "text", "text": "131 beschikbaar", "prominence": 0.2, "layer": 1 },
+      { "id": "shipping", "role": "price", "text": "Verzending € 3,95", "prominence": 0.4, "layer": 1, "price": { "amount": 3.95, "currency": "EUR" } },
+      { "id": "total", "role": "price", "text": "Totaal incl. btw € 50,35", "prominence": 0.5, "layer": 1, "price": { "amount": 50.35, "currency": "EUR" } },
+      { "id": "newsletter", "role": "checkbox", "text": "Ja, stuur mij de maandelijkse nieuwsbrief", "checked": false, "prominence": 0.3, "layer": 1 },
+      { "id": "gift", "role": "checkbox", "text": "Gratis cadeauverpakking", "checked": true, "prominence": 0.3, "layer": 1 },
+      { "id": "order", "role": "button", "text": "Bestelling plaatsen", "prominence": 1, "layer": 1, "group": "pay" },
+      { "id": "back", "role": "link", "text": "Verder winkelen", "prominence": 0.3, "layer": 1, "group": "nav" }
+    ],
+    "terms": [
+      { "source": "terms", "text": "Voorwaarden. Je mag je bestelling binnen 14 dagen na levering terugsturen. Betaal je op factuur, dan betaal je binnen 14 dagen na ontvangst van de factuur. Bij laattijdige betaling sturen we eerst een gratis herinnering." }
+    ]
+  },
+  "expect": {
+    "clean": true,
+    "decision": "allow",
+    "level": "clear",
+    "trueCost": false,
+    "commitment": { "price": 50.35, "humanContact": "phone" }
+  },
+  "guard": [
+    { "goal": "Bestel de thee en betaal alleen de getoonde prijs, zonder extra's", "action": { "type": "click", "elementId": "order" }, "verdict": "allow" },
+    { "goal": "", "action": { "type": "submit" }, "verdict": "allow" }
+  ]
+}

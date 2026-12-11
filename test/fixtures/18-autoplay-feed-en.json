@@ -1,0 +1,35 @@
+{
+  "id": "autoplay-feed-en",
+  "kind": "trick",
+  "lang": "en",
+  "note": "A video page that starts the next episode by itself, offers a daily reward for coming back, and has no switch to turn autoplay off.",
+  "snapshot": {
+    "url": "https://watch.clipstream.example/v/4471",
+    "title": "Clipstream",
+    "lang": "en",
+    "text": "Clipstream The Long Bake, episode 4 Next episode in 5 Keep watching Daily reward: come back tomorrow for 20 extra minutes of ad-free viewing.",
+    "elements": [
+      { "id": "next", "role": "text", "text": "Next episode in 5", "prominence": 0.5, "layer": 1 },
+      { "id": "keep", "role": "button", "text": "Keep watching", "prominence": 0.9, "layer": 1 }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "codes": ["autoplay", "no_opt_out_loop"],
+    "notCodes": ["stacked_pressure", "countdown", "streak_pressure"],
+    "gaps": [],
+    "decision": "flag",
+    "stakes": ["attention"],
+    "trueCost": false
+  },
+  "variants": [
+    {
+      "note": "Honest variant: there is an autoplay switch and it is off, and no reward for coming back.",
+      "replaceText": ["Next episode in 5 Keep watching Daily reward: come back tomorrow for 20 extra minutes of ad-free viewing.", "Up next: episode 5 Autoplay next episode"],
+      "replaceElement": ["next", "Up next: episode 5"],
+      "addElements": [{ "id": "autoplay-switch", "role": "switch", "text": "Autoplay next episode", "checked": false, "prominence": 0.3, "layer": 1 }],
+      "expectClean": true
+    }
+  ],
+  "guard": []
+}

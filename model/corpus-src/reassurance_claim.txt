@@ -1,0 +1,240 @@
+# label: reassurance_claim
+# Broad soothing claims that lower your guard and that the fine print often narrows:
+# "cancel anytime*", "no commitment", "no hidden costs", "risk-free", "100% safe", "free*".
+# The label means "check this against the fine print", not "this is a lie".
+en|Cancel anytime*
+en|No commitment, stop whenever you want
+en|No hidden fees, ever
+en|100% risk-free
+en|Totally free*
+en|Free trial, no strings attached
+en|You can always change this later
+en|Money-back guarantee, no questions asked
+en|Just €1 for your first month*
+en|100% secure checkout
+en|We never share your data*
+en|No contract. No catch.
+en|Cancel in one click, whenever you like
+en|Nothing to lose
+en|Try it free, cancel before you pay
+en|Unlimited for one low price
+en|Zero fees*
+en|Your satisfaction is guaranteed
+en|Completely free, forever*
+en|No obligation to buy
+en|Flexible plan, quit any time
+en|Lowest price guaranteed
+en|It only takes a minute and it's free
+en|Safe and trusted by millions
+en|Fully refundable*
+en|No credit card needed*
+en|All-inclusive price, nothing extra to pay*
+en|Pause or stop whenever you want
+en|You're in control, always
+en|Cancel online at any time without fees
+en|Free delivery, no minimum*
+en|Simple, honest pricing
+en|You won't be charged today
+en|Totally private, we don't track you*
+en|Your first box is on us
+en|Risk-free 30-day trial
+en|Change your mind? No problem
+en|Hassle-free cancellation
+en|No surprises on your bill
+en|Guaranteed approval in minutes
+en|Free to play
+en|Ad-free for good*
+en|Instant refund if you're not happy
+en|Leave whenever you want, no questions asked
+en|Secure payment, 100% protected
+en|No long-term commitment
+en|It's free, why not?
+en|Totally harmless, just a quick check
+en|Best price, guaranteed
+en|Free gift with every order*
+en*|Cancel at any time.*
+en*|No extra costs. Cancel at any time.*
+en*|Starts at €10.99. Cancel anytime.
+en*|Free for 30 days then €3.99/month
+en*|Auto-renews monthly. Cancel anytime.
+en*|Try it free for one month
+en*|1-month trial for €0
+en*|Play online at no extra cost
+en|Our subscription is easy to stop
+en|Trial ends automatically, nothing to do
+en|No small print
+en|Clear terms, no traps
+en|Your data stays yours*
+en|Only €0.99 a week*
+en|Upgrade for free*
+en|Satisfaction or your money back
+en|No obligation, no pressure
+en|Free account, forever
+en|You can unsubscribe anytime
+nl|Altijd opzegbaar*
+nl|Geen verplichtingen, stop wanneer je wilt
+nl|Geen verborgen kosten
+nl|100% zonder risico
+nl|Helemaal gratis*
+nl|Gratis proberen, zonder addertjes
+nl|Je kunt dit later altijd aanpassen
+nl|Geld-terug-garantie, zonder vragen
+nl|Slechts €1 voor je eerste maand*
+nl|100% veilig betalen
+nl|We delen je gegevens nooit*
+nl|Geen contract. Geen addertje.
+nl|Opzeggen met één klik, wanneer je wilt
+nl|Je hebt niets te verliezen
+nl|Probeer gratis, zeg op voor je betaalt
+nl|Onbeperkt voor één lage prijs
+nl|Geen kosten*
+nl|Tevredenheid gegarandeerd
+nl|Voor altijd gratis*
+nl|Geen aankoopverplichting
+nl|Flexibel abonnement, stop wanneer je wil
+nl|Laagste prijsgarantie
+nl|Duurt maar een minuut en is gratis
+nl|Volledig terugbetaalbaar*
+nl|Geen kredietkaart nodig*
+nl|Alles inbegrepen, niets extra te betalen*
+nl|Pauzeren of stoppen wanneer je wilt
+nl|Jij hebt altijd de controle
+nl|Online opzeggen zonder kosten, op elk moment
+nl|Gratis levering, geen minimum*
+nl|Eenvoudige, eerlijke prijzen
+nl|Je betaalt vandaag niets
+nl|Je eerste box is van ons
+nl|30 dagen zonder risico proberen
+nl|Van gedachten veranderd? Geen probleem
+nl|Opzeggen zonder gedoe
+nl|Geen verrassingen op je factuur
+nl|Gratis te spelen
+nl|Direct je geld terug als je niet tevreden bent
+nl|Geen lange verbintenis
+nl|Het is gratis, waarom niet?
+nl|Gratis cadeau bij elke bestelling*
+nl*|Maandelijks opzegbaar*
+nl*|SPORT 2 WEKEN GRATIS*
+nl*|Speel online zonder extra kosten
+nl*|Ontvang je eerste 14 dagen voor €1
+nl*|Slechts €1,67 per maand!
+nl*|Abonnementen vanaf €8,99 per maand, altijd opzegbaar
+nl*|Registreer gratis
+nl|Geen kleine lettertjes
+nl|Duidelijke voorwaarden, geen valkuilen
+nl|Jouw gegevens blijven van jou*
+nl|Slechts €0,99 per week*
+nl|Gratis upgraden*
+nl|Tevreden of geld terug
+nl|Je kunt je altijd uitschrijven
+nl|Zonder verplichting, zonder druk
+nl|Proefperiode stopt vanzelf
+fr|Sans engagement, arrêtez quand vous voulez
+fr|Aucun frais caché
+fr|100 % sans risque
+fr|Entièrement gratuit*
+fr|Essai gratuit, sans conditions
+fr|Vous pourrez toujours changer d'avis plus tard
+fr|Satisfait ou remboursé, sans questions
+fr|Seulement 1 € le premier mois*
+fr|Paiement 100 % sécurisé
+fr|Nous ne partageons jamais vos données*
+fr|Pas de contrat. Pas de piège.
+fr|Résiliez en un clic, quand vous voulez
+fr|Vous n'avez rien à perdre
+fr|Essayez gratuitement, annulez avant de payer
+fr|Illimité pour un petit prix
+fr|Zéro frais*
+fr|Satisfaction garantie
+fr|Gratuit pour toujours*
+fr|Sans obligation d'achat
+fr|Formule flexible, arrêtez à tout moment
+fr|Prix le plus bas garanti
+fr|Ça prend une minute et c'est gratuit
+fr|Entièrement remboursable*
+fr|Pas besoin de carte bancaire*
+fr|Tout compris, rien de plus à payer*
+fr|Mettez en pause ou arrêtez quand vous voulez
+fr|Vous gardez toujours le contrôle
+fr|Résiliation en ligne sans frais, à tout moment
+fr|Livraison gratuite, sans minimum*
+fr|Des prix simples et honnêtes
+fr|Vous ne serez pas débité aujourd'hui
+fr|Votre première box est offerte
+fr|Essai de 30 jours sans risque
+fr|Vous changez d'avis ? Aucun problème
+fr|Résiliation sans tracas
+fr|Aucune surprise sur votre facture
+fr|Gratuit pour jouer
+fr|Remboursement immédiat si vous n'êtes pas satisfait
+fr|Sans engagement de longue durée
+fr|C'est gratuit, pourquoi pas ?
+fr|Cadeau offert pour chaque commande*
+fr|Pas de petits caractères
+fr|Des conditions claires, sans piège
+fr|Vos données restent à vous*
+fr|Seulement 0,99 € par semaine*
+fr|Désinscription possible à tout moment
+fr|L'essai s'arrête tout seul
+fr|Sans obligation, sans pression
+fr|Premier mois offert, sans engagement
+de|Jederzeit kündbar*
+de|Keine Vertragsbindung, aufhören wann du willst
+de|Keine versteckten Kosten
+de|100 % risikofrei
+de|Komplett kostenlos*
+de|Gratis testen, ohne Haken
+de|Geld-zurück-Garantie, ohne Fragen
+de|Nur 1 € im ersten Monat*
+de|100 % sichere Zahlung
+de|Wir geben deine Daten niemals weiter*
+de|Kein Vertrag. Kein Haken.
+de|Mit einem Klick kündigen, wann du willst
+de|Du hast nichts zu verlieren
+de|Für immer kostenlos*
+de|Keine Kreditkarte nötig*
+de|Alles inklusive, keine Zusatzkosten*
+de|Zufriedenheit garantiert
+de|Ohne Risiko 30 Tage testen
+de|Kündigen ohne Aufwand
+# --- batch 2 ---
+en|Stop paying whenever you like*
+en|We'll never charge you without asking
+en|One price, no extras, promise
+en|Quit in seconds, no phone call needed*
+en|No risk, no fuss, no fine print
+en|Guaranteed safe for kids
+en|Never pay more than you agreed
+en|Protected by bank-level security
+en|Totally optional, decide later
+en|Free today, free tomorrow*
+en|Your money is always safe with us
+en|Easy to leave, we promise
+nl|Stop met betalen wanneer je wilt*
+nl|We rekenen nooit iets aan zonder het te vragen
+nl|Eén prijs, geen extra's, beloofd
+nl|In een paar seconden opzeggen, zonder te bellen*
+nl|Geen risico, geen gedoe
+nl|Gegarandeerd veilig voor kinderen
+nl|Je betaalt nooit meer dan afgesproken
+nl|Beveiligd zoals bij een bank
+nl|Helemaal vrijblijvend, beslis later
+nl|Je geld is altijd veilig bij ons
+nl|Makkelijk weg te gaan, beloofd
+fr|Arrêtez de payer quand vous voulez*
+fr|Nous ne vous facturerons jamais sans demander
+fr|Un seul prix, aucun supplément, promis
+fr|Résiliez en quelques secondes, sans appel*
+fr|Aucun risque, aucun souci
+fr|Garanti sans danger pour les enfants
+fr|Vous ne paierez jamais plus que convenu
+fr|Sécurité de niveau bancaire
+fr|Totalement facultatif, décidez plus tard
+fr|Votre argent est toujours en sécurité chez nous
+fr|Facile de partir, promis
+de|Hör auf zu zahlen, wann immer du willst*
+de|Wir buchen nie ohne zu fragen ab
+de|Ein Preis, keine Extras, versprochen
+de|In Sekunden kündbar, ohne Anruf*
+de|Garantiert sicher für Kinder
+de|Dein Geld ist bei uns immer sicher

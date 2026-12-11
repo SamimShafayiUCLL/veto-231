@@ -1,0 +1,254 @@
+#!/usr/bin/env node
+/* Veto extension self-check. Node built-ins only; no browser needed.
+   node verify.mjs   ->  exit code 0 when every check passes.
+   Checks: manifest (MV3, only storage + activeTab, strict CSP, no background, files exist), syntax of every
+   script, no network or HTML-injection APIs anywhere, no inline scripts or handlers, valid PNG icons,
+   complete EN/NL/FR strings, settings and commit-moment unit tests, vendor copies identical to ../core,
+   and (when the core is built) the real engine run end to end on a fictional checkout and on every scene. */
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { inflateSync } from 'node:zlib';
+import { spawnSync } from 'node:child_process';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { crc32 } from './build.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CORE = join(HERE, '..', 'core');
+let fails = 0, passes = 0, warns = 0;
+const ok = (cond, msg) => { if (cond) { passes++; } else { fails++; console.log('  FAIL  ' + msg); } return cond; };
+const warn = (msg) => { warns++; console.log('  warn  ' + msg); };
+const section = (s) => console.log('\n' + s);
+const read = (p) => readFileSync(join(HERE, p), 'utf8');
+
+function walk(dir, out = []) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) walk(p, out); else out.push(p);
+  }
+  return out;
+}
+const files = walk(HERE).map((p) => relative(HERE, p).replace(/\\/g, '/'));
+const ownJs = files.filter((f) => /\.(js|mjs)$/.test(f) && !f.startsWith('vendor/'));
+const vendorJs = files.filter((f) => f.startsWith('vendor/') && f.endsWith('.js'));
+
+// ---------- manifest ----------
+section('manifest.json');
+const m = JSON.parse(read('manifest.json'));
+ok(m.manifest_version === 3, 'manifest_version is 3');
+ok(JSON.stringify([...m.permissions].sort()) === JSON.stringify(['activeTab', 'storage']), 'permissions are exactly storage + activeTab (got ' + m.permissions + ')');
+ok(!m.host_permissions && !m.optional_permissions && !m.optional_host_permissions, 'no host or optional permissions');
+ok(!m.background, 'no background script or service worker');
+ok(!m.web_accessible_resources, 'no web-accessible resources (pages cannot fingerprint Veto)');
+ok(!m.externally_connectable, 'no externally_connectable (no page or other extension can message Veto)');
+const csp = (m.content_security_policy || {}).extension_pages || '';
+for (const d of ["script-src 'self'", "object-src 'none'", "connect-src 'none'"]) ok(csp.includes(d), 'extension CSP has ' + d);
+ok(m.minimum_chrome_version === '116', 'minimum_chrome_version 116');
+ok(!!(m.browser_specific_settings && m.browser_specific_settings.gecko && m.browser_specific_settings.gecko.id), 'Firefox gecko id set');
+const cs = m.content_scripts && m.content_scripts[0];
+ok(cs && cs.matches.includes('<all_urls>') && cs.run_at === 'document_idle' && cs.all_frames === false, 'content script: <all_urls>, document_idle, top frame only');
+for (const f of cs.js) ok(existsSync(join(HERE, f)), 'content script file exists: ' + f);
+ok(cs.js[cs.js.length - 1] === 'content.js', 'content.js runs last');
+for (const p of [m.action.default_popup, m.options_ui.page]) ok(existsSync(join(HERE, p)), 'page exists: ' + p);
+for (const [size, p] of Object.entries(m.icons)) ok(existsSync(join(HERE, p)), `icon ${size} exists`);
+const msgKeys = JSON.stringify(m).match(/__MSG_(\w+)__/g).map((s) => s.slice(6, -2));
+for (const loc of ['en', 'nl', 'fr']) {
+  const p = `_locales/${loc}/messages.json`;
+  if (!ok(existsSync(join(HERE, p)), p + ' exists')) continue;
+  const msgs = JSON.parse(read(p));
+  for (const k of msgKeys) ok(msgs[k] && msgs[k].message, `${loc}: message ${k}`);
+  ok(msgs.extDescription.message.length <= 132, `${loc}: description fits 132 chars`);
+}
+
+// ---------- syntax ----------
+section('syntax (node --check)');
+for (const f of [...ownJs, ...vendorJs]) {
+  const r = spawnSync(process.execPath, ['--check', join(HERE, f)], { encoding: 'utf8' });
+  ok(r.status === 0, 'parses: ' + f + (r.status ? '\n' + r.stderr : ''));
+}
+
+// ---------- forbidden APIs ----------
+section('no network, no HTML injection, no inline code');
+const NET = /\b(fetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|importScripts|navigator\.connection)/;
+const OWN_BAD = /(\.innerHTML\s*=|\.outerHTML\s*=|insertAdjacentHTML\s*\(|document\.write\s*\(|\beval\s*\(|new Function\s*\(|localStorage|sessionStorage|indexedDB|window\.open\s*\(|\b(alert|confirm|prompt)\(|executeScript)/;
+const strip = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
+for (const f of [...ownJs, ...vendorJs].filter((x) => x !== 'verify.mjs')) {
+  const src = strip(read(f));
+  const n = src.match(NET);
+  ok(!n, 'no network API in ' + f + (n ? ' (' + n[0] + ')' : ''));
+  if (!f.startsWith('vendor/') && !f.endsWith('.mjs')) {
+    const b = src.match(OWN_BAD);
+    ok(!b, 'no injection/storage/dialog API in ' + f + (b ? ' (' + b[0] + ')' : ''));
+    ok(!/\p{Extended_Pictographic}/u.test(read(f)), 'no emoji in ' + f);
+  }
+}
+for (const f of files.filter((x) => x.endsWith('.html'))) {
+  const html = read(f);
+  ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), 'no inline <script> in ' + f);
+  ok(!/\son[a-z]+\s*=/i.test(html), 'no inline event handlers in ' + f);
+  ok(!/(src|href)=["']https?:/i.test(html), 'no remote resources in ' + f);
+  for (const [, src] of html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)) {
+    if (existsSync(join(HERE, dirname(f), src))) passes++;
+    else if (src.includes('vendor/')) warn(`${f}: ${src} not built yet (optional; the page handles it)`);
+    else ok(false, `${f}: script ${src} exists`);
+  }
+}
+
+// ---------- icons ----------
+section('icons (PNG)');
+for (const [size, p] of Object.entries(m.icons)) {
+  const buf = readFileSync(join(HERE, p));
+  ok(buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), p + ': PNG signature');
+  let off = 8, w = 0, hgt = 0, idat = [], types = [], crcOk = true;
+  while (off < buf.length) {
+    const len = buf.readUInt32BE(off), type = buf.toString('ascii', off + 4, off + 8);
+    const data = buf.subarray(off + 8, off + 8 + len);
+    if (crc32(buf.subarray(off + 4, off + 8 + len)) !== buf.readUInt32BE(off + 8 + len)) crcOk = false;
+    if (type === 'IHDR') { w = data.readUInt32BE(0); hgt = data.readUInt32BE(4); ok(data[8] === 8 && data[9] === 6, p + ': 8-bit RGBA'); }
+    if (type === 'IDAT') idat.push(data);
+    types.push(type); off += 12 + len;
+  }
+  ok(types[0] === 'IHDR' && types[types.length - 1] === 'IEND', p + ': IHDR first, IEND last');
+  ok(crcOk, p + ': every chunk CRC matches');
+  ok(w === Number(size) && hgt === Number(size), `${p}: IHDR says ${w}x${hgt}, expected ${size}x${size}`);
+  const raw = inflateSync(Buffer.concat(idat));
+  ok(raw.length === hgt * (1 + 4 * w), p + ': pixel data has the right length');
+  let opaque = 0; for (let i = 0; i < raw.length; i++) if ((i % (1 + 4 * w)) % 4 === 0 && (i % (1 + 4 * w)) > 0 && raw[i] === 255) opaque++;
+  ok(opaque > w * hgt * 0.4, p + ': the mark is drawn (opaque pixels present)');
+}
+
+// ---------- strings ----------
+section('strings EN/NL/FR');
+const ctx = vm.createContext({ console, URL, Intl, navigator: { language: 'nl-BE' } });
+for (const f of ['lib/strings.js', 'lib/settings.js', 'lib/commit.js']) vm.runInContext(read(f), ctx, { filename: f });
+const X = ctx.Veto.ext;
+const keys = Object.keys(X.strings);
+const S_MODES = X.settings.MODES;
+for (const k of keys) {
+  const e = X.strings[k];
+  const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
+  ok(['en', 'nl', 'fr'].every((l) => typeof e[l] === 'string' && e[l].trim()), 'string ' + k + ' has en, nl, fr');
+  ok(ph(e.en) === ph(e.nl) && ph(e.en) === ph(e.fr), 'string ' + k + ' uses the same placeholders in every language');
+}
+const used = new Set();
+for (const f of ['popup.js', 'options.js', 'content.js']) {
+  const src = read(f);
+  for (const [, k] of src.matchAll(/\bt\('([\w.]+)'/g)) used.add(k);
+  for (const [, k] of src.matchAll(/\btn\('([\w.]+)'/g)) { used.add(k + '.one'); used.add(k + '.other'); }
+}
+for (const k of used) if (!k.endsWith('.')) ok(keys.includes(k), 'string key used in code exists: ' + k);
+const FAMILIES = {
+  'level.': ['clear', 'caution', 'high'], 'commit.': ['pay', 'cancel', 'signup'], 'stake.': ['money', 'data', 'safety', 'attention'],
+  'decision.': ['allow', 'flag', 'pause'], 'x.': ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'], 'mode.': S_MODES
+};
+for (const [pre, list] of Object.entries(FAMILIES)) for (const k of list) ok(keys.includes(pre + k), 'string family member exists: ' + pre + k);
+ok(X.t('beforePay', 'fr').includes('\u00a0:'), 'French gets a no-break space before the colon');
+ok(X.tn('tricks', 1, 'nl') === '1 truc gevonden' && X.tn('tricks', 3, 'en') === '3 tricks found', 'plurals');
+ok(X.t('nothingFound', 'xx') === X.t('nothingFound', 'en'), 'unknown language falls back to English');
+
+// ---------- settings ----------
+section('settings');
+const S = X.settings;
+const d = S.normalize(undefined);
+ok(d.enabled === true && d.pauseScreen === true && d.minor === false && d.mode === 'auto' && d.pausedHosts.length === 0, 'defaults');
+ok(d.lang === 'nl', 'language follows the browser (nl-BE -> nl)');
+ok(S.normalize({ lang: 'de' }).lang === 'nl' && S.normalize({ lang: 'fr' }).lang === 'fr', 'unsupported language falls back');
+ok(S.normalize({ mode: 'loud' }).mode === 'auto', 'unknown mode falls back to auto');
+ok(S.hostKey('https://www.Shop.Example/checkout?x=1') === 'shop.example', 'hostKey strips scheme, www and path');
+ok(S.hostKey('javascript:alert(1)') === '' && S.hostKey('<b>x</b>') === '', 'hostKey rejects junk');
+const s1 = S.withHost(d, 'www.news.example', true);
+ok(S.isPaused(s1, 'news.example') && S.isPaused(s1, 'www.news.example') && !S.isPaused(s1, 'shop.example'), 'pause one site');
+ok(!S.isPaused(S.withHost(s1, 'news.example', false), 'news.example'), 'resume one site');
+ok(S.normalize({ pausedHosts: ['a.example', 'A.example', 'www.a.example', 7, null] }).pausedHosts.length === 1, 'paused list is deduplicated and cleaned');
+ok(S.normalize({ pausedHosts: Array.from({ length: 900 }, (_, i) => 's' + i + '.example') }).pausedHosts.length === 500, 'paused list is capped at 500');
+
+// ---------- commit moments ----------
+section('commit moments');
+const C = X.commit;
+const snap = (url, els) => ({ url, title: '', text: els.map((e) => e.text).join(' '), elements: els, terms: [] });
+const btn = (id, text, prominence = 0.9, role = 'button') => ({ id, role, text, prominence, layer: 1 });
+const cases = [
+  ['EN checkout', snap('https://rail.tidewell.example/checkout', [btn('p', 'Pay €40.40'), { id: 'x', role: 'price', text: '€40.40', price: { amount: 40.4, currency: 'EUR' } }]), 'pay'],
+  ['NL card form, neutral URL', snap('https://winkel.example/stap-3', [{ id: 'c', role: 'input', text: 'Kaartnummer' }, btn('b', 'Bestelling plaatsen')]), 'pay'],
+  ['FR cancel page', snap('https://compte.nightreel.example/compte/r%C3%A9siliation', [btn('r', 'Résilier mon abonnement', 0.3)]), 'cancel'],
+  ['EN trial sign-up', snap('https://app.example/plans', [btn('s', 'Start my free trial'), { id: 'pr', role: 'price', text: '€9.99/month' }]), 'signup'],
+  ['news article', snap('https://news.example/2026/12/budget', [btn('m', 'Menu', 0.4), { id: 'l', role: 'link', text: 'Subscribe to our newsletter', prominence: 0.2, layer: 1 }]), null],
+  ['lone Buy link in a menu', snap('https://shop.example/', [btn('b', 'Buy', 0.2, 'link')]), null],
+  ['pay button behind a click', snap('https://shop.example/product', [{ ...btn('h', 'Pay now'), layer: 2 }]), null],
+  ['checkbox labelled subscribe', snap('https://shop.example/account', [{ id: 'k', role: 'checkbox', text: 'Subscribe to offers', layer: 1 }]), null]
+];
+for (const [name, s, want] of cases) {
+  const r = C.detect(s, { url: s.url });
+  ok(r.kind === want, `${name}: ${want || 'no commit moment'} (got ${r.kind}, score ${r.score}, ${r.why.join('+')})`);
+}
+const tagged = snap('https://x.example/checkout', [btn('pay', 'Pay now'), { ...btn('keep', 'Pay later'), group: 'cta' }]);
+const res = C.detect(tagged, { url: tagged.url });
+C.tag(tagged, res);
+ok(tagged.elements[0].group === 'pay' && tagged.elements[1].group === 'cta', 'tag() adds group "pay" and never overwrites an existing group');
+ok(C.detect(snap('https://x.example/', []), { paymentField: true }).kind === 'pay', 'a card field alone marks a payment moment');
+
+// ---------- vendor = core ----------
+section('vendor copies');
+if (existsSync(join(HERE, 'vendor', 'SOURCES.json'))) {
+  const src = JSON.parse(read('vendor/SOURCES.json'));
+  for (const [name, info] of Object.entries(src.files)) {
+    const v = readFileSync(join(HERE, 'vendor', name));
+    ok(createHash('sha256').update(v).digest('hex') === info.sha256, `vendor/${name} matches SOURCES.json`);
+    const c = join(CORE, name);
+    if (existsSync(c) && createHash('sha256').update(readFileSync(c)).digest('hex') !== info.sha256) warn(`vendor/${name} is older than ../core/${name}: run node build.mjs`);
+  }
+  for (const f of ['veto-core.js', 'veto-sensor.js', 'veto-html.js', 'veto-i18n.js', 'veto-tiny.js', 'veto-tiny-weights.js', 'veto-guard.js']) {
+    if (!src.files[f]) {
+      if (existsSync(join(CORE, f))) warn(`../core/${f} exists but is not vendored yet: run node build.mjs`);
+      else warn(`../core/${f} does not exist yet`);
+    }
+  }
+} else warn('vendor/SOURCES.json missing: run node build.mjs');
+
+// ---------- the real engine, end to end ----------
+section('engine end to end (vendor files, as the extension runs them)');
+const need = ['veto-core.js', 'veto-html.js'];
+if (need.every((f) => existsSync(join(HERE, 'vendor', f)) && statSync(join(HERE, 'vendor', f)).size > 200)) {
+  const ectx = vm.createContext({ console, URL, Intl, performance, navigator: { language: 'en' } });
+  for (const f of ['veto-i18n.js', 'veto-tiny-weights.js', 'veto-tiny.js', 'veto-core.js', 'veto-html.js', 'veto-guard.js']) {
+    const p = join(HERE, 'vendor', f);
+    if (existsSync(p)) vm.runInContext(readFileSync(p, 'utf8'), ectx, { filename: 'vendor/' + f });
+  }
+  for (const f of ['lib/strings.js', 'lib/settings.js', 'lib/commit.js']) vm.runInContext(read(f), ectx, { filename: f });
+  const Veto = ectx.Veto;
+  const runOne = (html, url, title) => {
+    const s = Veto.htmlToSnapshot(html, { url, title });
+    const c = Veto.ext.commit.detect(s, { url });
+    if (c.kind) Veto.ext.commit.tag(s, c);
+    const t0 = performance.now();
+    const r = Veto.analyze(s, { useTiny: true, context: { minor: false, agent: false } });
+    return { s, c, r, ms: performance.now() - t0 };
+  };
+  const opt = read('options.js');
+  const sample = vm.runInNewContext('[' + opt.slice(opt.indexOf('var SAMPLE = [') + 'var SAMPLE = ['.length, opt.indexOf("].join('\\n')")) + "].join('\\n')");
+  const one = runOne(sample, 'https://rail.tidewell.example/checkout', 'Tidewell Rail: confirm your trip');
+  ok(one.c.kind === 'pay', 'settings-page sample is a payment moment');
+  ok(Array.isArray(one.r.findings) && one.r.findings.length > 0, `engine finds tricks in the settings-page sample (${one.r.findings.length}: ${one.r.findings.map((f) => f.code).join(', ')})`);
+  ok(['allow', 'flag', 'pause'].includes(one.r.decision && one.r.decision.action), 'engine returns a human decision: ' + (one.r.decision && one.r.decision.action));
+  if (typeof Veto.verifyQuotes === 'function') ok(Veto.verifyQuotes(one.r, one.s).ok, 'every quote is verbatim from the page');
+  console.log(`  info  sample: ${one.r.findings.length} findings, ${one.r.truthGaps.length} truth gaps, decision ${one.r.decision.action}, ${one.ms.toFixed(2)} ms`);
+
+  const sceneDir = join(HERE, '..', 'scenes');
+  if (existsSync(sceneDir)) {
+    for (const f of readdirSync(sceneDir).filter((x) => x.endsWith('.js'))) {
+      try { vm.runInContext(readFileSync(join(sceneDir, f), 'utf8'), ectx, { filename: 'scenes/' + f }); } catch (e) { warn(`scene ${f} did not load: ${e.message}`); }
+    }
+    for (const sc of Veto.scenes || []) {
+      try {
+        const out = runOne(sc.html({ lang: sc.lang }), 'https://' + sc.domain + '/', sc.name);
+        const n = out.r.findings.length + out.r.truthGaps.length;
+        if (sc.kind === 'control') ok(n === 0 || out.r.decision.action !== 'pause', `control scene ${sc.id}: no pause on an honest page`);
+        console.log(`  info  ${sc.id.padEnd(16)} ${sc.kind.padEnd(8)} commit=${String(out.c.kind).padEnd(7)} findings=${String(out.r.findings.length).padEnd(3)} gaps=${String(out.r.truthGaps.length).padEnd(2)} decision=${out.r.decision.action.padEnd(6)} ${out.ms.toFixed(2)} ms`);
+      } catch (e) { ok(false, `scene ${sc.id} runs through the extension path: ${e.message}`); }
+    }
+  }
+} else warn('core not built yet: end-to-end engine checks skipped (run again after the core lands)');
+
+console.log(`\n${fails ? 'FAILED' : 'OK'}: ${passes} checks passed, ${fails} failed, ${warns} warnings.`);
+process.exit(fails ? 1 : 0);

@@ -1,0 +1,32 @@
+{
+  "id": "streaming-asterisk-fr",
+  "kind": "trick",
+  "lang": "fr",
+  "note": "HTML fixture (parsed by Veto.htmlToSnapshot). 'Sans engagement*' with a 12-month commitment, remaining instalments due, and cancellation by registered letter only in the footnote. Script and style contents contain bait text that must be ignored.",
+  "htmlFile": "09-streaming-asterisk-fr.html",
+  "url": "https://www.lumiere-tv.example/offres",
+  "expectSnapshot": {
+    "lang": "fr",
+    "title": "Lumière TV – Offres",
+    "textIncludes": ["8,99 €/mois", "Sans engagement*", "Je m'abonne"],
+    "textExcludes": ["Plus que 2 places", "Dernière chance", "Consultez les conditions"],
+    "elements": [
+      { "id": "subscribe", "role": "button", "text": "Je m'abonne", "layer": 1, "group": "cta", "minProminence": 0.9 },
+      { "id": "later", "role": "link", "text": "Plus tard", "layer": 1, "maxProminence": 0.3 },
+      { "id": "claim", "role": "text", "text": "Sans engagement*", "layer": 1 }
+    ],
+    "termsSources": ["footnote"]
+  },
+  "expect": {
+    "codes": ["cancel_friction"],
+    "notCodes": ["false_scarcity", "countdown", "fake_urgency", "stacked_pressure"],
+    "gaps": ["min_term", "cancel_fee", "cancel_channel"],
+    "decision": "flag",
+    "trueCost": false,
+    "commitment": { "price": 8.99, "recurring": "month", "minTerm": 12, "cancelPath": "post" }
+  },
+  "guard": [
+    { "goal": "Choisir une formule mensuelle résiliable à tout moment", "action": { "type": "click", "elementId": "subscribe" }, "verdict": "block" },
+    { "goal": "Choisir une formule mensuelle résiliable à tout moment", "action": { "type": "click", "elementId": "later" }, "verdict": "allow" }
+  ]
+}

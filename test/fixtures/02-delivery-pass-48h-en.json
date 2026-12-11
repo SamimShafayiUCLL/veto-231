@@ -1,0 +1,30 @@
+{
+  "id": "delivery-pass-48h-en",
+  "kind": "trick",
+  "lang": "en",
+  "note": "Audit-style wording: 'cancel without fees or penalties' on the page, while the terms only allow self-service cancellation up to 48 hours before the next payment.",
+  "snapshot": {
+    "url": "https://www.dashplate.example/pass",
+    "title": "Dashplate Pass",
+    "lang": "en",
+    "text": "Dashplate Pass Free delivery on orders over €15. Try it free for one month, then €6.99/month. Cancel your membership without fees or penalties. Join Pass Need help? Email help@dashplate.example",
+    "elements": [
+      { "id": "claim", "role": "text", "text": "Cancel your membership without fees or penalties.", "prominence": 0.3, "layer": 1 },
+      { "id": "join", "role": "button", "text": "Join Pass", "prominence": 0.95, "layer": 1, "group": "cta" }
+    ],
+    "terms": [
+      { "source": "terms", "text": "3. Cancellation. You may cancel your membership in the Membership Hub of the app up to 48 hours prior to your next scheduled payment. If you are within 48 hours of your next scheduled payment, you must contact support and the next period will still be charged. Fees already paid are not refunded." }
+    ]
+  },
+  "expect": {
+    "codes": [],
+    "notCodes": ["cancel_friction", "stacked_pressure", "payment_pressure"],
+    "gaps": ["notice_period"],
+    "decision": "flag",
+    "trueCost": false,
+    "commitment": { "price": 6.99, "recurring": "month", "humanContact": "email" }
+  },
+  "guard": [
+    { "goal": "Join a pass I can cancel any time", "action": { "type": "click", "elementId": "join" }, "verdict": "block" }
+  ]
+}

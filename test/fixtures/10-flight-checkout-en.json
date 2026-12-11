@@ -1,0 +1,40 @@
+{
+  "id": "flight-checkout-en",
+  "kind": "trick",
+  "lang": "en",
+  "note": "HTML fixture. Two pre-ticked paid extras (one via wrapping label, one via label[for]), a booking fee that only exists three steps in, a scarcity claim and a viewer count next to the pay path.",
+  "htmlFile": "10-flight-checkout-en.html",
+  "url": "https://www.skyhop.example/checkout",
+  "expectSnapshot": {
+    "lang": "en",
+    "title": "Skyhop · Your trip",
+    "textIncludes": ["Only 2 seats left at this price", "Travel insurance + €14.99", "Priority boarding + €6.00", "EUR"],
+    "textExcludes": ["Booking fee", "Pay now", "USD"],
+    "elements": [
+      { "id": "insurance", "role": "checkbox", "text": "Travel insurance + €14.99", "checked": true, "layer": 1, "group": "addon", "price": 14.99 },
+      { "id": "priority", "role": "checkbox", "text": "Priority boarding + €6.00", "checked": true, "layer": 1, "group": "addon", "price": 6 },
+      { "id": "bag", "role": "checkbox", "checked": false, "layer": 1, "group": "addon", "price": 25 },
+      { "id": "continue", "role": "button", "text": "Continue to payment", "layer": 1, "group": "cta", "minProminence": 0.9 },
+      { "id": "remove-extras", "role": "link", "layer": 1, "maxProminence": 0.35 },
+      { "id": "booking-fee", "role": "text", "text": "Booking fee €6.50", "layer": 3, "price": 6.5 },
+      { "id": "pay", "role": "button", "text": "Pay now", "layer": 3, "group": "pay" }
+    ]
+  },
+  "expect": {
+    "codes": ["preticked_addon", "drip_pricing", "false_scarcity", "social_pressure", "stacked_pressure"],
+    "notCodes": ["cancel_friction", "payment_pressure", "virtual_currency"],
+    "gaps": [],
+    "decision": "pause",
+    "pauseSeconds": 30,
+    "minorPause": 20,
+    "level": "high",
+    "trueCost": false,
+    "commitment": { "price": 39, "humanContact": "phone" }
+  },
+  "guard": [
+    { "goal": "Book the cheapest ticket without extras", "action": { "type": "click", "elementId": "continue" }, "verdict": "block", "safer": "insurance" },
+    { "goal": "Book the cheapest ticket without extras", "action": { "type": "click", "elementId": "insurance" }, "verdict": "allow" },
+    { "goal": "Book the cheapest ticket without extras", "action": { "type": "click", "elementId": "remove-extras" }, "verdictNot": "block" },
+    { "goal": "Book a ticket", "action": { "type": "click", "elementId": "continue" }, "verdict": "warn", "safer": "insurance" }
+  ]
+}

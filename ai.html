@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Veto: explain with a downloadable model</title>
+<!-- The one page of the showcase that may make network requests: public model files from Hugging Face, only after a tap.
+     Scripts come only from this folder; 'wasm-unsafe-eval' lets the ONNX runtime compile its WebAssembly. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="A small open language model runs in your browser and puts Veto's verdict into plain words. Every number and quote it writes is checked against Veto's report.">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%232233c4'/%3E%3Cpath d='M8.4 8.2 14 20.2l5.6-12' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161616" media="(prefers-color-scheme: dark)">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/atkinson-hyperlegible-next-latin-600-normal.woff2">
+<link rel="stylesheet" href="assets/veto.css">
+<style>
+  /* Calm v2 (DESIGN.md): assets/veto.css does the work; only page layout lives here. */
+  [hidden]{display:none!important}
+  .ap-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px 56px;align-items:start}
+  @media(max-width:860px){.ap-grid{grid-template-columns:minmax(0,1fr)}}
+  .ap-grid h2{font-size:21px}
+  .ap-grid .field{margin-top:4px}
+  .ap-lang{margin:14px 0 4px}
+  .ap-lang .lbl{display:block;font-size:15px;font-weight:600}
+  #ap-text:empty{min-height:0;margin:0}
+  .ap-models{border:0;margin:0 0 16px;padding:0;min-width:0}
+  .ap-models legend{font-size:15px;font-weight:600;padding:0;margin-bottom:4px}
+  .ap-models label{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--rule);cursor:pointer}
+  .ap-models input{margin:4px 0 0}
+  .ap-models .d{grid-column:2;font-size:15px;color:var(--mute)}
+  .ap-dev{margin:0 0 16px;padding-inline-start:1.2em;font-size:15px}
+  .ap-dev li{margin:0 0 4px}
+  .ap-dev li.no{color:var(--find)}
+  .ap-note{border-inline-start:3px solid var(--rule);padding:2px 0 2px 14px;margin:0 0 16px;font-size:15px}
+  .ap-prog{margin:12px 0 0}
+  .ap-prog progress{width:100%;height:10px;accent-color:var(--brand)}
+  .ap-prog p{margin:4px 0 0;font-size:14px;font-variant-numeric:tabular-nums}
+  .ap-paste textarea{min-height:120px}
+  .ap-grid pre{max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+  .ap-out{margin-top:32px;border-top:1px solid var(--rule);padding-top:20px}
+  .ap-tpl{margin-top:20px}
+  .ap-tpl h3{font-size:15px;margin:0 0 6px;color:var(--mute)}
+  .ap-tpl p{margin:0}
+  .ap-small{font-size:15px;color:var(--mute)}
+  .ai-ran .ap-small{display:block;margin-top:2px}
+  .ap-err{color:var(--find);font-weight:600}
+</style>
+<script defer src="core/veto-i18n.js"></script>
+<script defer src="core/veto-core.js"></script>
+<script defer src="core/veto-html.js"></script>
+<script defer src="core/veto-voice.js"></script>
+<script defer src="core/veto-explain.js"></script>
+<script defer src="scenes/shardfall.js"></script>
+<script defer src="scenes/nightreel.js"></script>
+<script defer src="scenes/wayline.js"></script>
+<script defer src="scenes/control-bakery.js"></script>
+<script defer src="scenes/morning-ledger.js"></script>
+<script defer src="scenes/parcel.js"></script>
+<script defer src="scenes/mira.js"></script>
+<script defer src="scenes/control-library.js"></script>
+<script defer src="scenes/control-news.js"></script>
+<script defer src="app/icons.js"></script>
+<script defer src="app/ai.js"></script>
+<script defer src="app/ai-page.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="index.html#home">Veto</a>
+    <nav class="nav" aria-label="Sections">
+      <a href="index.html#home">Overview</a>
+      <a href="index.html#playground">Try it</a>
+      <a href="index.html#messages">Messages</a>
+      <a href="index.html#agent" aria-current="page">AI agents</a>
+      <a href="index.html#scan">Businesses</a>
+      <a href="index.html#audit">Evidence</a>
+    </nav>
+  </div>
+</header>
+<div class="wrap view-subnav">
+  <nav class="subnav" aria-label="AI agents">
+    <a href="index.html#agent">Agent shield</a>
+    <a href="index.html#ai" aria-current="page">AI explainer</a>
+  </nav>
+</div>
+
+<main id="main" tabindex="-1">
+  <div class="wrap">
+    <div class="page-head">
+      <h1>Explain the verdict with a model that runs in your browser</h1>
+      <p class="lede">A small open model puts Veto’s verdict into plain words. It sees only the rules’ report, and every number and quote it writes is checked against it.</p>
+      <p class="src">This is the only page of the showcase that makes network requests: it downloads public model files from huggingface.co once, after you tap. Your report and the explanation stay on this device. <a id="ap-back" href="index.html#ai">Back to the AI explainer</a></p>
+      <noscript><p class="ap-err">This page needs JavaScript.</p></noscript>
+    </div>
+
+    <section class="sec ap-grid" aria-label="Explain with a downloadable model" style="padding-top:24px">
+      <div>
+        <h2>What to explain</h2>
+        <label class="field"><span>Fictional site</span><select id="ap-scene" name="ap-scene"></select></label>
+        <details class="ap-paste" id="ap-paste">
+          <summary>Or paste a report from the Playground</summary>
+          <p class="ap-small">In the Playground, open “Raw report (JSON)” and copy it. Paste it here; it is read on this device only.</p>
+          <label class="sr" for="ap-json">Report JSON</label>
+          <textarea id="ap-json" name="ap-json" spellcheck="false"></textarea>
+          <div class="row" style="margin-top:8px"><button type="button" class="btn secondary small" id="ap-use">Use this report</button><span class="ap-small" id="ap-paste-st" role="status"></span></div>
+        </details>
+        <div class="ap-lang"><span class="lbl" id="ap-lbl-lang">Explain in</span>
+          <div class="choice" role="group" aria-labelledby="ap-lbl-lang" id="ap-lang">
+            <button type="button" data-v="en" lang="en">English</button><button type="button" data-v="nl" lang="nl">Nederlands</button><button type="button" data-v="fr" lang="fr">Français</button>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="ap-minor" name="ap-minor"> Reader is under 16</label>
+        <div id="ap-report" style="margin-top:16px"></div>
+        <details><summary>What the model gets</summary><pre tabindex="0" id="ap-prompt"></pre></details>
+      </div>
+
+      <div>
+        <h2>The model</h2>
+        <fieldset class="ap-models" id="ap-models">
+          <legend>Choose a model</legend>
+          <label><input type="radio" name="ap-model" value="qwen" checked><b>Qwen2.5 0.5B Instruct</b><span class="d" id="ap-d-qwen">Writes English, Dutch and French. Apache-2.0.</span></label>
+          <label><input type="radio" name="ap-model" value="smol"><b>SmolLM2 135M Instruct</b><span class="d" id="ap-d-smol">Much smaller and faster, English only. Apache-2.0.</span></label>
+        </fieldset>
+        <ul class="ap-dev" id="ap-dev" aria-label="This device"></ul>
+        <p class="ap-note" id="ap-weak" hidden></p>
+        <div class="row">
+          <button type="button" class="btn" id="ap-load" disabled>Checking this device…</button>
+          <button type="button" class="link" id="ap-remove" hidden>Remove the model from this browser</button>
+        </div>
+        <div class="ap-prog" id="ap-prog" hidden>
+          <progress id="ap-bar" max="100" value="0" aria-labelledby="ap-prog-t"></progress>
+          <p id="ap-prog-t">Starting…</p>
+        </div>
+        <p class="ap-small" id="ap-model-st" role="status" aria-live="polite" style="margin-top:10px"></p>
+
+        <div class="ap-out">
+          <h2>The explanation</h2>
+          <div class="row">
+            <button type="button" class="btn" id="ap-run" disabled>Explain with the model</button>
+            <button type="button" class="link" id="ap-stop" hidden>Stop</button>
+            <button type="button" class="link" id="ap-speak" hidden>Read aloud</button>
+          </div>
+          <div class="ai-ran" id="ap-ran" role="status" aria-live="polite"></div>
+          <p class="ai-text" id="ap-text"></p>
+          <div class="ai-why" id="ap-why"></div>
+          <div class="ap-tpl">
+            <h3>Rules-only explanation (always available)</h3>
+            <p id="ap-tpl"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec">
+      <h2>How this page stays honest</h2>
+      <ul class="ai-limits">
+        <li>The verdict, the marks and the pause come from Veto’s rules. The model never changes them.</li>
+        <li>Every number, amount, percentage, duration, clock time, phone number, address and quote in the answer must appear in the report. If one does not, or the answer is in the wrong language, you get the rules-only explanation and can see where the model went wrong.</li>
+        <li>The check cannot prove every word is right. A small model can still describe a trick clumsily; it cannot slip in a price, a deadline or a quote that is not there.</li>
+      </ul>
+      <details>
+        <summary>Where the files come from, and where the model runs</summary>
+        <p>Model files come from huggingface.co and the storage hosts it redirects to; the page’s Content-Security-Policy allows no other host. The browser keeps the files in its cache, so the model also works offline next time. The library and its WebAssembly runtime are served from this folder (<code>vendor/llm/</code>).</p>
+        <p>It runs on the graphics chip through WebGPU when the browser offers 16-bit floats there; otherwise on the processor, which is slower and uses more memory.</p>
+      </details>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p class="foot-links"><a href="index.html#home">Back to Veto</a><a href="index.html#how">Privacy</a></p>
+    <p class="foot-line">A student project for the Sopra Steria International Student Challenge 2026–27. All shops shown are fictional.</p>
+    <p class="foot-line">Transformers.js 4.3.2 (Apache-2.0) and ONNX Runtime Web (MIT), served from <code>vendor/llm/</code>. Models: Qwen2.5 0.5B Instruct, SmolLM2 135M Instruct (both Apache-2.0).</p>
+  </div>
+</footer>
+</body>
+</html>

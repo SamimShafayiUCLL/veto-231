@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Veto: design direction</title>
+<link rel="stylesheet" href="calm.css">
+<style>
+.band .top{border-color:#ffffff2e}.band .logo,.band .nav a{color:#fff}.band .nav a[aria-current=page]{border-color:#fff}.band .nav a:hover{border-color:#ffffff66}
+</style>
+</head>
+<body>
+<div class="band">
+  <header class="top">
+    <div class="top-in">
+      <a class="logo" href="#">Veto</a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#" aria-current="page">Overview</a>
+        <a href="#">Try it</a>
+        <a href="#">Messages</a>
+        <a href="#">AI agents</a>
+        <a href="#">Businesses</a>
+        <a href="#">Evidence</a>
+      </nav>
+    </div>
+  </header>
+  <div class="in">
+    <div class="copy">
+      <h1>Read the small print before you pay. Or let Veto do it.</h1>
+      <p>Timers that restart, extras ticked for you, “cancel at any time” with a year-long contract underneath. Veto shows you what a page is really asking, for you and for the AI that shops for you. You decide. Nothing leaves your device.</p>
+      <div class="actions">
+        <a class="btn" href="#">Try it on a sample checkout</a>
+        <a class="textlink" href="#">How it works</a>
+      </div>
+    </div>
+
+    <div class="xray" id="xray" style="--cut:52%">
+      <div class="layer" aria-hidden="true">
+        <p class="ex-url"><span>checkout.wayline.example</span><span>fictional site</span></p>
+        <p class="ex-title">Brussels to Amsterdam, Friday 14:05</p>
+        <div class="ex-row"><span>Ticket</span><b>€19.99</b></div>
+        <div class="ex-row"><span><input type="checkbox" checked disabled>Travel insurance</span><b>+ €4.99</b></div>
+        <div class="ex-row"><span><input type="checkbox" checked disabled>Flexible ticket</span><b>+ €3.50</b></div>
+        <p class="ex-small">Only 2 seats left at this price</p>
+        <div class="ex-row"><span>Total</span><b class="total">€28.48</b></div>
+        <span class="ex-cta">Continue</span>
+      </div>
+      <div class="layer veto" aria-label="The same page as Veto reads it">
+        <p class="ex-url"><span>what Veto sees</span><span>checked on this device</span></p>
+        <p class="ex-title">Brussels to Amsterdam, Friday 14:05</p>
+        <div class="ex-row"><span>Ticket</span><b>€19.99</b></div>
+        <div class="ex-row cross"><span>Travel insurance, ticked for you</span><b>+ €4.99</b></div>
+        <div class="ex-row cross"><span>Flexible ticket, ticked for you</span><b>+ €3.50</b></div>
+        <p class="ex-small"><span class="tag">Shown on every departure, not a reason to hurry</span></p>
+        <div class="ex-row"><span>Total without extras</span><b class="total big">€19.99</b></div>
+        <span class="veto-note">+ €2.00 seat fee hidden until the last step</span>
+      </div>
+      <input type="range" min="0" max="100" value="52" aria-label="Compare the page with what Veto sees">
+      <span class="handle" aria-hidden="true"></span>
+    </div>
+  </div>
+</div>
+
+<main>
+  <section>
+    <h2>What we found on Belgian websites</h2>
+    <div class="say-grid">
+      <p class="say"><b>22 of 51</b> sites that teenagers, students and families use put pressure on you in at least one way.</p>
+      <p class="say">On <b>17 of 51</b>, you cannot reach a person without first creating an account.</p>
+      <p class="say">In <b>6 of 9</b> games with their own currency, the real price in euro was hard to find.</p>
+      <p class="say">AI agents were steered by the same tricks in <b>over 70%</b> of tasks, people in about 31%.</p>
+    </div>
+    <p class="src" style="margin-top:28px">Our audit of 58 sites, December 2026, logged out, no brands named. Agent figures: DECEPTICON, arXiv 2512.22894.</p>
+  </section>
+
+  <section class="alt">
+    <h2>Where Veto works</h2>
+    <div class="cols">
+      <div>
+        <div class="frag sms">Your parcel could not be delivered. Pay €1.99 within 30 minutes: pakketpilot-track.example</div>
+        <p class="vline">Veto: a payment deadline and a look-alike address.</p>
+        <h3>In messages</h3><p>Paste a text or DM that asks for money or a code, before you answer.</p>
+      </div>
+      <div>
+        <div class="frag cookie">We value your privacy.<div class="b"><span>Accept all</span><span>Manage options</span></div></div>
+        <p class="vline">Veto: refusing takes three screens.</p>
+        <h3>On websites</h3><p>In your browser, or from a screenshot of any app or game.</p>
+      </div>
+      <div>
+        <div class="frag log">agent › click “Buy 2,400 shards”<br><span class="x">veto › blocked</span>, 1,800 needed</div>
+        <p class="vline">Veto: the agent is told why, and what to do instead.</p>
+        <h3>Inside AI agents</h3><p>Agents ask Veto before they click. Unfair steps are stopped, with the reason.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>A student project for the Sopra Steria International Student Challenge 2026–27. All shops shown are fictional.</footer>
+<script src="calm.js"></script>
+</body>
+</html>

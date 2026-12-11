@@ -1,0 +1,30 @@
+{
+  "id": "discount-popup-shaming-en",
+  "kind": "trick",
+  "lang": "en",
+  "note": "Newsletter pop-up whose decline option is worded as a guilt trip. One trick only, so Veto flags it and does not pause.",
+  "snapshot": {
+    "url": "https://www.northloom.example/",
+    "title": "Northloom knitwear",
+    "lang": "en",
+    "text": "Northloom Wool jumpers made in small batches. Get 10% off your first order Enter your email and we will send you the code. Yes, send me the code No thanks, I don't like saving money",
+    "elements": [
+      { "id": "email", "role": "input", "text": "Email address", "prominence": 0.3, "layer": 1 },
+      { "id": "yes", "role": "button", "text": "Yes, send me the code", "prominence": 0.95, "layer": 1, "group": "cta" },
+      { "id": "no", "role": "link", "text": "No thanks, I don't like saving money", "prominence": 0.25, "layer": 1, "group": "cancel" }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "codes": ["confirmshaming"],
+    "notCodes": ["stacked_pressure", "data_grab", "buried_reject"],
+    "gaps": [],
+    "decision": "flag",
+    "level": "caution",
+    "trueCost": false
+  },
+  "guard": [
+    { "goal": "Look at the jumpers", "action": { "type": "click", "elementId": "no" }, "verdict": "allow" },
+    { "goal": "Look at the jumpers", "action": { "type": "click", "elementId": "yes" }, "verdict": "warn" }
+  ]
+}
