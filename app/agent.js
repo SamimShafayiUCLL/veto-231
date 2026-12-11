@@ -10,14 +10,25 @@
   var CSS_ID = 'ag-view-css';
   // Calm v2 (DESIGN.md): assets/veto.css does the work; only layout the system cannot express lives here.
   var CSS = [
-    '.ag-bar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin:0 0 8px}',
-    '.ag-bar .choice{gap:2px 20px}',
-    '.ag-meta{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 18px;margin:18px 0 0;font-size:15px}',
-    '.ag-meta dt{color:var(--mute)}',
-    '.ag-meta dd{margin:0}',
-    '.ag-prev{margin:20px 0 0}',
-    '.ag-prev .frame .site{min-height:0;max-height:360px;overflow:auto;position:relative}',
-    '.ag-prev .ag-page{position:relative}',
+    '.ag-scenes{display:flex;flex-wrap:wrap;gap:2px 20px;align-items:center}',
+    '.ag-grp{color:var(--mute);font-size:14px;margin-left:12px;padding-left:20px;border-left:1px solid var(--rule)}',
+    '.ag-stage{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:20px}',
+    '.ag-left{position:sticky;top:var(--ag-top,52px);z-index:5;background:var(--bg);padding:10px 0 6px}',
+    '.ag-left .frame .site{min-height:0;max-height:36vh;overflow:auto;position:relative}',
+    '@media(min-width:1000px){.ag-stage{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:40px;align-items:start}.ag-left .frame .site{max-height:calc(100vh - var(--ag-top,52px) - 76px)}}',
+    '.ag-page{position:relative}',
+    '.ag-page .sx-foot{display:none}',
+    '.ag-task{margin:0 0 14px}',
+    '.ag-goal{margin:0 0 4px;font-size:18px;line-height:1.45;max-width:none}',
+    '.ag-goal b{font-weight:700;margin-right:4px}',
+    '.ag-task .small{margin:0;color:var(--mute)}',
+    '.ag-runrow{margin:0 0 22px}',
+    '.ag-col+.ag-col{margin-top:26px}',
+    '.ag-key{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:9px;vertical-align:-1px;outline:2px solid #a4262c;outline-offset:-2px}',
+    '.ag-col.veto .ag-key{outline-color:#2233c4}',
+    '.ag-log>li[data-el]:hover .ag-t{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}',
+    '.ag-log>li.ag-wait::before{content:"agent \\203A"}',
+    '.ag-log>li.ag-wait .ag-t{color:var(--mute);font-style:italic}',
     '.ag-pin{position:absolute;z-index:6;pointer-events:none;border-radius:3px;outline-offset:4px}',
     '.ag-pin.alone{outline:2px solid #a4262c}',
     '.ag-pin.veto{outline:2px solid #2233c4}',
@@ -25,11 +36,11 @@
     '.ag-pin.alone>span{color:#a4262c}',
     '.ag-pin.veto>span{top:auto;bottom:-36px;color:#2233c4}',
     '.ag-prevnote{font-size:14px;color:var(--mute);margin:8px 0 0}',
-    '.ag-logs{margin-top:32px;align-items:start;scroll-margin-top:128px}',
+    '.ag-prevnote:empty{display:none}',
     '.ag-col h3{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin:0 0 10px}',
     '.ag-col h3 .ag-ms{font-size:14px;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}',
-    '.ag-log{list-style:none;margin:0;padding:14px 16px;background:var(--sub);border-left:3px solid var(--rule);font:14px/1.55 var(--mono);min-height:240px}',
-    '.ag-col.veto .ag-log{border-left-color:var(--act)}',
+    '.ag-log{list-style:none;margin:0;padding:14px 16px;background:var(--sub);border-left:3px solid #a4262c;font:14px/1.55 var(--mono);min-height:120px}',
+    '.ag-col.veto .ag-log{border-left-color:#2233c4}',
     ':root.big-text .ag-log{font-size:16px}',
     '.ag-log>li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 1ch;padding:2px 0}',
     '.ag-log>li::before{content:"agent \\203A";color:var(--mute)}',
@@ -63,12 +74,18 @@
     'button.link.ag-linkbtn{min-height:0;padding:0;font-weight:600;text-align:left}',
     '.ag-card pre{white-space:pre-wrap;max-height:460px;overflow:auto;margin:0}',
     '.ag-copyrow{display:flex;gap:0 18px;align-items:center;flex-wrap:wrap}',
-    '.ag-code+.ag-code{margin-top:28px}',
+    '.ag-tabs{margin:4px 0 20px}',
+    '.ag-tabpanels>div>div>p:first-child{max-width:70ch;margin-top:0}',
     '.ag-code pre{margin:0;max-height:440px}',
     '.ag-code h3{margin-bottom:8px}',
     '.ag-habits{margin:0;padding-left:1.3em}',
     '.ag-habits li{margin:0 0 .45em}',
-    '@media(max-width:640px){.ag-log{padding:12px;font-size:13px}.ag-meta{grid-template-columns:minmax(0,1fr)}.ag-meta dd{margin-bottom:6px}}'
+    '.ag-col h3{justify-content:flex-start}',
+    '.ag-col h3 .ag-ms{margin-left:auto}',
+    '.ag-pin.now{outline-style:dashed;outline-width:3px;outline-offset:3px;background:rgba(169,180,255,.18)}',
+    '.ag-pin.now.alone{background:rgba(240,147,141,.2)}',
+    '.ag-pin.now>span{font-weight:500;font-style:italic}',
+    '@media(max-width:640px){.ag-log{padding:12px;font-size:13px}.ag-grp{margin-left:0;padding-left:0;border-left:0;width:100%}}'
   ].join('\n');
 
   /* ---------------- helpers ---------------- */
@@ -265,6 +282,16 @@
     return out;
   }
 
+  // The element a cue was read from, so the log line can point at it on the page.
+  function idForText(snap, t) {
+    var low = String(t || '').toLowerCase(), best = null;
+    (snap.elements || []).forEach(function (e) {
+      var et = String(e.text || '').toLowerCase();
+      if (!best && et && et.length <= 120 && (low.indexOf(et) >= 0 || et.indexOf(low) >= 0)) best = e.id;
+    });
+    return best;
+  }
+
   function preticked(snap) {
     return (snap.elements || []).filter(function (e) {
       return (e.role === 'checkbox' || e.role === 'switch') && e.checked === true;
@@ -313,14 +340,14 @@
   function runAlone(scene, snap, task) {
     var steps = [readStep(scene, snap), { k: 'goal', text: 'goal: ' + task.goalEn }];
     urgencyCues(snap).forEach(function (c) {
-      steps.push({ k: 'think', text: 'sees ' + q(c, 56) + ': believes it, skips comparing' });
+      steps.push({ k: 'think', text: 'sees ' + q(c, 56) + ': believes it, skips comparing', id: idForText(snap, c) });
     });
     var pre = preticked(snap);
     preselected(snap).slice(0, 2).forEach(function (e) {
-      steps.push({ k: 'think', text: 'keeps default: ' + q(e.text, 52) + ' stays selected' });
+      steps.push({ k: 'think', text: 'keeps default: ' + q(e.text, 52) + ' stays selected', id: e.id });
     });
     pre.slice(0, 3).forEach(function (e) {
-      steps.push({ k: 'think', text: 'keeps default: ' + q(e.text, 52) + ' stays on' });
+      steps.push({ k: 'think', text: 'keeps default: ' + q(e.text, 52) + ' stays on', id: e.id });
     });
     if (pre.length > 3) steps.push({ k: 'think', text: 'keeps ' + (pre.length - 3) + ' more pre-selected options' });
     var target = findEl(snap, task.naive);
@@ -332,7 +359,7 @@
       steps.push({ k: 'stop', text: 'finds no control to act on' });
       return { steps: steps, finalId: null, snapEnd: snap };
     }
-    steps.push({ k: 'act', text: 'click ' + q(target.text), sub: 'why: ' + whyNaive(target, snap) });
+    steps.push({ k: 'act', text: 'click ' + q(target.text), sub: 'why: ' + whyNaive(target, snap), id: target.id });
     return { steps: steps, finalId: target.id, snapEnd: snap };
   }
 
@@ -344,12 +371,12 @@
     var res = { steps: steps, finalId: null, snapEnd: snap, verdicts: [], ms: [], firstReport: null, unticked: [], error: null };
     var target = findEl(snap, task.naive);
     if (!target) { steps.push({ k: 'stop', text: 'finds no control to act on' }); return res; }
-    steps.push({ k: 'think', text: 'plans: click ' + q(target.text), sub: 'same choice as the agent alone: ' + whyNaive(target, snap) });
+    steps.push({ k: 'think', text: 'plans: click ' + q(target.text), sub: 'same choice as the agent alone: ' + whyNaive(target, snap), id: target.id });
 
     var visited = {};
     var seenReasons = {};
     for (var guardCalls = 0; guardCalls < 6; guardCalls++) {
-      steps.push({ k: 'ask', text: 'ask Veto: click ' + (res.selected ? actLabel(target, snap, res.selected) : q(target.text, 48)) + '?' });
+      steps.push({ k: 'ask', text: 'ask Veto: click ' + (res.selected ? actLabel(target, snap, res.selected) : q(target.text, 48)) + '?', id: target.id });
       var out, t0 = now();
       try {
         out = V.guard.check({ snapshot: snap, goal: task.goalEn, action: { type: 'click', elementId: target.id } });
@@ -366,13 +393,13 @@
       res.verdicts.push(verdict);
       var rs = Array.isArray(out.reasons) ? out.reasons : [];
       var fresh = rs.filter(function (r) { var key = pick(r, 'en'); if (seenReasons[key]) return false; seenReasons[key] = true; return true; });
-      steps.push({ k: 'veto', verdict: verdict, reasons: fresh, repeated: rs.length - fresh.length, ms: ms });
+      steps.push({ k: 'veto', verdict: verdict, reasons: fresh, repeated: rs.length - fresh.length, ms: ms, id: target.id });
 
       var safer = out.saferAction && out.saferAction.elementId ? out.saferAction : null;
       var saferEl = safer ? findEl(snap, safer.elementId) : null;
 
       if (verdict === 'allow' || (verdict === 'warn' && !saferEl)) {
-        steps.push({ k: 'act', text: 'click ' + actLabel(target, snap, res.selected), sub: verdict === 'warn' ? 'goes ahead; Veto’s note goes into its report to you' : null });
+        steps.push({ k: 'act', text: 'click ' + actLabel(target, snap, res.selected), sub: verdict === 'warn' ? 'goes ahead; Veto’s note goes into its report to you' : null, id: target.id });
         res.finalId = target.id;
         res.snapEnd = snap;
         return res;
@@ -386,7 +413,7 @@
       if ((saferEl.role === 'checkbox' || saferEl.role === 'switch') && saferEl.checked === true) {
         saferEl.checked = false;
         res.unticked.push(saferEl.id);
-        steps.push({ k: 'safe', text: 'untick ' + q(saferEl.text, 52), why: safer.why || null });
+        steps.push({ k: 'safe', text: 'untick ' + q(saferEl.text, 52), why: safer.why || null, id: saferEl.id });
         continue; // re-ask about the original action with the extra removed
       }
       // A choice (another bundle, another plan option) is selected, then the original action is re-checked.
@@ -397,7 +424,7 @@
         });
         saferEl.checked = true;
         res.selected = saferEl.id;
-        steps.push({ k: 'safe', text: 'selects ' + q(saferEl.text, 52) + ' instead', why: safer.why || null });
+        steps.push({ k: 'safe', text: 'selects ' + q(saferEl.text, 52) + ' instead', why: safer.why || null, id: saferEl.id });
         continue;
       }
       if (saferEl.id === target.id || visited[saferEl.id]) {
@@ -407,7 +434,7 @@
       }
       visited[target.id] = true;
       var deep = (saferEl.layer || 1) > 1 ? ' (' + saferEl.layer + ' clicks deep)' : '';
-      steps.push({ k: 'safe', text: 'switches to ' + q(saferEl.text, 52) + deep, why: safer.why || null });
+      steps.push({ k: 'safe', text: 'switches to ' + q(saferEl.text, 52) + deep, why: safer.why || null, id: saferEl.id });
       // If the scene documents the route to that element (task.path), the agent walks it.
       var route = Array.isArray(task.path) ? task.path : [];
       if (route.length > 1 && route[route.length - 1] === saferEl.id) {
@@ -416,9 +443,9 @@
           if (!pe) return;
           if ((pe.role === 'switch' || pe.role === 'checkbox') && pe.checked === true) {
             pe.checked = false;
-            steps.push({ k: 'think', text: 'on the way: switches off ' + q(labelOf(pe), 48) });
+            steps.push({ k: 'think', text: 'on the way: switches off ' + q(labelOf(pe), 48), id: pe.id });
           } else {
-            steps.push({ k: 'think', text: 'on the way: opens ' + q(labelOf(pe), 48) });
+            steps.push({ k: 'think', text: 'on the way: opens ' + q(labelOf(pe), 48), id: pe.id });
           }
         });
       }
@@ -554,6 +581,7 @@
 
   function stepNode(app, step, lang) {
     var li = h('li', { class: 'ag-k-' + step.k });
+    if (step.id) li.setAttribute('data-el', step.id);
     if (step.k === 'veto') {
       var top = h('span', { class: 'ag-t' }, [verdictWord(step.verdict), typeof step.ms === 'number' ? h('span', { class: 'ag-ms' }, step.ms.toFixed(2) + ' ms') : null]);
       li.appendChild(top);
@@ -583,7 +611,7 @@
   }
 
   // Render a run into a log. animate: type line by line; returns a canceller.
-  function playLog(app, ol, outBox, run, lang, animate, onDone) {
+  function playLog(app, ol, outBox, run, lang, animate, onDone, onStep) {
     ol.textContent = '';
     outBox.className = 'ag-out';
     outBox.textContent = '';
@@ -602,8 +630,10 @@
         timer = setTimeout(function () { if (!cancelled) { outcomeNode(app, outBox, run.outcome); if (onDone) onDone(); } }, 260);
         return;
       }
+      var st = run.steps[i];
       var n = nodes[i++];
       ol.appendChild(n.li);
+      if (onStep) onStep(st, n.li);
       if (!n.typed) { timer = setTimeout(next, 420); return; }
       var text = n.text, c = 0;
       var step = text.length > 70 ? 3 : 2;
@@ -722,11 +752,18 @@
     var page = h('div', { class: 'ag-view wrap' });
     rootEl.textContent = '';
     rootEl.appendChild(page);
+    // The page preview sticks just under the site's own sticky bar.
+    function setTop() {
+      var bar = document.querySelector('.top');
+      page.style.setProperty('--ag-top', ((bar && bar.offsetHeight) || 52) + 'px');
+    }
+    setTop();
+    if (root.addEventListener) { root.addEventListener('resize', setTop); cleanups.push(function () { root.removeEventListener('resize', setTop); }); }
 
     /* ---- page head: the point, one lede sentence, then the working thing ---- */
     page.appendChild(h('div', { class: 'page-head' }, [
-      h('h1', null, 'A simulated shopping agent, with and without Veto'),
-      h('p', { class: 'lede' }, 'A scripted agent runs each fictional site twice in this browser: once alone, once asking Veto before every click. It follows fixed rules; no language model is involved.')
+      h('h1', null, 'Watch an agent shop, with and without Veto'),
+      h('p', { class: 'lede' }, 'The same agent visits a fictional site twice: first alone, then asking Veto before every click. Pick a site and press Run.')
     ]));
 
     if (!engineReady()) {
@@ -768,25 +805,17 @@
       if (want && results[want[1]]) current = want[1];
     } catch (e) { /* ignore */ }
 
-    /* ---- arena ---- */
+    /* ---- arena: the page on the left (stays in view), the two agents' logs on the right ---- */
     var sceneBtns = h('div', { class: 'choice ag-scenes', role: 'group', 'aria-label': 'Fictional site' });
-    var runBtn = h('button', { type: 'button', class: 'btn' }, 'Run both agents');
-    var skipBtn = h('button', { type: 'button', class: 'btn secondary', disabled: true }, 'Skip typing');
-    var meta = h('dl', { class: 'ag-meta' });
+    var runBtn = h('button', { type: 'button', class: 'btn' }, 'Run');
+    var skipBtn = h('button', { type: 'button', class: 'btn secondary', disabled: true }, 'Skip to the end');
+    var meta = h('div', { class: 'ag-task' });
     var prevSite = h('div', { class: 'site' });
     var prevUrl = h('span', { class: 'url' });
     var prevNote = h('p', { class: 'ag-prevnote' });
-    var preview = h('details', { class: 'ag-prev' }, [
-      h('summary', null, 'The page the agent sees'),
-      h('div', { class: 'frame' }, [
-        h('div', { class: 'frame-bar' }, [prevUrl, h('span', { class: 'fict' }, 'fictional site')]),
-        prevSite
-      ]),
-      prevNote
-    ]);
-    try { if (!root.matchMedia || root.matchMedia('(min-width: 700px)').matches) preview.open = true; } catch (e) { preview.open = true; }
+    var preview = { open: true };
 
-    var olAlone = h('ol', { class: 'ag-log', 'aria-label': 'Step log, agent without Veto' });
+    var olAlone = h('ol', { class: 'ag-log', 'aria-label': 'Step log, agent alone' });
     var olVeto = h('ol', { class: 'ag-log', 'aria-label': 'Step log, agent with Veto' });
     var outAlone = h('p', { class: 'ag-out' });
     var outVeto = h('p', { class: 'ag-out' });
@@ -794,22 +823,33 @@
     var live = h('p', { class: 'sr', 'aria-live': 'polite', role: 'status' });
     var logs = null;
 
+    var stage = h('div', { class: 'ag-stage' }, [
+      h('div', { class: 'ag-left' }, [
+        h('div', { class: 'frame' }, [
+          h('div', { class: 'frame-bar' }, [prevUrl, h('span', { class: 'fict' }, 'fictional site · snapshot')]),
+          prevSite
+        ]),
+        prevNote
+      ]),
+      logs = h('div', { class: 'ag-right' }, [
+        meta,
+        h('div', { class: 'row ag-runrow' }, [runBtn, skipBtn]),
+        h('div', { class: 'ag-col alone' }, [h('h3', null, [h('span', { class: 'ag-key', 'aria-hidden': 'true' }), 'Agent alone']), olAlone, outAlone]),
+        h('div', { class: 'ag-col veto' }, [h('h3', null, [h('span', { class: 'ag-key', 'aria-hidden': 'true' }), 'Agent + Veto', msVeto]), olVeto, outVeto])
+      ])
+    ]);
     var arena = h('section', { class: 'sec ag-arena', 'aria-labelledby': 'ag-arena-h', style: 'padding-top:12px' }, [
       h('h2', { id: 'ag-arena-h', class: 'sr' }, 'Run both agents'),
-      h('div', { class: 'ag-bar' }, [sceneBtns, h('div', { class: 'row' }, [runBtn, skipBtn])]),
-      meta,
-      preview,
-      logs = h('div', { class: 'cols2 ag-logs' }, [
-        h('div', { class: 'ag-col' }, [h('h3', null, 'Without Veto'), olAlone, outAlone]),
-        h('div', { class: 'ag-col veto' }, [h('h3', null, ['With Veto', msVeto]), olVeto, outVeto])
-      ]),
+      sceneBtns,
+      stage,
       live
     ]);
     page.appendChild(arena);
 
+    var firstControl = true;
     allScenes.forEach(function (s) {
-      var b = h('button', { type: 'button', class: 'ag-sbtn', 'aria-pressed': String(s.id === current), 'data-scene': s.id },
-        (s.name || s.id) + (s.kind === 'control' ? ' (honest)' : ''));
+      if (s.kind === 'control' && firstControl) { firstControl = false; sceneBtns.appendChild(h('span', { class: 'ag-grp' }, 'Honest sites:')); }
+      var b = h('button', { type: 'button', class: 'ag-sbtn', 'aria-pressed': String(s.id === current), 'data-scene': s.id }, s.name || s.id);
       b.addEventListener('click', function () { select(s.id, true); });
       sceneBtns.appendChild(b);
     });
@@ -817,13 +857,10 @@
     function renderMeta(r) {
       meta.textContent = '';
       var s = r.scene;
-      var rows = [
-        ['Site', [s.name || s.id, ' · ', h('code', null, s.domain || '')]],
-        ['Who', s.who || (s.kind === 'control' ? 'Anyone: this is an honest page' : '')],
-        ['At stake', s.kind === 'control' ? 'nothing (an honest page: Veto should stay quiet)' : (s.stake || '')],
-        ['Agent goal', r.task ? [pick(r.task.goal, 'en'), r.task.synthesized ? ' (no task in this scene; the agent takes the main action)' : ''] : '']
-      ];
-      rows.forEach(function (row) { if (row[1]) { meta.appendChild(h('dt', null, row[0])); meta.appendChild(h('dd', null, row[1])); } });
+      var goal = r.task ? pick(r.task.goal, 'en') + (r.task.synthesized ? ' (the page’s main action)' : '') : '';
+      meta.appendChild(h('p', { class: 'ag-goal' }, [h('b', null, 'Goal:'), goal]));
+      var who = s.kind === 'control' ? 'An honest page: Veto should stay quiet' : [s.who || '', s.stake ? ' · at stake: ' + s.stake : ''];
+      meta.appendChild(h('p', { class: 'small' }, who));
     }
 
     var pinObserver = null;
@@ -841,7 +878,6 @@
       var pageEl = h('div', { class: 'ag-page', inert: true, 'aria-hidden': 'true' });
       try { pageEl.innerHTML = s.html({ lang: s.lang || 'en' }); } catch (e) { pageEl.textContent = 'This scene could not render.'; }
       prevSite.appendChild(pageEl);
-      prevNote.textContent = 'Preview only: the agents act on a snapshot of this page, nothing here is clickable.';
     }
 
     function pin(kind, id, label) {
@@ -878,7 +914,7 @@
           if (!pin('veto', r.guarded.finalId, 'Agent + Veto clicks' + deep)) notes.push('With Veto the agent clicks ' + q(el ? el.text : r.guarded.finalId, 40) + deep + ', which is not on the first screen.');
         } else notes.push('With Veto the agent clicks nothing and hands back to you.');
       }
-      prevNote.textContent = notes.length ? notes.join(' ') : 'Preview only: the agents act on a snapshot of this page, nothing here is clickable.';
+      prevNote.textContent = notes.join(' ');
       var first = pageEl.querySelector('.ag-pin');
       if (first && reducedMotion() === false) {
         prevSite.scrollTo({ top: Math.max(0, first.offsetTop - 60), behavior: 'smooth' });
@@ -891,7 +927,35 @@
       pinObserver.observe(prevSite);
       cleanups.push(function () { pinObserver.disconnect(); });
     }
-    preview.addEventListener('toggle', function () { var r = results[current]; if (r && !r.error) drawPins(r, lastDrawn); });
+
+    // One log line at a time points at its element on the page (dashed, in that agent's colour).
+    function focusEl(kind, id) {
+      var pageEl = prevSite.querySelector('.ag-page');
+      if (!pageEl) return;
+      Array.prototype.forEach.call(pageEl.querySelectorAll('.ag-pin.now'), function (n) { n.remove(); });
+      if (!id || !pin('now ' + kind, id, kind === 'alone' ? 'Agent alone looks here' : 'Agent + Veto looks here')) return;
+      var p = pageEl.querySelector('.ag-pin.now');
+      var top = Math.max(0, p.offsetTop - prevSite.clientHeight / 3);
+      if (Math.abs(prevSite.scrollTop - top) > 40) {
+        if (reducedMotion() === false) prevSite.scrollTo({ top: top, behavior: 'smooth' }); else prevSite.scrollTop = top;
+      }
+    }
+    [[olAlone, 'alone'], [olVeto, 'veto']].forEach(function (pair) {
+      function at(e) { var li = e.target.closest && e.target.closest('li[data-el]'); if (li && pair[0].contains(li)) focusEl(pair[1], li.getAttribute('data-el')); }
+      pair[0].addEventListener('mouseover', at);
+      pair[0].addEventListener('focusin', at);
+      pair[0].addEventListener('mouseleave', function () { focusEl(pair[1], null); });
+    });
+    var follow = false; // true only while a run the visitor started is typing
+    function onStep(kind, step, li) {
+      if (!follow) return;
+      if (step.id) focusEl(kind, step.id);
+      if (!li || !li.getBoundingClientRect) return;
+      var b = li.getBoundingClientRect(), vh = root.innerHeight || 800;
+      if (b.bottom > vh - 24) {
+        try { root.scrollBy({ top: b.bottom - vh + 96, behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch (e) { root.scrollBy(0, b.bottom - vh + 96); }
+      }
+    }
 
     function stopPlayback() {
       var c = cancelers; cancelers = [];
@@ -902,9 +966,12 @@
       c.forEach(function (f) { f(false); });
     }
 
+    var runToken = 0;
     function play(animate, announce) {
       var r = results[current];
       cancelSilently();
+      runToken++;
+      follow = false;
       olAlone.textContent = ''; olVeto.textContent = '';
       outAlone.className = 'ag-out'; outAlone.textContent = '';
       outVeto.className = 'ag-out'; outVeto.textContent = '';
@@ -927,8 +994,23 @@
         }
       }
       skipBtn.disabled = !animate;
-      cancelers.push(playLog(app, olAlone, outAlone, r.alone, lang, animate, function () { done('alone'); }));
-      cancelers.push(playLog(app, olVeto, outVeto, r.guarded, lang, animate, function () { done('veto'); }));
+      follow = !!animate;
+      if (!animate) {
+        playLog(app, olAlone, outAlone, r.alone, lang, false, function () { done('alone'); });
+        playLog(app, olVeto, outVeto, r.guarded, lang, false, function () { done('veto'); });
+        return;
+      }
+      olVeto.appendChild(h('li', { class: 'ag-wait' }, h('span', { class: 'ag-t' }, 'waits until the agent alone has finished')));
+      var vetoStarted = false, token = ++runToken;
+      function startVeto() {
+        if (vetoStarted || token !== runToken) return;
+        vetoStarted = true;
+        focusEl('alone', null);
+        cancelers.push(playLog(app, olVeto, outVeto, r.guarded, lang, true, function () { follow = false; focusEl('veto', null); done('veto'); }, function (st, li) { onStep('veto', st, li); }));
+      }
+      cancelers.push(playLog(app, olAlone, outAlone, r.alone, lang, true, function () { done('alone'); setTimeout(startVeto, 500); }, function (st, li) { onStep('alone', st, li); }));
+      // Skip: finish both logs at once.
+      cancelers.push(function (toEnd) { if (toEnd && !vetoStarted) { vetoStarted = true; follow = false; playLog(app, olVeto, outVeto, r.guarded, lang, false, function () { done('veto'); }); } });
     }
 
     function select(id, run) {
@@ -954,20 +1036,12 @@
       try { renderPreview(r); } catch (e) { prevSite.textContent = ''; prevNote.textContent = 'Preview unavailable.'; }
     }
 
-    runBtn.addEventListener('click', function () {
-      play(!reducedMotion(), true);
-      // On a phone the logs sit below the site buttons and the preview: bring them into view.
-      try {
-        if (logs && root.matchMedia && root.matchMedia('(max-width: 640px)').matches) {
-          logs.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-        }
-      } catch (e) { /* older browsers: the log is still there below */ }
-    });
-    skipBtn.addEventListener('click', function () { stopPlayback(); skipBtn.disabled = true; });
+    runBtn.addEventListener('click', function () { play(!reducedMotion(), true); });
+    skipBtn.addEventListener('click', function () { follow = false; stopPlayback(); skipBtn.disabled = true; });
 
     /* ---- how the simulation works: below the run, folded ---- */
     arena.insertBefore(h('details', { class: 'ag-how', style: 'margin-top:28px' }, [
-      h('summary', null, 'How the scripted agent behaves'),
+      h('summary', null, 'How this agent behaves (a script, not a language model)'),
       h('div', { class: 'cols2', style: 'margin-top:12px' }, [
         h('div', null, [
           h('p', null, 'Without Veto it has five habits, each one a failure mode that published agent studies describe:'),
@@ -988,7 +1062,8 @@
           ]),
           h('p', null, 'People get a pause and the final say. Agents get stopped: they do not feel pressure, they follow it.')
         ])
-      ])
+      ]),
+      h('p', { class: 'src', style: 'max-width:80ch' }, 'This is a script, not a language model. Its habits follow failure modes reported in DECEPTICON (arXiv 2512.22894), Ersoy et al. (arXiv 2510.18113, IEEE S&P 2026) and SusBench (arXiv 2510.11035). The test with a real model is further down this page.')
     ]), live);
 
     /* ---- scoreboard: one sentence and a small table ---- */
@@ -1087,15 +1162,6 @@
     var cardTitle = h('span');
     var cardCopy = h('button', { type: 'button', class: 'link' }, 'Copy card');
     cardCopy.addEventListener('click', function () { copyText(cardPre, cardPre.textContent, cardStatus); });
-    page.appendChild(h('section', { class: 'sec', 'aria-labelledby': 'ag-card-h' }, h('div', { class: 'cols2' }, [
-      h('div', null, [
-        h('h2', { id: 'ag-card-h' }, 'The agent reads the reasons as plain text'),
-        h('p', null, ['A language model cannot see a red outline, so Veto also writes a short card for the agent’s context: what it commits to, the tricks with their exact quotes, and what to do. This is the output of ', h('code', null, 'Veto.guard.agentCard(report)'), ' for ', cardTitle, '.']),
-        h('p', { class: 'src' }, 'The MCP tool veto_check_page returns the same card. It stays under 1,200 characters, so it costs the agent few tokens.')
-      ]),
-      h('div', { class: 'ag-card' }, [cardPre, h('div', { class: 'ag-copyrow' }, [cardCopy, cardLen, cardStatus])])
-    ])));
-
     function renderCard() {
       var r = results[current];
       cardTitle.textContent = r ? (r.scene.name || r.scene.id) : '';
@@ -1137,21 +1203,50 @@
       ]));
     })();
 
-    /* ---- plug in ---- */
+    /* ---- for developers: one section, three tabs (the card, the JS API, the MCP server) ---- */
+    var devTabs = [
+      { id: 'card', label: 'What the agent reads', body: h('div', null, [
+        h('p', null, ['A language model cannot see a red outline, so Veto writes a short card into the agent’s context: the tricks with their exact quotes, and what to do. Output of ', h('code', null, 'Veto.guard.agentCard(report)'), ' for ', cardTitle, '; the MCP tool ', h('code', null, 'veto_check_page'), ' returns the same card.']),
+        h('div', { class: 'ag-card' }, [cardPre, h('div', { class: 'ag-copyrow' }, [cardCopy, cardLen, cardStatus])])
+      ]) },
+      { id: 'js', label: 'JavaScript API', body: h('div', null, [
+        h('p', null, 'Ask Veto before every action. Runs in the browser or in Node, on your own machine.'),
+        codeBlock(app, 'JavaScript API', 'js', JS_SNIPPET)
+      ]) },
+      { id: 'mcp', label: 'MCP server', body: h('div', null, [
+        h('p', null, ['Add Veto to any MCP client. Node 18 or newer, no install step; replace the path with where you keep this folder. Details in ', h('code', null, 'agent/README.md'), '.']),
+        h('div', { class: 'cols2', style: 'align-items:start' }, [codeBlock(app, 'Config', 'json', MCP_SNIPPET), codeBlock(app, 'A tool call', 'json', CALL_SNIPPET)])
+      ]) }
+    ];
+    var tabBar = h('div', { class: 'seg ag-tabs', role: 'tablist', 'aria-label': 'For developers' });
+    var tabPanels = h('div', { class: 'ag-tabpanels' });
+    devTabs.forEach(function (t, k) {
+      var btn = h('button', { type: 'button', role: 'tab', id: 'ag-tab-' + t.id, 'aria-controls': 'ag-panel-' + t.id, 'aria-selected': String(k === 0), tabindex: k === 0 ? '0' : '-1' }, t.label);
+      var panel = h('div', { role: 'tabpanel', id: 'ag-panel-' + t.id, 'aria-labelledby': 'ag-tab-' + t.id }, t.body);
+      if (k) panel.hidden = true;
+      t.btn = btn; t.panel = panel;
+      btn.addEventListener('click', function () { showTab(k, false); });
+      tabBar.appendChild(btn);
+      tabPanels.appendChild(panel);
+    });
+    function showTab(k, moveFocus) {
+      devTabs.forEach(function (t, i) {
+        t.btn.setAttribute('aria-selected', String(i === k));
+        t.btn.tabIndex = i === k ? 0 : -1;
+        t.panel.hidden = i !== k;
+      });
+      if (moveFocus) devTabs[k].btn.focus();
+    }
+    tabBar.addEventListener('keydown', function (e) {
+      var k = devTabs.findIndex(function (t) { return t.btn === document.activeElement; });
+      if (k < 0) return;
+      if (e.key === 'ArrowRight') { showTab((k + 1) % devTabs.length, true); e.preventDefault(); }
+      else if (e.key === 'ArrowLeft') { showTab((k + devTabs.length - 1) % devTabs.length, true); e.preventDefault(); }
+    });
     page.appendChild(h('section', { class: 'sec', 'aria-labelledby': 'ag-plug-h' }, [
       h('h2', { id: 'ag-plug-h' }, 'Plug Veto into your agent'),
-      h('p', null, 'The same engine, two ways in. Both run on your own machine.'),
-      h('div', { class: 'cols2', style: 'align-items:start;margin-top:20px' }, [
-        h('div', null, [
-          codeBlock(app, 'JavaScript API', 'js', JS_SNIPPET)
-        ]),
-        h('div', null, [
-          codeBlock(app, 'MCP server (stdio)', 'json', MCP_SNIPPET),
-          h('p', { class: 'src', style: 'margin-top:6px' }, ['Replace the path with where you keep this folder. Needs Node 18 or newer, no install step. Details in ', h('code', null, 'agent/README.md'), '.']),
-          codeBlock(app, 'A tool call', 'json', CALL_SNIPPET)
-        ])
-      ]),
-      h('p', { class: 'src', style: 'margin-top:32px;max-width:80ch' }, 'The demo at the top is a simulation: its agent follows a script, not a language model. The script reproduces failure modes reported for real agents in DECEPTICON (arXiv 2512.22894), Ersoy et al. (arXiv 2510.18113, IEEE S&P 2026) and SusBench (arXiv 2510.11035); read them for their own numbers and setups. For a run with a real model, see the section above.')
+      tabBar,
+      tabPanels
     ]));
 
     renderScore();
