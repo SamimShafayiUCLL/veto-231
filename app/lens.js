@@ -298,6 +298,17 @@
     g.putImageData(out, 0, 0);
     return { canvas: c, map: map };
   }
+  function mergeSparse(first, second) {
+    var add = [];
+    second.forEach(function (w) {
+      if (!(w.conf >= 65) || !(/[a-zà-ÿ]{3}/i.test(w.text) || /\d.*\d|€\s?\d|\d\s?€/.test(w.text))) return;
+      var hit = first.concat(add).some(function (f) {
+        return Math.min(f.bbox.x1, w.bbox.x1) > Math.max(f.bbox.x0, w.bbox.x0) && Math.min(f.bbox.y1, w.bbox.y1) > Math.max(f.bbox.y0, w.bbox.y0);
+      });
+      if (!hit) add.push(w);
+    });
+    return first.concat(add);
+  }
   function mergeSecond(first, second, map) {
     var add = [];
     second.forEach(function (w) {
@@ -614,6 +625,25 @@
             var first = wordsOf(res);
             var bands = emptyBands(first, prepared.w, prepared.h);
             var area = bands.reduce(function (sum, b) { return sum + (b.y1 - b.y0); }, 0) / prepared.h;
+            if (area < 0.25) return { first: first, bands: bands, area: area };
+            // App and game screens scatter short labels over tiles and pictures ("12,500 V-Bucks", "€89.99"); the
+            // page-layout mode skips many of them. When a quarter or more of the image came back empty, read it once
+            // more as sparse text and keep the confident words the first read did not have.
+            t.sparse = true;
+            return w.setParameters({ tessedit_pageseg_mode: '11' }).then(function () {
+              return w.recognize(prepared.canvas, {}, { blocks: true, text: false });
+            }).then(function (res2) {
+              return w.setParameters({ tessedit_pageseg_mode: '3' }).then(function () {
+                if (!stillMine()) return null;
+                var all = mergeSparse(first, wordsOf(res2));
+                t.sparseAdded = all.length - first.length;
+                var b2 = emptyBands(all, prepared.w, prepared.h);
+                return { first: all, bands: b2, area: b2.reduce(function (sum, b) { return sum + (b.y1 - b.y0); }, 0) / prepared.h };
+              });
+            });
+          }).then(function (o) {
+            if (!o) return null;
+            var first = o.first, bands = o.bands, area = o.area;
             t.bands = bands.length;
             if (!bands.length || area < 0.04) { t.ocr = performance.now() - t1; return first; }
             var sp = smallPrintCanvas(prepared.rgba, bands);
@@ -782,6 +812,7 @@
       }
       h += '<p class="src" style="margin-top:16px">' + esc(tr('ocrWarn', lang)) + ' ' + esc(tr('local', lang)) + '</p>';
       h += '<p class="src">Text recognition ' + fmtMs(t.ocr) + (t.load > 50 ? ' (plus ' + fmtMs(t.load) + ' to start the reader)' : '') +
+        (t.sparse ? '; a sparse read for scattered labels added ' + (t.sparseAdded || 0) + ' words' : '') +
         (t.second ? '; a second look at ' + Math.round(t.second * 100) + '% of the image for small print added ' + (t.added || 0) + ' words' : '') +
         '. Veto analysis ' + fmtMs(t.analyse) + ' (reading the layout: ' + fmtMs(t.snap) + '). ' +
         'Read ' + snap.elements.length + ' lines, ' + state.words + ' words, mean confidence ' + snap.ocr.meanConf + '%' + (state.dark ? ', dark screen inverted' : '') + '.</p>';

@@ -1049,7 +1049,7 @@
         else if (el.group === 'addon' && !RE_FREE_WORD.test(el.text) && !RE_MARKETING_OPTIN.test(el.text)) add(ctx, 'preticked_addon', 2, evEl(el));
         else if (RE_MARKETING_OPTIN.test(el.text) && !RE_NECESSARY.test(el.text) && !nearConsent(ctx, el)) add(ctx, 'data_grab', 2, evEl(el));
         // Any other box the site ticked for you (not a filter, not a convenience like "remember me"): did you choose it?
-        else if (el.preset !== false && !el.facet && el.layer === 1 && el.text && !RE_CONVENIENCE.test(el.text) && !RE_AUTOPLAY_WORD.test(el.text) && !RE_NECESSARY.test(el.text) && !(RE_FREE_WORD.test(el.text) && !RE_TRIALISH.test(el.text)) && !nearConsent(ctx, el)) add(ctx, 'preticked_extra', 1, evEl(el));
+        else if (el.preset !== false && !el.facet && el.layer === 1 && el.text && /[a-zà-ÿ]{3}/i.test(el.text) && !RE_CONVENIENCE.test(el.text) && !RE_AUTOPLAY_WORD.test(el.text) && !RE_NECESSARY.test(el.text) && !(RE_FREE_WORD.test(el.text) && !RE_TRIALISH.test(el.text)) && !nearConsent(ctx, el)) add(ctx, 'preticked_extra', 1, evEl(el));
       } else if ((el.role === 'radio' || el.role === 'option') && el.group === 'addon' && price && price.amount > 0) {
         add(ctx, 'preticked_addon', 3, evEl(el));
       }
@@ -1660,6 +1660,11 @@
     return tinyApi;
   }
   if (typeof module === 'object' && module.exports) getTiny();
+  const RE_NOTICE_SHAPE = R('\\b\\d{1,3} ?(?:hours?|hrs?|days?|uur|uren|dagen|heures?|jours?) (?:before|in advance|prior|vóór|voor(?:af|aleer)?|op voorhand|avant|à l\'avance)\\b', 'i');
+  function nearCancel(ctx, t) {
+    const i = ctx.main.indexOf(t);
+    return i >= 0 && RE_CANCEL_WORD.test(ctx.main.slice(Math.max(0, i - 60), i));
+  }
   const TINY_MAP = { urgency: 'fake_urgency', scarcity: 'false_scarcity', confirmshaming: 'confirmshaming' };
   function tinyPass(ctx) {
     const tiny = getTiny();
@@ -1678,6 +1683,9 @@
       const declineShaped = (el.role === 'button' || el.role === 'link') && RE_DECLINE_START.test(t);
       const loud = (el.role === 'text' || el.role === 'timer') && /\d|!/.test(t) && !RE_PRICE_1.test(t) && t.length <= 90;
       if (!declineShaped && !loud) continue;
+      // A notice period ("cancel anytime 24 hours before", split over two lines by a screenshot reader) is a rule
+      // about leaving, not pressure to buy.
+      if (!declineShaped && (RE_NOTICE_SHAPE.test(t) || nearCancel(ctx, t))) continue;
       calls++;
       let r;
       try { r = tiny.score(t); } catch (e) { return; }
