@@ -115,7 +115,7 @@
     'field.price': ['Price', 'Prijs', 'Prix'],
     'field.recurring': ['Recurring payment', 'Terugkerende betaling', 'Paiement récurrent'],
     'field.minTerm': ['Minimum term', 'Minimale looptijd', 'Durée minimale'],
-    'field.trialEnds': ['Free trial ends', 'Gratis proef stopt', "Fin de l'essai gratuit"],
+    'field.trialEnds': ['Trial or offer ends', 'Proef of actie stopt', "Fin de l'essai ou de l'offre"],
     'field.exitFee': ['Fee to cancel', 'Opzegkosten', 'Frais de résiliation'],
     'field.cancelPath': ['How to cancel', 'Hoe je opzegt', 'Comment résilier'],
     'field.humanContact': ['A real person to talk to', 'Een echte persoon om mee te praten', 'Une vraie personne à qui parler'],

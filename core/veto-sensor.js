@@ -695,8 +695,9 @@
     '.note.on{visibility:visible}',
     '.note .n{color:var(--find);font-weight:700;margin-inline-end:6px}',
     '.note .x{display:block;color:var(--mute)}',
-    // dock: a side sheet flush with the frame's edge (desktop), a bottom sheet with a handle (narrow)
-    '.dock{position:sticky;top:var(--vt-top,0px);margin:0 0 0 auto;width:min(360px,100%);pointer-events:auto;z-index:2147483002}',
+    // dock: a side sheet flush with the frame's edge (desktop), a bottom sheet with a handle (narrow). The card and the
+    // pause take the top layers: cookie banners use them too, and a phone's banner would otherwise cover the sheet.
+    '.dock{position:sticky;top:var(--vt-top,0px);margin:0 0 0 auto;width:min(360px,100%);pointer-events:auto;z-index:2147483646}',
     '.dl .dock{margin:0 auto 0 0}',
     '.vt.sheet{display:flex;flex-direction:column;justify-content:flex-end}',
     '.sheet .dock{top:auto;bottom:0;margin:0;width:auto}',
@@ -794,7 +795,7 @@
     '.okl.plain{color:var(--mute);font-weight:400}',
     // pause: a plain sheet, a large number, one question, two buttons. Never red, no ring.
     // the backdrop dims the whole page, and the marks step back while the pause is up (they would peek round its edges)
-    '.pz{position:absolute;inset:0;pointer-events:auto;z-index:2147483003;background:rgba(16,16,16,.6)}',
+    '.pz{position:absolute;inset:0;pointer-events:auto;z-index:2147483647;background:rgba(16,16,16,.6)}',
     '.pz[hidden]{display:none}',
     '.paused .ink,.paused .pins,.paused .notes{visibility:hidden}',
     '.pzbox{position:sticky;top:calc(var(--vt-top,0px) + 16px);margin:16px auto;width:min(480px,calc(100% - 24px));max-height:var(--vt-vh,90vh);overflow:auto;overscroll-behavior:contain;background:var(--bg);color:var(--ink);border-radius:6px;padding:clamp(18px,4vw,28px);box-shadow:0 16px 48px -16px rgba(0,0,0,.5)}', // lint-allow: shadow (the pause sheet)
@@ -862,6 +863,10 @@
     const doc = rootEl.ownerDocument;
     const win = doc.defaultView || root;
     const docRoot = rootEl === doc.body || rootEl === doc.documentElement;
+    // Called as methods of the window: a detached call ("const f = win.requestAnimationFrame; f(cb)") throws in a
+    // Firefox extension's content script, and the overlay would never lay itself out.
+    const raf = function (f) { return win.requestAnimationFrame ? win.requestAnimationFrame(f) : setTimeout(f, 16); };
+    const caf = function (id) { if (win.cancelAnimationFrame) win.cancelAnimationFrame(id); else clearTimeout(id); };
 
     const st = {
       born: Date.now(),
@@ -1306,7 +1311,7 @@
     // ------------------------------------------------------------------ layout (reads, then writes; rAF-batched)
     function schedule() {
       if (st.destroyed || st.raf) return;
-      st.raf = (win.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(function () { st.raf = 0; layout(); });
+      st.raf = raf(function () { st.raf = 0; layout(); });
     }
     function measure() {
       hs.setProperty('overflow', 'hidden');
@@ -1389,7 +1394,7 @@
     }
     function schedulePlace() {
       if (st.destroyed || st.raf2 || st.raf) return;
-      st.raf2 = (win.requestAnimationFrame || function (f) { return setTimeout(f, 16); })(place);
+      st.raf2 = raf(place);
     }
     // the card shows unless the reader chose marks only, or the host hides the bottom sheet ({ sheet: false })
     function hasCard() { return st.mode !== 'markup' && !(st.noSheet && st.sheet); }
@@ -2566,8 +2571,8 @@
         try { stopSpeaking(); } catch (e) { /* ignore */ }
         try { if (st.pause) closePause(null); } catch (e) { /* hands focus back to where it was before the pause */ }
         st.destroyed = true;
-        if (st.raf) { (win.cancelAnimationFrame || clearTimeout)(st.raf); st.raf = 0; }
-        if (st.raf2) { (win.cancelAnimationFrame || clearTimeout)(st.raf2); st.raf2 = 0; }
+        if (st.raf) { caf(st.raf); st.raf = 0; }
+        if (st.raf2) { caf(st.raf2); st.raf2 = 0; }
         st.timers.forEach(function (id) { clearTimeout(id); });
         st.timers.clear();
         st.cleanups.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });

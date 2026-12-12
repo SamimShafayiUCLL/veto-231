@@ -1882,14 +1882,24 @@
     let trials = withQuote([d.free_trial_converts].concat(f.free_trial_converts));
     // "Je proefperiode eindigt op 12 januari 2027" or "30 dagen gratis, daarna € 9,99" on a page that sells a trial
     if (!trials.length && RE_TRIAL_WORD.test(ctx.main)) {
-      const h = pageHits(ctx, RE_TRIAL_END).concat(pageHits(ctx, RE_THEN_PRICE_G))[0];
-      if (h) trials = [{ quote: sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 220).quote, inTerms: false }];
+      // the trial word must be in the same sentence: "daarna betaal je € 15,99" after a promo price is not a trial
+      const hit = pageHits(ctx, RE_TRIAL_END).concat(pageHits(ctx, RE_THEN_PRICE_G)).map(function (h) {
+        return sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 220).quote;
+      }).filter(function (q) { return RE_TRIAL_WORD.test(q); })[0];
+      if (hit) trials = [{ quote: hit, inTerms: false }];
     }
     if (trials.length) {
       const dated = trials.filter(function (x) { return dateIn(x.quote); })[0];
       const t = dated || trials[0];
       const when = dated ? dateIn(t.quote) : '';
-      c.trialEnds = { value: when ? when : T('then you pay', 'daarna betaal je', 'ensuite vous payez'), quote: t.quote, source: src(t) };
+      // no date: the price that follows ("then €15.99"), so an intro offer and a free trial both read right
+      const after = when ? null : parsePrice(String(t.quote).replace(/^[\s\S]*?(?:then|daarna|nadien|vervolgens|ensuite|puis|after(?:wards)?|na afloop)/i, ''));
+      const then = after && after.amount > 0 ? fmtMoney(after.amount, after.currency, 'en') : '';
+      c.trialEnds = {
+        value: when ? when : then ? T('then ' + then, 'daarna ' + fmtMoney(after.amount, after.currency, 'nl'), 'ensuite ' + fmtMoney(after.amount, after.currency, 'fr'))
+          : T('then you pay', 'daarna betaal je', 'ensuite vous payez'),
+        quote: t.quote, source: src(t)
+      };
     }
     const fees = withQuote([d.cancel_fee].concat(f.cancel_fee));
     if (fees.length) {
