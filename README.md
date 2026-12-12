@@ -126,7 +126,7 @@ harness files, not tests.)
 
 Results on 2026-12-12 (after the real-site fixes): 480 Node tests, 480 passing (core 216, model 15,
 gold 18, messages 112, real wording 3, OCR 19, explainer 37, diff 18, label 11, CLI 10, service worker 9, pilot 12);
-smoke 84 of 84; design lint 0 hits on 27 files; MCP 11 of 11; extension verify 668 of 668; pilot Python 9 of 9.
+smoke 84 of 84; design lint 0 hits on 27 files; MCP 11 of 11; extension verify 672 of 672; pilot Python 9 of 9.
 Contrast: 0 failures on all 13 views in light and dark at 1366 and 390 px, and on the open pause. The core timing test (a 60 KB page under 60 ms) is sensitive
 to machine load and can fail while other heavy jobs run.
 

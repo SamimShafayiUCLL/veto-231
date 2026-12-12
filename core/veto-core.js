@@ -1868,8 +1868,42 @@
       else if (ctx.byCode.contact_gated) { const e = ctx.byCode.contact_gated.evidence[0]; c.humanContact = { value: 'login required', quote: e.quote, source: e.source }; }
     }
     ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'].forEach(function (k) { if (!c[k]) c.notFound.push(k); });
+    // Two more lines a person should see before paying, set only when the page or its terms say them:
+    // when a free trial turns paid, and the fee for leaving (with the date it starts, when one is given).
+    const withQuote = function (list) { return list.filter(function (x) { return x && x.quote; }); };
+    let trials = withQuote([d.free_trial_converts].concat(f.free_trial_converts));
+    // "Je proefperiode eindigt op 12 januari 2027" or "30 dagen gratis, daarna € 9,99" on a page that sells a trial
+    if (!trials.length && RE_TRIAL_WORD.test(ctx.main)) {
+      const h = pageHits(ctx, RE_TRIAL_END).concat(pageHits(ctx, RE_THEN_PRICE_G))[0];
+      if (h) trials = [{ quote: sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 220).quote, inTerms: false }];
+    }
+    if (trials.length) {
+      const dated = trials.filter(function (x) { return dateIn(x.quote); })[0];
+      const t = dated || trials[0];
+      const when = dated ? dateIn(t.quote) : '';
+      c.trialEnds = { value: when ? when : T('then you pay', 'daarna betaal je', 'ensuite vous payez'), quote: t.quote, source: src(t) };
+    }
+    const fees = withQuote([d.cancel_fee].concat(f.cancel_fee));
+    if (fees.length) {
+      const dated = fees.filter(function (x) { return dateIn(x.quote) && RE_BEFORE_WORD.test(x.quote); })[0];
+      const e = dated || fees[0];
+      const when = dated ? dateIn(e.quote) : '';
+      const amt = when ? null : RE_FEE_AMOUNT.exec(e.quote);
+      c.exitFee = {
+        value: when ? T('if you cancel after ' + when, 'als je na ' + when + ' opzegt', 'si vous résiliez après le ' + when)
+          : amt ? amt[0].trim() : T('yes', 'ja', 'oui'),
+        quote: e.quote, source: src(e)
+      };
+    }
     return c;
   }
+  const RE_DATE_IN = R('\\b(?:\\d{1,2}(?:st|nd|rd|th|er)?\\.? ?(?:' + MONTHS + ')\\b\\.?(?: \\d{4}\\b)?|(?:' + MONTHS + ')\\b\\.? \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4}\\b)?|\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}\\b)', 'i');
+  const RE_TRIAL_WORD = R('\\b(?:free trial|trial|proef\\w*|gratis (?:proberen|uitproberen)|essai|try (?:it )?free|probeer)', 'i');
+  const RE_TRIAL_END = R('(?:trial|proef\\w*|essai)[^.!?]{0,40}(?:ends?|expires?|eindigt|stopt|loopt af|afloopt|se termine|prend fin|expire)[^.!?]{0,12}?(?:\\d{1,2}[ ./-]|(?:' + MONTHS + ')\\b)', 'gi');
+  const RE_THEN_PRICE_G = new RegExp(RE_THEN_PRICE.source, 'gi');
+  const RE_BEFORE_WORD = R('\\b(?:before|by|until|v[óo]{1,2}r|uiterlijk|tot|avant|jusqu)', 'i');
+  const RE_FEE_AMOUNT = R('\\d{1,3} ?%|(?:€ ?\\d+(?:[.,]\\d{2})?|\\d+(?:[.,]\\d{2})? ?(?:€|eur\\b))', 'i');
+  function dateIn(q) { const m = RE_DATE_IN.exec(String(q || '')); return m ? m[0] : ''; }
 
   // The true cost of a commitment: a price per period and a minimum term make a minimum total.
   // "9,99 €/mois" + "engagement de 12 mois" -> 12 × €9.99 = €119.88. Null when either part has no quote.
@@ -1933,7 +1967,7 @@
         check(g.fact && g.fact.quote, g.fact && g.fact.source === 'footnote' ? 'footnote' : 'terms');
       });
       const c = report.commitment || {};
-      ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'].forEach(function (k) {
+      ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact', 'trialEnds', 'exitFee'].forEach(function (k) {
         if (c[k]) check(c[k].quote, c[k].source === 'terms' ? 'terms' : 'page');
       });
     }

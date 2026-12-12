@@ -152,7 +152,7 @@
       }));
   }
 
-  var FIELDS = ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'];
+  var FIELDS = ['price', 'recurring', 'minTerm', 'trialEnds', 'exitFee', 'cancelPath', 'humanContact'];
   function xrayBlock(r, commit) {
     var c = r.commitment;
     if (!c) return null;

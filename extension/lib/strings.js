@@ -74,6 +74,8 @@
     'x.price': { en: 'Price', nl: 'Prijs', fr: 'Prix' },
     'x.recurring': { en: 'Renews', nl: 'Verlenging', fr: 'Renouvellement' },
     'x.minTerm': { en: 'Minimum term', nl: 'Minimale looptijd', fr: 'Durée minimale' },
+    'x.trialEnds': { en: 'Free trial ends', nl: 'Gratis proef stopt', fr: "Fin de l'essai gratuit" },
+    'x.exitFee': { en: 'Fee to cancel', nl: 'Opzegkosten', fr: 'Frais de résiliation' },
     'x.cancelPath': { en: 'How to cancel', nl: 'Hoe opzeggen', fr: 'Comment résilier' },
     'x.humanContact': { en: 'A human to talk to', nl: 'Een mens om mee te praten', fr: 'Un humain à qui parler' },
     notFound: { en: 'Not stated on this page', nl: 'Niet vermeld op deze pagina', fr: 'Non indiqué sur cette page' },

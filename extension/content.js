@@ -342,6 +342,9 @@
     if (kind === 'cancel') fields = ['cancelPath', 'humanContact', 'minTerm'];
     else if (kind === 'signup') fields = ['price', 'recurring', 'minTerm', 'cancelPath'];
     else fields = recurring || c.minTerm ? ['price', 'recurring', 'minTerm', 'cancelPath'] : ['price'];
+    // the trial end and the fee to leave show only when the page states them (never as "not stated")
+    if (kind !== 'cancel') fields = fields.concat(['trialEnds', 'exitFee'].filter(function (f) { return !!c[f]; }));
+    else if (c.exitFee) fields = fields.concat(['exitFee']);
     return fields.map(function (f) {
       var v = c[f];
       return { field: f, found: !!v, value: v ? X.fmtEntry(f, v, st.settings.lang) : '', quote: v && v.quote,

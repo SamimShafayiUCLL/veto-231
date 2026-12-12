@@ -632,7 +632,7 @@
   // codes where the flagged element itself costs you something
   const COST_CODES = new Set(['preticked_addon', 'drip_pricing', 'hidden_fee', 'virtual_currency', 'odd_bundles', 'payment_pressure', 'data_grab']);
   const PRICE_NOTE_CODES = new Set(['preticked_addon', 'drip_pricing', 'hidden_fee']);
-  const FIELDS = ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'];
+  const FIELDS = ['price', 'recurring', 'minTerm', 'trialEnds', 'exitFee', 'cancelPath', 'humanContact'];
   const DEFAULT_HELP = {
     childfocus: { id: 'childfocus', name: 'Child Focus', contact: '116 000', url: 'https://childfocus.be' },
     safeonweb: { id: 'safeonweb', name: 'Safeonweb', contact: 'suspicious@safeonweb.be', url: 'https://safeonweb.be' }
