@@ -17,8 +17,8 @@
       "injected": true
     },
     "veto-core.js": {
-      "bytes": 155955,
-      "sha256": "e277fd77dea0a52ef67387d60e8fbcba7d612be8db99fb6ea2f1cc68cc43f12c",
+      "bytes": 157032,
+      "sha256": "5b3b1d47b6cec079ad751bdeac5a13d12beae1fb38df2a2a31ca9cb6eeb17e8d",
       "injected": true
     },
     "veto-html.js": {
@@ -32,8 +32,8 @@
       "injected": false
     },
     "veto-sensor.js": {
-      "bytes": 145053,
-      "sha256": "e03fa08581dc334d21f3e4ee0a61b5ceb7d905fda0b757ea1a1eee468a448760",
+      "bytes": 146087,
+      "sha256": "62e014da9483f1db155267eaa325bd210335251da1b75d993cb5ad8e522c7b74",
       "injected": true
     },
     "veto-msg.js": {

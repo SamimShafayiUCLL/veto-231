@@ -374,6 +374,22 @@
     }
     return false;
   }
+  // A button inside a sign-up form ("form"), read from the box's own words: a newsletter "Ok" and a cookie "Ok" look
+  // the same on their own. Cookie boxes are left to the engine.
+  const RE_BOX_CONSENT = /cookie|tracking|toestemming|consent|traceurs|témoins|privacy-?instellingen|privacy settings/i;
+  const RE_BOX_FORM = /nieuwsbrief|newsletter|e-?mail ?ad|infolettre|inschrijven|subscribe|abonne[rz]|sign up|meld je aan/i;
+  function groupFromBox(el) {
+    let p = el.parentElement;
+    const own = (el.textContent || '').length;
+    for (let up = 0; up < 6 && p && p.nodeName !== 'BODY'; up++, p = p.parentElement) {
+      const t = p.textContent || '';
+      if (t.length > 2000) break;
+      if (t.length < own + 15) continue;
+      if (RE_BOX_CONSENT.test(t)) return '';   // cookie boxes keep the engine's own pairing
+      if (RE_BOX_FORM.test(t)) return 'form';
+    }
+    return '';
+  }
   function zeroRect(r) { return !r || !(r.width > 0 || r.height > 0); }
   function layerOf(el, rootEl, win, isZero) {
     const lv = el.closest('[data-veto-layer]');
@@ -521,6 +537,7 @@
       row.layer = layer;
       const g = el.closest('[data-veto-group]');
       if (g && (g === rootEl || rootEl.contains(g))) row.group = g.getAttribute('data-veto-group');
+      else if (it.role === 'button' || it.role === 'link') { const ig = groupFromBox(el); if (ig) row.group = ig; }
       const pr = parsePrice(text);
       if (pr) row.price = pr;
       rows.push({ row: row, raw: raw, el: el });

@@ -977,6 +977,18 @@
   // "Last chance: order before 20 December": a deadline the page states with a date is honest, not invented pressure.
   const MONTHS = 'jan(?:uary|uari|vier)?|feb(?:ruary|ruari|rier)?|f[ée]v(?:rier)?|mar(?:ch|s)?|maart|apr(?:il)?|avr(?:il)?|ma[iy]|mei|june?|juni|juin|july?|juli|juil(?:let)?|aug(?:ust(?:us)?)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|d[ée]c(?:embre)?';
   const RE_STATED_END = R('(?:v[óo]{1,2}r|tot(?: en met)?|t/m|uiterlijk|until|till|before|by|ends?|jusqu\'(?:au|à)|avant le|au plus tard le)\\s+(?:(?:de|het|le|the|zondag|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|sunday|monday|tuesday|wednesday|thursday|friday|saturday|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)\\s+)*(?:\\d{1,2}(?:st|nd|rd|th|er)?\\.? ?(?:' + MONTHS + ')\\b|(?:' + MONTHS + ')\\.? \\d{1,2}\\b|\\d{1,2}[/.-]\\d{1,2}\\b)', 'i');
+  // "Laatste kans" as one entry in an A-Z list of category links is a page name, not pressure: the phrase is a whole
+  // line and the lines around it are short labels too.
+  function inLabelList(h) {
+    const t = h.corpus.text, lo = h.lo, hi = h.hi;
+    const ls = t.lastIndexOf('\n', h.index - 1) + 1, le = t.indexOf('\n', h.end);
+    const line = t.slice(Math.max(lo, ls), le < 0 ? hi : Math.min(hi, le)).trim();
+    if (line.replace(/[!.:]+$/, '').trim().toLowerCase() !== h.quote.trim().toLowerCase()) return false;
+    const label = function (x) { x = x.trim(); return !!x && x.split(/\s+/).length <= 5 && !/[.!?:,]$/.test(x) && x.indexOf(MASK) < 0; };
+    const before = t.slice(Math.max(lo, ls - 300), Math.max(lo, ls - 1)).split('\n').slice(-2);
+    const after = le < 0 ? [] : t.slice(le + 1, Math.min(hi, le + 300)).split('\n').slice(0, 2);
+    return before.length === 2 && after.length === 2 && before.concat(after).every(label);
+  }
   function statedEnd(h) { return RE_STATED_END.test(h.corpus.text.slice(Math.max(h.lo, h.index - 80), Math.min(h.hi, h.end + 160))); }
   function detectUrgency(ctx) {
     pageHits(ctx, RE_COUNTDOWN).forEach(function (h) {
@@ -997,8 +1009,8 @@
       if (RE_STREAK_1.test(near)) { add(ctx, 'streak_pressure', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]); continue; }
       add(ctx, 'countdown', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]);
     }
-    pageHits(ctx, RE_URGENT_STRONG).forEach(function (h) { if (!statedEnd(h)) add(ctx, 'fake_urgency', 2, ev(h)); });
-    pageHits(ctx, RE_URGENT_WEAK).forEach(function (h) { if (!statedEnd(h)) add(ctx, 'fake_urgency', 1, ev(h)); });
+    pageHits(ctx, RE_URGENT_STRONG).forEach(function (h) { if (!statedEnd(h) && !inLabelList(h)) add(ctx, 'fake_urgency', 2, ev(h)); });
+    pageHits(ctx, RE_URGENT_WEAK).forEach(function (h) { if (!statedEnd(h) && !inLabelList(h)) add(ctx, 'fake_urgency', 1, ev(h)); });
     pageHits(ctx, RE_SCARCITY).forEach(function (h) {
       let n = null;
       for (let g = 1; g < h.m.length; g++) if (h.m[g] != null) { n = Number(h.m[g]); break; }
@@ -1078,7 +1090,7 @@
     const grouped = ctx.els.filter(function (e) { return e.group === 'consent'; });
     let pool;
     if (grouped.length) pool = grouped;
-    else if (ctx.consentCtx) pool = ctx.els.filter(function (e) { return (e.role === 'button' || e.role === 'link') && e.text.length <= 48; });
+    else if (ctx.consentCtx) pool = ctx.els.filter(function (e) { return (e.role === 'button' || e.role === 'link') && e.text.length <= 48 && e.group !== 'form'; });
     else return null;
     let accept = null, reject = null, manage = null, others = 0;
     const better = function (a, b) {   // nearest layer first, then most prominent
@@ -1114,7 +1126,7 @@
         }
       } else if (!r && mg && ctx.consentCtx) {
         add(ctx, 'buried_reject', 2, [evEl(a), evEl(mg)]);
-      } else if (!r && !mg && !pair.others && ctx.consentCtx && RE_COOKIE.test(ctx.main)) {
+      } else if (!r && !mg && !pair.others && ctx.consentCtx && RE_COOKIE.test(ctx.main) && a.layer === 1 && (!a.group || a.group === 'consent')) {
         // A cookie banner with only a way to say yes: there is no "no" at all.
         add(ctx, 'buried_reject', 2, evEl(a));
       } else if (r && r.layer === a.layer && typeof a.prominence === 'number' && typeof r.prominence === 'number' && a.prominence > 0) {
