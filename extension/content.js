@@ -211,7 +211,7 @@
   function mountOrUpdate(eff) {
     var s = st.settings;
     var mode = modeFor(eff);
-    var sig = [mode, s.lang, s.minor, s.pauseScreen].join('|');
+    var sig = [mode, s.lang, s.minor, s.pauseScreen, s.dock, s.motion].join('|');
     if (st.mount && st.mountSig === sig) {
       if (st.pauseActive) {
         if (now() - st.pauseSince < PAUSE_HOLD) return;   // let the pause run its course
@@ -224,7 +224,7 @@
       try {
         st.mount = ownOp(function () {
           return V.sensor.mount(document.body, eff, {
-            lang: s.lang, mode: mode, minor: s.minor,
+            lang: s.lang, mode: mode, minor: s.minor, float: true, corner: s.dock, calm: !s.motion,
             skipPause: !s.pauseScreen, commit: st.commit && st.commit.kind, onAction: onAction
           });
         });

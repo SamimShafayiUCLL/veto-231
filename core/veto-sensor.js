@@ -124,12 +124,23 @@
   function isOverlay(el) {
     return el.nodeType === 1 && (el.hasAttribute('data-veto-overlay') || el.hasAttribute('data-veto-ignore'));
   }
+  // What other visitors wrote (a live chat, a comment thread) is not the site speaking: a chat line saying "autoplay is on"
+  // or "last chance lol" must not become a finding about the page. A one-to-one chat with the app itself stays in.
+  const UGC_RE = /(?:^|[\s_-])(?:chat-(?:scrollable|room|line|list)|live-?chat|comments?(?:-(?:section|list|thread|area))?|disqus_thread)(?=$|[\s_-])/i;
+  function isOthers(el) {
+    if (el.getAttribute('role') === 'log') return true;
+    const tag = el.tagName;
+    if (tag === 'YTD-COMMENTS' || tag === 'YT-LIVE-CHAT-RENDERER') return true;
+    const cls = typeof el.className === 'string' ? el.className : '';
+    return (!!cls && UGC_RE.test(cls)) || (!!el.id && UGC_RE.test(el.id));
+  }
+  function skipped(el) { return isOverlay(el) || isOthers(el); }
   function visit(c, out) {
     const nt = c.nodeType;
     if (nt === 3) { out.push(c.data); return; }
     if (nt !== 1) return;
     const tag = c.tagName.toUpperCase();
-    if (SKIP.has(tag) || isOverlay(c)) return;
+    if (SKIP.has(tag) || skipped(c)) return;
     if (tag === 'BR') { out.push(' '); return; }
     if (tag === 'INPUT') {
       const ty = (c.getAttribute('type') || '').toLowerCase();
@@ -363,7 +374,7 @@
       const el = all[i];
       const tag = el.tagName.toUpperCase();
       if (SKIP.has(tag)) continue;
-      if (isOverlay(el)) { ignored.push(el); continue; }
+      if (skipped(el)) { ignored.push(el); continue; }
       if (ignored.length && ignored.some(function (g) { return g.contains(el); })) continue;
       let role = controlRole(el, tag);
       const explicit = el.getAttribute('data-veto-id');
@@ -623,6 +634,13 @@
     '.js.dl .dock{right:auto;left:0}',
     '.js.sheet .dock{left:0;right:0;bottom:auto;width:auto}',
     '.js .pzbox{position:absolute;top:0;left:0;right:0;margin:0 auto}',
+    // floating ({ float: true }): on a real website the card sits in a corner of the window, clear of the site header
+    '.vt.fx .dock{position:fixed;top:auto;bottom:16px;right:16px;left:auto;margin:0;width:min(380px,calc(100vw - 32px))}',
+    '.vt.fx.dl .dock{right:auto;left:16px}',
+    '.vt.fx.ct:not(.sheet) .dock{top:16px;bottom:auto}',
+    '.vt.fx.sheet .dock{left:0;right:0;bottom:0;width:auto}',
+    '.vt.fx:not(.sheet) .card{border:1px solid var(--rule);border-radius:6px;overflow:hidden}',
+    '.vt.fx:not(.sheet) .body{max-height:min(var(--vt-max,60vh),calc(100vh - 180px))}',
     '.card{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);border:0;border-inline-start:1px solid var(--rule);border-bottom:1px solid var(--rule)}',
     '.dl .card{border-inline-start:0;border-inline-end:1px solid var(--rule)}',
     '.sheet .card{border:0;border-top:1px solid var(--rule)}',
@@ -780,6 +798,8 @@
       // wave 2: pause at the commit moment, read aloud, ask someone, pocket money
       pauseOn: 'commit', passed: null, served: {}, bypass: false, pocketMoney: null, url: '',
       speakingIn: '', toolMsg: { card: '', pause: '' }, askText: { card: '', pause: '' },
+      corner: 'auto', // with float: 'auto' (the side with fewer marks, bottom) or 'br' | 'bl' | 'tr' | 'tl'
+      float: false,   // { float: true }: a card fixed in a corner of the window, for real websites (the extension)
       noSheet: false // { sheet: false }: the host shows its own panel, so no floating bottom sheet
     };
     // French: 'tu' for someone under 16, 'vous' otherwise (one register per screen)
@@ -858,6 +878,8 @@
       if (st.sheet) c.push('sheet');
       if (st.dockLeft && !st.sheet) c.push('dl');
       if (st.js) c.push('js');
+      if (st.float) c.push('fx');
+      if (st.float && st.corner.charAt(0) === 't') c.push('ct');
       if (st.noSheet) c.push('nosheet');
       if (st.pause) c.push('paused');
       const s = c.join(' ');
@@ -1227,7 +1249,7 @@
       const dh = (hasCard() && dock.firstChild) ? dock.offsetHeight : 0;
       const box = st.pause ? pz.firstChild : null;
       const bh = box ? box.offsetHeight : 0;
-      if (dh) {
+      if (dh && !st.float) {
         // bottom sheet: on the bottom edge of what the reader sees; side sheet: flush with the top edge
         const y = st.sheet ? clamp(v.y1 - dh, 0, Math.max(0, H - dh)) : clamp(v.y0, 0, Math.max(0, H - dh));
         dock.style.top = r1(y) + 'px';
@@ -1320,7 +1342,7 @@
 
       // 3) the side the side sheet docks to: the one with fewer marks under it (ties keep the current side)
       const reserve = (!sheet && hasCard() && dock.firstChild) ? dock.offsetWidth : 0;
-      if (reserve) {
+      if (reserve && !(st.float && st.corner !== 'auto')) {
         let l = 0, r = 0;
         Object.keys(anchors).forEach(function (k) { const a = anchors[k]; if (a.x + a.w > W - reserve) r++; if (a.x < reserve) l++; });
         const left = l < r ? true : (r < l ? false : st.dockLeft);
@@ -2348,6 +2370,8 @@
       if (o.url != null) st.url = String(o.url);
       if (o.voiceRate != null) opts.voiceRate = o.voiceRate;
       if (o.sheet != null) st.noSheet = o.sheet === false;
+      if (o.float != null) st.float = !!o.float;
+      if (o.corner != null) { st.corner = /^(?:br|bl|tr|tl)$/.test(o.corner) ? o.corner : 'auto'; if (st.corner !== 'auto') st.dockLeft = st.corner.charAt(1) === 'l'; }
     }
     function defaultUrl() {
       if (docRoot && win.location) return String(win.location.href || '');
@@ -2374,7 +2398,7 @@
       schedule();
     }
 
-    setOptions({ lang: opts.lang || (report && report.lang), mode: opts.mode, minor: opts.minor, skipPause: opts.skipPause, sheet: opts.sheet,
+    setOptions({ lang: opts.lang || (report && report.lang), mode: opts.mode, minor: opts.minor, skipPause: opts.skipPause, sheet: opts.sheet, float: opts.float, corner: opts.corner,
       pauseOn: opts.pauseOn || 'commit', pocketMoney: opts.pocketMoney, url: opts.url || defaultUrl() });
     st.report = normReport(report);
     render();

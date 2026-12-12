@@ -80,8 +80,8 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
 .empty{color:var(--mute)}
 
 /* ---------- popup ---------- */
-body.popup{width:380px;max-width:100%}
-@media (max-width:420px){body.popup{width:auto}}
+/* A popup's viewport starts small, so a max-width media query would shrink it: keep a fixed width (browsers allow up to 800px). */
+body.popup{width:400px}
 .p-head{display:flex;align-items:baseline;gap:12px;padding:12px 16px;border-bottom:1px solid var(--rule)}
 .p-head .name{font-weight:700;font-size:19px}
 .p-head .host{margin-inline-start:auto;font-size:14px;color:var(--mute);max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

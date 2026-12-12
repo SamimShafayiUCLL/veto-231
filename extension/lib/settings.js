@@ -7,6 +7,7 @@
 
   var KEY = 'settings';
   var MODES = ['auto', 'markup', 'card', 'both'];
+  var CORNERS = ['auto', 'br', 'bl', 'tr', 'tl'];
   var MAX_HOSTS = 500;
 
   var DEFAULTS = {
@@ -15,6 +16,8 @@
     minor: false,         // "I am under 16"
     pauseScreen: true,    // the 30/60 s pause before risky payments
     mode: 'auto',         // auto = notes on the page, the full card at commit moments
+    dock: 'auto',         // where the card sits: auto (the side with fewer marks), or a corner: br, bl, tr, tl
+    motion: true,         // the X-ray pass and other small animations; off = still
     pausedHosts: []       // sites where the user switched Veto off
   };
 
@@ -47,6 +50,8 @@
       minor: r.minor === true,
       pauseScreen: r.pauseScreen !== false,
       mode: MODES.indexOf(r.mode) >= 0 ? r.mode : 'auto',
+      dock: CORNERS.indexOf(r.dock) >= 0 ? r.dock : 'auto',
+      motion: r.motion !== false,
       pausedHosts: hosts
     };
   }
@@ -88,7 +93,7 @@
   }
 
   X.settings = {
-    KEY: KEY, MODES: MODES, DEFAULTS: DEFAULTS,
+    KEY: KEY, MODES: MODES, CORNERS: CORNERS, DEFAULTS: DEFAULTS,
     normalize: normalize, hostKey: hostKey, isPaused: isPaused, withHost: withHost,
     load: load, save: save, api: api
   };

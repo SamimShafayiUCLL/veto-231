@@ -79,11 +79,20 @@
           on: { change: function () { save({ mode: m }); } } }),
         h('span', { text: t('mode.' + m) }));
     }));
+    var corners = h('fieldset', { class: 'radios' }, h('legend', { text: t('dockHead') }), S.CORNERS.map(function (c) {
+      var id = 'dock-' + c;
+      return h('label', { for: id },
+        h('input', { type: 'radio', name: 'dock', id: id, value: c, 'data-k': id, checked: s.dock === c,
+          on: { change: function () { save({ dock: c }); } } }),
+        h('span', { text: t('dock.' + c) }));
+    }));
     return card(t('settingsHead'), [
       sw('enabled', t('everywhere'), s.enabled, t('everywhereHint'), function (on) { save({ enabled: on }); }),
       sw('minor', t('minor'), s.minor, t('minorHint'), function (on) { save({ minor: on }); }),
       sw('pause', t('pauseScreen'), s.pauseScreen, t('pauseHint'), function (on) { save({ pauseScreen: on }); }),
       modes,
+      corners,
+      sw('motion', t('motion'), s.motion, t('motionHint'), function (on) { save({ motion: on }); }),
       h('p', { class: 'small mt', text: t('shortcutNote') })
     ]);
   }

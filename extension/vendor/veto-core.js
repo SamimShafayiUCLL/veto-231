@@ -962,10 +962,13 @@
   // ------------------------------------------------------------------------------------------------------------
   // Detectors
   // ------------------------------------------------------------------------------------------------------------
+  // "Ends 13 December 23:59 CET" is a stated end date anyone can check, not a clock that resets on reload.
+  const RE_CAL_DATE = R('\\b\\d{1,2}\\.? ?(?:jan(?:uary|uari|vier)?|feb(?:ruary|ruari|rier)?|f[ée]v(?:rier)?|mar(?:ch|s)?|maart|apr(?:il)?|avr(?:il)?|ma[iy]|mei|june?|juni|juin|july?|juli|juil(?:let)?|aug(?:ust(?:us)?)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|d[ée]c(?:embre)?)\\.?(?: \\d{4})?,? ?(?:om |à |at )?$|\\b\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?,? ?(?:om |à |at )?$', 'i');
   function detectUrgency(ctx) {
     pageHits(ctx, RE_COUNTDOWN).forEach(function (h) {
       const near = around(h, 90, 60);
       if (RE_HOLD.test(near)) return;
+      if (RE_CAL_DATE.test(h.corpus.text.slice(Math.max(h.lo, h.index - 30), h.index + Math.max(0, h.quote.search(/\d{1,2}:\d{2}/))))) return;
       // A clock on a streak is attention pressure (P6), not a sales countdown.
       if (RE_STREAK_1.test(around(h, 60, 20))) { add(ctx, 'streak_pressure', 2, evShort(h)); return; }
       add(ctx, 'countdown', 2, ev(h));
@@ -976,6 +979,7 @@
       const at = ctx.main.indexOf(el.text);
       const near = at >= 0 ? ctx.main.slice(Math.max(0, at - 90), at + el.text.length + 60) : el.text;
       if (RE_HOLD.test(near)) continue;
+      { const ci = el.text.search(/\d{1,2}:\d{2}/); if (ci >= 0 && RE_CAL_DATE.test(el.text.slice(0, ci))) continue; }
       if (RE_STREAK_1.test(near)) { add(ctx, 'streak_pressure', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]); continue; }
       add(ctx, 'countdown', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]);
     }
