@@ -1207,26 +1207,40 @@
       if (!order.length) return;
       var nameOf = function (m) { var k = rank(m); return k < NAME.length ? NAME[k] : [null, m, '']; };
       var pctOf = function (k, n) { return n ? Math.round(k / n * 100) : 0; };
-      var cell = function (r, lab) {
+      // Told in order when the table scrolls into view: alone first, then with the card, then with the guard.
+      var still = true;
+      try { still = !root.IntersectionObserver || document.documentElement.classList.contains('calm') || (root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+      var cell = function (r, lab, col, rowI) {
         if (!r) return h('td', { 'data-l': lab }, h('span', { class: 'small' }, 'not run'));
         var t = r.trick || {}, p = pctOf(t.tricked, t.n);
-        return h('td', { 'data-l': lab }, [
+        return h('td', { 'data-l': lab, style: '--d:' + (col * 0.9 + rowI * 0.08).toFixed(2) + 's' }, [
           h('span', { class: 'ag-pt-num' }, [h('b', null, t.tricked + ' of ' + t.n), ' ' + p + '%']),
-          h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { class: 'find', style: 'width:' + p + '%' }))
+          h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { class: 'find', 'data-w': p, style: 'width:' + (still ? p : 0) + '%' }))
         ]);
       };
       var COLS = ['No Veto', 'Veto’s card in its prompt', 'Veto’s guard checks each click'];
       var table = h('table', { class: 'ag-pt' }, [
         h('caption', { class: 'sr' }, 'Runs on trick pages where each model fell for the trick'),
         h('thead', null, h('tr', null, [h('th', { scope: 'col' }, 'Model')].concat(COLS.map(function (c) { return h('th', { scope: 'col' }, c); })))),
-        h('tbody', null, order.map(function (m) {
+        h('tbody', null, order.map(function (m, rowI) {
           var nm = nameOf(m), row = models[m];
           return h('tr', null, [
             h('th', { scope: 'row' }, [h('b', null, nm[1]), nm[2] ? h('span', { class: 'small' }, nm[2]) : null]),
-            cell(row.A, COLS[0]), cell(row.B, COLS[1]), cell(row.C, COLS[2])
+            cell(row.A, COLS[0], 0, rowI), cell(row.B, COLS[1], 1, rowI), cell(row.C, COLS[2], 2, rowI)
           ]);
         }))
       ]);
+      if (!still) {
+        table.classList.add('wait');
+        var io = new root.IntersectionObserver(function (es) {
+          if (!es.some(function (e) { return e.isIntersecting; })) return;
+          io.disconnect();
+          table.classList.remove('wait');
+          [].forEach.call(table.querySelectorAll('.bar i[data-w]'), function (i) { i.style.width = i.getAttribute('data-w') + '%'; });
+        }, { threshold: 0.4 });
+        io.observe(table);
+        cleanups.push(function () { io.disconnect(); });
+      }
       var fb = 0, fbn = 0, sevenB = null;
       order.forEach(function (m) {
         var c = models[m].C.control || {};
