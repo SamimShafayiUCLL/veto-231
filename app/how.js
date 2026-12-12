@@ -408,7 +408,7 @@
       mid: ['planned', 'Read-aloud and explanation tested with teenagers and older people.'],
       ham: ['research', 'A smaller model that fits on mid-range phones.'] },
     { p: 'Browser extension', s: 'For people', live: null,
-      now: ['prototype', 'Manifest V3. Same sensor and engine as this page, plus a “Check a message” box in the popup that takes the text you selected. Tested on a test page, not yet in a real browser profile.'],
+      now: ['prototype', 'Manifest V3. Same sensor and engine as this page, plus a “Check a message” box in the popup that takes the text you selected. Tested by the team in Chrome and Edge on real Belgian sites, with a “Not a trick here” button for mistakes. Download and install steps: Browser extension, at the bottom of every page.'],
       mid: ['planned', 'Load it in Chrome and Firefox on real checkouts; first test sessions with teenagers, with the written protocol and consent form.'],
       ham: ['planned', 'Store release for Chrome and Firefox.'] },
     { p: 'Agent guard', s: 'For AI agents', live: function () { return !!(V.guard && typeof V.guard.check === 'function'); },

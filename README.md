@@ -30,6 +30,10 @@ of 58 Belgian sites; no brand is named.
   Home Screen (iOS). On Android, once installed from Chrome, "Share" a text or a screenshot to Veto from any app.
   iOS and Firefox do not support Web Share Target: paste or upload inside Veto there. Works from 320 px wide,
   with touch, keyboard and screen readers.
+- **Browser extension:** download `downloads/veto-extension.zip` (linked under "Browser extension" at the bottom of
+  every page), unzip it, open `chrome://extensions` or `edge://extensions`, turn on Developer mode, Load unpacked, pick
+  the `veto-extension` folder. Try it on `cli/examples/tricky-checkout.html` (should flag) and
+  `cli/examples/honest-booking.html` (should stay quiet), then on any shop. Rebuild the ZIP after extension changes.
 - Settings (top right): language EN/NL/FR for everything Veto says, big text, calm mode (no motion), "I am under 16",
   theme. Stored in `localStorage` only.
 
