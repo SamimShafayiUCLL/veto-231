@@ -980,6 +980,8 @@
   // "Laatste kans" as one entry in an A-Z list of category links is a page name, not pressure: the phrase is a whole
   // line and the lines around it are short labels too.
   function inLabelList(h) {
+    // a link whose whole text is the phrase ("Laatste kans" in a menu of category pages) names a page
+    if (h.el && h.el.role === 'link' && String(h.el.text || '').replace(/[!.:\s]+$/, '').trim().toLowerCase() === h.quote.trim().toLowerCase()) return true;
     const t = h.corpus.text, lo = h.lo, hi = h.hi;
     const ls = t.lastIndexOf('\n', h.index - 1) + 1, le = t.indexOf('\n', h.end);
     const line = t.slice(Math.max(lo, ls), le < 0 ? hi : Math.min(hi, le)).trim();
