@@ -213,6 +213,7 @@
               '<button type="button" class="link" id="mc-clear" data-t="clear"></button>' +
             '</div>' +
             '<p class="small mc-note"><span data-t="privacy"></span></p>' +
+            '<p class="small mc-note" id="mc-share-hint" hidden></p>' +
           '</form>' +
           '<div class="mc-langrow">' +
             '<span class="lbl" id="mc-lang-l" data-t="lang"></span>' +
@@ -505,6 +506,7 @@
     }
 
     applyTexts();
+    if (V.pwa && typeof V.pwa.hint === 'function') V.pwa.hint($('#mc-share-hint'), 'message');
 
     // ---- start: a text shared from another app (PWA share target), or a sample named in the hash ----
     let shared = null;

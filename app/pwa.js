@@ -53,7 +53,27 @@
       nl: 'Bewaard op dit toestel: werkt ook offline.',
       fr: 'Enregistré sur cet appareil : fonctionne hors ligne.'
     },
-    installed: { en: 'Veto is installed.', nl: 'Veto is geïnstalleerd.', fr: 'Veto est installé.' }
+    installed: { en: 'Veto is installed.', nl: 'Veto is geïnstalleerd.', fr: 'Veto est installé.' },
+    // Share-target hint on Messages and Screenshots (Android only: iOS has no share target for web apps).
+    hintGet: {
+      en: 'On Android: install Veto, then share a {thing} to it from {from}.',
+      nl: 'Op Android: installeer Veto en deel daarna een {thing} ermee vanuit {from}.',
+      fr: 'Sur Android : installez Veto, puis partagez-lui un {thing} depuis {from}.'
+    },
+    hintUse: {
+      en: 'Tip: in {from}, tap Share and pick Veto.',
+      nl: 'Tip: tik in {from} op Delen en kies Veto.',
+      fr: 'Astuce : dans {from}, touchez Partager et choisissez Veto.'
+    },
+    thing: {
+      message: { en: 'message', nl: 'bericht', fr: 'message' },
+      screenshot: { en: 'screenshot', nl: 'screenshot', fr: 'capture d’écran' }
+    },
+    from: {
+      message: { en: 'WhatsApp or your texts', nl: 'WhatsApp of je sms’jes', fr: 'WhatsApp ou vos SMS' },
+      screenshot: { en: 'your gallery', nl: 'je galerij', fr: 'votre galerie' }
+    },
+    installNow: { en: 'Install now', nl: 'Nu installeren', fr: 'Installer' }
   };
 
   /* ---------------- capability checks (never throw) ---------------- */
@@ -201,7 +221,39 @@
     paint();
   }
 
+  /* ---------------- share hint inside a view (Messages, Screenshots) ---------------- */
+  var hints = [];
+  function isAndroid() { return /Android/i.test(String(nav.userAgent || '')); }
+  function paintHint(h) {
+    var host = h.host, l = lang();
+    if (!host.isConnected) return false;
+    if (!isAndroid() || !supported) { host.hidden = true; return true; }
+    var inApp = standalone() || state.installed;
+    var thing = (T.thing[h.kind] || T.thing.message)[l] || T.thing.message.en;
+    var from = (T.from[h.kind] || T.from.message)[l] || T.from.message.en;
+    var txt = (inApp ? t('hintUse') : t('hintGet').split('{thing}').join(thing)).split('{from}').join(from);
+    host.setAttribute('lang', l);
+    host.textContent = txt;
+    if (!inApp && state.installable && deferredPrompt) {
+      var b = doc.createElement('button');
+      b.type = 'button'; b.className = 'link'; b.textContent = t('installNow');
+      b.addEventListener('click', install);
+      host.appendChild(doc.createTextNode(' '));
+      host.appendChild(b);
+    }
+    host.hidden = false;
+    return true;
+  }
+  function hint(host, kind) {
+    if (!host) return;
+    var h = { host: host, kind: kind === 'screenshot' ? 'screenshot' : 'message' };
+    hints = hints.filter(function (x) { return x.host.isConnected && x.host !== host; });
+    hints.push(h);
+    paintHint(h);
+  }
+
   function paint(focusAfterInstall) {
+    hints = hints.filter(paintHint);
     if (!row) return;
     var l = lang();
     row.setAttribute('lang', l);
@@ -309,6 +361,7 @@
     share: null,
     takeShare: takeShare,
     pickUpShare: pickUpShare,
+    hint: hint,
     keys: KEYS,
     status: function () {
       return { supported: supported, registered: state.registered, offlineReady: state.offlineReady,

@@ -466,6 +466,7 @@
             (touch ? '<input class="ln-file" type="file" accept="image/*" capture="environment" id="ln-cam">' +
               '<label for="ln-cam" class="btn secondary">Photo of a screen</label>' : '') +
           '</div>' +
+          '<p class="small" id="ln-share-hint" hidden></p>' +
           '<div class="ln-lang"><span class="lbl" id="ln-lbl-lang">Text in the image</span>' +
             '<div class="choice" role="group" aria-labelledby="ln-lbl-lang" data-ctl="tl">' +
               '<button type="button" data-v="auto">Auto</button>' +
@@ -884,6 +885,19 @@
 
     syncControls();
     if (!V.ocr || typeof V.analyze !== 'function') showError('The Veto engine or the OCR reader (core/veto-ocr.js) is not loaded.');
+
+    // A screenshot shared from another app (PWA share target, app/pwa.js): read it once, then forget it.
+    function takeShared(sh) {
+      if (!sh || !sh.image) return;
+      var pw = V.pwa, got = (pw && typeof pw.takeShare === 'function' && pw.takeShare()) || sh;
+      var blob = got.image, file;
+      try { file = new File([blob], got.imageName || 'Shared screenshot', { type: blob.type || 'image/png' }); }
+      catch (e) { file = blob; }
+      takeFile(file);
+    }
+    if (V.pwa && typeof V.pwa.hint === 'function') V.pwa.hint($('#ln-share-hint'), 'screenshot');
+    // app/pwa.js re-renders this view once the share is in place (V.app.go), so reading it on mount is enough.
+    if (V.pwa && V.pwa.share && V.pwa.share.image) takeShared(V.pwa.share);
 
     return function cleanup() {
       alive = false;
