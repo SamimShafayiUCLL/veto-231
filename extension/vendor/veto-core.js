@@ -1437,7 +1437,7 @@
     // 1. Starred claims own their footnote.
     claims.forEach(function (c) {
       if (!c.starred) return;
-      for (const kind in facts) facts[kind].forEach(function (f) { if (isFootnote(f) && contradicts(c, f, true)) pushGap(c, f); });
+      for (const kind in facts) facts[kind].forEach(function (f) { if (isFootnote(f) && contradicts(c, f, !f.pageFoot)) pushGap(c, f); });   // a note found on the page must really contradict the claim
     });
     // 2. Any claim against any contradicting fact the page does not itself state openly.
     claims.forEach(function (c) {
