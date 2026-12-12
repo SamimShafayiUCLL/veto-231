@@ -347,6 +347,33 @@
     if (role === 'switch') { const ap = el.getAttribute('aria-pressed'); if (ap != null) return ap === 'true'; }
     return undefined;
   }
+  // Was this box already ticked when the page loaded, or did the person tick it? Native inputs keep the page's own
+  // default (defaultChecked); for custom switches the first state Veto saw counts.
+  const FIRST_SEEN = new WeakMap();
+  const BOX_SEL = 'input[type=checkbox],[role=checkbox],[role=switch]';
+  function presetOf(el, tag, ch) {
+    if (tag === 'INPUT' && typeof el.defaultChecked === 'boolean') return el.defaultChecked;
+    if (!FIRST_SEEN.has(el)) FIRST_SEEN.set(el, !!ch);
+    return FIRST_SEEN.get(el);
+  }
+  // A long list of boxes that are mostly empty is a filter or a choice list ("Parking 70", "Free WiFi 173"):
+  // what the person ticks there is their own search, not something the site switched on.
+  function facetOf(el, cache) {
+    let p = el.parentElement;
+    for (let up = 0; up < 5 && p; up++, p = p.parentElement) {
+      if (cache.has(p)) { if (cache.get(p) !== null) return cache.get(p); continue; }
+      const boxes = p.querySelectorAll(BOX_SEL);
+      if (boxes.length >= 5) {
+        let on = 0;
+        for (let i = 0; i < boxes.length; i++) { const b = boxes[i]; if (b.tagName === 'INPUT' ? b.defaultChecked : b.getAttribute('aria-checked') === 'true') on++; }
+        const facet = on * 2 < boxes.length;
+        cache.set(p, facet);
+        return facet;
+      }
+      cache.set(p, null);
+    }
+    return false;
+  }
   function zeroRect(r) { return !r || !(r.width > 0 || r.height > 0); }
   function layerOf(el, rootEl, win, isZero) {
     const lv = el.closest('[data-veto-layer]');
@@ -470,6 +497,7 @@
     const sc = scan(rootEl);
     idMaps.set(rootEl, sc.map);
     const bgCache = new Map();
+    const facetCache = new Map();
     const rows = [];
     let laidOut = false;
     for (let i = 0; i < sc.list.length; i++) {
@@ -485,6 +513,10 @@
       const row = { id: it.id, role: it.role, text: text };
       const ch = checkedOf(el, it.tag, it.role);
       if (ch !== undefined) row.checked = ch;
+      if (ch !== undefined && (it.role === 'checkbox' || it.role === 'switch')) {
+        row.preset = presetOf(el, it.tag, ch);
+        if (facetOf(el, facetCache)) row.facet = true;
+      }
       row.prominence = 0;
       row.layer = layer;
       const g = el.closest('[data-veto-group]');
@@ -1011,6 +1043,37 @@
         saferAction: R.saferAction || (R.decision && R.decision.saferAction) || null
       };
     }
+    // The smallest visible element whose own text holds the quote (first visible one in reading order).
+    const quoteCache = new Map();
+    function findByQuote(q) {
+      q = clean(String(q || '')).toLowerCase();
+      if (q.length < 4 || q.length > 200) return null;
+      if (quoteCache.has(q)) { const c = quoteCache.get(q); if (!c || c.isConnected) return c; }
+      let found = null, fallback = null;
+      const tw = doc.createTreeWalker(rootEl, 4, null);
+      for (let n = tw.nextNode(), k = 0; n && k < 20000; n = tw.nextNode(), k++) {
+        const v = n.nodeValue;
+        if (!v || v.length < 2) continue;
+        let el = n.parentElement;
+        if (!el) continue;
+        // short quotes sit in one text node; longer ones may span a few inline children, so climb at most 3 levels
+        for (let up = 0; up < 3 && el && el !== rootEl; up++) {
+          const t = clean(el.textContent || '').toLowerCase();
+          if (t.length > q.length * 4 + 40) break;
+          if (t.indexOf(q) >= 0) {
+            let skip = false;
+            for (let p = el, d = 0; p && d < 60; p = p.parentElement, d++) { if (skipped(p)) { skip = true; break; } if (p === rootEl) break; }
+            if (!skip) { if (hasBox(el)) found = el; else if (!fallback) fallback = el; }
+            break;
+          }
+          el = el.parentElement;
+        }
+        if (found) break;
+      }
+      const res = found || fallback;
+      quoteCache.set(q, res);
+      return res;
+    }
     function buildDefs() {
       const R = st.report;
       if (!R) return [];
@@ -1026,6 +1089,13 @@
           const r = el.getBoundingClientRect();
           const layer = layerOf(el, rootEl, win, zeroRect(r));
           items.push({ id: ids[k], el: el, tag: tag, layer: layer, small: CONTROL_ROLES.has(controlRole(el, tag) || '') });
+        }
+        // A finding read from the page text ("Tijdelijke Deal" on a badge) has no element id: find the words on the page,
+        // so it still gets an outline and "Show on page" has somewhere to go.
+        if (!items.length) {
+          const ev = (f.evidence || []).filter(function (e) { return e && e.source === 'page' && e.quote; })[0];
+          const qel = ev ? findByQuote(ev.quote) : null;
+          if (qel) items.push({ id: 'q-' + i, el: qel, tag: qel.tagName.toUpperCase(), layer: layerOf(qel, rootEl, win, zeroRect(qel.getBoundingClientRect())), small: false });
         }
         let extra = '';
         if (PRICE_NOTE_CODES.has(f.code) && items.length) {

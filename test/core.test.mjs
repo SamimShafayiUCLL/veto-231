@@ -257,7 +257,7 @@ test('PATTERNS and CODES: complete, trilingual, plain', () => {
     assert.ok(['money', 'data', 'safety', 'attention'].includes(p.stake));
     for (const l of LANGS) { assert.ok(p.name[l].length >= 3); assert.ok(p.plain[l].length >= 20); }
   }
-  const contractCodes = ['fake_urgency', 'countdown', 'false_scarcity', 'social_pressure', 'preticked_addon', 'drip_pricing', 'hidden_fee',
+  const contractCodes = ['fake_urgency', 'countdown', 'false_scarcity', 'social_pressure', 'preticked_addon', 'preticked_extra', 'drip_pricing', 'hidden_fee',
     'asymmetric_choice', 'confirmshaming', 'buried_reject', 'virtual_currency', 'odd_bundles', 'cancel_friction', 'no_opt_out_loop',
     'streak_pressure', 'autoplay', 'hidden_bot', 'contact_gated', 'stacked_pressure', 'payment_pressure', 'impersonation', 'secrecy_request', 'data_grab'];
   assert.deepEqual(Object.keys(core.CODES).sort(), [...contractCodes].sort());

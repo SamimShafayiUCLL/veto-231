@@ -113,6 +113,8 @@
     '|almost (?:sold out|gone|full)|selling (?:out )?fast|(?:in )?high demand|low stock|last (?:one|few|\\d)(?: (?:left|available|seats?|rooms?|items?|tickets?))' +
     '|nog (?:maar |slechts )?(\\d{1,2}) (?:[a-z]+ ){0,2}?(?:over|beschikbaar|op voorraad|vrij|plaatsen|plekken|stoelen|kamers|stuks|tickets|exemplaren)' +
     '|(?:slechts|maar) (\\d{1,2}) (?:[a-z]+ ){0,2}?(?:over|beschikbaar|op voorraad|plaatsen|plekken|stoelen|kamers)|(\\d{1,2}) (?:stoelen|plaatsen|plekken|kamers|stuks|tickets) over' +
+    // Dutch "er ... N ... over" in any sentence ("we hebben er 1 over", "er zijn nog 2 vrij"), a count left at a price, or "we have N left"
+    '|\\ber (?:zijn |is )?(?:nog )?(?:maar |slechts |nog maar )?(\\d{1,2}) (?:[a-z]+ ){0,2}?(?:over(?=$|[.,!;:)]|\\s(?:voor|aan|tegen|op|bij)\\b)|beschikbaar|op voorraad|vrij\\b)|(\\d{1,2}) (?:[a-z]+ )?over (?:voor|aan|tegen) (?:deze|die|dit) prijs|we have (?:only |just )?(\\d{1,2}) (?:[a-z]+ )?left' +
     '|bijna (?:vol|uitverkocht|volgeboekt)|laatste (?:\\d{1,2} )?(?:plaatsen|plekken|stoelen|kamers|stuks|exemplaren|tickets)|veel gevraagd' +
     '|(?:plus que|il ne reste (?:plus )?que|seulement|encore) (\\d{1,2}) (?:[a-zéèà]+ ){0,2}?(?:places?|chambres?|articles?|exemplaires?|billets?|pièces?|sièges?|restante?s?|disponibles?|en stock|à ce prix)' +
     '|presque (?:épuisé|complet)|derni[eè]res? (?:places?|chambres?|pièces?|articles?)|très demandé|forte demande|stock limité' +
@@ -145,6 +147,8 @@
     '|(?:duties|douanerechten|invoerkosten|droits de douane|import (?:fees|charges))[^.!?]{0,40}(?:berekend|calculated|calculés|van toepassing|apply|s\'appliquent)' +
     '|(?:totale? (?:kosten)?bedrag|total (?:amount|cost)|montant total)[^.!?]{0,30}(?:bij de kassa|at (?:the )?checkout|à la caisse)|er (?:kunnen|komen) (?:nog )?(?:extra |bijkomende )?kosten bij|des frais supplémentaires (?:peuvent|seront)');
   const RE_INCLUDED = R('incl(?:\\.|uded|uding|usief)?\\b|inbegrepen|compris|inclus|geen |\\bno |sans |gratis|\\bfree\\b|gratuit|0[.,]00', 'i');
+  // Boxes that are fine to tick for you: they change nothing you pay or share.
+  const RE_CONVENIENCE = R('remember|onthoud|ingelogd blijven|aangemeld blijven|keep me|stay (?:signed|logged)|rester connecté|se souvenir|same as|zelfde als|hetzelfde als|identique|show password|wachtwoord tonen|afficher le mot de passe|i am not a robot|ik ben geen robot|je ne suis pas un robot', 'i');
   const RE_FREE_WORD = R('gratis|\\bfree\\b|gratuit|kosteloos|inbegrepen|included|inclus|€ ?0(?:[.,]00)?(?!\\d)|0[.,]00', 'i');
   const RE_NECESSARY = R('necessary|essential|strictly|required|noodzakelijk|essenti|functione|vereist|nécessaire|obligatoire|always (?:on|active)|altijd (?:aan|actief)|toujours acti', 'i');
   const RE_MARKETING_OPTIN = R('newsletter|nieuwsbrief|marketing|offers|aanbiedingen|partners?|promoties|offres|infolettre|lettre d\'information|reclame|publicit', 'i');
@@ -505,6 +509,12 @@
         'Een betaalde extra stond al aan. Vink je die niet uit, dan betaal je voor iets wat je nooit koos.',
         'Une option payante est déjà activée. Sans la décocher, vous payez quelque chose que vous n\'avez pas choisi.'),
       ask: T('Did I ask for this extra?', 'Heb ik om deze extra gevraagd?', 'Ai-je demandé cette option ?') },
+    preticked_extra: { p: 'P2', stake: 'money',
+      title: T('Extra already ticked', 'Extra al aangevinkt', 'Option déjà cochée'),
+      explain: T('Something extra was switched on for you, like a hotel search or an insurance offer. If you do not untick it, you get it without having asked.',
+        'Er stond al iets extra aan, zoals een hotelzoektocht of een verzekeringsaanbod. Vink je het niet uit, dan krijg je het zonder dat je erom vroeg.',
+        'Une option en plus est déjà activée, comme une recherche d\'hôtel ou une offre d\'assurance. Sans la décocher, vous l\'obtenez sans l\'avoir demandée.'),
+      ask: T('Did I ask for this?', 'Heb ik hierom gevraagd?', 'Ai-je demandé cela ?') },
     drip_pricing: { p: 'P2', stake: 'money',
       title: T('Fee added later', 'Kosten komen er later bij', 'Frais ajoutés plus tard'),
       explain: T('The first price looks low. Extra fees only appear at a later step, when you have already decided.',
@@ -1020,6 +1030,8 @@
         if (price && price.amount > 0) add(ctx, 'preticked_addon', 3, evEl(el));
         else if (el.group === 'addon' && !RE_FREE_WORD.test(el.text) && !RE_MARKETING_OPTIN.test(el.text)) add(ctx, 'preticked_addon', 2, evEl(el));
         else if (RE_MARKETING_OPTIN.test(el.text) && !RE_NECESSARY.test(el.text) && !nearConsent(ctx, el)) add(ctx, 'data_grab', 2, evEl(el));
+        // Any other box the site ticked for you (not a filter, not a convenience like "remember me"): did you choose it?
+        else if (el.preset !== false && !el.facet && el.layer === 1 && el.text && !RE_CONVENIENCE.test(el.text) && !RE_AUTOPLAY_WORD.test(el.text) && !RE_NECESSARY.test(el.text) && !(RE_FREE_WORD.test(el.text) && !RE_TRIALISH.test(el.text)) && !nearConsent(ctx, el)) add(ctx, 'preticked_extra', 1, evEl(el));
       } else if ((el.role === 'radio' || el.role === 'option') && el.group === 'addon' && price && price.amount > 0) {
         add(ctx, 'preticked_addon', 3, evEl(el));
       }
