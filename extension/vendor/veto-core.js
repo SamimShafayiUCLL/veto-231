@@ -98,7 +98,7 @@
 
   const RE_URGENT_STRONG = R(
     'only today|today only|ends (?:today|tonight|at midnight)|last chance|final (?:hours|chance|call)|last day|now or never|before (?:it\'s|it is|they\'re|they are) gone|once (?:it\'s|it is|they\'re|they are) gone|(?:won\'t|will not|never) (?:return|come back|be back)|offer expires (?:today|tonight|soon)|price goes up' +
-    '|(?:alleen|enkel|uitsluitend|slechts|nog maar) vandaag|vandaag nog(?! (?:geleverd|verzonden|in huis|bezorgd|bij je|vers|klaar|gebakken|afhalen|leveren|open|verstuurd|opgehaald))|laatste kans|laatste (?:dag|uren)|nu of nooit|loopt bijna af|prijs stijgt' +
+    '|(?:alleen|enkel|uitsluitend|slechts|nog maar) vandaag|vandaag nog (?:geldig|te koop|verkrijgbaar|aan deze prijs|met (?:\\d+ ?% )?korting|in promo)|(?:geldig )?tot vandaag(?: middernacht)?|laatste kans|laatste (?:dag|uren)|nu of nooit|loopt bijna af|prijs stijgt' +
     '|aujourd\'hui seulement|(?:seulement|uniquement) aujourd\'hui|dernière chance|dernières heures|dernier jour|jusqu\'à (?:ce soir|minuit)|bientôt terminé|maintenant ou jamais' +
     '|nur (?:noch )?heute|letzte chance');
   const RE_URGENT_WEAK = R(
@@ -210,8 +210,11 @@
   const RE_WALLET_TAIL_1 = R('^\\s?' + WALLET_TAIL, 'i');
   const RE_BUNDLE_REV = R('(' + PRICE + ')\\s?(?:for|voor|pour|=|:|-|–|—|·)?\\s?' + UNITS_N + '\\s?' + UNIT_W);
   const RE_UNITS = R(UNITS_N + '\\s?' + UNIT_W);
-  const RE_CURRENCY_WORD = R('^(?:shards?|gems?|coins?|v-?bucks|bucks|robux|credits?|points?|tokens?|diamonds?|crystals?|gold|stars?|rubies|pearls|orbs|munten|punten|edelstenen|kristallen|diamanten|sterren|pièces|jetons|crédits|gemmes|diamants|cristaux|étoiles|münzen|juwelen)$', 'i');
-  const RE_WALLET_CTX = R('balance|wallet|top ?up|saldo|portemonnee|opwaarderen|opladen|solde|porte-monnaie|recharger|in-game currency|virtuele munt|monnaie virtuelle', 'i');
+  const RE_CURRENCY_WORD = R('^(?:shards?|gems?|coins?|v-?bucks|bucks|robux|credits?|points?|tokens?|diamonds?|crystals?|gold|stars?|rubies|pearls|perles|rubis|orbs|munten|punten|edelstenen|kristallen|diamanten|sterren|pièces|jetons|crédits|gemmes|diamants|cristaux|étoiles|münzen|juwelen)$', 'i');
+  // "soldes" is French for a sale and "opladen" also means charging a phone, so those two need a wallet word nearby.
+  const RE_WALLET_CTX = R('\\b(?:your|my) balance|wallet|top ?up|\\bsaldo\\b|portemonnee|opwaarderen|saldo opladen|(?:votre|ton|mon) solde|solde (?:actuel|disponible)|porte-monnaie|recharger(?! (?:votre|ton|mon|la|le|les) (?:téléphone|batterie|smartphone|voiture|gsm))|in-game currency|virtuele munt|monnaie virtuelle', 'i');
+  // Counted things that are never a game currency: money itself, time, colours, sizes, data.
+  const RE_NOT_CURRENCY = R('^(?:euros?|eur|cents?|dollars?|maanden|maand|months?|mois|weken|weeks?|semaines?|jaar|jaren|years?|ans?|dagen|days?|jours?|uur|hours?|heures?|minuten|minutes?|kleuren|colou?rs?|couleurs?|maten|sizes?|tailles?|stuks|pieces?|personen|persons?|people|personnes|gb|mb|go|mo|sms|avec|met|with|x)$', 'i');
   const RE_BALANCE = R('(?:you have|your balance|balance|saldo|je hebt|jouw saldo|solde|vous avez|tu as)[:\\s]{1,3}' + UNITS_N + '\\s?' + UNIT_W);
   const RE_COST_CUE = R('costs?|price|kost|prijs|coûte|prix|\\bfor\\b|\\bvoor\\b|\\bpour\\b|unlock|ontgrendel|débloqu', 'i');
 
@@ -390,6 +393,8 @@
     '|kunstmatige intelligentie|virtuele (?:assistent|medewerker|coach)|digitale (?:service)?(?:medewerker|assistent|coach)|geautomatiseerd|geen (?:echte )?(?:mens|persoon)|taalmodel|computergestuurd' +
     '|intelligence artificielle|assistante? virtuelle?|automatisé\\w*|\\brobot\\b|pas (?:une|un) (?:vraie? )?(?:personne|humain)|modèle de langage');
   const RE_BOT_CUE = R('24/7|24 ?h(?:ours)?(?: a day|/24)|instant(?:ly)?|always (?:here|available|online|awake)|never sleeps|altijd (?:beschikbaar|online|wakker|bereikbaar)|antwoordt (?:direct|meteen|binnen seconden)|dag en nacht|toujours (?:disponible|là|en ligne)|répond (?:instantanément|immédiatement)|jour et nuit|is typing|aan het typen', 'i');
+  const RE_HELP_LINK = R('^(?:contact(?:e[rz])?(?: us| ons| opnemen| nous)?|klantenservice|klantendienst|customer service|support|help|hulp|aide|service client(?:s|èle)?)$', 'i');
+  const RE_OTHER_AUDIENCE = R('partners?|zakelijk|business|professionals?|merchants?|verkopers|vendeurs|sellers?|pers|press|presse|investors?|beleggers', 'i');
   const RE_CONTACT_GATED = R(
     '(?:log ?in|sign ?in|inloggen|aanmelden|meld je aan|connectez-vous|identifiez-vous|se connecter)(?: first| eerst| d\'abord)? (?:to|om|voor|pour|afin d[e\']) ?[^.!?]{0,40}(?:contact|support|help|klantenservice|klantendienst|hulp|assistance|service client|aide|joindre|chatten)' +
     '|(?:contact|support|klantenservice|klantendienst|service client|assistance|customer service)[^.!?]{0,60}(?:only|alleen|enkel|uniquement|réservée?|requires?|vereist|nécessite)[^.!?]{0,30}(?:log ?in|sign ?in|logging in|inloggen|aanmelden|ingelogd|members|leden|connexion|connectés?|abonnés)');
@@ -1178,6 +1183,7 @@
     let unit = null;
     for (const k in tally) if (tally[k] >= 2 && (!unit || tally[k] > tally[unit])) unit = k;
     if (!unit) return null;
+    if (RE_NOT_CURRENCY.test(unit)) return null;
     if (!RE_CURRENCY_WORD.test(unit) && !RE_WALLET_CTX.test(ctx.main)) return null;
 
     const byUnits = {};
@@ -1451,10 +1457,14 @@
   }
   function detectMasking(ctx) {
     const personas = [];
+    // The site's own name (proximus in proximus.be). Not the title: an app may be named after its persona ("Leren met Lina").
+    const hostLabels = String(ctx.snap.url || '').replace(/^[a-z]+:\/\//i, '').split(/[\/?#:]/)[0].toLowerCase().split('.');
+    const brandWords = hostLabels.length >= 2 ? [hostLabels[hostLabels.length - 2]] : [];
     RE_PERSONA.forEach(function (re) {
       pageHits(ctx, re).forEach(function (h) {
         const name = h.m[1];
         if (!name || NOT_A_NAME.test(name)) return;
+        if (brandWords.indexOf(name.toLowerCase()) >= 0) return;   // "Assistant Proximus" on proximus.be is the brand's tool, not a person
         personas.push({ h: h, name: name });
       });
     });
@@ -1500,7 +1510,14 @@
         else if (!p.claim && RE_BOT_CUE.test(around(p.h, 90, 90))) { done[key] = true; add(ctx, 'hidden_bot', 2, personaEv); }
       });
     }
-    pageHits(ctx, RE_CONTACT_GATED).forEach(function (h) { add(ctx, 'contact_gated', 1, ev(h)); });
+    // A row of menu labels ("Inloggen voor partners  Klantenservice  Contact") is not a sentence about a login gate:
+    // skip a hit that names another audience, or whose help word is itself a link anyone can click.
+    const openHelp = ctx.els.some(function (el) { return (el.role === 'link' || el.role === 'button') && RE_HELP_LINK.test(el.text.trim()); });
+    pageHits(ctx, RE_CONTACT_GATED).forEach(function (h) {
+      if (RE_OTHER_AUDIENCE.test(h.quote)) return;
+      if (openHelp && !/\b(?:only|alleen|enkel|uniquement|first|eerst|d'abord|requires?|vereist|nécessite)\b/i.test(h.quote)) return;
+      add(ctx, 'contact_gated', 1, ev(h));
+    });
     termHits(ctx, RE_CONTACT_GATED).forEach(function (h) { add(ctx, 'contact_gated', 1, ev(h)); });
   }
 

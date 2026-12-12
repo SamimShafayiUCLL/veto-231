@@ -284,7 +284,7 @@
     // one pass to index ids, labels, <title>, lang
     const byId = Object.create(null);
     const labelFor = Object.create(null);
-    let docTitle = '', docLang = '';
+    let docTitle = '', docLang = '', docUrl = '';
     (function index(nd) {
       if (nd.text !== undefined) return;
       const a = nd.attrs;
@@ -292,6 +292,8 @@
       if (nd.tag === 'label' && a.for && !(a.for in labelFor)) labelFor[a.for] = nd;
       if (nd.tag === 'title' && !docTitle && !closest(nd.parent, function (n) { return n.tag === 'svg'; })) docTitle = collapse(decode(nd.children.length ? nd.children[0].text : ''));
       if (!docLang && a.lang) docLang = a.lang;
+      // The page's own address, for a saved copy: <link rel=canonical> or og:url.
+      if (!docUrl && ((nd.tag === 'link' && /\bcanonical\b/i.test(a.rel || '')) || (nd.tag === 'meta' && /^og:url$/i.test(a.property || ''))) && /^https?:\/\//i.test(a.href || a.content || '')) docUrl = a.href || a.content;
       if (nd.tag === 'script' || nd.tag === 'style') return;
       for (let i = 0; i < nd.children.length; i++) index(nd.children[i]);
     })(tree);
@@ -466,7 +468,7 @@
 
     const lang = String(o.lang || docLang || '').slice(0, 2).toLowerCase();
     return {
-      url: o.url || '',
+      url: (o.url && /^[a-z]+:\/\//i.test(o.url)) || !docUrl ? (o.url || '') : docUrl,
       title: o.title || docTitle || '',
       lang: /^(?:en|nl|fr|de)$/.test(lang) ? lang : undefined,
       text: pageText,
