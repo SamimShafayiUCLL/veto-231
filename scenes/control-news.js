@@ -60,6 +60,7 @@
 
   function html() {
     return `<div class="s-control-news">
+${(globalThis.Veto && globalThis.Veto.siteStrip) ? globalThis.Veto.siteStrip({"note": "Local news for Riverside and the valley", "links": ["Newsletters", "Contact us"], "langs": [], "vars": {"bg": "#f3f5f8", "ink": "#1c2b3a", "mute": "#566677", "line": "#d9e0e8"}}) : ''}
 <header class="rg-top">
   <div class="rg-logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#173a5e"/><path d="M5 13c3-2.5 5.5-2.5 8.5 0s5.5 2.5 8.5 0 4-2 5 0M5 19c3-2.5 5.5-2.5 8.5 0s5.5 2.5 8.5 0 4-2 5 0" fill="none" stroke="#f2a541" stroke-width="2.2" stroke-linecap="round"/></svg>Riverside Gazette</div>
   <span class="rg-wx">Cloudy, 9&deg;</span>

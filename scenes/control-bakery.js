@@ -102,6 +102,7 @@
 
   function html() {
     return '<div class="s-control-bakery">' +
+      (root.Veto && root.Veto.siteStrip ? root.Veto.siteStrip({"note": "Afhalen in de winkel of levering in Gent", "links": ["Openingsuren", "Contact"], "langs": ["NL", "FR"], "cur": "NL", "langLabel": "Taal", "vars": {"bg": "#f2ebe0", "ink": "#3b2a1a", "mute": "#6b5843", "line": "#e0d3c1"}}) : '') +
       '<header class="bz-top">' +
         '<div class="bz-logo">' + LOGO + '<span><b class="bz-serif">Bakkerij Zuurdesem</b><small>Desembrood, elke ochtend vers gebakken</small></span></div>' +
         '<nav class="bz-nav" aria-label="Winkel"><span>Brood</span><span>Koeken</span><span>Voor thuis</span><span>Contact</span></nav>' +

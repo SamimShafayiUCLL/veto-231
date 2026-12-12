@@ -74,6 +74,7 @@
       return `<label class="lb-plan" for="lb-p-${p.id}"><input type="radio" name="lb-plan" id="lb-p-${p.id}" value="${p.id}" data-veto-id="lib-plan-${p.id}" data-veto-group="plan"><b>${p.name}</b><span class="lb-price">${p.price}${p.per ? ' <small>' + p.per + '</small>' : ''}</span><span class="lb-note">${p.note}</span></label>`;
     }).join('');
     return `<div class="s-control-library">
+${(globalThis.Veto && globalThis.Veto.siteStrip) ? globalThis.Veto.siteStrip({"note": "Réseau des bibliothèques publiques", "links": ["Horaires", "Contact"], "langs": ["FR", "NL"], "cur": "FR", "langLabel": "Langue", "vars": {"bg": "#edf3ee", "ink": "#1f3a2c", "mute": "#53675b", "line": "#d2ded5"}}) : ''}
 <header class="lb-head">
   <div class="lb-logo"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4C11 9 7 17 9 26c4 5 9 7 11 10 2-3 7-5 11-10 2-9-2-17-11-22z" fill="#9cc5a1" stroke="#f3f1e8" stroke-width="1.8"/><path d="M20 9v27M20 17l-5-4M20 22l6-5M20 28l-6-4" fill="none" stroke="#2f5d50" stroke-width="1.8" stroke-linecap="round"/></svg><span>Bibliothèque des Tilleuls<small>Bibliothèque publique de quartier</small></span></div>
   <nav class="lb-nav" aria-label="Menu"><span>Catalogue</span><span>Horaires</span><span>Activités</span><span aria-current="page">Adhésion</span></nav>

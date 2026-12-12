@@ -111,6 +111,7 @@
 
   function html() {
     return '<div class="s-wayline">' +
+      (root.Veto && root.Veto.siteStrip ? root.Veto.siteStrip({"note": "Bussen tussen België, Nederland en Frankrijk", "links": ["Klantendienst", "Reisinformatie", "Zakelijk reizen"], "vars": {"bg": "#072e38", "ink": "#ffffff", "mute": "#b5ccd1", "line": "#1d5664"}}) : '') +
       '<header class="wl-top">' +
         '<div class="wl-logo wl-h">' + LOGO + '<span>wayline</span></div>' +
         '<div class="wl-lang" aria-label="Taal"><b>NL</b><span>FR</span><span>EN</span></div>' +

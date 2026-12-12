@@ -40,6 +40,27 @@
     '</footer><!--/chrome-->';
   };
 
+  /* The thin utility strip real sites put above their header: a service note, help links and a language switch.
+     V.siteStrip({ note, links: [..], langs: ['NL','FR','EN'], cur: 'NL', vars: { bg, ink, mute, line } }) -> HTML.
+     Inline styles only, so it looks right wherever a scene is shown (Websites, AI agents) without extra CSS.
+     Same rules as the footer: words, not links (no href, not focusable), inside <!--chrome--> markers. */
+  V.siteStrip = function (o) {
+    o = o || {};
+    var v = o.vars || {};
+    var bg = v.bg || '#f4f4f2', ink = v.ink || '#1b1b1b', mute = v.mute || '#5f5f5b', line = v.line || '#dededa';
+    var langs = (o.langs || []).map(function (l) {
+      var on = l === o.cur;
+      return '<span style="' + (on ? 'color:' + esc(ink) + ';font-weight:700' : 'color:' + esc(mute)) + '">' + esc(l) + '</span>';
+    }).join('<span style="color:' + esc(line) + '" aria-hidden="true">|</span>');
+    return '<!--chrome--><div class="sx-strip" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;' +
+      'padding:6px 20px;background:' + esc(bg) + ';color:' + esc(mute) + ';border-bottom:1px solid ' + esc(line) + ';' +
+      'font:12.5px/1.4 system-ui,-apple-system,\'Segoe UI\',Roboto,sans-serif;text-align:left">' +
+      (o.note ? '<span style="margin-right:auto">' + esc(o.note) + '</span>' : '<span style="margin-right:auto"></span>') +
+      (o.links || []).map(function (l) { return '<a style="color:inherit;text-decoration:none;cursor:default">' + esc(l) + '</a>'; }).join('') +
+      (langs ? '<span style="display:inline-flex;gap:6px" aria-label="' + esc(o.langLabel || 'Language') + '">' + langs + '</span>' : '') +
+    '</div><!--/chrome-->';
+  };
+
   V.siteFooter.css = [
     '.sx-foot{container-type:inline-size;--sx-bg:#f4f4f2;--sx-ink:#1b1b1b;--sx-mute:#5f5f5b;--sx-line:#dededa;background:var(--sx-bg);color:var(--sx-ink);border-top:1px solid var(--sx-line);font:13.5px/1.5 var(--sx-font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);text-align:left;padding:22px 20px 18px}',
     '.sx-foot *{box-sizing:border-box}',

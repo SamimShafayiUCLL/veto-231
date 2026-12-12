@@ -160,6 +160,7 @@
 
   function html() {
     return '<div class="s-shardfall">' +
+      (root.Veto && root.Veto.siteStrip ? root.Veto.siteStrip({"note": "Shardfall Arena · Season 4: Emberwake", "links": ["Support", "Parental controls"], "langs": ["EN", "NL", "FR"], "cur": "EN", "vars": {"bg": "#070c0e", "ink": "#dbe5e8", "mute": "#8796a0", "line": "#1d292f"}}) : '') +
       '<header class="sf-top">' +
         '<div class="sf-logo sf-display">' + LOGO + '<span>Shardfall <b>Arena</b></span></div>' +
         '<nav class="sf-nav" aria-label="Game menu"><span>Play</span><span aria-current="page">Store</span><span>Battle pass</span><span>Locker</span></nav>' +

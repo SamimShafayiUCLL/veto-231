@@ -121,6 +121,7 @@
 
   function html() {
     return '<div class="s-nightreel">' +
+      (root.Veto && root.Veto.siteStrip ? root.Veto.siteStrip({"note": "Films et séries en streaming", "links": ["Aide", "Cartes cadeaux"], "langs": ["FR", "NL", "EN"], "cur": "FR", "langLabel": "Langue", "vars": {"bg": "#080b17", "ink": "#e6e8ef", "mute": "#8e97ad", "line": "#22293c"}}) : '') +
       '<header class="nr-top">' +
         '<div class="nr-logo nr-serif">' + LOGO + '<span>nightreel<b>+</b></span></div>' +
         '<nav class="nr-nav" aria-label="Menu"><span>Films</span><span>Séries</span><span>Documentaires</span><span>Courts métrages</span></nav>' +
