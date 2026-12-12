@@ -120,9 +120,9 @@ node icons/gen-precache.mjs                  # after any change to app files: re
 (List the test files: `node --test` with no arguments also picks up `extension/test/*.js`, which are browser
 harness files, not tests.)
 
-Results on 2026-12-11 (after the judges' fixes and the recheck): 478 Node tests, 478 passing (core 215, model 15,
-gold 18, messages 112, real wording 3, OCR 19, explainer 36, diff 18, label 11, CLI 10, service worker 9, pilot 12);
-smoke 84 of 84; design lint 0 hits on 27 files; MCP 11 of 11; extension verify 619 of 619; pilot Python 9 of 9.
+Results on 2026-12-12 (after the real-site fixes): 480 Node tests, 480 passing (core 216, model 15,
+gold 18, messages 112, real wording 3, OCR 19, explainer 37, diff 18, label 11, CLI 10, service worker 9, pilot 12);
+smoke 84 of 84; design lint 0 hits on 27 files; MCP 11 of 11; extension verify 668 of 668; pilot Python 9 of 9.
 Contrast: 0 failures on all 13 views in light and dark at 1366 and 390 px, and on the open pause. The core timing test (a 60 KB page under 60 ms) is sensitive
 to machine load and can fail while other heavy jobs run.
 
@@ -139,7 +139,7 @@ alone). The held-out misses are listed in `#lab`.
 
 | Layer | Status | Known limits |
 |---|---|---|
-| Engine | Built, tested (215 core tests, 19 fixtures in EN/NL/FR plus one DE; 48 real-wording excerpts) | Rules, not understanding: new wording families need new rules (held-out real wording: 16 of 21). German is partial. |
+| Engine | Built, tested (216 core tests, 19 fixtures in EN/NL/FR plus one DE; 48 real-wording excerpts) | Rules, not understanding: new wording families need new rules (held-out real wording: 16 of 21). German is partial. |
 | Web showcase | Built; 13 views, installable, offline copy, share target | About 1.7 MB of unminified JS without the model weights, far over the contract's 250 KB target. |
 | Live sensor and pause | Built; pause at the pay click with the answer line, read aloud, pocket-money line | Tested in Chromium. Not yet checked by hand in Safari or Firefox. |
 | Message check | Built; 86 own test messages pass, plus the reviewers' sextortion messages and paraphrases in the test file | Rules on our own wording; real forwarded messages not yet tested. A "no known warning signs" answer is not a guarantee. |
