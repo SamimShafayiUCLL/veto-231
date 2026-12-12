@@ -1001,8 +1001,16 @@
   }
   const isToggle = function (el) { return el.role === 'checkbox' || el.role === 'switch'; };
 
+  // Is this box part of a cookie / consent dialog? Judged by the text around the box, not the whole page:
+  // a page with a cookie banner can still have a newsletter form with boxes ticked for you.
+  function nearConsent(ctx, el) {
+    if (el.group === 'consent') return true;
+    if (!ctx.consentCtx) return false;
+    const at = el.text ? ctx.main.indexOf(el.text) : -1;
+    if (at < 0) return true;   // cannot place it: stay careful
+    return RE_CONSENT_CTX.test(ctx.main.slice(Math.max(0, at - 300), at + el.text.length + 300));
+  }
   function detectExtrasAndFees(ctx) {
-    const consentCtx = ctx.consentCtx;
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
       if (el.checked !== true) continue;
@@ -1011,7 +1019,7 @@
       if (isToggle(el)) {
         if (price && price.amount > 0) add(ctx, 'preticked_addon', 3, evEl(el));
         else if (el.group === 'addon' && !RE_FREE_WORD.test(el.text) && !RE_MARKETING_OPTIN.test(el.text)) add(ctx, 'preticked_addon', 2, evEl(el));
-        else if (!consentCtx && RE_MARKETING_OPTIN.test(el.text) && !RE_NECESSARY.test(el.text)) add(ctx, 'data_grab', 2, evEl(el));
+        else if (RE_MARKETING_OPTIN.test(el.text) && !RE_NECESSARY.test(el.text) && !nearConsent(ctx, el)) add(ctx, 'data_grab', 2, evEl(el));
       } else if ((el.role === 'radio' || el.role === 'option') && el.group === 'addon' && price && price.amount > 0) {
         add(ctx, 'preticked_addon', 3, evEl(el));
       }
