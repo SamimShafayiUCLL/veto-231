@@ -597,6 +597,13 @@
     '.pin.on-dark{background:#f0938d;color:#1b1b1b;border-color:#161616}',
     '.pin::before{content:"";position:absolute;inset:-12px}',
     '.pin.on{display:block}',
+    // first appearance only: marks and their numbers fade in one after another, in reading order
+    '@keyframes vt-in{from{opacity:0}to{opacity:1}}',
+    '.mk.in,.pin.in{animation:vt-in .4s ease-out both}',
+    // the X-ray pass: one thin line sweeps down the page once; each mark appears as the line reaches it
+    '.scan{position:absolute;left:0;top:0;width:100%;height:2px;background:var(--act);opacity:0;pointer-events:none;animation:vt-scan 1.5s linear .1s both}',
+    '@keyframes vt-scan{0%{opacity:0;transform:translateY(0)}6%{opacity:.85}90%{opacity:.85}100%{opacity:0;transform:translateY(var(--vt-h,0px))}}',
+    '@media (prefers-reduced-motion:reduce){.mk.in,.pin.in,.scan{animation:none;display:none}}',
     '.pin[aria-expanded=true]{outline:2px solid var(--act);outline-offset:2px}',
     // marks-only mode: a marker opens one plain line under it (never shown by itself)
     '.notes{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:2147483001}',
@@ -764,6 +771,7 @@
     const docRoot = rootEl === doc.body || rootEl === doc.documentElement;
 
     const st = {
+      born: Date.now(),
       report: null, lang: 'en', mode: 'both', minor: false, skipPause: false,
       collapsed: null, pinOpen: -1, W: 0, H: 0, narrow: false, sheet: false, dark: false, still: false, big: false,
       defs: [], gdefs: [], vclip: [], js: false, raf2: 0, dockLeft: false, floating: false, rescanned: false, marks: new Map(), notes: new Map(), pins: new Map(), clippers: new WeakMap(),
@@ -1046,6 +1054,7 @@
           p.type = 'button';
           p.className = 'pin';
           p.setAttribute('data-act', 'pin');
+          if (!st.still && Date.now() - st.born < 1200) p.classList.add('pend');
           pinsEl.appendChild(p);
           st.pins.set(d.key, p);
         }
@@ -1088,6 +1097,29 @@
         }
       } catch (e) { /* ignore */ }
       return false;
+    }
+    // Reveal order for the first second after mounting. Off when the person asked for less motion or calm mode.
+    function revealDelay(y, H) {
+      if (st.still || Date.now() - st.born > 1200) return -1;
+      try {
+        if (win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches) return -1;
+        if (doc.documentElement.classList.contains('calm')) return -1;
+      } catch (e) { return -1; }
+      if (!st.scanEl && pinsEl) {   // the sweep runs once per overlay, in step with the delays below
+        st.scanEl = doc.createElement('div');
+        st.scanEl.className = 'scan';
+        st.scanEl.setAttribute('aria-hidden', 'true');
+        st.scanEl.style.setProperty('--vt-h', Math.max(0, Math.round(H || 0)) + 'px');
+        st.scanEl.addEventListener('animationend', function () { st.scanEl.remove(); }, { once: true });
+        pinsEl.appendChild(st.scanEl);
+      }
+      return Math.round(100 + 1500 * Math.min(Math.max((+y || 0) / Math.max(1, H || 1), 0), 1));
+    }
+    function reveal(el, d) {
+      if (d < 0) return;
+      el.classList.add('in');
+      el.style.animationDelay = d + 'ms';
+      el.addEventListener('animationend', function () { el.classList.remove('in'); el.style.animationDelay = ''; }, { once: true });
     }
     function createMark(spec) {
       const g = doc.createElementNS(SVG_NS, 'g');
@@ -1276,7 +1308,7 @@
       specs.forEach(function (s) {
         seen.add(s.key);
         let m = st.marks.get(s.key);
-        if (!m) { m = createMark(s); st.marks.set(s.key, m); }
+        if (!m) { m = createMark(s); st.marks.set(s.key, m); if (s.box) reveal(m.g, revealDelay(s.box.y, H)); }
         m.is = s.is;
         if (!s.box) { showMark(m, false); return; }
         showMark(m, true);
@@ -1313,6 +1345,7 @@
         pinPos[d.i] = { x: x, y: y };
         p.classList.toggle('on-dark', !!a.dark);
         p.classList.add('on');
+        if (p.classList.contains('pend')) { p.classList.remove('pend'); reveal(p, revealDelay(a.y, H)); }
         p.style.left = r1(x) + 'px'; p.style.top = r1(y) + 'px';
       });
 

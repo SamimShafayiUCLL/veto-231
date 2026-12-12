@@ -356,7 +356,11 @@
     '|(?:se lance|démarre|se lit|se lancent|démarrent) automatiquement' +
     '|(?:épisode|vidéo) suivante? dans \\d+|prochain épisode dans \\d+|lecture automatique');
   const RE_AUTOPLAY_WORD = R('auto-?play|automatisch afspelen|lecture automatique|next episode|volgende aflevering|épisode suivant', 'i');
-  const RE_NO_OFF = R('always on|altijd aan|toujours activée?|(?:can\'t|cannot|can not|kan niet|kunnen niet|ne peut pas|ne peuvent pas|impossible de) (?:be |worden |être )?(?:turn(?:ed)? off|disabled?|switch(?:ed)? off|paused|uitgeschakeld|uitgezet|gepauzeerd|désactiv\\w+|mise? en pause)');
+  // "Always on" alone is often a label (a 24/7 stream tag, a service that never goes down). It only counts as a
+  // missing off switch when it sits next to the loop feature it describes (autoplay, reminders, notifications, streaks).
+  const RE_ALWAYS_ON = R('always on|altijd aan|toujours activée?s?', 'gi');
+  const RE_LOOP_FEATURE = R('auto-?play|autoplay|next (?:episode|video)|remind|notification|streak|voice|sound|herinnering|melding|reeks|automatisch afspelen|stem\\b|geluid|rappel|série|lecture automatique|voix|\\bson\\b', 'i');
+  const RE_NO_OFF = R('(?:can\'t|cannot|can not|kan niet|kunnen niet|ne peut pas|ne peuvent pas|impossible de) (?:be |worden |être )?(?:turn(?:ed)? off|disabled?|switch(?:ed)? off|paused|uitgeschakeld|uitgezet|gepauzeerd|désactiv\\w+|mise? en pause)');
   const RE_DAILY = R('daily (?:reward|bonus|login|gift|chest)|come back (?:tomorrow|in \\d+)|dagelijkse (?:beloning|bonus)|kom morgen terug|récompense quotidienne|reviens demain|bonus quotidien');
   const RE_INFINITE = R('infinite (?:scroll|feed)|endless (?:feed|scroll)|eindeloze? (?:feed|scrollen)|oneindige? (?:feed|scrollen)|défilement infini|fil infini');
   const RE_WAITING = R('(?:is|are) waiting for you|misses you|wacht op je|mist je|t\'attend|vous attend');
@@ -1433,7 +1437,8 @@
       const hs = pageHits(ctx, re);
       if (hs.length) { cues++; loopEv.push(ev(hs[0])); }
     });
-    const noOff = pageHits(ctx, RE_NO_OFF).concat(termHits(ctx, RE_NO_OFF));
+    const alwaysOn = pageHits(ctx, RE_ALWAYS_ON).concat(termHits(ctx, RE_ALWAYS_ON)).filter(function (h) { return RE_LOOP_FEATURE.test(around(h, 40, 40)); });
+    const noOff = pageHits(ctx, RE_NO_OFF).concat(termHits(ctx, RE_NO_OFF)).concat(alwaysOn);
     if (noOff.length && cues >= 1) add(ctx, 'no_opt_out_loop', 3, noOff.slice(0, 2).map(ev).concat(loopEv.slice(0, 2)));
     else if (cues >= 2 && !toggle) add(ctx, 'no_opt_out_loop', 2, loopEv.slice(0, 3));
   }
