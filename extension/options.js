@@ -92,6 +92,7 @@
       sw('pause', t('pauseScreen'), s.pauseScreen, t('pauseHint'), function (on) { save({ pauseScreen: on }); }),
       modes,
       corners,
+      sw('quiet', t('quiet'), s.quiet, t('quietHint'), function (on) { save({ quiet: on }); }),
       sw('motion', t('motion'), s.motion, t('motionHint'), function (on) { save({ motion: on }); }),
       h('p', { class: 'small mt', text: t('shortcutNote') })
     ]);

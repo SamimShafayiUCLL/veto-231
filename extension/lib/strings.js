@@ -195,6 +195,14 @@
       nl: 'De scanlijn die toont hoe Veto de pagina leest, en markeringen die een voor een verschijnen. Uit: alles verschijnt meteen.',
       fr: 'La ligne qui montre Veto en train de lire la page, et les marques qui apparaissent une à une. Désactivé : tout s’affiche d’un coup.'
     },
+    quiet: { en: 'Stay quiet where nothing costs money', nl: 'Stil blijven waar niets geld kost', fr: 'Rester discret là où rien ne coûte' },
+    quietHint: {
+      en: 'Hurry, extras and fees only count on pages with a price, a payment field, or a buy, sign-up or cancel step. So a calendar or school site saying “deadline” stays quiet. Cookie choices, scam signs and attention traps still show everywhere.',
+      nl: 'Haast, extra’s en kosten tellen alleen op pagina’s met een prijs, een betaalveld, of een stap om te kopen, in te schrijven of op te zeggen. Een agenda of schoolsite die “deadline” zegt, blijft dus stil. Cookiekeuzes, oplichting en aandachtsvallen tonen we overal.',
+      fr: 'L’urgence, les options et les frais ne comptent que sur les pages avec un prix, un champ de paiement, ou une étape d’achat, d’inscription ou de résiliation. Un agenda ou un site scolaire qui dit « date limite » reste donc discret. Les choix de cookies, les arnaques et les pièges à attention s’affichent partout.'
+    },
+    quietHere: { en: 'Nothing on this page costs money, so Veto left out {n} hurry or price signs.', nl: 'Niets op deze pagina kost geld, dus Veto liet {n} tekens van haast of prijs weg.', fr: 'Rien ne coûte sur cette page, alors Veto a laissé de côté {n} signe(s) d’urgence ou de prix.' },
+    quietShow: { en: 'Show them anyway', nl: 'Toch tonen', fr: 'Les afficher quand même' },
     saved: { en: 'Saved', nl: 'Opgeslagen', fr: 'Enregistré' },
     notTrick: { en: 'Not a trick here', nl: 'Hier geen truc', fr: 'Pas un piège ici' },
     notTrickDone: { en: 'Hidden on this site', nl: 'Verborgen op deze site', fr: 'Masqué sur ce site' },

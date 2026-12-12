@@ -109,6 +109,13 @@
       })),
       hiddenLine());
   }
+  // Auto-quiet left hurry signs out because nothing on this page costs money; one tap shows them anyway.
+  function quietBlock(sum) {
+    if (!sum || !sum.quiet) return null;
+    return h('section', { class: 'p-sec' }, h('p', { class: 'small' }, t('quietHere', { n: sum.quiet }) + ' ',
+      h('button', { class: 'link', type: 'button', 'data-k': 'loud', on: { click: onLoud } }, t('quietShow'))));
+  }
+  function onLoud() { ask('veto:show').then(function (sum) { if (sum) st.summary = sum; render(true); }); }
   function hiddenLine() {
     var n = st.summary && st.summary.hidden;
     if (!n) return null;
@@ -301,7 +308,7 @@
       var v = verdict(sum);
       app.appendChild(v.el);
       spoken = v.text;
-      [findingsBlock(r), gapsBlock(r), xrayBlock(r, sum.commit), costBlock(r), helpBlock(r)].forEach(function (b) { if (b) app.appendChild(b); });
+      [findingsBlock(r), quietBlock(sum), gapsBlock(r), xrayBlock(r, sum.commit), costBlock(r), helpBlock(r)].forEach(function (b) { if (b) app.appendChild(b); });
     }
     var mb = msgBlock();
     if (mb) app.appendChild(mb);

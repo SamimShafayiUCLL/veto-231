@@ -147,7 +147,7 @@
       var t1 = now();
       var commit = X.commit ? X.commit.detect(snap, { url: location.href, paymentField: hasPaymentField() }) : null;
       if (commit && commit.kind) X.commit.tag(snap, commit);
-      var report = dropNotTricks(V.analyze(snap, { useTiny: true, context: { minor: st.settings.minor, agent: false } }));
+      var report = quietGate(dropNotTricks(V.analyze(snap, { useTiny: true, context: { minor: st.settings.minor, agent: false } })), snap, commit);
       st.snapMs = t1 - t0;
       st.report = report;
       st.commit = commit;
@@ -180,6 +180,31 @@
     var keep = (r.findings || []).filter(function (f) { return !S.isNotTrick(st.settings, host, f.code); });
     st.hiddenCount = (r.findings || []).length - keep.length;
     return st.hiddenCount ? Object.assign({}, r, { findings: keep }) : r;
+  }
+
+  // Auto-quiet. A calendar, a school portal or a mail box says "deadline", "last day" or "only 3 places left" all
+  // the time, and none of it is a sales trick: there is nothing to buy. So the money tricks (hurry, extras, fees,
+  // hard to leave) only count on a page with something at stake: a price, a payment field, a buy, sign-up or cancel
+  // step, or game money. Cookie and data choices, scam signs and attention traps count everywhere. No site lists.
+  var RE_MONEY = /(?:€|\$|£|\bEUR\b|\bUSD\b|\bGBP\b)\s?\d|\d(?:[.,]\d{1,2})?\s?(?:€|\bEUR\b|euro\b)|\b(?:per|a|\/)\s?(?:month|maand|mois|year|jaar|an)\b|\bp\/m\b/i;
+  function hasStakes(snap, commit, findings) {
+    if (commit && commit.kind) return true;
+    if (hasPaymentField()) return true;
+    if (findings.some(function (f) { return f.stake === 'safety' || f.code === 'virtual_currency' || f.code === 'odd_bundles'; })) return true;
+    return RE_MONEY.test(String(snap.text || '').slice(0, 200000));
+  }
+  function quietGate(r, snap, commit) {
+    st.quietCount = 0;
+    if (!r || !st.settings.quiet || st.forceCard.has(pageKey())) return r;
+    var all = r.findings || [];
+    if (hasStakes(snap, commit, all)) return r;
+    var keep = all.filter(function (f) { return f.stake !== 'money'; });
+    st.quietCount = all.length - keep.length + (r.truthGaps || []).length;
+    if (!st.quietCount) return r;
+    var d = r.decision || {};
+    // what is left (data, attention) never pauses a page that asks for nothing
+    var dec = Object.assign({}, d, { action: keep.length ? (d.action === 'allow' ? 'allow' : 'flag') : 'allow', pauseSeconds: 0 });
+    return Object.assign({}, r, { findings: keep, truthGaps: [], decision: dec });
   }
 
   function effective(r) {
@@ -496,7 +521,7 @@
       error: st.error, ms: Math.round(st.ms * 10) / 10, snapMs: Math.round(st.snapMs * 10) / 10,
       runs: st.runs, auto: st.auto, gap: st.gap, textLen: st.textLen, elCount: st.elCount,
       commit: st.commit && st.commit.kind || null,
-      shown: !!st.mount, closed: st.closed.has(pageKey()), hidden: st.hiddenCount || 0,
+      shown: !!st.mount, closed: st.closed.has(pageKey()), hidden: st.hiddenCount || 0, quiet: st.quietCount || 0,
       report: state === 'ok' ? compact(st.report) : null
     };
   }

@@ -18,6 +18,7 @@
     mode: 'auto',         // auto = notes on the page and the card whenever something is found
     dock: 'auto',         // where the card sits: auto (the side with fewer marks), or a corner: br, bl, tr, tl
     motion: true,         // the X-ray pass and other small animations; off = still
+    quiet: true,          // money tricks only where there is money: a price, a payment field, a buy / sign-up / cancel step
     pausedHosts: [],      // sites where the user switched Veto off
     notTricks: []         // "host|code": findings the user marked as not a trick on that site
   };
@@ -62,6 +63,7 @@
       mode: MODES.indexOf(r.mode) >= 0 ? r.mode : 'auto',
       dock: CORNERS.indexOf(r.dock) >= 0 ? r.dock : 'auto',
       motion: r.motion !== false,
+      quiet: r.quiet !== false,
       pausedHosts: hosts,
       notTricks: nots
     };
