@@ -234,7 +234,7 @@
       try {
         st.mount = ownOp(function () {
           return V.sensor.mount(document.body, eff, {
-            lang: s.lang, mode: mode, minor: s.minor, float: true, corner: s.dock, calm: !s.motion,
+            lang: s.lang, mode: mode, minor: s.minor, float: true, dismiss: true, corner: s.dock, calm: !s.motion,
             skipPause: !s.pauseScreen, commit: st.commit && st.commit.kind, onAction: onAction
           });
         });
@@ -248,6 +248,11 @@
   function onAction(a) {
     var type = String(typeof a === 'string' ? a : (a && (a.type || a.action || a.id)) || '').toLowerCase();
     var key = pageKey();
+    if (type === 'not-a-trick') {
+      var code = a && typeof a.code === 'string' && /^[a-z_]{2,40}$/.test(a.code) ? a.code : '';
+      if (code) S.save(S.withNotTrick(st.settings, location.hostname, code, true));   // the storage listener re-checks the page
+      return;
+    }
     if (/continue|proceed|anyway|skip|back|leave|done|resume/.test(type)) {
       st.pauseActive = false; st.pauseDone.add(key);
     }

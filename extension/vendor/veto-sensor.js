@@ -674,6 +674,8 @@
     '.tt .x{font-weight:400;color:var(--mute)}',
     '.ex{margin-top:2px}',
     '.ask{font-style:italic;margin-top:4px}',
+    '.lnks{display:flex;flex-wrap:wrap;gap:0 16px}',
+    '.note .lnk{display:block;pointer-events:auto;min-height:32px;font-size:14px}',
     '.lnk{background:none;border:0;padding:0;min-height:36px;color:var(--act);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:15px}',
     // claim vs fine print: two quotes, a red rule on the left
     '.q{font-style:italic}',
@@ -799,6 +801,7 @@
       pauseOn: 'commit', passed: null, served: {}, bypass: false, pocketMoney: null, url: '',
       speakingIn: '', toolMsg: { card: '', pause: '' }, askText: { card: '', pause: '' },
       corner: 'auto', // with float: 'auto' (the side with fewer marks, bottom) or 'br' | 'bl' | 'tr' | 'tl'
+      dismiss: false, // { dismiss: true }: each finding gets "Not a trick here"; the host remembers it (onAction 'not-a-trick')
       float: false,   // { float: true }: a card fixed in a corner of the window, for real websites (the extension)
       noSheet: false // { sheet: false }: the host shows its own panel, so no floating bottom sheet
     };
@@ -1062,7 +1065,8 @@
         const title = d.gap ? tr('note.gap') : (pk(d.f.title) || String(d.f.code || ''));
         const extra = [d.extra, d.deep ? tr('card.deep', { n: d.deep }) : ''].filter(Boolean).join(', ');
         let n = st.notes.get(d.key);
-        const html = '<span class="n">' + noteNo(d) + '</span><span class="tt2">' + esc(title) + '</span>' + (extra ? '<span class="x">' + esc(extra) + '</span>' : '');
+        const html = '<span class="n">' + noteNo(d) + '</span><span class="tt2">' + esc(title) + '</span>' + (extra ? '<span class="x">' + esc(extra) + '</span>' : '') +
+          (st.dismiss && !d.gap && d.f.code ? '<button type="button" class="lnk" data-act="nottrick" data-code="' + esc(d.f.code) + '">' + esc(tr('card.notTrick')) + '</button>' : '');
         if (!n) {
           n = doc.createElement('div');
           n.className = 'note';
@@ -1754,7 +1758,8 @@
             '<p class="tt">' + esc(pk(f.title) || f.code || '') + (extra ? ' <span class="x">' + esc(extra) + '</span>' : '') + '</p>' +
             (f.explain ? '<p class="ex">' + esc(pk(f.explain)) + '</p>' : '') +
             (f.ask ? '<p class="ask">' + esc(pk(f.ask)) + '</p>' : '') +
-            (d.items.length ? '<button type="button" class="lnk" data-act="show" data-i="' + d.i + '">' + esc(tr('card.showOnPage')) + '</button>' : '') +
+            '<div class="lnks">' + (d.items.length ? '<button type="button" class="lnk" data-act="show" data-i="' + d.i + '">' + esc(tr('card.showOnPage')) + '</button>' : '') +
+            (st.dismiss && f.code ? '<button type="button" class="lnk" data-act="nottrick" data-code="' + esc(f.code) + '">' + esc(tr('card.notTrick')) + '</button>' : '') + '</div>' +
             '</li>';
         }).join('') + '</ol>';
       }
@@ -2280,6 +2285,7 @@
       const i = rawI.charAt(0) === 'g' ? rawI : parseInt(rawI, 10);
       if (act === 'toggle') { st.collapsed = !isCollapsed(); updateCollapse(); schedule(); }
       else if (act === 'show') showFinding(i);
+      else if (act === 'nottrick') emit({ type: 'not-a-trick', code: b.getAttribute('data-code') || '' });
       else if (act === 'pin') {
         if (hasCard()) openItem(i);
         else { st.pinOpen = st.pinOpen === i ? -1 : i; renderNotesAndPins(); schedule(); }
@@ -2371,6 +2377,7 @@
       if (o.voiceRate != null) opts.voiceRate = o.voiceRate;
       if (o.sheet != null) st.noSheet = o.sheet === false;
       if (o.float != null) st.float = !!o.float;
+      if (o.dismiss != null) st.dismiss = !!o.dismiss;
       if (o.corner != null) { st.corner = /^(?:br|bl|tr|tl)$/.test(o.corner) ? o.corner : 'auto'; if (st.corner !== 'auto') st.dockLeft = st.corner.charAt(1) === 'l'; }
     }
     function defaultUrl() {
@@ -2398,7 +2405,7 @@
       schedule();
     }
 
-    setOptions({ lang: opts.lang || (report && report.lang), mode: opts.mode, minor: opts.minor, skipPause: opts.skipPause, sheet: opts.sheet, float: opts.float, corner: opts.corner,
+    setOptions({ lang: opts.lang || (report && report.lang), mode: opts.mode, minor: opts.minor, skipPause: opts.skipPause, sheet: opts.sheet, float: opts.float, corner: opts.corner, dismiss: opts.dismiss,
       pauseOn: opts.pauseOn || 'commit', pocketMoney: opts.pocketMoney, url: opts.url || defaultUrl() });
     st.report = normReport(report);
     render();

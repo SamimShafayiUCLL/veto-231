@@ -60,6 +60,7 @@
     'card.tricks': ['Tricks on this page', 'Trucs op deze pagina', 'Pièges sur cette page'],
     'card.ask': ['Ask yourself:', 'Vraag jezelf af:', 'Demandez-vous' + NB + ':'],
     'card.showOnPage': ['Show on page', 'Toon op de pagina', 'Voir sur la page'],
+    'card.notTrick': ['Not a trick here', 'Hier geen truc', 'Pas un piège ici'],
     'card.deep.one': ['1 click deep', '1 klik diep', 'à 1 clic'],
     'card.deep.other': ['{n} clicks deep', '{n} klikken diep', 'à {n} clics'],
     'card.noTricks': ['No tricks found', 'Geen trucs gevonden', 'Aucun piège trouvé'],
