@@ -423,6 +423,14 @@
     if (dist(oc, c) < 45) return null;
     return { kind: 'fill', box: { x: left, y: top, w: fw, h: fh } };
   }
+  function midText(box, line, words) {
+    var h = Math.max(8, line.height);
+    return words.some(function (w) {
+      var wb = w.bbox, ov = Math.min(wb.y1, box.y + box.h) - Math.max(wb.y0, box.y);
+      if (ov < 0.5 * Math.min(box.h, wb.y1 - wb.y0)) return false;
+      return wb.x1 > box.x - 1.2 * h && wb.x0 < box.x;     // ends just before the box, or runs into it
+    });
+  }
   function pixelPass(rgba, words, scale) {
     var out = [];
     if (!V.ocr || typeof V.ocr.lines !== 'function') return out;
@@ -430,6 +438,9 @@
     lines.forEach(function (l) {
       try {
         var cb = findCheckbox(rgba, l);
+        // A tick box starts its row. A word just to its left on the same row means the "box" is a letter of a
+        // styled heading ("Royal Starter Pack" in a game shop), not a control.
+        if (cb && midText(cb.box, l, words)) cb = null;
         if (cb) out.push(cb);
         var f = findFill(rgba, l);
         if (f) out.push(f);

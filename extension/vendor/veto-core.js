@@ -86,7 +86,8 @@
   // ------------------------------------------------------------------------------------------------------------
   // P1  Urgency, countdowns, scarcity, social pressure
   // ------------------------------------------------------------------------------------------------------------
-  const TIMER = '(?:\\d{1,2}:\\d{2}(?::\\d{2})?|\\d{1,2}\\s?(?:h|u|uur|hrs?|hours?|heures?)\\s?\\d{1,2}\\s?(?:m|min|minuten|minutes)(?:\\s?\\d{1,2}\\s?(?:s|sec|seconden|secondes|seconds))?|\\d{1,2}\\s?(?:m|min)\\s?\\d{1,2}\\s?(?:s|sec)|\\d+ (?:dagen|days|jours) \\d{1,2} (?:uur|u|h|hours|heures)(?: \\d{1,2} min)?)';
+  // A timer, including the compact clock of game shops ("2d 23h", "3j 4h")
+  const TIMER = '(?:\\d{1,2}:\\d{2}(?::\\d{2})?|\\d{1,2}\\s?(?:h|u|uur|hrs?|hours?|heures?)\\s?\\d{1,2}\\s?(?:m|min|minuten|minutes)(?:\\s?\\d{1,2}\\s?(?:s|sec|seconden|secondes|seconds))?|\\d{1,2}\\s?(?:m|min)\\s?\\d{1,2}\\s?(?:s|sec)|\\d+ (?:dagen|days|jours) \\d{1,2} (?:uur|u|h|hours|heures)(?: \\d{1,2} min)?|\\d{1,2}\\s?[dj]\\s?\\d{1,2}\\s?[hu]\\b)';
   const RE_TIMER_1 = R(TIMER, 'i');
   const RE_COUNTDOWN = R(
     '(?:(?:ends?|ending|expires?|closes?|gone|eindigt|verloopt|loopt af|stopt|voorbij|se termine|expire|prend fin|finit|endet|läuft ab) (?:in|over|binnen|dans|at|om|à|en)' +
