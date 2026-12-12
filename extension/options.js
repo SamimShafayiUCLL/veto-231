@@ -110,6 +110,19 @@
     return card(t('pausedSitesHead'), body);
   }
 
+  function notTricksCard() {
+    var list = st.settings.notTricks;
+    var body = list.length
+      ? h('ul', { class: 'sites' }, list.map(function (id) {
+        var p = id.split('|');
+        return h('li', null, h('code', { text: p[0] }), ' ' + p[1].replace(/_/g, ' ') + ' ',
+          h('button', { class: 'link', type: 'button', 'data-k': 'nt-' + id, 'aria-label': t('notTrickUndo') + ': ' + p[0] + ' ' + p[1],
+            on: { click: function () { save(S.withNotTrick(st.settings, p[0], p[1], false)); } } }, t('notTrickUndo')));
+      }))
+      : h('p', { class: 'empty', text: t('notTricksNone') });
+    return card(t('notTricksHead'), body);
+  }
+
   function privacyCard() {
     return card(t('privacyHead'), h('div', { class: 'privacy' },
       ['privacy.p1', 'privacy.p2', 'privacy.p3', 'privacy.p4'].map(function (k) { return h('p', { text: t(k) }); }),
@@ -204,6 +217,7 @@
     app.appendChild(header());
     app.appendChild(settingsCard());
     app.appendChild(sitesCard());
+    app.appendChild(notTricksCard());
     app.appendChild(privacyCard());
     app.appendChild(storedCard());
     app.appendChild(engineCard());

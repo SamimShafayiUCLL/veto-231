@@ -101,8 +101,32 @@
           h('p', { class: 'tt', text: X.pick(f.title, L()) }),
           f.explain ? h('p', { text: X.pick(f.explain, L()) }) : null,
           f.quote ? h('span', { class: 'q', text: f.quote }) : null,
-          f.ask ? h('p', { class: 'ask' }, h('span', { class: 'sr', text: t('askYourself') + ': ' }), X.pick(f.ask, L())) : null);
-      })));
+          f.ask ? h('p', { class: 'ask' }, h('span', { class: 'sr', text: t('askYourself') + ': ' }), X.pick(f.ask, L())) : null,
+          h('div', { class: 'f-acts' },
+            h('button', { class: 'link', type: 'button', 'data-k': 'not-' + f.code,
+              'aria-label': t('notTrick') + ': ' + X.pick(f.title, L()), on: { click: function () { onNotTrick(f); } } }, t('notTrick')),
+            h('button', { class: 'link', type: 'button', 'data-k': 'copy-' + f.code, on: { click: function (ev) { onCopy(f, ev.currentTarget); } } }, t('copyDetails'))));
+      })),
+      hiddenLine());
+  }
+  function hiddenLine() {
+    var n = st.summary && st.summary.hidden;
+    if (!n) return null;
+    return h('p', { class: 'small mt' }, t('hiddenHere', { n: n }) + ' ',
+      h('button', { class: 'link', type: 'button', 'data-k': 'unhide', on: { click: onUnhide } }, t('showHidden')));
+  }
+  function hostNow() { return (st.summary && st.summary.host) || st.host || ''; }
+  function onNotTrick(f) { change(S.withNotTrick(st.settings, hostNow(), f.code, true)).then(function () { say(t('notTrickDone')); }); }
+  function onUnhide() { change(S.withoutHostNotTricks(st.settings, hostNow())); }
+  // Details for the Veto team, copied only when the person asks; they choose whether and where to send them.
+  function onCopy(f, btn) {
+    var r = st.summary && st.summary.report;
+    var text = ['Veto report: possible false alarm', 'Site: ' + hostNow(), 'Finding: ' + f.code + ' (' + f.pattern + ')',
+      'Quote: ' + (f.quote || '-'), 'Engine: ' + ((r && r.engine) || '?') + ', extension ' + api.runtime.getManifest().version].join('\n');
+    Promise.resolve(navigator.clipboard && navigator.clipboard.writeText(text)).then(function () {
+      if (btn) btn.textContent = t('copied');
+      say(t('copied'));
+    }, function () { say(t('copyFailed')); });
   }
 
   // One promise is often broken several ways ("cancel any time*": minimum term, fee, auto-renewal):

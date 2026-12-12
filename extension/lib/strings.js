@@ -194,6 +194,16 @@
       fr: 'La ligne qui montre Veto en train de lire la page, et les marques qui apparaissent une à une. Désactivé : tout s’affiche d’un coup.'
     },
     saved: { en: 'Saved', nl: 'Opgeslagen', fr: 'Enregistré' },
+    notTrick: { en: 'Not a trick here', nl: 'Hier geen truc', fr: 'Pas un piège ici' },
+    notTrickDone: { en: 'Hidden on this site', nl: 'Verborgen op deze site', fr: 'Masqué sur ce site' },
+    notTrickUndo: { en: 'Show again', nl: 'Weer tonen', fr: 'Afficher à nouveau' },
+    copyDetails: { en: 'Copy details for the Veto team', nl: 'Details kopiëren voor het Veto-team', fr: 'Copier les détails pour l’équipe Veto' },
+    copied: { en: 'Copied', nl: 'Gekopieerd', fr: 'Copié' },
+    copyFailed: { en: 'Could not copy', nl: 'Kopiëren lukte niet', fr: 'Copie impossible' },
+    hiddenHere: { en: '{n} marked as not a trick on this site.', nl: '{n} gemarkeerd als geen truc op deze site.', fr: '{n} marqué(s) comme pas un piège sur ce site.' },
+    showHidden: { en: 'Show them again', nl: 'Weer tonen', fr: 'Les afficher à nouveau' },
+    notTricksHead: { en: 'Marked as not a trick', nl: 'Gemarkeerd als geen truc', fr: 'Marqués comme pas un piège' },
+    notTricksNone: { en: 'None. Use “Not a trick here” in the toolbar panel when Veto gets something wrong.', nl: 'Geen. Gebruik “Hier geen truc” in het werkbalkpaneel als Veto zich vergist.', fr: 'Aucun. Utilisez « Pas un piège ici » dans le panneau de la barre d’outils quand Veto se trompe.' },
 
     // ---- options page
     optTitle: { en: 'Veto settings', nl: 'Veto-instellingen', fr: 'Réglages de Veto' },
@@ -271,9 +281,9 @@
       fr: 'Veto n’envoie rien. Pas de serveur, pas de compte, pas de statistiques, pas de processus en arrière-plan. Cette page de réglages et le panneau de la barre d’outils fonctionnent sous une règle de sécurité qui bloque toute requête réseau.'
     },
     'privacy.p3': {
-      en: 'Veto stores only your settings, in the browser’s own extension storage on this device: language, under-16 mode, the pause, how notes are shown, where the card sits, animations, and the sites where you switched Veto off. Nothing about the pages you visit is kept.',
-      nl: 'Veto bewaart alleen je instellingen, in de eigen extensieopslag van je browser op dit toestel: taal, de modus voor jongeren onder 16, de pauze, hoe notities verschijnen, waar de kaart staat, animaties en de sites waar je Veto uitzette. Over de pagina’s die je bezoekt wordt niets bijgehouden.',
-      fr: 'Veto ne conserve que vos réglages, dans le stockage d’extension du navigateur sur cet appareil : langue, mode moins de 16 ans, pause, affichage des notes, place de la fiche, animations et sites où vous avez désactivé Veto. Rien sur les pages que vous visitez n’est gardé.'
+      en: 'Veto stores only your settings, in the browser’s own extension storage on this device: language, under-16 mode, the pause, how notes are shown, where the card sits, animations, the findings you marked as not a trick, and the sites where you switched Veto off. Nothing about the pages you visit is kept.',
+      nl: 'Veto bewaart alleen je instellingen, in de eigen extensieopslag van je browser op dit toestel: taal, de modus voor jongeren onder 16, de pauze, hoe notities verschijnen, waar de kaart staat, animaties, de vondsten die je als geen truc markeerde en de sites waar je Veto uitzette. Over de pagina’s die je bezoekt wordt niets bijgehouden.',
+      fr: 'Veto ne conserve que vos réglages, dans le stockage d’extension du navigateur sur cet appareil : langue, mode moins de 16 ans, pause, affichage des notes, place de la fiche, animations, constats marqués comme pas un piège et sites où vous avez désactivé Veto. Rien sur les pages que vous visitez n’est gardé.'
     },
     'privacy.p4': {
       en: 'Permissions: storage, for those settings; activeTab, so the toolbar button can ask the open tab what Veto found. To work on every site Veto must be able to read every site; that reading never leaves the tab.',

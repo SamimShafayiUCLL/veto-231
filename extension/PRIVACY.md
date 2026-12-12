@@ -46,6 +46,7 @@ device only. It is not synced to your account.
 | `mode` | `"auto"` | how findings are shown |
 | `dock` | `"br"` | where the card sits: `auto` or a corner of the window |
 | `motion` | `true` | animations on or off |
+| `notTricks` | `["shop.example|countdown"]` | findings you marked "not a trick" on a site (site and finding type only, max 500) |
 | `pausedHosts` | `["news.example"]` | sites where you switched Veto off (host names only, max 500) |
 
 Nothing about the pages you visit is stored: no URLs, no findings, no counts, no timestamps. What Veto found

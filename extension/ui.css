@@ -35,6 +35,8 @@ pre{background:var(--sub);border-left:3px solid var(--rule);padding:12px 14px;fo
 .btn.secondary{background:transparent;color:var(--act);border-color:currentColor}
 .btn.small{min-height:40px;padding:6px 14px;font-size:15px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.f-acts{display:flex;flex-wrap:wrap;gap:0 16px}
+.f-acts button.link{min-height:36px;font-size:14px}
 button.link{font:inherit;color:var(--act);background:none;border:0;padding:0;min-height:44px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 /* segmented choice = underlined words, not a pill */
 .choice{display:inline-flex;gap:16px;flex-wrap:wrap}

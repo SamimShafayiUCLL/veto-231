@@ -18,7 +18,8 @@
     mode: 'auto',         // auto = notes on the page, the full card at commit moments
     dock: 'auto',         // where the card sits: auto (the side with fewer marks), or a corner: br, bl, tr, tl
     motion: true,         // the X-ray pass and other small animations; off = still
-    pausedHosts: []       // sites where the user switched Veto off
+    pausedHosts: [],      // sites where the user switched Veto off
+    notTricks: []         // "host|code": findings the user marked as not a trick on that site
   };
 
   // "www.shop.example" and "shop.example" are the same site for the user.
@@ -44,6 +45,15 @@
       }
     }
     hosts.sort();
+    var nots = [];
+    if (Array.isArray(r.notTricks)) {
+      for (var j = 0; j < r.notTricks.length && nots.length < MAX_HOSTS; j++) {
+        var e = String(r.notTricks[j] || '').split('|');
+        var hk = hostKey(e[0]), code = /^[a-z_]{2,40}$/.test(e[1] || '') ? e[1] : '';
+        if (hk && code && nots.indexOf(hk + '|' + code) < 0) nots.push(hk + '|' + code);
+      }
+    }
+    nots.sort();
     return {
       enabled: r.enabled !== false,
       lang: ['en', 'nl', 'fr'].indexOf(r.lang) >= 0 ? r.lang : uiLang,
@@ -52,7 +62,8 @@
       mode: MODES.indexOf(r.mode) >= 0 ? r.mode : 'auto',
       dock: CORNERS.indexOf(r.dock) >= 0 ? r.dock : 'auto',
       motion: r.motion !== false,
-      pausedHosts: hosts
+      pausedHosts: hosts,
+      notTricks: nots
     };
   }
 
@@ -66,6 +77,19 @@
     var hosts = s.pausedHosts.filter(function (h) { return h !== k; });
     if (paused && k) hosts.push(k);
     return Object.assign({}, s, { pausedHosts: hosts });
+  }
+
+  // "Not a trick here": remembered per site and finding type, so a wrong flag stays gone on that site only.
+  function isNotTrick(s, host, code) { var k = hostKey(host); return !!k && s.notTricks.indexOf(k + '|' + code) >= 0; }
+  function withNotTrick(s, host, code, on) {
+    var k = hostKey(host), id = k + '|' + code;
+    var list = s.notTricks.filter(function (x) { return x !== id; });
+    if (on && k && code) list.push(id);
+    return Object.assign({}, s, { notTricks: list });
+  }
+  function withoutHostNotTricks(s, host) {
+    var k = hostKey(host);
+    return Object.assign({}, s, { notTricks: s.notTricks.filter(function (x) { return x.split('|')[0] !== k; }) });
   }
 
   // Chrome (MV3), Firefox and Safari all return promises from storage.local.
@@ -95,6 +119,7 @@
   X.settings = {
     KEY: KEY, MODES: MODES, CORNERS: CORNERS, DEFAULTS: DEFAULTS,
     normalize: normalize, hostKey: hostKey, isPaused: isPaused, withHost: withHost,
+    isNotTrick: isNotTrick, withNotTrick: withNotTrick, withoutHostNotTricks: withoutHostNotTricks,
     load: load, save: save, api: api
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

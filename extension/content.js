@@ -147,7 +147,7 @@
       var t1 = now();
       var commit = X.commit ? X.commit.detect(snap, { url: location.href, paymentField: hasPaymentField() }) : null;
       if (commit && commit.kind) X.commit.tag(snap, commit);
-      var report = V.analyze(snap, { useTiny: true, context: { minor: st.settings.minor, agent: false } });
+      var report = dropNotTricks(V.analyze(snap, { useTiny: true, context: { minor: st.settings.minor, agent: false } }));
       st.snapMs = t1 - t0;
       st.report = report;
       st.commit = commit;
@@ -172,6 +172,16 @@
   }
 
   // What the person gets to see: their settings applied on top of the engine's decision.
+  // Findings the person marked "not a trick" on this site are left out (the count stays visible in the popup).
+  function dropNotTricks(r) {
+    st.hiddenCount = 0;
+    if (!r || !st.settings.notTricks.length) return r;
+    var host = location.hostname;
+    var keep = (r.findings || []).filter(function (f) { return !S.isNotTrick(st.settings, host, f.code); });
+    st.hiddenCount = (r.findings || []).length - keep.length;
+    return st.hiddenCount ? Object.assign({}, r, { findings: keep }) : r;
+  }
+
   function effective(r) {
     var d = r.decision || { action: 'allow', pauseSeconds: 0, reasons: [], help: [] };
     var action = d.action === 'block' ? 'pause' : d.action;   // people are never blocked; agents are
@@ -466,7 +476,7 @@
       error: st.error, ms: Math.round(st.ms * 10) / 10, snapMs: Math.round(st.snapMs * 10) / 10,
       runs: st.runs, auto: st.auto, gap: st.gap, textLen: st.textLen, elCount: st.elCount,
       commit: st.commit && st.commit.kind || null,
-      shown: !!st.mount, closed: st.closed.has(pageKey()),
+      shown: !!st.mount, closed: st.closed.has(pageKey()), hidden: st.hiddenCount || 0,
       report: state === 'ok' ? compact(st.report) : null
     };
   }
@@ -509,7 +519,7 @@
       st.settings = S.normalize(changes[S.KEY].newValue);
       if (!active()) { teardown(); return; }
       var s = st.settings;
-      if (prev.lang !== s.lang || prev.minor !== s.minor || prev.pauseScreen !== s.pauseScreen || prev.mode !== s.mode || !st.report) {
+      if (prev.lang !== s.lang || prev.minor !== s.minor || prev.pauseScreen !== s.pauseScreen || prev.mode !== s.mode || prev.dock !== s.dock || prev.motion !== s.motion || String(prev.notTricks) !== String(s.notTricks) || !st.report) {
         unmount(); hidePill();
         st.lastRun = -Infinity;
         schedule('settings');
