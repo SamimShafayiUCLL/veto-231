@@ -993,10 +993,12 @@
     return before.length === 2 && after.length === 2 && before.concat(after).every(label);
   }
   function statedEnd(h) { return RE_STATED_END.test(h.corpus.text.slice(Math.max(h.lo, h.index - 80), Math.min(h.hi, h.end + 160))); }
+  // A clock that runs for weeks marks a season, not a rush: "Time left: 22d 9h". Pressure is days at most.
+  function longClock(t) { const m = /(\d+)\s?(?:d|j|dagen|days?|jours?)\b/i.exec(t); return !!m && Number(m[1]) > 3; }
   function detectUrgency(ctx) {
     pageHits(ctx, RE_COUNTDOWN).forEach(function (h) {
       const near = around(h, 90, 60);
-      if (RE_HOLD.test(near)) return;
+      if (RE_HOLD.test(near) || longClock(h.quote)) return;
       if (RE_CAL_DATE.test(h.corpus.text.slice(Math.max(h.lo, h.index - 30), h.index + Math.max(0, h.quote.search(/\d{1,2}:\d{2}/))))) return;
       // A clock on a streak is attention pressure (P6), not a sales countdown.
       if (RE_STREAK_1.test(around(h, 60, 20))) { add(ctx, 'streak_pressure', 2, evShort(h)); return; }
@@ -1004,7 +1006,7 @@
     });
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      if (el.role !== 'timer' || !RE_TIMER_1.test(el.text)) continue;
+      if (el.role !== 'timer' || !RE_TIMER_1.test(el.text) || longClock(el.text)) continue;
       const at = ctx.main.indexOf(el.text);
       const near = at >= 0 ? ctx.main.slice(Math.max(0, at - 90), at + el.text.length + 60) : el.text;
       if (RE_HOLD.test(near)) continue;
