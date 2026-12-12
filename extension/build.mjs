@@ -70,7 +70,8 @@ function syncManifest(sources) {
 }
 
 // ---------- 4. icons: a signed-distance rasteriser + a minimal PNG encoder ----------
-const INK = [17, 19, 23], PAPER = [255, 255, 255], MARK = [255, 225, 77];
+// Brand ultramarine from assets/veto.css (--act, light) and paper white: the same mark as the showcase favicon.
+const BRAND = [34, 51, 196], PAPER = [255, 255, 255];
 
 function sdRoundRect(px, py, cx, cy, hw, hh, r) {
   const qx = Math.abs(px - cx) - (hw - r), qy = Math.abs(py - cy) - (hh - r);
@@ -89,20 +90,13 @@ function bandInside(px, py, ax, ay, bx, by, half) {
   return t >= 0 && t <= len && d <= half;
 }
 
-/* The Veto mark on a 28-unit grid (same geometry as the showcase logo): a highlighter stroke behind a
-   framed V. The frame is filled white so the icon reads on dark and light toolbars alike.
+/* The Veto mark on a 28-unit grid (same geometry as the showcase favicon): a white V on an ultramarine tile.
    Small sizes get slightly heavier strokes so the V survives at 16 px. */
 function colourAt(x, y, size) {
-  const frame = size <= 16 ? 2.4 : size <= 32 ? 2.2 : 2;
-  const vStroke = size <= 16 ? 3.6 : size <= 32 ? 3.1 : 2.7;
-  const sd = sdRoundRect(x, y, 14, 14, 10.5, 10.5, 5.5);
-  let c = null;
-  if (sd <= 0) c = PAPER;
-  if (bandInside(x, y, 1.5, 18.6, 26.5, 10.4, 3.75)) c = MARK;
-  if (Math.abs(sd) <= frame / 2) c = INK;
-  const dv = Math.min(segDist(x, y, 8.8, 8.6, 14, 19.6), segDist(x, y, 14, 19.6, 19.2, 8.6));
-  if (dv <= vStroke / 2) c = INK;
-  return c;
+  const vStroke = size <= 16 ? 4 : size <= 32 ? 3.6 : 3.2;
+  if (sdRoundRect(x, y, 14, 14, 14, 14, 6) > 0) return null;
+  const dv = Math.min(segDist(x, y, 8.4, 8.2, 14, 20.2), segDist(x, y, 14, 20.2, 19.6, 8.2));
+  return dv <= vStroke / 2 ? PAPER : BRAND;
 }
 
 function drawIcon(size) {
@@ -175,10 +169,8 @@ function icons() {
   // The same mark as an SVG, for docs and store listings.
   writeFileSync(join(ICONS, 'veto-mark.svg'),
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="128" height="128">' +
-    '<rect x="3.5" y="3.5" width="21" height="21" rx="5.5" fill="#fff"/>' +
-    '<path d="M1.5 18.6 26.5 10.4" stroke="#ffe14d" stroke-width="7.5" fill="none"/>' +
-    '<rect x="3.5" y="3.5" width="21" height="21" rx="5.5" fill="none" stroke="#111317" stroke-width="2"/>' +
-    '<path d="M8.8 8.6 14 19.6l5.2-11" fill="none" stroke="#111317" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '<rect width="28" height="28" rx="6" fill="#2233c4"/>' +
+    '<path d="M8.4 8.2 14 20.2l5.6-12" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>' +
     '</svg>\n');
 }
 

@@ -70,14 +70,13 @@
     return s;
   }
 
-  // The Veto mark: a highlighter stroke behind a framed V (same geometry as the showcase logo).
+  // The Veto mark: a white V on an ultramarine tile (same geometry as the showcase favicon and the toolbar icon).
   function logo(opts) {
     opts = opts || {};
     var doc = opts.doc || root.document;
     var s = svgEl(doc, 'svg', { viewBox: '0 0 28 28', width: opts.size || 26, height: opts.size || 26, 'aria-hidden': 'true', focusable: 'false', class: 'vlogo' });
-    s.appendChild(svgEl(doc, 'path', { d: 'M1.5 18.6 26.5 10.4', stroke: '#ffe14d', 'stroke-width': 7.5, fill: 'none' }));
-    s.appendChild(svgEl(doc, 'rect', { x: 3.5, y: 3.5, width: 21, height: 21, rx: 5.5, fill: 'none', stroke: 'currentColor', 'stroke-width': 2 }));
-    s.appendChild(svgEl(doc, 'path', { d: 'M8.8 8.6 14 19.6l5.2-11', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    s.appendChild(svgEl(doc, 'rect', { width: 28, height: 28, rx: 6, fill: '#2233c4' }));
+    s.appendChild(svgEl(doc, 'path', { d: 'M8.4 8.2 14 20.2l5.6-12', fill: 'none', stroke: '#fff', 'stroke-width': 3.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
     return s;
   }
 

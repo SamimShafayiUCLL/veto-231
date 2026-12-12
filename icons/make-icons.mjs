@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Veto PWA icons. Node built-ins only, no npm.
-   Draws the Veto mark (the same geometry as the showcase favicon: a dark tile, a highlighter stroke, a V)
+   Draws the Veto mark (the same geometry as the showcase favicon: a white V on an ultramarine tile)
    with a supersampled signed-distance rasteriser and writes PNGs with a minimal encoder.
    The drawing and encoder code follow extension/build.mjs; they are copied here so the two folders stay independent.
      icons/veto-192.png            purpose "any"       rounded tile, transparent corners
@@ -15,8 +15,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-// Colours from assets/veto.css: --ink (light) #111317, --mark #ffe14d, paper #ffffff.
-const INK = [17, 19, 23], PAPER = [255, 255, 255], MARK = [255, 225, 77];
+// Colours from assets/veto.css: brand ultramarine #2233c4 (--act, light) and paper #ffffff, as in the favicon.
+const BRAND = [34, 51, 196], PAPER = [255, 255, 255];
 
 function sdRoundRect(px, py, cx, cy, hw, hh, r) {
   const qx = Math.abs(px - cx) - (hw - r), qy = Math.abs(py - cy) - (hh - r);
@@ -39,17 +39,14 @@ function bandInside(px, py, ax, ay, bx, by, half, bleed) {
    highlighter stroke from (2,18.4) to (26,10.6), 7 units wide; V from (8.6,8.4) via (14,20) to (19.4,8.4).
    The V is paper white on the ink tile and turns ink where the highlighter crosses it,
    the way printed text stays dark under a highlighter. */
-const BAND = [2, 18.4, 26, 10.6], BAND_HALF = 3.5;
-const V = [[8.6, 8.4], [14, 20], [19.4, 8.4]];
+const V = [[8.4, 8.2], [14, 20.2], [19.6, 8.2]];
 
 function colourAt(x, y, variant, size) {
   const full = variant !== 'any';
   if (!full && sdRoundRect(x, y, 14, 14, 13.3, 13.3, 6.2) > 0) return null;      // transparent corners
-  const vHalf = size <= 64 ? 1.75 : 1.5;
-  const inBand = bandInside(x, y, BAND[0], BAND[1], BAND[2], BAND[3], BAND_HALF, full);
+  const vHalf = size <= 64 ? 1.8 : 1.6;
   const dv = Math.min(segDist(x, y, V[0][0], V[0][1], V[1][0], V[1][1]), segDist(x, y, V[1][0], V[1][1], V[2][0], V[2][1]));
-  if (dv <= vHalf) return inBand ? INK : PAPER;
-  return inBand ? MARK : INK;
+  return dv <= vHalf ? PAPER : BRAND;
 }
 
 // The maskable safe zone is the centred circle of radius 0.4 x size (11.2 grid units). Check the V fits.
