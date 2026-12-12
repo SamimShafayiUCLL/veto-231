@@ -1305,6 +1305,7 @@
   }
 
   // ---- Facts in the fine print (shared by P5, the truth gaps and the commitment X-ray) ----------------------------
+  const RE_FOOT_BEFORE = /(?:^|[\s.!?:;)])[*†¹](?:\s?[^\s*†¹][^*†¹]{0,140})?$/;
   function collectFacts(ctx) {
     const lang = ctx.lang;
     const facts = { min_term: [], cancel_fee: [], auto_renew: [], notice_period: [], free_trial_converts: [], cancel_channel: [], hidden_fee: [], price_change: [] };
@@ -1316,8 +1317,15 @@
         if (negated(text, h.index, h.end, lang)) return;
         const sent = sentenceAt(text, h.index, h.end, h.lo, h.hi, 220);
         const fact = { kind: kind, quote: sent.quote, match: h.quote, starred: !!sent.starred, inTerms: inTerms, source: inTerms ? h.term.source : 'page', el: h.el, layer: inTerms ? 0 : h.layer, value: null };
+        // An asterisk note on the page itself ("Cancel whenever you want.* ... *Based on a six-month minimum term"):
+        // the fact sits after a footnote marker, so it is fine print even though it is on the page.
+        if (!inTerms && RE_FOOT_BEFORE.test(text.slice(Math.max(h.lo, h.index - 160), h.index))) {
+          fact.starred = true; fact.pageFoot = true;
+          const pre = text.slice(sent.start, h.index), at = Math.max(pre.lastIndexOf('*'), pre.lastIndexOf('†'), pre.lastIndexOf('¹'));
+          if (at >= 0) { let q0 = sent.start + at + 1; while (q0 < h.index && /\s/.test(text[q0])) q0++; fact.quote = text.slice(q0, sent.end); }
+        }
         if (filter && filter(fact, h) === false) return;
-        if (inTerms || h.layer >= 2) facts[kind].push(fact);
+        if (inTerms || h.layer >= 2 || fact.pageFoot) facts[kind].push(fact);
         else { disclosed[kind] = disclosed[kind] || fact; }
       };
       termHits(ctx, re).forEach(function (h) { each(h, true); });
@@ -1402,7 +1410,7 @@
         if (def.type !== 'free' && RE_QUALIFIED.test(ctxStr)) return;
         // Take the asterisk with the quote: "Résiliable à tout moment*"
         let end = h.end;
-        const tail = /^\s?(?:\*{1,2}|†|¹|\(1\))/.exec(text.slice(end, Math.min(h.hi, end + 4)));
+        const tail = /^\.?\s?(?:\*{1,2}|†|¹|\(1\))/.exec(text.slice(end, Math.min(h.hi, end + 5)));
         if (tail) end += tail[0].length;
         const starred = !!tail;
         if (def.type === 'free' && !starred && !RE_TRIALISH.test(around(h, 40, 40))) return;
@@ -1424,7 +1432,7 @@
         explain: GAP_TEXT[fact.kind]
       });
     };
-    const isFootnote = function (f) { return f.inTerms && (f.source === 'footnote' || f.starred || /^\s?\*/.test(f.quote)); };
+    const isFootnote = function (f) { return f.pageFoot || (f.inTerms && (f.source === 'footnote' || f.starred || /^\s?\*/.test(f.quote))); };
 
     // 1. Starred claims own their footnote.
     claims.forEach(function (c) {
