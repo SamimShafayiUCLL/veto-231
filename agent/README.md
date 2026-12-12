@@ -20,7 +20,7 @@ Read a page before acting on it.
 | `url` | string | Context only |
 | `goal` | string | What the user asked for, e.g. `"cheapest ticket, no extras"` |
 
-Returns the **agent card** (short plain text, under 1,200 characters, meant for the model's context) followed by the full result as JSON, also in `structuredContent`: decision (`allow` / `flag` / `pause`), findings (pattern P1 to P8, stake, exact quotes), truth gaps (headline claim vs fine print), the commitment (price, recurring, minimum term, cancel path, human contact), true cost for virtual currencies, and a list of actionable element ids.
+Returns the **agent card** (short plain text, under 1,200 characters, meant for the model's context) followed by the full result as JSON, also in `structuredContent`: decision (an object: `action` is `allow`, `flag` or `pause`, plus `pauseSeconds`, `reasons` and `help`), findings (pattern P1 to P8, stake, exact quotes), truth gaps (headline claim vs fine print), the commitment (price, recurring, minimum term, cancel path, human contact), true cost for virtual currencies, and a list of actionable element ids.
 
 ### `veto_guard_action`
 Ask before one specific action.
