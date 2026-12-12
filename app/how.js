@@ -413,7 +413,7 @@
       ham: ['planned', 'Store release for Chrome and Firefox.'] },
     { p: 'Agent guard', s: 'For AI agents', live: function () { return !!(V.guard && typeof V.guard.check === 'function'); },
       now: ['built', 'JS API and an MCP server (stdio): allow, warn or block per action, plus a short card an agent can read. The MCP server passes its protocol test.'],
-      mid: ['prototype', 'Pilot done with one small open model: tricked on 52 of 81 runs alone, 0 of 81 with the guard. Next: larger models and saved copies of real pages.'],
+      mid: ['prototype', 'Pilot done with 4 open models (3B to 14B): tricked on 4% to 64% of runs alone, never with the guard. Next: frontier models and saved copies of real pages.'],
       ham: ['planned', 'A drop-in guard for common agent frameworks.'] },
     { p: 'Veto Scan and label', s: 'For businesses', live: function () { return hasView('scan'); },
       now: ['prototype', 'Scanner and CI step with quotes and the EU rules they touch; a Commitment Label a business can publish and Veto can verify; a terms diff.'],

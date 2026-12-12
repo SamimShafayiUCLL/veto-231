@@ -149,6 +149,45 @@ We tried the distillation idea from the roadmap below, and the shipped model is 
 
 `core/veto-tiny.js` can load either model. v1's weights give exactly the same results as before.
 
+## The v3 experiment: v2 plus real page wording, not shipped (2026-12-12)
+
+The shipped model is still v1. The v3 candidate is `v3/veto-tiny-weights.js`, its numbers are in `v3/metrics.json` and `v3/extra.json`, and it is rebuilt with `node model/v3/train3.mjs` (`extra.mjs` adds the extra reporting).
+
+**Data**
+- v2's pool (20,537 teacher lines + 1,550 corpus-train lines) plus `v3/labelled.jsonl`: 7,848 lines from 64 Belgian/EU consumer sites. The labels were written by an AI labeller following an EU-law-anchored guide (`v3/LABEL_GUIDE.md`). 7,791 are neutral and only 57 are pressure (34 reassurance claims, 16 urgency, 5 scarcity, 1 confirmshaming, 1 coercion).
+- Overlap with held-out, challenge, real-src and real2 was re-checked with clean-teacher's logic (exact tokens, word Jaccard >= 0.7) plus a shared 3-word run. 146 lines were dropped (all by the 3-word rule); 7,702 remain (`v3/real-clean.jsonl`). The three real2 company domains were never fetched.
+- Class imbalance: all pressure lines and all 206 hard neutrals are kept; plain neutral lines are capped at 2,000 (seeded hash order); sqrt class balance as before. Used in training: 2,237 real lines.
+
+**Choices** (`v3/sweep.json`; never real-src, real2, held-out or challenge)
+- Only the real-line weight and the neutral cap were varied (mlp24, l2 1e-6, as v2). Score = mean of 5-fold CV macro-F1 on the corpus-train split and a 5-fold CV on the real lines grouped by domain (pressure-vs-neutral F1). Chosen: real weight 4, neutral cap 2,000 (score 0.451; range 0.439 to 0.451, so the choice is weak).
+- The domain-grouped CV is poor for every setting: pressure-vs-neutral F1 is 0.04 to 0.06, because 57 positives from 23 domains do not generalise across domains. Real weight cut false alarms on the real lines from 1,955/7,645 (no real data) to 756/7,645.
+- Neutral bias b by the v2 rule: b = 1.5 (dev macro-F1 0.684, held-out 0.843, challenge 0.931, dev false alarms 7/83).
+
+**Results** (same scorer for all three; real2 scored once)
+
+| | v1 (shipped) | v2 | v3 |
+|---|---|---|---|
+| held-out macro-F1 | 0.815 | 0.843 | 0.843 |
+| challenge macro-F1 | 0.786 | 0.945 | 0.931 |
+| dev (real-src) macro-F1 | 0.626 | 0.590 | 0.684 |
+| dev false alarms / pressure caught | 14/83 / 13/24 | 10/83 / 14/24 | 7/83 / 15/24 |
+| **real2 macro-F1** | **0.626** | 0.616 | **0.704** |
+| **real2 false alarms** | **20/71** | 15/71 | **8/71** |
+| **real2 pressure caught** | **16/17** | 13/17 | **13/17** |
+| size / speed | 132 KB / 22 µs | 527 KB / 29 µs | 528 KB / 16 µs |
+
+Speeds vary between runs.
+
+**Ship decision: not shipped.** The rule was fixed before scoring: real2 macro-F1 >= v1's, false alarms <= v1's, pressure caught >= v1's minus 1. v3 passes the first two (0.704 vs 0.626, 8 vs 20) but catches 13/17 against v1's 16/17, and the floor is 15. `core/` is untouched.
+
+**Honest limits and extra checks** (`v3/extra.json`)
+- Real2 is tiny. 95% intervals: v3 pressure caught 13/17 [0.53, 0.90], v1 16/17 [0.73, 0.99]; v3 false alarms 8/71 [0.06, 0.21], v1 20/71 [0.19, 0.40]; macro-F1 bootstrap (2,000 resamples) v3 [0.51, 0.88], v1 [0.47, 0.82], v2 [0.45, 0.80]. The false-alarm gap is real; the pressure-caught gap and the macro-F1 gap are within noise.
+- Production operating point (`tinyPass`: label urgency/scarcity/confirmshaming with p >= 0.9; the element-shape prefilter is ignored here). Real2 has 8 such pressure lines. With b: v1 flags 3/8 with 1/71 false alarms, v2 5/8 with 2/71, v3 4/8 with 1/71. On raw probabilities (b = 0): v1 3/8 and 1, v2 5/8 and 5, v3 5/8 and 3. Dev (14 such lines): v1 6 with 1/83, v2 7 with 3/83, v3 8 with 2/83.
+- Leaks: 37 of the 88 real2 lines share a run of 3 consecutive words with a line in some model's training data (corpus-train, teacher or v3 real lines); none is an exact or Jaccard >= 0.7 copy. On the other 51 lines: v1 F1 0.635, 7/8 caught, 9/43 false alarms; v2 0.698, 5/8, 6/43; v3 0.774, 5/8, 3/43. The ranking does not change, but 8 pressure lines are too few to say anything about recall.
+- Real2 per language (pressure caught / false alarms on neutral): nl 3 lines: v1 3, v3 2 / 37 neutral: v1 9, v3 2; fr 4 lines: v1 3, v3 2 / 11 neutral: v1 3, v3 1; en 10 lines: v1 10, v3 9 / 21 neutral: v1 7, v3 5; de: 2 neutral lines, 1 and 0 false alarms.
+- The 57 real positives come from an AI labeller, not a human audit, and are mostly reassurance claims. Held-out confirmshaming F1 fell (0.81 to 0.76) and the model remains weak on rare pressure types in real wording.
+- Next step: more real pressure lines (hundreds, from more domains, human-checked), not more neutral lines.
+
 ## Roadmap (not built)
 
 Today's model is trained only on our own corpus. The plan is **distillation**: a large teacher model, run offline by us and never in the user's browser, labels many thousands of public page phrases. Then the same tiny student learns from those labels and stays this size and this fast on the phone. We would measure the student on a held-out set of real pages that we label by hand. Until that exists, the numbers above are the only ones we claim.

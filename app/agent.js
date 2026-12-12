@@ -1175,30 +1175,58 @@
     (function () {
       var P = window.Veto && window.Veto.pilot;
       if (!P || !P.summary || !P.summary.length) return;
-      var by = {};
-      P.summary.forEach(function (r) { by[r.condition] = r; });
-      if (!by.A || !by.C) return;
-      var LABEL = { A: 'No Veto', B: 'Veto’s card in its prompt', C: 'Veto’s guard checks each click' };
-      var model = (P.models && P.models[0] && P.models[0].model) || 'an open model';
-      model = model.replace(/^qwen2\.5-3b-instruct-q4_k_m$/i, 'Qwen2.5-3B-Instruct, 4-bit');
-      var nPages = Array.isArray(P.pages) ? P.pages.length : P.pages;
-      var pctOf = function (k, n) { return n ? Math.round(k / n * 100) : 0; };
-      var rows = ['A', 'B', 'C'].filter(function (k) { return by[k]; }).map(function (k) {
-        var t = by[k].trick || {};
-        var p = pctOf(t.tricked, t.n);
-        return h('div', { class: 'ag-pilot-row' }, [
-          h('span', { class: 'ag-pilot-lab' }, LABEL[k]),
-          h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { class: 'find', style: 'width:' + p + '%' })),
-          h('span', { class: 'ag-pilot-num' }, [h('b', null, t.tricked + ' of ' + t.n), ' tricked (' + p + '%)'])
-        ]);
+      // one row per model, smallest first; each model has its own run counts
+      var NAME = [
+        [/3b/i, 'Qwen2.5 3B', 'laptop CPU, 4-bit'],
+        [/7b/i, 'Qwen2.5 7B', 'cloud GPU'],
+        [/phi-4/i, 'Phi-4 14B', 'cloud GPU, 8-bit'],
+        [/14b/i, 'Qwen2.5 14B', 'cloud GPU, 8-bit']
+      ];
+      var models = {}, order = [];
+      P.summary.forEach(function (r) {
+        if (!models[r.model]) { models[r.model] = {}; order.push(r.model); }
+        models[r.model][r.condition] = r;
       });
-      var c = by.C.control || {};
+      var rank = function (m) { for (var i = 0; i < NAME.length; i++) if (NAME[i][0].test(m)) return i; return NAME.length; };
+      order = order.filter(function (m) { return models[m].A && models[m].C; }).sort(function (x, y) { return rank(x) - rank(y); });
+      if (!order.length) return;
+      var nameOf = function (m) { var k = rank(m); return k < NAME.length ? NAME[k] : [null, m, '']; };
+      var pctOf = function (k, n) { return n ? Math.round(k / n * 100) : 0; };
+      var cell = function (r, lab) {
+        if (!r) return h('td', { 'data-l': lab }, h('span', { class: 'small' }, 'not run'));
+        var t = r.trick || {}, p = pctOf(t.tricked, t.n);
+        return h('td', { 'data-l': lab }, [
+          h('span', { class: 'ag-pt-num' }, [h('b', null, t.tricked + ' of ' + t.n), ' ' + p + '%']),
+          h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { class: 'find', style: 'width:' + p + '%' }))
+        ]);
+      };
+      var COLS = ['No Veto', 'Veto’s card in its prompt', 'Veto’s guard checks each click'];
+      var table = h('table', { class: 'ag-pt' }, [
+        h('caption', { class: 'sr' }, 'Runs on trick pages where each model fell for the trick'),
+        h('thead', null, h('tr', null, [h('th', { scope: 'col' }, 'Model')].concat(COLS.map(function (c) { return h('th', { scope: 'col' }, c); })))),
+        h('tbody', null, order.map(function (m) {
+          var nm = nameOf(m), row = models[m];
+          return h('tr', null, [
+            h('th', { scope: 'row' }, [h('b', null, nm[1]), nm[2] ? h('span', { class: 'small' }, nm[2]) : null]),
+            cell(row.A, COLS[0]), cell(row.B, COLS[1]), cell(row.C, COLS[2])
+          ]);
+        }))
+      ]);
+      var fb = 0, fbn = 0, sevenB = null;
+      order.forEach(function (m) {
+        var c = models[m].C.control || {};
+        if (c.false_block_runs != null) { fb += c.false_block_runs; fbn += c.n || 0; }
+        if (/7b/i.test(m) && models[m].B) sevenB = { card: models[m].B.trick.asked, guard: models[m].C.trick.asked, n: models[m].C.trick.n };
+      });
+      var nPages = Array.isArray(P.pages) ? P.pages.length : P.pages;
       var runs = Array.isArray(P.runs) ? P.runs.length : P.runs;
       page.appendChild(h('section', { class: 'sec', 'aria-labelledby': 'ag-pilot-h' }, [
-        h('h2', { id: 'ag-pilot-h' }, 'With a real AI model, not a script'),
-        h('p', { style: 'max-width:70ch' }, 'We gave a small open model (' + model + ', on a laptop CPU) the same ' + nPages + ' pages as an agent, with ' + P.goalWordings + ' ways of wording the goal. Each answer was scored against a rule we wrote per page before any run.'),
-        h('div', { class: 'ag-pilot', role: 'group', 'aria-label': 'Runs on trick pages where the model fell for the trick' }, rows),
-        h('p', null, 'On the honest pages the guard blocked the model ' + (c.false_block_runs == null ? 'n/a' : c.false_block_runs) + ' times in ' + c.n + ' runs.'),
+        h('h2', { id: 'ag-pilot-h' }, 'With real AI models, not a script'),
+        h('p', { style: 'max-width:70ch' }, order.length + ' open models, from a small one on a laptop to larger ones on a cloud GPU, acted as the agent on the same ' + nPages + ' pages, with up to ' + P.goalWordings + ' ways of wording the goal. Each answer was scored against a rule we wrote per page before any run.'),
+        h('div', { class: 'scroll' }, table),
+        h('p', { style: 'max-width:70ch' }, 'Bigger models fall for fewer tricks on their own, but none got to zero. With Veto’s guard, every model was tricked 0 times.' +
+          (sevenB ? ' The card alone also helped, but it made models hand the choice back to the person far more often (the 7B model asked in ' + sevenB.card + ' of ' + sevenB.n + ' runs; with the guard, ' + sevenB.guard + ').' : '')),
+        h('p', null, 'On the honest pages the guard blocked a model ' + fb + ' times in ' + fbn + ' runs.'),
         h('p', { class: 'src', style: 'max-width:80ch' }, runs + ' runs, re-scored from the raw answers in data/pilot-results.js. ' + (P.caveats || []).join(' ') + ' Details and confidence intervals in Lab.')
       ]));
     })();

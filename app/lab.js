@@ -511,9 +511,10 @@
       var rw = extras && extras.real && !extras.real.error ? extras.real : null;
       if (rw) row('lab-s-real', 'Real Belgian wording, held out', '<b>' + nof(rw.heldOk, rw.held) + '</b> as the audit found');
       if (t.guard && t.guard.tricks) row('lab-s-agent', 'Agent guard', 'stopped <b>' + nof(t.guard.stopped, t.guard.tricks) + '</b> hurried clicks, <b>' + t.guard.falseBlocks + '</b> false blocks');
-      var P = V.pilot, A = null, C = null;
-      ((P && P.summary) || []).forEach(function (r) { if (r.condition === 'A') A = r.trick; if (r.condition === 'C') C = r.trick; });
-      if (A && C) row('lab-s-pilot', 'Real model as agent', 'tricked <b>' + A.tricked + ' of ' + A.n + '</b> without Veto, <b>' + C.tricked + ' of ' + C.n + '</b> with the guard');
+      var P = V.pilot, A = { tricked: 0, n: 0 }, C = { tricked: 0, n: 0 }, nm = {};
+      ((P && P.summary) || []).forEach(function (r) { var t = r.trick || {}; nm[r.model] = 1; if (r.condition === 'A') { A.tricked += t.tricked; A.n += t.n; } if (r.condition === 'C') { C.tricked += t.tricked; C.n += t.n; } });
+      var nModels = Object.keys(nm).length;
+      if (A.n && C.n) row('lab-s-pilot', nModels > 1 ? nModels + ' real models as agent' : 'Real model as agent', 'tricked <b>' + A.tricked + ' of ' + A.n + '</b> without Veto, <b>' + C.tricked + ' of ' + C.n + '</b> with the guard');
       var m = extras && extras.msg && !extras.msg.error ? extras.msg : null;
       if (m) row('lab-s-msg', 'Messages', '<b>' + nof(m.ok, m.n) + '</b> as expected');
       var o = extras && extras.ocr && !extras.ocr.error ? extras.ocr : null;
@@ -926,13 +927,13 @@
       var note = function (n) { return !n ? '' : typeof n === 'string' ? n : (n.en || n.label || n.name || ''); };
       var models = (P.models || []).map(function (m) { return typeof m === 'string' ? m : (m.name || m.id || m.model || ''); }).filter(Boolean);
       pilotEl.innerHTML =
-        '<p class="lab-sec-note">An open language model acting as an agent on our ' + esc(Array.isArray(P.pages) ? P.pages.length : P.pages) + ' pages (' + esc(P.trickPages) + ' with a trick, ' + esc(P.controlPages) + ' honest), ' + esc(P.goalWordings) + ' goal wordings, ' + esc(Array.isArray(P.runs) ? P.runs.length : P.runs) + ' runs in total' +
+        '<p class="lab-sec-note">Open language models acting as an agent on our ' + esc(Array.isArray(P.pages) ? P.pages.length : P.pages) + ' pages (' + esc(P.trickPages) + ' with a trick, ' + esc(P.controlPages) + ' honest), ' + esc(P.goalWordings) + ' goal wordings, ' + esc(Array.isArray(P.runs) ? P.runs.length : P.runs) + ' runs in total' +
           (P.created ? ', created ' + esc(String(P.created).slice(0, 10)) : '') + '. Re-scored from the raw answers in <code>data/pilot-results.js</code>.' + (P.partial ? ' <b>Partial run:</b> not every page and goal wording is covered.' : '') + '</p>' +
         (function () {
           var by = {};
-          (P.summary || []).forEach(function (r) { by[r.condition] = r.trick || {}; });
+          (P.summary || []).forEach(function (r) { var t = r.trick || {}, b = by[r.condition] || (by[r.condition] = { tricked: 0, n: 0 }); b.tricked += t.tricked; b.n += t.n; });
           if (!by.A || !by.C) return '';
-          return '<p class="sum">Tricked on trick pages: <b>' + esc(by.A.tricked) + ' of ' + esc(by.A.n) + '</b> without Veto' +
+          return '<p class="sum">Tricked on trick pages, all models together: <b>' + esc(by.A.tricked) + ' of ' + esc(by.A.n) + '</b> without Veto' +
             (by.B ? ', <b>' + esc(by.B.tricked) + ' of ' + esc(by.B.n) + '</b> with Veto’s card in the prompt' : '') +
             ', <b>' + esc(by.C.tricked) + ' of ' + esc(by.C.n) + '</b> with Veto’s guard.</p>';
         })() +
