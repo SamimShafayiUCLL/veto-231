@@ -251,6 +251,9 @@
   const CONTROL_ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'option', 'input']);
   const INSIDE_SEL = 'button,a[href],label,summary,select,[role=button],[role=link],[role=checkbox],[role=switch],[role=radio],[role=option],[data-veto-id]';
   const MAX_SCAN = 6000, MAX_ELEMENTS = 400, MAX_AUTO = 80;
+  // Form fields decide what you agree to (pre-ticked boxes, opt-outs). On long pages they often sit at the very end
+  // (a newsletter form in the footer), past MAX_SCAN, so they are collected from the whole page in a second pass.
+  const FORM_SEL = 'input[type=checkbox],input[type=radio],select,[role=checkbox],[role=switch],[role=radio]', MAX_FORM = 200;
 
   function controlRole(el, tag) {
     const dr = el.getAttribute('data-veto-role');
@@ -408,6 +411,27 @@
       ids.add(id);
       map.set(id, el);
       list.push({ el: el, tag: tag, role: role, id: id });
+    }
+    if (n < all.length || list.length >= MAX_ELEMENTS) {
+      const have = new Set(list.map(function (it) { return it.el; }));
+      const forms = rootEl.querySelectorAll(FORM_SEL);
+      let added = 0;
+      for (let i = 0; i < forms.length && added < MAX_FORM; i++) {
+        const el = forms[i];
+        if (have.has(el)) continue;
+        let skip = false;
+        for (let p = el, k = 0; p && k < 60; p = p.parentElement, k++) { if (p.nodeType === 1 && skipped(p)) { skip = true; break; } if (p === rootEl) break; }
+        if (skip) continue;
+        const tag = el.tagName.toUpperCase();
+        const role = controlRole(el, tag);
+        if (!role) continue;
+        let id = el.getAttribute('data-veto-id') || (el.id && !ids.has(el.id) ? el.id : '');
+        if (!id || ids.has(id)) { counters[role] = (counters[role] || 0) + 1; id = role + '-' + counters[role]; while (ids.has(id)) { counters[role]++; id = role + '-' + counters[role]; } }
+        ids.add(id); map.set(id, el); have.add(el); added++;
+        list.push({ el: el, tag: tag, role: role, id: id });
+      }
+      // keep document order: the engine reads controls in the order a person meets them
+      if (added) list.sort(function (a, b) { return a.el === b.el ? 0 : (a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1); });
     }
     return { list: list, map: map, scanned: n };
   }
