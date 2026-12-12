@@ -174,9 +174,9 @@
     },
     modeHead: { en: 'How Veto shows what it finds', nl: 'Hoe Veto toont wat het vindt', fr: 'Comment Veto montre ce qu’il trouve' },
     'mode.auto': {
-      en: 'Notes on the page; the full card at checkout',
-      nl: 'Notities op de pagina; de volledige kaart bij het afrekenen',
-      fr: 'Notes sur la page ; la fiche complète au paiement'
+      en: 'Notes and the card when Veto finds something',
+      nl: 'Notities en de kaart als Veto iets vindt',
+      fr: 'Notes et fiche quand Veto trouve quelque chose'
     },
     'mode.markup': { en: 'Notes on the page only', nl: 'Alleen notities op de pagina', fr: 'Notes sur la page uniquement' },
     'mode.card': { en: 'The card only', nl: 'Alleen de kaart', fr: 'La fiche uniquement' },

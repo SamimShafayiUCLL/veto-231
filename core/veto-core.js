@@ -231,7 +231,7 @@
   const RE_MIN_TERM = R(
     'minimum (?:term|duration|period|contract|commitment|subscription)(?: period| term)?(?: is| of|:)? ' + DUR_EN +
     '|' + DUR_EN + ' (?:minimum|commitment|contract|lock-?in)|(?:committed?|commitment|contract|locked in|tied in) (?:for|of) (?:a (?:period|minimum) of )?(?:at least )?' + DUR_EN +
-    '|(?:for|of) at least ' + DUR_EN + '|annual (?:plan|contract|commitment|membership)[^.!?]{0,20}billed monthly|first ' + DUR_EN + ' (?:cannot|can\'t|may not) be cancell?ed' +
+    '|(?:for|of) at least ' + DUR_EN + '|annual (?:plan|contract|commitment|membership)[^.!?]{0,20}billed monthly|(?:automatically )?renews? annually|annual (?:subscription|term)[^.!?]{0,30}(?:paid|billed|charged) monthly|jaarlijks (?:automatisch )?verlengd|(?:se )?renouvel\\w* (?:automatiquement )?(?:chaque année|annuellement)|first ' + DUR_EN + ' (?:cannot|can\'t|may not) be cancell?ed' +
     '|(?:minim(?:ale|um)|vaste|initiële|eerste) (?:looptijd|contractduur|contractperiode|duur|periode|termijn)(?: van| is| bedraagt)?:? ' + DUR_NL +
     '|looptijd(?: van| is| bedraagt|:| =)? ' + DUR_NL + '|(?:contract|abonnement|overeenkomst|lidmaatschap) (?:van|voor) (?:minim(?:aal|um) |ten minste )' + DUR_NL +
     '|(?:minim(?:aal|um)|ten minste) ' + DUR_NL + '|jaar(?:contract|abonnement|lidmaatschap) met maand\\w+|(?:de )?eerste ' + DUR_NL + ' niet opzeg\\w+' +
@@ -249,7 +249,7 @@
     '|(?:tijdens de eerste (?:termijn|periode)|eerste (?:termijn|periode))[^.!?]{0,30}niet (?:vroegtijdig |voortijdig )?(?:worden )?opgezegd|niet (?:vroegtijdig|voortijdig) (?:worden )?opgezegd' +
     '|ne (?:peut|pourra) pas être résilié\\w* (?:avant|pendant)');
   const RE_CANCEL_FEE = R(
-    'early[- ](?:termination|cancell?ation|exit) (?:fee|charge|penalty)|(?:termination|cancell?ation|exit) (?:fee|charge|penalty)' +
+    'early[- ](?:termination|cancell?ation|exit) (?:fee|charge|penalty)|(?:termination|cancell?ation|exit) (?:fee|charge|penalty)|(?:to |and )avoid (?:a |an |the )?(?:early[- ](?:termination |cancell?ation )?)?(?:fee|penalty|charge)\\b|(?:om |en )(?:een |de )?(?:boete|vergoeding|kosten) te vermijden|(?:pour |et )éviter (?:des |les |une )?(?:frais|pénalités?)' +
     '|remaining (?:months?|instal?ments|payments|term|fees)[^.!?]{0,40}(?:due|payable|charged|billed|owed|invoiced)|(?:pay|charged?|owe|billed)[^.!?]{0,30}(?:remaining|rest of the) (?:months?|term|contract|period)' +
     '|(?:opzeg|verbrekings|beëindigings|afkoop|annulerings)(?:vergoeding|kosten|som)|(?:resterende|overige|openstaande) (?:maanden|termijnen|looptijd|maandbedragen)[^.!?]{0,40}(?:verschuldigd|aangerekend|gefactureerd|betalen|in rekening)' +
     '|(?:betaal je|ben je|blijf je)[^.!?]{0,30}(?:resterende|overige) (?:maanden|termijnen)' +
@@ -303,7 +303,7 @@
     '(?:price|fee|rate)s? (?:may|can|will|is subject to|are subject to)[^.!?]{0,30}(?:change|increase|rise|adjust)|(?:may|can|reserves? the right to) (?:change|increase|adjust|modify)[^.!?]{0,30}(?:price|fee|rate|tariff)' +
     '|(?:prijs|tarief|prijzen|tarieven)[^.!?]{0,40}(?:wijzigen|verhogen|aanpassen|stijg\\w+|geïndexeerd|indexering)|(?:prix|tarifs?)[^.!?]{0,40}(?:modifi\\w+|augment\\w+|révis\\w+|évoluer|indexé\\w*)');
   const RE_ONLINE_CANCEL = R(
-    '(?:cancel|opzeg|stopzet|beëindig|résili|annul|kündig)\\w*[^.!?]{0,60}(?:online|in (?:your|the) (?:account|app|settings)|account settings|via (?:je|uw|mijn|de|onze) (?:account|app|profiel|website|selfservice|instellingen)|mijn account|in je account|en ligne|dans (?:votre|ton) (?:compte|espace|profil)|espace client|depuis (?:votre|ton) (?:compte|espace)|(?:per|by|par) e-?mail|in (?:één|1|one|two|2) (?:klik|click)s?)');
+    '(?:cancel|opzeg|stopzet|beëindig|résili|annul|kündig)\\w*[^.!?]{0,60}(?:online|in (?:your|the) (?:account|app|settings)|account settings|via (?:je|uw|mijn|de|onze) (?:account|app|profiel|website|selfservice|instellingen)|mijn account|in je account|en ligne|dans (?:votre|ton) (?:compte|espace|profil)|espace client|depuis (?:votre|ton) (?:compte|espace)|(?:per|by|par) e-?mail|in (?:één|1|one|two|2) (?:klik|click)s?|via (?:your |the |my )?(?:[a-z]+ )?account)');
 
   // ------------------------------------------------------------------------------------------------------------
   // Truth-gap CLAIMS (reassurance found on the page itself)
@@ -974,6 +974,10 @@
   // ------------------------------------------------------------------------------------------------------------
   // "Ends 13 December 23:59 CET" is a stated end date anyone can check, not a clock that resets on reload.
   const RE_CAL_DATE = R('\\b\\d{1,2}\\.? ?(?:jan(?:uary|uari|vier)?|feb(?:ruary|ruari|rier)?|f[ée]v(?:rier)?|mar(?:ch|s)?|maart|apr(?:il)?|avr(?:il)?|ma[iy]|mei|june?|juni|juin|july?|juli|juil(?:let)?|aug(?:ust(?:us)?)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|d[ée]c(?:embre)?)\\.?(?: \\d{4})?,? ?(?:om |à |at )?$|\\b\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?,? ?(?:om |à |at )?$', 'i');
+  // "Last chance: order before 20 December": a deadline the page states with a date is honest, not invented pressure.
+  const MONTHS = 'jan(?:uary|uari|vier)?|feb(?:ruary|ruari|rier)?|f[ée]v(?:rier)?|mar(?:ch|s)?|maart|apr(?:il)?|avr(?:il)?|ma[iy]|mei|june?|juni|juin|july?|juli|juil(?:let)?|aug(?:ust(?:us)?)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|d[ée]c(?:embre)?';
+  const RE_STATED_END = R('(?:v[óo]{1,2}r|tot(?: en met)?|t/m|uiterlijk|until|till|before|by|ends?|jusqu\'(?:au|à)|avant le|au plus tard le)\\s+(?:(?:de|het|le|the|zondag|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|sunday|monday|tuesday|wednesday|thursday|friday|saturday|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)\\s+)*(?:\\d{1,2}(?:st|nd|rd|th|er)?\\.? ?(?:' + MONTHS + ')\\b|(?:' + MONTHS + ')\\.? \\d{1,2}\\b|\\d{1,2}[/.-]\\d{1,2}\\b)', 'i');
+  function statedEnd(h) { return RE_STATED_END.test(h.corpus.text.slice(Math.max(h.lo, h.index - 80), Math.min(h.hi, h.end + 160))); }
   function detectUrgency(ctx) {
     pageHits(ctx, RE_COUNTDOWN).forEach(function (h) {
       const near = around(h, 90, 60);
@@ -993,8 +997,8 @@
       if (RE_STREAK_1.test(near)) { add(ctx, 'streak_pressure', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]); continue; }
       add(ctx, 'countdown', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]);
     }
-    pageHits(ctx, RE_URGENT_STRONG).forEach(function (h) { add(ctx, 'fake_urgency', 2, ev(h)); });
-    pageHits(ctx, RE_URGENT_WEAK).forEach(function (h) { add(ctx, 'fake_urgency', 1, ev(h)); });
+    pageHits(ctx, RE_URGENT_STRONG).forEach(function (h) { if (!statedEnd(h)) add(ctx, 'fake_urgency', 2, ev(h)); });
+    pageHits(ctx, RE_URGENT_WEAK).forEach(function (h) { if (!statedEnd(h)) add(ctx, 'fake_urgency', 1, ev(h)); });
     pageHits(ctx, RE_SCARCITY).forEach(function (h) {
       let n = null;
       for (let g = 1; g < h.m.length; g++) if (h.m[g] != null) { n = Number(h.m[g]); break; }
@@ -1088,6 +1092,7 @@
       const t = el.text.trim();
       if (!t || t.length > 60) continue;
       if (RE_REJECT.test(t)) { if (better(el, reject)) reject = el; }
+      else if (RE_BUY_ACT.test(t)) continue;   // "Agree and subscribe" starts a purchase; it is not the yes of a consent choice
       else if (RE_ACCEPT.test(t)) { if (better(el, accept)) accept = el; }
       else if (RE_MANAGE.test(t)) { if (better(el, manage)) manage = el; }
       else if (el.role === 'button' && !/^(?:x|×|✕|close|sluiten|fermer|schließen)$/i.test(t)) others++;   // a choice in words we do not know
@@ -1095,6 +1100,7 @@
     return { accept: accept, reject: reject, manage: manage, others: others };
   }
 
+  const RE_BUY_ACT = R('subscribe|buy|purchase|\\bpay\\b|place (?:my |your )?order|checkout|check out|abonneer|bestel|betaal|\\bkoop\\b|aankoop|afrekenen|s\'abonner|abonnez|acheter|payer|commander', 'i');
   function detectChoice(ctx) {
     const pair = consentPair(ctx);
     ctx.consent = pair;

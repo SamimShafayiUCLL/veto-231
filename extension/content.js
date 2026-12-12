@@ -200,8 +200,8 @@
   function modeFor(eff) {
     var m = st.settings.mode;
     if (m !== 'auto') return m;
-    var commit = st.commit && st.commit.kind;
-    return (st.forceCard.has(pageKey()) || commit || eff.decision.action === 'pause') ? 'both' : 'markup';
+    // The card opens whenever something is found (the person asked for one place to see it); Hide closes it for this page.
+    return 'both';
   }
 
   function render() {
@@ -267,12 +267,24 @@
     var m = st.mount;
     st.mount = null; st.mountSig = ''; st.pauseActive = false;
     try { ownOp(function () { m.destroy(); }); } catch (e) { /* already gone */ }
+    // Whatever happened inside destroy(), the card must leave the page now.
+    try { ownOp(function () { if (m.host && m.host.parentNode) m.host.parentNode.removeChild(m.host); }); } catch (e) { /* ignore */ }
+  }
+  // Leftover overlays (a remount that lost track of an old one): when Veto is off here, nothing of it may stay on the page.
+  function sweep() {
+    try {
+      ownOp(function () {
+        var left = document.querySelectorAll('[data-veto-overlay]');
+        for (var i = 0; i < left.length; i++) if (left[i].parentNode) left[i].parentNode.removeChild(left[i]);
+      });
+    } catch (e) { /* ignore */ }
   }
 
   function teardown() {
     if (st.timer) { clearTimeout(st.timer); st.timer = 0; }
     unmount();
     hidePill();
+    sweep();
     st.report = null; st.commit = null;
   }
 

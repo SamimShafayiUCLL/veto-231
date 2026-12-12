@@ -851,7 +851,7 @@
       report: null, lang: 'en', mode: 'both', minor: false, skipPause: false,
       collapsed: null, pinOpen: -1, W: 0, H: 0, narrow: false, sheet: false, dark: false, still: false, big: false,
       defs: [], gdefs: [], vclip: [], js: false, raf2: 0, dockLeft: false, floating: false, rescanned: false, marks: new Map(), notes: new Map(), pins: new Map(), clippers: new WeakMap(),
-      cardSig: '', lastLive: '', pause: null, dismissedKey: null, raf: 0, timers: new Set(), destroyed: false,
+      cardSig: '', lastLive: '', pause: null, dismissedKey: null, raf: 0, timers: new Set(), destroyed: false, revealAt: 0,
       inerted: [], cleanups: [], prevPosition: null,
       // wave 2: pause at the commit moment, read aloud, ask someone, pocket money
       pauseOn: 'commit', passed: null, served: {}, bypass: false, pocketMoney: null, url: '',
@@ -1174,7 +1174,7 @@
           p.type = 'button';
           p.className = 'pin';
           p.setAttribute('data-act', 'pin');
-          if (!st.still && Date.now() - st.born < 1200) p.classList.add('pend');
+          if (revealWindow()) p.classList.add('pend');
           pinsEl.appendChild(p);
           st.pins.set(d.key, p);
         }
@@ -1219,21 +1219,36 @@
       return false;
     }
     // Reveal order for the first second after mounting. Off when the person asked for less motion or calm mode.
-    function revealDelay(y, H) {
-      if (st.still || Date.now() - st.born > 1200) return -1;
+    // The X-ray pass plays once per overlay: it starts when the first marker appears (not when the overlay was made,
+    // which on a slow page could be seconds earlier) and lasts 1.2 s. It is skipped in calm mode, with reduced motion
+    // and in a hidden tab.
+    function revealWindow() {
+      if (st.still) return false;
       try {
-        if (win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches) return -1;
-        if (doc.documentElement.classList.contains('calm')) return -1;
-      } catch (e) { return -1; }
+        if (doc.hidden) return false;
+        if (win.matchMedia && win.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+        if (doc.documentElement.classList.contains('calm')) return false;
+      } catch (e) { return false; }
+      if (!st.revealAt) st.revealAt = Date.now();
+      return Date.now() - st.revealAt <= 1200;
+    }
+    function revealDelay(y, H) {
+      if (!revealWindow()) return -1;
+      // On a whole page the sweep crosses what is on screen, not the full page height (on a long page that went by unseen).
+      let top = 0, span = H || 1;
+      if (docRoot) { top = win.scrollY || win.pageYOffset || 0; span = win.innerHeight || span; }
+      const rel = ((+y || 0) - top) / Math.max(1, span);
+      if (rel < -0.05 || rel > 1.05) return -1;   // off screen: simply there when the person scrolls to it
       if (!st.scanEl && pinsEl) {   // the sweep runs once per overlay, in step with the delays below
         st.scanEl = doc.createElement('div');
         st.scanEl.className = 'scan';
         st.scanEl.setAttribute('aria-hidden', 'true');
-        st.scanEl.style.setProperty('--vt-h', Math.max(0, Math.round(H || 0)) + 'px');
+        st.scanEl.style.top = Math.round(top) + 'px';
+        st.scanEl.style.setProperty('--vt-h', Math.max(0, Math.round(span)) + 'px');
         st.scanEl.addEventListener('animationend', function () { st.scanEl.remove(); }, { once: true });
         pinsEl.appendChild(st.scanEl);
       }
-      return Math.round(100 + 1500 * Math.min(Math.max((+y || 0) / Math.max(1, H || 1), 0), 1));
+      return Math.round(100 + 1500 * Math.min(Math.max(rel, 0), 1));
     }
     function reveal(el, d) {
       if (d < 0) return;
@@ -2531,8 +2546,8 @@
       },
       destroy: function () {
         if (st.destroyed) return;
-        stopSpeaking();
-        if (st.pause) closePause(null); // hands focus back to where it was before the pause
+        try { stopSpeaking(); } catch (e) { /* ignore */ }
+        try { if (st.pause) closePause(null); } catch (e) { /* hands focus back to where it was before the pause */ }
         st.destroyed = true;
         if (st.raf) { (win.cancelAnimationFrame || clearTimeout)(st.raf); st.raf = 0; }
         if (st.raf2) { (win.cancelAnimationFrame || clearTimeout)(st.raf2); st.raf2 = 0; }
@@ -2540,7 +2555,7 @@
         st.timers.clear();
         st.cleanups.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
         st.cleanups = [];
-        setInert(false);
+        try { setInert(false); } catch (e) { /* ignore */ }
         if (host.parentNode) host.parentNode.removeChild(host);
         if (typeof st.prevPosition === 'string') rootEl.style.position = st.prevPosition;
         st.marks.clear(); st.notes.clear(); st.pins.clear(); st.defs = []; st.gdefs = [];

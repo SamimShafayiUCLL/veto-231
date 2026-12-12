@@ -15,7 +15,7 @@
     lang: null,           // 'en' | 'nl' | 'fr'; null = follow the browser language
     minor: false,         // "I am under 16"
     pauseScreen: true,    // the 30/60 s pause before risky payments
-    mode: 'auto',         // auto = notes on the page, the full card at commit moments
+    mode: 'auto',         // auto = notes on the page and the card whenever something is found
     dock: 'auto',         // where the card sits: auto (the side with fewer marks), or a corner: br, bl, tr, tl
     motion: true,         // the X-ray pass and other small animations; off = still
     pausedHosts: [],      // sites where the user switched Veto off
