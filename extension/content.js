@@ -498,7 +498,7 @@
       findings: (e.findings || []).map(function (f) {
         var ev = (f.evidence || [])[0];
         return { pattern: f.pattern, code: f.code, stake: f.stake, severity: f.severity,
-          title: f.title, explain: f.explain, ask: f.ask,
+          title: f.title, explain: f.explain, ask: f.ask, todo: f.todo || null,
           quote: ev ? X.clip(ev.quote, 240) : '', source: ev ? ev.source : '' };
       }),
       truthGaps: (e.truthGaps || []).map(function (g) {

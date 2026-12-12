@@ -102,6 +102,7 @@
           f.explain ? h('p', { text: X.pick(f.explain, L()) }) : null,
           f.quote ? h('span', { class: 'q', text: f.quote }) : null,
           f.ask ? h('p', { class: 'ask' }, h('span', { class: 'sr', text: t('askYourself') + ': ' }), X.pick(f.ask, L())) : null,
+          f.todo ? h('p', { class: 'do' }, h('b', { text: t('whatToDo') + ': ' }), X.pick(f.todo, L())) : null,
           h('div', { class: 'f-acts' },
             h('button', { class: 'link', type: 'button', 'data-k': 'not-' + f.code,
               'aria-label': t('notTrick') + ': ' + X.pick(f.title, L()), on: { click: function () { onNotTrick(f); } } }, t('notTrick')),

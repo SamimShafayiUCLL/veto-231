@@ -58,6 +58,7 @@
     // ---- findings
     tricksHead: { en: 'What Veto marked', nl: 'Wat Veto aanduidde', fr: 'Ce que Veto a signalé' },
     askYourself: { en: 'Ask yourself', nl: 'Vraag jezelf af', fr: 'Demandez-vous' },
+    whatToDo: { en: 'What to do', nl: 'Wat je kunt doen', fr: 'Que faire' },
     gapsHead: { en: 'Says one thing, means another', nl: 'Zegt het ene, bedoelt het andere', fr: 'Dit une chose, en signifie une autre' },
     claimLabel: { en: 'The page says', nl: 'De pagina zegt', fr: 'La page dit' },
     factLabel: { en: 'The fine print says', nl: 'De kleine letters zeggen', fr: 'Les petits caractères disent' },

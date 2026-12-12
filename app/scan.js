@@ -88,7 +88,8 @@
       stacked_pressure: ['ucpd_8_9'],
       payment_pressure: ['scam'],
       impersonation: ['scam'],
-      secrecy_request: ['scam']
+      secrecy_request: ['scam'],
+      scam_signs: ['scam']
     };
     // Fallback by pattern when the engine reports a code this map does not know yet.
     const PATTERN_RULES = {
@@ -134,8 +135,9 @@
       hidden_bot: 'Say before the conversation starts that the person is talking to an automated system. Do not give a bot a human name and photo without saying so.',
       stacked_pressure: 'Clear the payment step: no timer, no scarcity claim and no guilt wording next to the pay button.',
       payment_pressure: 'If this is your page: stop and take it down. If it imitates you: report it to Safeonweb and warn customers through your own channels.',
-      impersonation: 'If this imitates your brand: forward it to suspicious@safeonweb.be, ask your host or registrar for a takedown, and warn customers.',
-      secrecy_request: 'Never ask customers to keep a payment or conversation secret. If someone imitating you does, report it.'
+      impersonation: 'If this imitates your brand: report it to your national cybersecurity centre or CERT (in Belgium suspicious@safeonweb.be), ask the host or registrar for a takedown, and warn customers.',
+      secrecy_request: 'Never ask customers to keep a payment or conversation secret. If someone imitating you does, report it.',
+      scam_signs: 'If this page imitates you: report it to your national cybersecurity centre or CERT, ask the host or registrar for a takedown, and tell customers you never ask for passwords, codes or commands.'
     };
     const PATTERN_FIX = {
       P1: 'Remove pressure claims that are not literally true and verifiable.',
@@ -409,7 +411,7 @@
     const GAP_EFFORT = { min_term: 1, cancel_fee: 1, auto_renew: 1, notice_period: 1, free_trial_converts: 1, cancel_channel: 3, hidden_fee: 1, price_change: 1 };
     const EFFORT_LABEL = { 1: 'Wording', 2: 'Design', 3: 'Process' };
     const EFFORT_HINT = { 1: 'change the words on the page', 2: 'change the page layout or its defaults', 3: 'change how the service works' };
-    const SCAM_CODES = { payment_pressure: 1, impersonation: 1, secrecy_request: 1 };
+    const SCAM_CODES = { payment_pressure: 1, impersonation: 1, secrecy_request: 1, scam_signs: 1 };
     const PENALTY = { 1: 5, 2: 15, 3: 30 };
     const GAP_PENALTY = 30;
     const FAIR_METHOD = 'Each stake starts at 100. Every finding on that stake takes off 30 (high), 15 (medium) or 5 (low); every truth gap takes off 30 from money. Floor 0. Fixes are ranked by impact (the severity they remove, a truth gap counts as high) divided by effort (wording 1, design 2, process 3).';

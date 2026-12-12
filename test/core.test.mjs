@@ -259,7 +259,7 @@ test('PATTERNS and CODES: complete, trilingual, plain', () => {
   }
   const contractCodes = ['fake_urgency', 'countdown', 'false_scarcity', 'social_pressure', 'preticked_addon', 'preticked_extra', 'drip_pricing', 'hidden_fee',
     'asymmetric_choice', 'confirmshaming', 'buried_reject', 'virtual_currency', 'odd_bundles', 'cancel_friction', 'no_opt_out_loop',
-    'streak_pressure', 'autoplay', 'hidden_bot', 'contact_gated', 'stacked_pressure', 'payment_pressure', 'impersonation', 'secrecy_request', 'data_grab'];
+    'streak_pressure', 'autoplay', 'hidden_bot', 'contact_gated', 'stacked_pressure', 'payment_pressure', 'impersonation', 'secrecy_request', 'data_grab', 'scam_signs'];
   assert.deepEqual(Object.keys(core.CODES).sort(), [...contractCodes].sort());
   const jargon = /dark pattern|leverag|seamless|utiliz|paradigm|cognitive|heuristic/i;
   for (const [code, c] of Object.entries(core.CODES)) {

@@ -53,6 +53,7 @@
     claim: ['The screen says', 'Het scherm zegt', 'L’écran dit'],
     fine: ['The fine print says', 'De kleine lettertjes zeggen', 'Les petits caractères disent'],
     ask: ['Ask yourself:', 'Vraag jezelf af:', 'Demandez-vous :'],
+    todo: ['What to do:', 'Wat je kunt doen:', 'Que faire :'],
     read: ['As read from the image:', 'Zoals gelezen uit de afbeelding:', 'Tel que lu dans l’image :'],
     show: ['Show on the image', 'Toon op de afbeelding', 'Voir sur l’image'],
     nobox: ['Veto could not place this on the image.', 'Veto kon dit niet aanduiden op de afbeelding.', 'Veto n’a pas pu le situer sur l’image.'],
@@ -791,6 +792,7 @@
           var qs = (f.evidence || []).filter(function (e) { return e && e.quote; }).slice(0, 3);
           if (qs.length) h += '<p class="small">' + esc(tr('read', lang)) + '</p>' + qs.map(function (e) { return quoteHTML(e.quote.length > 220 ? e.quote.slice(0, 217) + '…' : e.quote, e.source !== 'page'); }).join('');
           h += '<p class="ask">' + esc(tr('ask', lang)) + ' ' + esc(pick(f.ask, lang)) + '</p>';
+          if (f.todo) h += '<p class="do"><b>' + esc(tr('todo', lang)) + '</b> ' + esc(pick(f.todo, lang)) + '</p>';
           h += m.boxes.length ? '<button type="button" class="link" data-show="' + m.n + '">' + esc(tr('show', lang)) + '</button>'
             : '<p class="small">' + esc(tr('nobox', lang)) + '</p>';
           h += '</li>';

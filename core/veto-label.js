@@ -351,7 +351,7 @@
   /* fromReport                                                         */
   /* ------------------------------------------------------------------ */
   const GAP_LINE = { min_term: 'minimumTerm', cancel_fee: 'earlyCancelFee', auto_renew: 'autoRenew', notice_period: 'noticePeriod', cancel_channel: 'cancel', hidden_fee: 'price', free_trial_converts: 'billingPeriod', price_change: 'price' };
-  const CODE_LINE = { preticked_addon: 'price', drip_pricing: 'price', hidden_fee: 'price', cancel_friction: 'cancel', hidden_bot: 'humanContact', contact_gated: 'humanContact', virtual_currency: 'virtualCurrency', odd_bundles: 'virtualCurrency', payment_pressure: 'general', impersonation: 'general', secrecy_request: 'general' };
+  const CODE_LINE = { preticked_addon: 'price', drip_pricing: 'price', hidden_fee: 'price', cancel_friction: 'cancel', hidden_bot: 'humanContact', contact_gated: 'humanContact', virtual_currency: 'virtualCurrency', odd_bundles: 'virtualCurrency', payment_pressure: 'general', impersonation: 'general', secrecy_request: 'general', scam_signs: 'general' };
 
   function blankLine(id) { return { id: id, status: 'not_stated', value: null, quote: null, finePrintOnly: false, warnings: [] }; }
 

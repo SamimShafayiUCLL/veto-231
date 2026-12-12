@@ -238,10 +238,10 @@ test('fair by design: scores per stake, top 3 fixes by impact for effort', () =>
   assert.equal(ml.lowest, 'data');
   const parcel = kit.fairByDesign(scene('parcel').report);
   assert.equal(parcel.scam, true);
-  assert.ok(parcel.fixes.every((fx) => fx.items.every((it) => !['payment_pressure', 'impersonation', 'secrecy_request'].includes(it.code))));
+  assert.ok(parcel.fixes.every((fx) => fx.items.every((it) => !['payment_pressure', 'impersonation', 'secrecy_request', 'scam_signs'].includes(it.code))));
   assert.doesNotThrow(() => kit.fairByDesign(null));
   // Every code the engine can emit has an effort.
-  for (const code of Object.keys(kit.CODE_RULES)) if (!['payment_pressure', 'impersonation', 'secrecy_request'].includes(code)) assert.ok(kit.EFFORT[code], code);
+  for (const code of Object.keys(kit.CODE_RULES)) if (!['payment_pressure', 'impersonation', 'secrecy_request', 'scam_signs'].includes(code)) assert.ok(kit.EFFORT[code], code);
   const md = kit.toMarkdown(scene('nightreel').report, { label: 'nightreel' });
   assert.match(md, /\*\*Fix first\*\*/);
 });

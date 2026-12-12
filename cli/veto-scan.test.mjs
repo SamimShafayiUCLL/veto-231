@@ -66,7 +66,7 @@ test('CLI: --help exits 0, bad usage exits 2', () => {
 test('kit: every code and gap kind maps to known rules with a fix', () => {
   const codes = ['fake_urgency', 'countdown', 'false_scarcity', 'social_pressure', 'preticked_addon', 'drip_pricing', 'hidden_fee', 'asymmetric_choice',
     'confirmshaming', 'buried_reject', 'virtual_currency', 'odd_bundles', 'cancel_friction', 'no_opt_out_loop', 'streak_pressure', 'autoplay', 'hidden_bot',
-    'contact_gated', 'stacked_pressure', 'payment_pressure', 'impersonation', 'secrecy_request', 'data_grab'];
+    'contact_gated', 'stacked_pressure', 'payment_pressure', 'impersonation', 'secrecy_request', 'data_grab', 'scam_signs'];
   for (const code of codes) {
     const rules = kit.rulesFor({ code, pattern: 'P1' });
     assert.ok(rules.length > 0, code);

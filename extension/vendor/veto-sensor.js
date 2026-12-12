@@ -529,6 +529,12 @@
       const row = { id: it.id, role: it.role, text: text };
       const ch = checkedOf(el, it.tag, it.role);
       if (ch !== undefined) row.checked = ch;
+      if (it.role === 'input' && it.tag === 'INPUT') {
+        const ty = (el.getAttribute('type') || '').toLowerCase(), ac = (el.getAttribute('autocomplete') || '').toLowerCase();
+        if (ty === 'password') row.secret = 'password';
+        else if (/^cc-(?:number|csc|exp)/.test(ac)) row.secret = 'card';
+        else if (ac === 'one-time-code') row.secret = 'code';
+      }
       if (ch !== undefined && (it.role === 'checkbox' || it.role === 'switch')) {
         row.preset = presetOf(el, it.tag, ch);
         if (facetOf(el, facetCache)) row.facet = true;
@@ -748,6 +754,7 @@
     '.tt .x{font-weight:400;color:var(--mute)}',
     '.ex{margin-top:2px}',
     '.ask{font-style:italic;margin-top:4px}',
+    '.do{margin-top:6px}',
     '.lnks{display:flex;flex-wrap:wrap;gap:0 16px}',
     '.note .lnk{display:block;pointer-events:auto;min-height:32px;font-size:14px}',
     '.lnk{background:none;border:0;padding:0;min-height:36px;color:var(--act);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:15px}',
@@ -1889,6 +1896,7 @@
             '<p class="tt">' + esc(pk(f.title) || f.code || '') + (extra ? ' <span class="x">' + esc(extra) + '</span>' : '') + '</p>' +
             (f.explain ? '<p class="ex">' + esc(pk(f.explain)) + '</p>' : '') +
             (f.ask ? '<p class="ask">' + esc(pk(f.ask)) + '</p>' : '') +
+            (f.todo ? '<p class="do"><b>' + esc(tr('card.do')) + '</b> ' + esc(pk(f.todo)) + '</p>' : '') +
             '<div class="lnks">' + (d.items.length ? '<button type="button" class="lnk" data-act="show" data-i="' + d.i + '">' + esc(tr('card.showOnPage')) + '</button>' : '') +
             (st.dismiss && f.code ? '<button type="button" class="lnk" data-act="nottrick" data-code="' + esc(f.code) + '">' + esc(tr('card.notTrick')) + '</button>' : '') + '</div>' +
             '</li>';

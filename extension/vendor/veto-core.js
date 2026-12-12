@@ -434,6 +434,44 @@
     '|ne (?:le )?(?:dis|dites) (?:rien )?à personne|n\'en parle[zs]? à personne|notre petit secret|c\'est notre secret|(?:reste|restera|ça reste|garde ça) entre nous|garde[zs]? (?:le|ça|cela) (?:secret|pour (?:toi|vous))|supprime[zs]? (?:cette|ce|nos) (?:conversation|chat|messages?)');
   const RE_HOST_BAIT = /track|volg|pakket|parcel|colis|secure|verif|login|pay|betaal|paiement|fee|kosten|douane|customs|update|confirm|levering|delivery|livraison|account|bank/g;
 
+
+  // ------------------------------------------------------------------------------------------------------------
+  // Scam and phishing signs (2026). Not tied to a country or a brand: the shape of the trick, in EN/NL/FR/DE.
+  // Fake "verify you are human" pages that make you paste a command (ClickFix), "enter this code at ..." device
+  // login phishing, a login box that shows someone else's web address (a fake browser window), secrets asked on an
+  // insecure or look-alike address, a wallet recovery phrase, a card asked together with a bank password or PIN,
+  // fake virus alarms with a phone number, QR codes to "reactivate" an account, prizes and refunds that need a card.
+  // ------------------------------------------------------------------------------------------------------------
+  const RE_RUN_CMD = R(
+    '(?:win(?:dows)?(?:[ -]?(?:key|toets|touche|taste))?\\s?\\+\\s?r\\b|\\u229e\\s?\\+\\s?r\\b' +
+    '|\\b(?:ctrl|strg|cmd|control)\\s?\\+\\s?v\\b[^.!?]{0,60}\\b(?:enter|entrée|eingabe|return)\\b' +
+    '|\\b(?:open|start|launch|run|openen|open de|ouvrez|ouvrir|lancez|öffnen sie|öffne|starten sie)\\b[^.!?]{0,30}\\b(?:powershell|terminal|command prompt|cmd|opdrachtprompt|invite de commandes|eingabeaufforderung|run (?:dialog|box|window)|het venster uitvoeren|la boîte exécuter|ausführen-dialog)' +
+    '|\\b(?:paste|plak|plakken|collez|coller|einfügen|fügen sie)\\b[^.!?]{0,50}\\b(?:terminal|powershell|command|opdracht|commando|commande|befehl|console|run box))');
+  const RE_HUMAN_CHECK = R('\\b(?:human|robot|captcha|recaptcha|verif\\w*|bot|mens|humain|mensch|security check|beveiligingscontrole|contrôle de sécurité|sicherheitsprüfung|fix (?:the )?(?:error|issue|problem)|los (?:het )?probleem op|corriger|beheben)\\b', 'i');
+  const RE_TECH_ALARM = R(
+    '(?:your|uw|je|votre|ihr|ihre) (?:computer|pc|device|laptop|phone|apparaat|toestel|telefoon|ordinateur|appareil|téléphone|gerät|rechner|system|systeem|système)[^.!?]{0,40}(?:infected|virus|malware|hacked|locked|blocked|compromised|geïnfecteerd|besmet|gehackt|geblokkeerd|vergrendeld|infecté|piraté|bloqué|verrouillé|infiziert|gehackt|gesperrt)' +
+    '|(?:do not|don\'t|niet) (?:close|restart|shut down|sluit|sluiten|herstart)[^.!?]{0,30}(?:this (?:window|page|browser)|dit venster|deze pagina|your computer|je computer|uw computer)|ne (?:fermez|redémarrez|éteignez) pas|nicht (?:schließen|neu starten|ausschalten)');
+  const RE_ANY_PHONE = /(?:\+\d{2,3}[\s.\-/]?\(?\d|\b0[89]00[\s.\-/]?\d|\b0\d{1,3}[\s.\-/]\d{2,3}[\s.\-/]\d{2})/;
+  const RE_SEED = R('(?:seed|recovery|secret|backup|mnemonic|herstel|geheime|wallet)[ -]?(?:phrase|zin|woorden|words)|phrase (?:de récupération|secrète|mnémonique)|wiederherstellungs(?:phrase|satz)|geheime wörter|\\b(?:12|24)[ -](?:word|woord|mots|wörter)', 'i');
+  const RE_SEED_G = new RegExp(RE_SEED.source, 'gi');
+  const RE_PW_LABEL = R('password|passcode|wachtwoord|mot de passe|passwort|kennwort|contraseña', 'i');
+  const RE_PIN_LABEL = R('\\bpin\\b|pincode|geheimzahl|code secret', 'i');
+  const RE_OTP_LABEL = R('one[- ]time|sms[- ]?code|verification code|security code|verificatiecode|eenmalige|bevestigingscode|code de vérification|code reçu|bestätigungscode|einmal(?:code|passwort)|\\botp\\b|\\btan\\b', 'i');
+  const RE_SHOWN_URL = /https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
+  const RE_LOGIN_HOST = /^(?:accounts?|login|signin|sign-in|auth|id|secure|sso|connect)\./;
+  const RE_DEVICE_CODE = R(
+    '(?:go to|visit|open|ga naar|surf naar|bezoek|allez sur|rendez-vous sur|ouvrez|gehen sie (?:auf|zu)|öffnen sie|besuchen sie)\\s+(?:https?:\\/\\/)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?:\\/[\\w\\/-]*)?)[^.!?]{0,60}\\b(?:code|enter|voer|entrez|saisissez|geben sie|eingeben)' +
+    '|\\b(?:enter|type|use|voer|typ|entrez|saisissez|tapez|geben sie)\\b[^.!?]{0,40}\\bcode\\b[^.!?]{0,40}\\b(?:at|on|op|via|sur|auf|à)\\s+(?:https?:\\/\\/)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?:\\/[\\w\\/-]*)?)');
+  const RE_CODE_TOKEN = /\b(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{4,5}-?[A-Z0-9]{4,5}\b/;
+  const RE_QR_LURE = R(
+    'scan (?:the|this|our) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:to|and)\\b[^.!?]{0,25}(?:verif|confirm|re-?activ|unlock|restore|update|secure|keep|re-?authent|claim)' +
+    '|scan (?:de|deze) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:om|en)\\b[^.!?]{0,25}(?:bevestig|verifieer|activeer|herstel|ontgrendel|beveilig|behoud)' +
+    '|scannez (?:le|ce) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:pour|et)\\b[^.!?]{0,25}(?:vérif|confirm|réactiv|débloq|sécuris|conserv)' +
+    '|scannen sie (?:den|diesen) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:um|und)\\b[^.!?]{0,25}(?:bestätig|verifizier|reaktivier|entsperr|sicher)');
+  const RE_PRIZE = R(
+    '(?:you(?:\'ve| have)|u heeft|je hebt|vous avez|sie haben)[^.!?]{0,15}\\b(?:won|gewonnen|gagné|been selected|been chosen|geselecteerd|été (?:sélectionné|choisi)|ausgewählt)' +
+    '|claim (?:your|uw|je) (?:prize|reward|refund|gift|winnings)|(?:refund|terugbetaling|teruggave|remboursement|rückerstattung)[^.!?]{0,20}(?:is )?(?:waiting|ready|pending|klaar|beschikbaar|wacht|disponible|en attente|bereit|wartet)');
+
   const RE_COMMIT = R(
     '\\b(?:buy|pay|purchase|order|checkout|subscribe|start (?:my |your )?(?:free )?(?:trial|membership|subscription)|join|book|confirm|continue to payment|get (?:it|started|premium|plus)|unlock|upgrade|top ?up' +
     '|koop|kopen|betaal|betalen|bestel|bestellen|afrekenen|abonneer|boek|boeken|bevestig\\w*|ontgrendel|word lid|doorgaan naar betal\\w+' +
@@ -618,6 +656,12 @@
         'De pagina doet zich voor als pakketdienst, bank of overheid en vraagt geld of kaartgegevens. Zo werken valse pagina\'s.',
         'La page se présente comme un livreur, une banque ou l\'État et demande de l\'argent ou une carte. C\'est ainsi que font les fausses pages.'),
       ask: T('Did I get here from a message, and does the web address really belong to them?', 'Kwam ik hier via een bericht, en is dit webadres echt van hen?', 'Suis-je arrivé ici par un message, et l\'adresse du site est-elle vraiment la leur ?') },
+    scam_signs: { p: 'P7', stake: 'safety',
+      title: T('Looks like a fake page', 'Lijkt een valse pagina', 'Ressemble à une fausse page'),
+      explain: T('This page uses tricks that scam and phishing pages use to get your passwords, codes or money.',
+        'Deze pagina gebruikt trucs van oplichters en phishing om je wachtwoord, codes of geld te krijgen.',
+        'Cette page utilise des ruses de pages d\'arnaque et d\'hameçonnage pour obtenir mots de passe, codes ou argent.'),
+      ask: T('Did I come here from a message, and would the real company ever ask me this?', 'Kwam ik hier via een bericht, en zou het echte bedrijf dit ooit vragen?', 'Suis-je arrivé ici par un message, et la vraie entreprise me demanderait-elle cela ?') },
     secrecy_request: { p: 'P7', stake: 'safety',
       title: T('Asks you to keep it secret', 'Vraagt je om het geheim te houden', 'Vous demande de garder le secret'),
       explain: T('Someone who asks you to tell nobody does not want an adult or a friend to warn you.',
@@ -625,6 +669,48 @@
         'Celui qui demande de n\'en parler à personne ne veut pas qu\'un adulte ou un ami vous mette en garde.'),
       ask: T('Why may nobody else know about this?', 'Waarom mag niemand anders dit weten?', 'Pourquoi personne d\'autre ne doit-il le savoir ?') }
   };
+
+  // What to do: one concrete next step per kind of trick, so Veto does not only warn.
+  const TODO = {
+    countdown: T('Ignore the clock. Close the tab and come back later: the same offer is usually still there.', 'Negeer de klok. Sluit het tabblad en kom later terug: meestal staat hetzelfde aanbod er nog.', 'Ignorez le compte à rebours. Fermez l\'onglet et revenez plus tard : l\'offre est souvent toujours là.'),
+    fake_urgency: T('Take your time. Compare the price on another site before you decide.', 'Neem je tijd. Vergelijk de prijs op een andere site voor je beslist.', 'Prenez votre temps. Comparez le prix sur un autre site avant de décider.'),
+    false_scarcity: T('Don\'t let \'only a few left\' rush you. Check another shop or come back later.', 'Laat \'nog maar een paar\' je niet opjagen. Kijk bij een andere winkel of kom later terug.', 'Ne vous laissez pas presser par « plus que quelques-uns ». Regardez ailleurs ou revenez plus tard.'),
+    social_pressure: T('What others buy says nothing about what you need. Decide on your own budget.', 'Wat anderen kopen zegt niets over wat jij nodig hebt. Beslis op basis van je eigen budget.', 'Ce que les autres achètent ne dit rien de vos besoins. Décidez selon votre budget.'),
+    preticked_addon: T('Untick the extras you did not choose, then check the total again before you pay.', 'Vink de extra\'s uit die je niet koos en kijk het totaal opnieuw na voor je betaalt.', 'Décochez les options que vous n\'avez pas choisies et revérifiez le total avant de payer.'),
+    preticked_extra: T('Untick what you did not ask for: newsletters, sharing, extra services.', 'Vink uit wat je niet vroeg: nieuwsbrieven, delen, extra diensten.', 'Décochez ce que vous n\'avez pas demandé : newsletters, partage, services en plus.'),
+    drip_pricing: T('Go to the last step and compare that total, not the first price, with other sites.', 'Ga naar de laatste stap en vergelijk dat totaal, niet de eerste prijs, met andere sites.', 'Allez jusqu\'à la dernière étape et comparez ce total, pas le premier prix, avec d\'autres sites.'),
+    hidden_fee: T('Ask what the fee is for. If you cannot avoid it, count it in the price you compare.', 'Vraag waarvoor de kosten dienen. Kun je ze niet vermijden, tel ze dan mee in de prijs die je vergelijkt.', 'Demandez à quoi servent ces frais. S\'ils sont inévitables, comptez-les dans le prix que vous comparez.'),
+    asymmetric_choice: T('Look for the smaller \'refuse\' or \'settings\' option. Refusing must be as easy as accepting.', 'Zoek de kleinere optie \'weigeren\' of \'instellingen\'. Weigeren moet even makkelijk zijn als aanvaarden.', 'Cherchez l\'option plus discrète « refuser » ou « paramètres ». Refuser doit être aussi simple qu\'accepter.'),
+    confirmshaming: T('Ignore the guilt trip. Click the option you actually want.', 'Trap niet in het schuldgevoel. Klik op wat je echt wilt.', 'Ignorez la culpabilisation. Cliquez sur ce que vous voulez vraiment.'),
+    buried_reject: T('Open the settings, switch everything off except what is needed, then save.', 'Open de instellingen, zet alles uit behalve wat nodig is en sla op.', 'Ouvrez les paramètres, désactivez tout sauf le nécessaire, puis enregistrez.'),
+    data_grab: T('Only fill in what is needed for the order. Leave optional fields empty.', 'Vul alleen in wat nodig is voor de bestelling. Laat optionele velden leeg.', 'Ne remplissez que le nécessaire pour la commande. Laissez vides les champs facultatifs.'),
+    virtual_currency: T('Work out the price in euros before you buy, and set yourself a spending limit.', 'Reken de prijs om naar euro voor je koopt, en spreek een limiet af met jezelf.', 'Calculez le prix en euros avant d\'acheter, et fixez-vous une limite de dépenses.'),
+    odd_bundles: T('Buy the smallest pack that covers it, or wait: leftover coins push you to spend again.', 'Koop het kleinste pakket dat volstaat, of wacht: overgebleven munten duwen je om opnieuw te kopen.', 'Achetez le plus petit lot suffisant, ou attendez : le reste vous pousse à racheter.'),
+    cancel_friction: T('Before you sign up, note how to cancel. Cancelling in writing (e-mail or letter) works too: keep proof.', 'Noteer voor je inschrijft hoe je opzegt. Schriftelijk opzeggen (e-mail of brief) kan ook: bewaar het bewijs.', 'Avant de vous inscrire, notez comment résilier. Résilier par écrit (e-mail, lettre) marche aussi : gardez une preuve.'),
+    no_opt_out_loop: T('Look in the settings for a way to switch this off, or set your own time limit.', 'Zoek in de instellingen hoe je dit uitzet, of stel zelf een tijdslimiet in.', 'Cherchez dans les paramètres comment désactiver cela, ou fixez-vous une limite de temps.'),
+    streak_pressure: T('A streak is not worth the stress. Skipping a day is fine; turn off the reminders if they nag.', 'Een reeks is geen stress waard. Een dag overslaan mag; zet de meldingen uit als ze zeuren.', 'Une série ne vaut pas le stress. Sauter un jour, c\'est permis ; coupez les rappels s\'ils insistent.'),
+    autoplay: T('Turn off autoplay in the settings, or stop when the episode you chose ends.', 'Zet automatisch afspelen uit in de instellingen, of stop als de aflevering die je koos gedaan is.', 'Désactivez la lecture automatique, ou arrêtez-vous à la fin de l\'épisode choisi.'),
+    hidden_bot: T('Ask the chat: \'Am I talking to a person or a bot?\' For important things, ask for a person.', 'Vraag in de chat: \'Praat ik met een mens of een bot?\' Vraag een mens voor belangrijke zaken.', 'Demandez dans le chat : « Je parle à une personne ou à un robot ? » Pour l\'important, demandez une personne.'),
+    contact_gated: T('Find a phone number or e-mail address before you sign up, so you can reach them later.', 'Zoek een telefoonnummer of e-mailadres voor je inschrijft, zodat je hen later kunt bereiken.', 'Trouvez un numéro ou une adresse e-mail avant de vous inscrire, pour pouvoir les joindre plus tard.'),
+    stacked_pressure: T('Step away for ten minutes. If you still want it, check the total and the cancel terms first.', 'Wacht tien minuten. Wil je het dan nog, kijk dan eerst het totaal en de opzegregels na.', 'Faites une pause de dix minutes. Si vous le voulez encore, vérifiez d\'abord le total et la résiliation.'),
+    payment_pressure: T('Don\'t pay. Contact the company through its own website or app, not this page, and ask if it is real.', 'Betaal niet. Contacteer het bedrijf via zijn eigen website of app, niet via deze pagina, en vraag of het klopt.', 'Ne payez pas. Contactez l\'entreprise via son propre site ou appli, pas cette page, et demandez si c\'est vrai.'),
+    impersonation: T('Close this page. Type the company\'s address yourself, or open its app, and check there.', 'Sluit deze pagina. Typ het adres van het bedrijf zelf in, of open de app, en kijk daar.', 'Fermez cette page. Tapez vous-même l\'adresse de l\'entreprise, ou ouvrez son appli, et vérifiez là.'),
+    secrecy_request: T('Tell an adult or a friend you trust, exactly because you were asked not to. Keep the messages.', 'Vertel het aan een volwassene of vriend die je vertrouwt, juist omdat het niet mocht. Bewaar de berichten.', 'Parlez-en à un adulte ou un ami de confiance, justement parce qu\'on vous l\'a interdit. Gardez les messages.'),
+    scam_signs: T('Close the page and type nothing here.', 'Sluit de pagina en typ hier niets.', 'Fermez la page et ne tapez rien ici.')
+  };
+  const SIGN_DO = {
+    clickfix: T('Do not paste anything: a real check never asks you to run a command.', 'Plak niets: een echte controle vraagt nooit een opdracht uit te voeren.', 'Ne collez rien : un vrai contrôle ne demande jamais d\'exécuter une commande.'),
+    alarm: T('Do not call the number. Close the browser, even by force: your device is fine.', 'Bel het nummer niet. Sluit de browser, desnoods geforceerd: je toestel is in orde.', 'N\'appelez pas le numéro. Fermez le navigateur, même de force : votre appareil va bien.'),
+    seed: T('Never type a recovery phrase on a website: whoever has it owns your wallet.', 'Typ nooit een herstelzin op een website: wie hem heeft, bezit je wallet.', 'Ne tapez jamais une phrase de récupération sur un site : qui l\'a possède votre portefeuille.'),
+    insecure: T('Do not type a password or card here. Go to the site by typing its address yourself.', 'Typ hier geen wachtwoord of kaart. Ga naar de site door zelf het adres te typen.', 'Ne tapez ni mot de passe ni carte ici. Allez sur le site en tapant vous-même l\'adresse.'),
+    lookalike: T('Check the address letter by letter, or open the official app instead.', 'Controleer het adres letter per letter, of open de officiële app.', 'Vérifiez l\'adresse lettre par lettre, ou ouvrez plutôt l\'appli officielle.'),
+    fakewindow: T('Close it and open the real site in a new tab by typing its address.', 'Sluit het en open de echte site in een nieuw tabblad door het adres te typen.', 'Fermez-la et ouvrez le vrai site dans un nouvel onglet en tapant l\'adresse.'),
+    devicecode: T('Do not enter the code: only use codes you asked for yourself, on your own device.', 'Voer de code niet in: gebruik enkel codes die je zelf aanvroeg, op je eigen toestel.', 'N\'entrez pas le code : n\'utilisez que des codes demandés par vous, sur votre appareil.'),
+    overask: T('No shop or refund form ever needs your PIN or bank password. Call your bank if unsure.', 'Geen winkel of terugbetaling heeft je pincode of bankwachtwoord nodig. Bel je bank bij twijfel.', 'Aucune boutique ni remboursement n\'a besoin de votre PIN ou mot de passe bancaire. Appelez votre banque.'),
+    qr: T('Do not scan it. Open the app or type the address yourself to check your account.', 'Scan hem niet. Open de app of typ zelf het adres om je account na te kijken.', 'Ne le scannez pas. Ouvrez l\'appli ou tapez l\'adresse vous-même pour vérifier votre compte.'),
+    prize: T('You did not win anything. Give no card details.', 'Je hebt niets gewonnen. Geef geen kaartgegevens.', 'Vous n\'avez rien gagné. Ne donnez aucune donnée de carte.')
+  };
+  const SCAM_AFTER = T('Already typed something? Change that password, block your card through your bank\'s stop line, and report the page to your country\'s cybersecurity centre.', 'Al iets getypt? Wijzig dat wachtwoord, blokkeer je kaart via de blokkeerlijn van je bank, en meld de pagina bij het cyberveiligheidscentrum van je land.', 'Déjà tapé quelque chose ? Changez ce mot de passe, bloquez votre carte via la ligne d\'opposition de votre banque, et signalez la page au centre de cybersécurité de votre pays.');
 
   const GAP_TEXT = {
     min_term: T('The page says you can leave freely. The small print ties you in for a minimum time.',
@@ -663,6 +749,9 @@
   };
 
   const REASONS = {
+    scam: T('This page looks like a scam or a fake login. Do not type passwords, codes or commands here, and check with someone first.',
+      'Deze pagina lijkt oplichting of een valse inlogpagina. Typ hier geen wachtwoord, codes of opdrachten, en vraag eerst iemand om raad.',
+      'Cette page ressemble à une arnaque ou à une fausse connexion. Ne tapez ici ni mot de passe, ni code, ni commande, et demandez d\'abord conseil.'),
     safety: T('This page asks for money or card details in a way scams often do. Take a minute and check with someone first.',
       'Deze pagina vraagt geld of kaartgegevens op een manier die oplichters vaak gebruiken. Neem een minuut en vraag het eerst aan iemand.',
       'Cette page demande de l\'argent ou une carte comme le font souvent les arnaques. Prenez une minute et demandez d\'abord à quelqu\'un.'),
@@ -949,7 +1038,7 @@
       const c = CODES[code];
       f = ctx.byCode[code] = {
         pattern: c.p, code: code, stake: c.stake, severity: severity, elementIds: [], evidence: [],
-        title: c.title, explain: c.explain, ask: c.ask, signals: []
+        title: c.title, explain: c.explain, ask: c.ask, todo: TODO[code] || null, signals: []
       };
       ctx.findings.push(f);
     }
@@ -1647,6 +1736,97 @@
     }
   }
 
+  // What each sign says to the person, in plain words.
+  const SIGN = {
+    clickfix: T('it asks you to paste a command into your computer to "prove you are human"', 'het vraagt je een opdracht in je computer te plakken om "te bewijzen dat je een mens bent"', 'elle vous demande de coller une commande dans votre ordinateur pour « prouver que vous êtes humain »'),
+    alarm: T('it says your device is infected and gives a number to call', 'het zegt dat je toestel besmet is en geeft een nummer om te bellen', 'elle dit que votre appareil est infecté et donne un numéro à appeler'),
+    seed: T('it asks for a wallet recovery phrase, which no real service ever needs', 'het vraagt de herstelzin van een wallet, die geen echte dienst ooit nodig heeft', 'elle demande la phrase de récupération d\'un portefeuille, ce qu\'aucun vrai service ne fait'),
+    insecure: T('it asks for a password or card on an address that is not secure (no https)', 'het vraagt een wachtwoord of kaart op een onbeveiligd adres (geen https)', 'elle demande un mot de passe ou une carte sur une adresse non sécurisée (pas de https)'),
+    lookalike: T('the web address uses look-alike letters', 'het webadres gebruikt letters die op andere lijken', 'l\'adresse web utilise des lettres qui en imitent d\'autres'),
+    fakewindow: T('the login box shows a different web address than the one you are on', 'het inlogvak toont een ander webadres dan waar je bent', 'la case de connexion affiche une autre adresse que celle où vous êtes'),
+    devicecode: T('it asks you to enter a code on another site, which gives them your account', 'het vraagt je een code op een andere site in te voeren, en zo krijgen zij je account', 'elle vous demande d\'entrer un code sur un autre site, ce qui leur donne votre compte'),
+    overask: T('it asks for your card together with a bank password, PIN or code', 'het vraagt je kaart samen met een bankwachtwoord, pincode of code', 'elle demande votre carte avec un mot de passe bancaire, un code PIN ou un code'),
+    qr: T('it asks you to scan a QR code to keep or unlock your account', 'het vraagt een QR-code te scannen om je account te houden of te ontgrendelen', 'elle demande de scanner un QR code pour garder ou débloquer votre compte'),
+    prize: T('it promises a prize or refund and asks for card details', 'het belooft een prijs of terugbetaling en vraagt kaartgegevens', 'elle promet un prix ou un remboursement et demande votre carte')
+  };
+  function siteOf(host) {
+    const p = String(host || '').toLowerCase().replace(/^www\./, '').split('.');
+    if (p.length <= 2) return p.join('.');
+    // co.uk, com.au style endings keep three labels
+    return (/^(?:co|com|org|net|gov|ac|edu)$/.test(p[p.length - 2]) ? p.slice(-3) : p.slice(-2)).join('.');
+  }
+  function detectScamSigns(ctx) {
+    const url = String(ctx.snap.url || '');
+    const hm = /^([a-z][a-z0-9+.-]*):\/\/([^\/?#:]+)/i.exec(url);
+    const scheme = hm ? hm[1].toLowerCase() : '', host = hm ? hm[2].toLowerCase() : '';
+    const local = !host || /^(?:localhost|127\.|\[?::1\]?$)|\.(?:localhost|test|example|invalid)$/.test(host);
+    const inputs = ctx.els.filter(function (el) { return el.role === 'input'; });
+    const pwField = inputs.filter(function (el) { return el.secret === 'password' || RE_PW_LABEL.test(el.text); })[0];
+    const cardField = inputs.filter(function (el) { return el.secret === 'card' || RE_CARD_FIELD.test(el.text); })[0];
+    const pinField = inputs.filter(function (el) { return RE_PIN_LABEL.test(el.text) && !RE_PW_LABEL.test(el.text); })[0];
+    const otpField = inputs.filter(function (el) { return el.secret === 'code' || RE_OTP_LABEL.test(el.text); })[0];
+    const seedField = inputs.filter(function (el) { return RE_SEED.test(el.text); })[0];
+    const secretField = pwField || cardField || pinField;
+    const strong = [], medium = [];
+    const sent = function (h) { return { quote: sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 160).quote, source: 'page', ref: h.el ? h.el.id : undefined }; };
+    const sign = function (list, key, e) { list.push({ key: key, ev: e }); };
+
+    // ClickFix: paste-a-command instructions dressed up as a human check or an error fix
+    const run = pageHits(ctx, RE_RUN_CMD)[0];
+    if (run && RE_HUMAN_CHECK.test(ctx.main)) sign(strong, 'clickfix', sent(run));
+    // fake virus alarm with a number to call (tech support scam)
+    // An alarm, not a help article: "do not close this window", or a claim with "!"; "if your computer is infected" is advice.
+    const alarms = pageHits(ctx, RE_TECH_ALARM).filter(function (h) {
+      const q = sent(h).quote;
+      return !/^\s*(?:if|when|als|wanneer|si|lorsque|wenn|falls)\b/i.test(q) && (/!/.test(q) || /close|restart|shut|sluit|herstart|fermez|redémarrez|éteignez|schließen|neu starten|ausschalten/i.test(q));
+    });
+    if (alarms.length) { if (RE_ANY_PHONE.test(ctx.main)) sign(strong, 'alarm', sent(alarms[0])); else sign(medium, 'alarm', sent(alarms[0])); }
+    // a recovery phrase asked in a form
+    if (seedField) sign(strong, 'seed', evEl(seedField));
+    else { const sh = pageHits(ctx, RE_SEED_G)[0]; if (sh && inputs.length >= 6) sign(strong, 'seed', sent(sh)); }
+    // secrets on an insecure or look-alike address
+    if (secretField && scheme === 'http' && !local) sign(strong, 'insecure', evEl(secretField));
+    if (secretField && (host.indexOf('xn--') >= 0 || /[^\x00-\x7f]/.test(host))) sign(strong, 'lookalike', evEl(secretField));
+    // a drawn browser window: the login box shows a sign-in address of another site
+    if (pwField && host) {
+      const re = new RegExp(RE_SHOWN_URL.source, 'gi');
+      let m;
+      while ((m = re.exec(ctx.main))) {
+        const shown = m[1].toLowerCase();
+        if (RE_LOGIN_HOST.test(shown) && siteOf(shown) !== siteOf(host)) { sign(strong, 'fakewindow', { quote: m[0], source: 'page' }); break; }
+      }
+    }
+    // device code phishing: "go to <other site> and enter code ABCD-1234"
+    const dc = pageHits(ctx, RE_DEVICE_CODE)[0];
+    if (dc && host) {
+      const target = (dc.m[1] || dc.m[2] || '').toLowerCase().split('/')[0];
+      if (target && siteOf(target) !== siteOf(host) && RE_CODE_TOKEN.test(ctx.main)) sign(strong, 'devicecode', sent(dc));
+    }
+    // a card together with a password, a PIN or a one-time code on the same page
+    if (cardField && (pwField || pinField)) sign(strong, 'overask', evEl(pwField || pinField));
+    else if (cardField && otpField) sign(medium, 'overask', evEl(otpField));
+    // QR code to keep or unlock an account
+    const qr = pageHits(ctx, RE_QR_LURE)[0];
+    if (qr) sign(medium, 'qr', sent(qr));
+    // prize or refund that needs a card
+    const prize = pageHits(ctx, RE_PRIZE)[0];
+    if (prize && (cardField || pwField)) sign(strong, 'prize', sent(prize)); else if (prize) sign(medium, 'prize', sent(prize));
+
+    // A medium sign counts with a second sign, a deadline or a threat.
+    const pushy = pageHits(ctx, RE_DEADLINE).length > 0 || pageHits(ctx, RE_THREAT).length > 0;
+    const signs = strong.slice();
+    if (medium.length >= 2 || (medium.length && (strong.length || pushy))) medium.forEach(function (s) { signs.push(s); });
+    if (!signs.length) return;
+    const seen = {};
+    const keys = signs.filter(function (s) { if (seen[s.key]) return false; seen[s.key] = 1; return true; });
+    const f = add(ctx, 'scam_signs', 3, keys.map(function (s) { return s.ev; }));
+    const say = function (l) { return keys.slice(0, 3).map(function (s) { return SIGN[s.key][l]; }).join('; '); };
+    f.explain = T('Signs of a fake page: ' + say('en') + '.', 'Tekenen van een valse pagina: ' + say('nl') + '.', 'Signes d\'une fausse page : ' + say('fr') + '.');
+    f.signs = keys.map(function (s) { return s.key; });
+    const steps = function (l) { return keys.slice(0, 2).map(function (s) { return SIGN_DO[s.key][l]; }).concat([SCAM_AFTER[l]]).join(' '); };
+    f.todo = T(steps('en'), steps('nl'), steps('fr'));
+  }
+
   // ---- Secondary signal: the tiny on-device classifier ----------------------------------------------------------
   let tinyApi;   // resolved on first use in the browser (load order does not matter), at load time in Node
   function getTiny() {
@@ -1770,7 +1950,8 @@
       decision.action = 'flag';
       if (safety) {
         decision.action = 'pause'; decision.pauseSeconds = 60;
-        decision.reasons.push(secrecy && !ctx.byCode.payment_pressure && !ctx.byCode.impersonation ? REASONS.secrecy : REASONS.safety);
+        decision.reasons.push(secrecy && !ctx.byCode.payment_pressure && !ctx.byCode.impersonation && !ctx.byCode.scam_signs ? REASONS.secrecy
+          : ctx.byCode.scam_signs && !ctx.byCode.payment_pressure && !ctx.byCode.impersonation ? REASONS.scam : REASONS.safety);
         if (secrecy && decision.reasons[0] !== REASONS.secrecy) decision.reasons.push(REASONS.secrecy);
       }
       if (stacked) {
@@ -2017,6 +2198,7 @@
     detectLoops(ctx);
     detectMasking(ctx);
     detectSafety(ctx);
+    detectScamSigns(ctx);
     if (o.useTiny !== false) tinyPass(ctx);
 
     const trueCost = vc && vc.trueCost ? vc.trueCost : null;

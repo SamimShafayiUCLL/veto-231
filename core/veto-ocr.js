@@ -497,7 +497,7 @@
   }
 
   /* ---------------------------------------------------------------- 6. marks for an overlay */
-  const RED_CODES = { preticked_addon: 1, drip_pricing: 1, hidden_fee: 1, payment_pressure: 1, impersonation: 1, secrecy_request: 1, cancel_friction: 1 };
+  const RED_CODES = { preticked_addon: 1, drip_pricing: 1, hidden_fee: 1, payment_pressure: 1, impersonation: 1, secrecy_request: 1, scam_signs: 1, cancel_friction: 1 };
   function marks(report, snapshot) {
     const out = [];
     const r = report || {};
