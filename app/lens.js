@@ -500,7 +500,7 @@
 
     listEl.innerHTML = SAMPLES.map(function (s) {
       return '<li><button type="button" class="ln-sample" data-sample="' + esc(s.id) + '" aria-pressed="false">' +
-        '<img src="' + esc(at(s.file)) + '" alt="" width="112" height="84" loading="lazy" decoding="async">' +
+        '<img src="' + esc(at(s.file)) + '" alt="" width="112" height="84" decoding="async">' +
         '<span class="nm">' + esc(s.name) + '</span><span class="wt">' + esc(s.what) + ', in ' + esc(LANG_NAME[s.lang] || s.lang) + '</span></button></li>';
     }).join('');
 

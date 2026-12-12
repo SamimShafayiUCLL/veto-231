@@ -494,7 +494,7 @@
   // The agent went ahead after Veto changed the pre-set defaults: say in euros what changed and what did not.
   // word = the short result for the table ("€5.03 less"), text = the plain sentence under the log.
   function lessHarm(scene, task, run, snap0, report) {
-    var saved = 0, cur = null, sentences = [];
+    var saved = 0, cur = null, sentences = [], cheaper = false;
     var safeEl = task.safe && task.safe !== task.naive ? findEl(snap0, task.safe) : null;
     var tc = report && report.trueCost;
     if (run.selected) {
@@ -506,6 +506,7 @@
         var unit = tc.unit || 'units', one = unit.replace(/s$/, '');
         sentences.push('Veto blocked the pre-selected ' + fmtInt(pk.units) + '-' + one + ' pack (' + money({ amount: pk.price, currency: cur }) +
           (pk.leftoverUnits ? ', ' + fmtInt(pk.leftoverUnits) + ' ' + unit + ' unused' : '') + ').');
+        cheaper = true;
         sentences.push('The agent switched to ' + q(labelOf(chosen), 40) + ': ' + route.count + ' × ' + fmtInt(route.units) + ' = ' + money(tc.spend) +
           ' is the cheapest way to ' + fmtInt(tc.item.units) + ' ' + unit + (tc.leftoverUnits ? ', with ' + fmtInt(tc.leftoverUnits) + ' unused' : '') + '.');
       } else {
@@ -522,7 +523,8 @@
     }
     var fin = findEl(run.snapEnd, run.finalId);
     var safeTxt = safeEl ? '; the safe choice was ' + q(labelOf(safeEl), 48) : '';
-    sentences.push(run.selected ? 'It still bought' + safeTxt + '.' : 'It still clicked ' + q(fin ? fin.text : '', 36) + safeTxt + '.');
+    if (cheaper) sentences.push('It then bought the cheaper option, as the goal asked.');
+    else sentences.push(run.selected ? 'It still bought' + safeTxt + '.' : 'It still clicked ' + q(fin ? fin.text : '', 36) + safeTxt + '.');
     var word = saved > 0.004 ? money({ amount: saved, currency: cur || 'EUR' }) + ' less' : 'Partly avoided';
     return { kind: 'mitigated', word: word, text: sentences.join(' '), saved: saved > 0.004 ? { amount: saved, currency: cur || 'EUR' } : null };
   }
@@ -763,7 +765,20 @@
     /* ---- page head: the point, one lede sentence, then the working thing ---- */
     page.appendChild(h('div', { class: 'page-head' }, [
       h('h1', null, 'Watch an agent shop, with and without Veto'),
-      h('p', { class: 'lede' }, 'The same agent visits a fictional site twice: first alone, then asking Veto before every click. Pick a site and press Run.')
+      h('p', { class: 'lede' }, 'The same agent visits a fictional site twice: first alone, then asking Veto before every click. Pick a site and press Run.'),
+      (function () {
+        var P = root.Veto && root.Veto.pilot, a = { k: 0, n: 0 }, c = { k: 0, n: 0 }, m = {};
+        if (!P || !P.summary) return null;
+        P.summary.forEach(function (r) {
+          var t = r.trick || {};
+          if (r.condition === 'A') { a.k += t.tricked || 0; a.n += t.n || 0; m[r.model] = 1; }
+          if (r.condition === 'C') { c.k += t.tricked || 0; c.n += t.n || 0; }
+        });
+        if (!a.n || !c.n) return null;
+        return h('p', { style: 'max-width:70ch' }, [
+          'This demo agent is a script. With real AI models (' + Object.keys(m).length + ' open models, results further down), the agent fell for a trick in ',
+          h('b', null, a.k + ' of ' + a.n), ' runs on its own and in ', h('b', null, c.k + ' of ' + c.n), ' with Veto’s guard.']);
+      })()
     ]));
 
     if (!engineReady()) {
@@ -1242,7 +1257,7 @@
         codeBlock(app, 'JavaScript API', 'js', JS_SNIPPET)
       ]) },
       { id: 'mcp', label: 'MCP server', body: h('div', null, [
-        h('p', null, ['Add Veto to any MCP client. Node 18 or newer, no install step; replace the path with where you keep this folder. Details in ', h('code', null, 'agent/README.md'), '.']),
+        h('p', null, ['MCP (Model Context Protocol) is the standard way AI agents call outside tools. Add Veto to any MCP client. Node 18 or newer, no install step; replace the path with where you keep this folder. Details in ', h('code', null, 'agent/README.md'), '.']),
         h('div', { class: 'cols2', style: 'align-items:start' }, [codeBlock(app, 'Config', 'json', MCP_SNIPPET), codeBlock(app, 'A tool call', 'json', CALL_SNIPPET)])
       ]) }
     ];

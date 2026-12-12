@@ -108,7 +108,7 @@
     catch (e) { return '€' + amount.toFixed(2); }
   }
   function num(n) { try { return new Intl.NumberFormat('en-IE').format(n); } catch (e) { return String(n); } }
-  function ms(x) { return x < 0.01 ? 'under 0.01' : x < 1 ? x.toFixed(2) : x.toFixed(1); }
+  function ms(x) { return x < 0.01 ? 'under 0.01' : x < 1 ? x.toFixed(2) : x.toFixed(1); }  // per run, averaged over 20
   function round2(x) { return Math.round(x * 100) / 100; }
   function injectCSS() {
     if (document.getElementById('veto-home-css')) return;
@@ -481,7 +481,7 @@
           'Made for young people in Belgium, and for the AI agents that shop for people.</p>' +
         '<div class="hm-actions">' +
           '<a class="btn on-band" href="#playground:wayline">Try it on a sample checkout</a>' +
-          '<a class="textlink" href="#how">How it works</a>' +
+          '<a class="textlink" href="#agent">See it stop an AI agent</a>' +
         '</div>' +
       '</div>' +
       xray +
@@ -513,10 +513,19 @@
       } catch (e) {}
     }
     says.push('<p class="say">AI agents fell for dark patterns in <b>over 70%</b> of tasks in a Stanford benchmark; people in 31%.</p>');
+    var P = V.pilot, pa = { k: 0, n: 0 }, pc = { k: 0, n: 0 }, pm = {};
+    if (P && P.summary) P.summary.forEach(function (r) {
+      var t = r.trick || {};
+      if (r.condition === 'A') { pa.k += t.tricked || 0; pa.n += t.n || 0; pm[r.model] = 1; }
+      if (r.condition === 'C') { pc.k += t.tricked || 0; pc.n += t.n || 0; }
+    });
+    var nm = Object.keys(pm).length;
+    if (pa.n && pc.n) says.push('<p class="say">In our own pilot, ' + nm + ' open AI models acting as shopping agents fell for a trick in <b>' + pa.k + ' of ' + pa.n +
+      '</b> runs on their own, and in <b>' + pc.k + ' of ' + pc.n + '</b> with Veto’s guard. <a href="#agent">See the results</a></p>');
     var src = (a && a.scored ? 'Our audit: ' + a.scored + ' sites scored' + (month ? ', ' + month : '') + ', logged out, no brands named. ' : '') +
-      'Agent figures: DECEPTICON (ICLR 2026), arXiv 2512.22894. ' + (a ? '<a href="#audit">Method and results</a>' : '');
+      'Agent pilot: our own runs on fictional pages. Benchmark: DECEPTICON (ICLR 2026), arXiv 2512.22894. ' + (a ? '<a href="#audit">Method and results</a>' : '');
     return '<section class="sec" aria-labelledby="hm-found-h">' +
-      '<h2 id="hm-found-h">What we found on Belgian websites</h2>' +
+      '<h2 id="hm-found-h">What we found</h2>' +
       (a ? '' : '<p>The audit data did not load, so only the published agent figure is shown.</p>') +
       '<div class="hm-say">' + says.join('') + '</div>' +
       '<p class="src">' + src + '</p>' +
@@ -623,11 +632,12 @@
       if (i >= list.length) return done();
       var s = list[i++];
       try {
-        var snap = sceneSnap(s), rep = null, times = [];
-        for (var k = 0; k < 5; k++) {
+        var snap = sceneSnap(s), rep = V.analyze(snap, { context: { minor: false } }), times = [];   // first run warms up
+        // Browsers round performance.now() to about 0.1 ms, so time a batch of runs and divide.
+        for (var k = 0; k < 3; k++) {
           var t0 = performance.now();
-          rep = V.analyze(snap, { context: { minor: false } });
-          if (k) times.push(performance.now() - t0);   // the first run warms up
+          for (var b = 0; b < 20; b++) rep = V.analyze(snap, { context: { minor: false } });
+          times.push((performance.now() - t0) / 20);
         }
         times.sort(function (a, b) { return a - b; });
         t.times.push(times[Math.floor(times.length / 2)]);

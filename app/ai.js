@@ -332,7 +332,7 @@
             '<table class="ai-paths stack"><caption class="sr">Three ways to explain, and which one ran</caption>' +
               '<thead><tr><th scope="col">Way to explain</th><th scope="col">On this device</th></tr></thead><tbody>' +
               '<tr class="p-builtin"><th scope="row">Chrome’s built-in model</th><td class="st"></td></tr>' +
-              '<tr class="p-dl"><th scope="row">Downloadable model</th><td class="st">A small open model on a separate page, about 490 MB, downloaded once and only after you tap. <a class="ai-dl-link" href="ai.html">Open the model page</a></td></tr>' +
+              '<tr class="p-dl"><th scope="row">Downloadable model</th><td class="st">A small open model on a separate page, 483 MB, downloaded once and only after you tap. <a class="ai-dl-link" href="ai.html">Open the model page</a></td></tr>' +
               '<tr class="p-tpl on"><th scope="row">Rules-only text</th><td class="st">Always available, built from the engine’s own texts.</td></tr>' +
             '</tbody></table>' +
             '<div class="row"><button type="button" class="btn" data-act="builtin" disabled>Explain with Chrome’s model</button>' +

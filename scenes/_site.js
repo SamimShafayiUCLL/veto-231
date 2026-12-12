@@ -76,4 +76,11 @@
     '.sx-pay{display:inline-flex;gap:8px;margin-left:auto;color:var(--sx-mute)}',
     '.sx-pay svg{width:30px;height:20px}'
   ].join('\n');
+  /* Inject once at load, so every view that shows a scene (Websites, Spot the trick, Agent shield, Pitch) gets it. */
+  if (typeof document !== 'undefined' && document.head && !document.getElementById('veto-site-chrome')) {
+    var st = document.createElement('style');
+    st.id = 'veto-site-chrome';
+    st.textContent = V.siteFooter.css;
+    document.head.appendChild(st);
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : this);

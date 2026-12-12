@@ -191,3 +191,16 @@ Speeds vary between runs.
 ## Roadmap (not built)
 
 Today's model is trained only on our own corpus. The plan is **distillation**: a large teacher model, run offline by us and never in the user's browser, labels many thousands of public page phrases. Then the same tiny student learns from those labels and stays this size and this fast on the phone. We would measure the student on a held-out set of real pages that we label by hand. Until that exists, the numbers above are the only ones we claim.
+
+### Label check: one person and two AI models (2026-12-12)
+197 lines from `v3/labelled.jsonl` (all 57 the AI labeller called pressure, 50 hard neutrals, 40 keyword hits, 80 random neutrals), shuffled. Labelled blind by Gemini (another company's model, same guide) and by one team member (blind, with the text before and after each line on its page and any footnote). Files: `v3/human-audit-samim.csv`, `v3/xcheck-gemini.json`, `v3/agreement.json`.
+
+| Pair | Same label, 6 types | Cohen's kappa | kappa, 3 types the site uses |
+|---|---|---|---|
+| Person vs Haiku (our labeller) | 134 of 197 | 0.42 | 0.43 |
+| Person vs Gemini | 117 of 197 | 0.14 | 0.27 |
+| Haiku vs Gemini | 154 of 197 | 0.37 | 0.42 |
+
+- Lines called pressure: person 86, Haiku 57, Gemini 18. All three agree on 106 of 197.
+- The person labelled 42 of these lines twice (once choosing between the two AI readings, once blind): the same label 29 times (69%).
+- Reading: agreement is moderate at best, and even one person is not consistent with themselves on a third of the lines. Most real page text is not a dark pattern, and the line between a soothing promise and plain information is subjective. This is why Veto's verdict comes from rules that check context, and the tiny model only adds hints, and only for urgency, scarcity and confirmshaming at p >= 0.9. The labeller said the many off-topic lines (headlines, product names) made the task hard; one rater is a small check, not a gold standard.

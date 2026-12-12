@@ -280,7 +280,7 @@
         '<div class="lab-agent"></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-pilot">' +
-        '<h2>Agent pilot with a real model</h2>' +
+        '<h2>Agent pilot with real open models</h2>' +
         '<div class="lab-pilot"></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-msg">' +
@@ -967,7 +967,7 @@
         '<p class="small">A small text classifier that reads short phrases next to the rules. Figures from its own model file, on sentences held out from training.</p>' +
         '<table class="lab-card"><caption class="sr">The tiny model</caption><tbody>' +
           '<tr><th scope="row">Held-out accuracy</th><td>' + esc(asPct(acc)) + '</td></tr>' +
-          '<tr><th scope="row">Macro-F1</th><td>' + esc(asPct(f1)) + '</td></tr>' +
+          '<tr><th scope="row">Macro-F1 (balanced score across types)</th><td>' + esc(asPct(f1)) + '</td></tr>' +
           '<tr><th scope="row">Parameters</th><td>' + (typeof info.params === 'number' ? info.params.toLocaleString('en') : 'not reported') + '</td></tr>' +
           '<tr><th scope="row">Size</th><td>' + esc(kb(info.bytes) || 'not reported') + '</td></tr>' +
           (trained ? '<tr><th scope="row">Trained on</th><td>' + esc(trained) + '</td></tr>' : '') +

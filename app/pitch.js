@@ -957,7 +957,7 @@
               '<li>Someone in consumer law to check how we map findings to the rules.</li>' +
             '</ol></section>' +
           '</div>' +
-          '<p class="pt-src">Every site shown is fictional. Agent runs are simulated and labelled. Research figures are cited, not ours.</p>';
+          '<p class="pt-src">Every site shown is fictional. The agent demo is a labelled script; the pilot with 4 open AI models is real. Research figures are cited, not ours.</p>';
       },
       notes: function () {
         return [
