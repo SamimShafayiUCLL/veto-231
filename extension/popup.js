@@ -244,7 +244,8 @@
     var run = checker();
     if (!run) return;
     if (!text) { st.msgRes = null; render(t('msgEmpty')); return; }
-    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor) }); } catch (e) { st.msgRes = null; render(t('errorHead')); return; }
+    var ctry = st.settings && st.settings.country && st.settings.country !== 'auto' ? st.settings.country : undefined;
+    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor), country: ctry }); } catch (e) { st.msgRes = null; render(t('errorHead')); return; }
     render(t('msg.' + st.msgRes.verdict));
   }
 

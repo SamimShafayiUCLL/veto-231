@@ -67,6 +67,8 @@
       helpH: 'If something online scares you',
       helpP: 'If someone pushes you to pay fast, to keep a secret or to send photos, it is not your fault and you can stop. Talk to someone you trust.',
       helpCF: 'Child Focus: call 116 000 (free)',
+      helpCH: 'Child helpline: call 116 111 (free, in most European countries)',
+      helpRep: 'Suspicious message? Report it to {name}',
       helpSW: 'Suspicious message? Forward it to suspicious@safeonweb.be',
       teachH: 'For teachers: a 20-minute lesson',
       teach: [
@@ -133,6 +135,8 @@
       helpH: 'Als iets online je bang maakt',
       helpP: 'Als iemand je opjaagt om snel te betalen, iets geheim te houden of foto’s te sturen, is dat niet jouw schuld en mag je stoppen. Praat erover met iemand die je vertrouwt.',
       helpCF: 'Child Focus: bel 116 000 (gratis)',
+      helpCH: 'Kinder- en jongerentelefoon: bel 116 111 (gratis, in de meeste Europese landen)',
+      helpRep: 'Verdacht bericht? Meld het bij {name}',
       helpSW: 'Verdacht bericht? Stuur het door naar suspicious@safeonweb.be',
       teachH: 'Voor leerkrachten: een les van 20 minuten',
       teach: [
@@ -199,6 +203,8 @@
       helpH: 'Si quelque chose en ligne te fait peur',
       helpP: 'Si quelqu’un te pousse à payer vite, à garder un secret ou à envoyer des photos, ce n’est pas ta faute et tu peux arrêter. Parles-en à quelqu’un de confiance.',
       helpCF: 'Child Focus : appelle le 116 000 (gratuit)',
+      helpCH: 'Ligne pour les jeunes : appelle le 116 111 (gratuit, dans la plupart des pays européens)',
+      helpRep: 'Message suspect ? Signale-le à {name}',
       helpSW: 'Message suspect ? Transfère-le à suspicious@safeonweb.be',
       teachH: 'Pour les enseignants : une leçon de 20 minutes',
       teach: [
@@ -449,7 +455,7 @@
         'Where is the button for no, and why is it harder to find?'
       ],
       careH: 'If a pupil tells you about something real',
-      care: 'Someone may mention a real scam, pressure to pay, or pressure to send photos. Listen, say it is not their fault, and follow your school’s care procedure. Child Focus answers on 116 000 (free). Suspicious messages can be forwarded to suspicious@safeonweb.be.',
+      care: 'Someone may mention a real scam, pressure to pay, or pressure to send photos. Listen, say it is not their fault, and follow your school’s care procedure. A child helpline answers on 116 111 in most European countries (in Belgium: Child Focus, 116 000). Suspicious messages go to your national scam-report service (in Belgium: suspicious@safeonweb.be).',
       privH: 'Privacy',
       priv: 'No names, no accounts, nothing stored or sent. The page makes no network requests. The result line holds only counts, times, optional answers and a random code. When the page closes, everything is gone.',
       resH: 'If you want to collect results',
@@ -480,7 +486,7 @@
         'Waar is de knop voor nee, en waarom is die moeilijker te vinden?'
       ],
       careH: 'Als een leerling iets echts vertelt',
-      care: 'Iemand vertelt misschien over echte oplichting, druk om te betalen of druk om foto’s te sturen. Luister, zeg dat het niet hun schuld is en volg de zorgprocedure van je school. Child Focus is gratis bereikbaar op 116 000. Verdachte berichten kun je doorsturen naar suspicious@safeonweb.be.',
+      care: 'Iemand vertelt misschien over echte oplichting, druk om te betalen of druk om foto’s te sturen. Luister, zeg dat het niet hun schuld is en volg de zorgprocedure van je school. Een kinder- en jongerentelefoon is in de meeste Europese landen gratis bereikbaar op 116 111 (in België: Child Focus, 116 000). Verdachte berichten meld je bij het nationale meldpunt voor oplichting (in België: suspicious@safeonweb.be).',
       privH: 'Privacy',
       priv: 'Geen namen, geen accounts, niets bewaard of verstuurd. De pagina maakt geen netwerkverbindingen. De resultaatregel bevat alleen aantallen, tijden, antwoorden die niet verplicht zijn en een willekeurige code. Als de pagina sluit, is alles weg.',
       resH: 'Als je resultaten wilt verzamelen',
@@ -511,7 +517,7 @@
         'Où est le bouton pour dire non, et pourquoi est-il plus dur à trouver ?'
       ],
       careH: 'Si un élève parle de quelque chose de réel',
-      care: 'Un élève peut évoquer une vraie arnaque, une pression pour payer ou pour envoyer des photos. Écoutez, dites que ce n’est pas sa faute et suivez la procédure d’accompagnement de votre école. Child Focus répond gratuitement au 116 000. Les messages suspects peuvent être transférés à suspicious@safeonweb.be.',
+      care: 'Un élève peut évoquer une vraie arnaque, une pression pour payer ou pour envoyer des photos. Écoutez, dites que ce n’est pas sa faute et suivez la procédure d’accompagnement de votre école. Une ligne pour les jeunes répond gratuitement au 116 111 dans la plupart des pays européens (en Belgique : Child Focus, 116 000). Les messages suspects se signalent au service national contre les arnaques (en Belgique : suspicious@safeonweb.be).',
       privH: 'Vie privée',
       priv: 'Pas de nom, pas de compte, rien d’enregistré ni d’envoyé. La page ne fait aucune requête réseau. La ligne de résultat ne contient que des nombres, des durées, des réponses facultatives et un code au hasard. Quand la page se ferme, tout disparaît.',
       resH: 'Si vous voulez recueillir des résultats',
@@ -1669,8 +1675,14 @@
     }
     function helpHTML() {
       var t = L();
-      return '<div class="panel ln-helpbox">' + '<h2>' + esc(t.helpH) + '</h2><p>' + esc(t.helpP) + '</p>' +
-        '<ul><li>' + esc(t.helpCF) + ' (childfocus.be)</li><li>' + esc(t.helpSW) + ' (safeonweb.be)</li></ul></div>';
+      // help for the reader's country (read on this device by the engine); Belgium keeps its own services
+      var c = '';
+      try { c = typeof V.deviceCountry === 'function' ? V.deviceCountry() : ''; } catch (e) { c = ''; }
+      var head = '<div class="panel ln-helpbox">' + '<h2>' + esc(t.helpH) + '</h2><p>' + esc(t.helpP) + '</p>';
+      if (c === 'BE') return head + '<ul><li>' + esc(t.helpCF) + ' (childfocus.be)</li><li>' + esc(t.helpSW) + ' (safeonweb.be)</li></ul></div>';
+      var d = V.SCAM_DESK && V.SCAM_DESK[c];
+      var to = d ? d.name + ' (' + d.contact + ')' : 'csirtsnetwork.eu';
+      return head + '<ul><li>' + esc(t.helpCH) + '</li><li>' + esc(t.helpRep.replace('{name}', to)) + '</li></ul></div>';
     }
 
     /* ---------- events ---------- */

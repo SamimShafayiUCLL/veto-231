@@ -2002,6 +2002,9 @@
   // Winter offset from UTC per country (one Windows zone covers Brussels, Paris and Madrid, so the zone alone can
   // say "Paris" for someone in Brussels; a language region like nl-BE that fits the clock is the better hint).
   const STD_OFFSET = { GB: 0, IE: 0, PT: 0, IS: 0, FI: 2, EE: 2, LV: 2, LT: 2, BG: 2, RO: 2, GR: 2, CY: 2 };
+  const WIN_ZONE = { 'Europe/Paris': 1, 'Europe/Berlin': 1, 'Europe/Warsaw': 1, 'Europe/Budapest': 1, 'Europe/Kiev': 1, 'Europe/Kyiv': 1, 'Europe/London': 1, 'Europe/Bucharest': 1 };
+  const LANG_HOME = { da: 'DK', sv: 'SE', nb: 'NO', nn: 'NO', no: 'NO', fi: 'FI', et: 'EE', lv: 'LV', lt: 'LT', pl: 'PL', cs: 'CZ', sk: 'SK', sl: 'SI', hr: 'HR', hu: 'HU',
+    ro: 'RO', bg: 'BG', el: 'GR', pt: 'PT', it: 'IT', es: 'ES', ca: 'ES', eu: 'ES', gl: 'ES', is: 'IS', mt: 'MT', ga: 'IE', lb: 'LU', de: 'DE', fr: 'FR' };
   function stdOffset(c) { return c in STD_OFFSET ? STD_OFFSET[c] : 1; }
   function deviceCountry() {
     try {
@@ -2015,6 +2018,16 @@
         if (m && known[m[1]] && stdOffset(m[1]) === winter) return m[1];
       }
       const tz = root && root.Intl && root.Intl.DateTimeFormat ? root.Intl.DateTimeFormat().resolvedOptions().timeZone : '';
+      // Windows names one city per zone (Paris for Brussels and Madrid, Berlin for Amsterdam and Rome, ...): there a
+      // browser language whose home country shares the clock is the better hint (Dutch + "Paris" = Belgium).
+      if (WIN_ZONE[tz]) {
+        for (let i = 0; i < langs.length; i++) {
+          const b = String(langs[i]).slice(0, 2).toLowerCase();
+          const home = b === 'nl' ? (tz === 'Europe/Paris' ? 'BE' : 'NL') : LANG_HOME[b];
+          if (home && home !== TZ_COUNTRY[tz] && stdOffset(home) === winter) return home;
+          if (home === TZ_COUNTRY[tz]) break;
+        }
+      }
       if (tz && TZ_COUNTRY[tz]) return TZ_COUNTRY[tz];
     } catch (e) { /* no Intl or navigator: fall through */ }
     return '';

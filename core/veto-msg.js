@@ -37,6 +37,7 @@
   const now = (typeof performance !== 'undefined' && performance.now) ? function () { return performance.now(); } : function () { return Date.now(); };
   // French has two registers: fr is "vous" (adults), frTu is "tu" (used when the person is under 16).
   const T = function (en, nl, fr, frTu) { const o = { en: en, nl: nl, fr: fr }; if (frTu) o.frTu = frTu; return o; };
+  const joinT = function (a, b) { return T(a.en + ' ' + b.en, a.nl + ' ' + b.nl, a.fr + ' ' + b.fr, (a.frTu || a.fr) + ' ' + (b.frTu || b.fr)); };
   // the words for one person: { en, nl, fr } with French in "tu" for under-16 and "vous" otherwise
   function loc(o, minor) { return o ? { en: o.en, nl: o.nl, fr: (minor && o.frTu) ? o.frTu : o.fr } : o; }
 
@@ -614,6 +615,74 @@
         'Déjà donné tes données de carte ou payé par carte ? Appelle pour bloquer la carte, puis préviens ta banque.') }
   };
 
+  // Outside Belgium: Europe-wide lines (116 111, 112, Take It Down) and the country's scam-report service, which
+  // comes from the page engine's table (core/veto-core.js SCAM_DESK, checked on official pages 13 Dec 2026).
+  const EU = {
+    child: { id: 'child116111', name: T('Child helpline', 'Kinder- en jongerentelefoon', 'Ligne d\'écoute pour les jeunes'), contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines',
+      note: T('Free and anonymous for children and young people, in most European countries.', 'Gratis en anoniem voor kinderen en jongeren, in de meeste Europese landen.',
+        'Gratuit et anonyme pour les enfants et les jeunes, dans la plupart des pays européens.') },
+    emergency: { id: 'emergency', name: T('Police and emergency', 'Politie en noodhulp', 'Police et urgences'), contact: '112', url: 'https://digital-strategy.ec.europa.eu/en/policies/112',
+      note: T('Free everywhere in the EU. In danger right now, or threatened? Call 112. You can also report threats and extortion at a police station.',
+        'Gratis overal in de EU. Nu in gevaar, of bedreigd? Bel 112. Je kunt dreigementen en afpersing ook melden bij de politie.',
+        'Gratuit partout dans l\'UE. En danger maintenant, ou menacé ? Appelez le 112. Vous pouvez aussi signaler les menaces et l\'extorsion à la police.',
+        'Gratuit partout dans l\'UE. En danger maintenant, ou menacé ? Appelle le 112. Tu peux aussi signaler les menaces et l\'extorsion à la police.') },
+    lifeline: { id: 'findahelpline', name: T('Find a helpline', 'Zoek een hulplijn', 'Trouver une ligne d\'écoute'), contact: 'findahelpline.com', url: 'https://findahelpline.com/',
+      note: T('Free, confidential crisis lines in your country, by phone or chat.', 'Gratis, vertrouwelijke crisislijnen in jouw land, via telefoon of chat.',
+        'Lignes de crise gratuites et confidentielles dans votre pays, par téléphone ou chat.', 'Lignes de crise gratuites et confidentielles dans ton pays, par téléphone ou chat.') },
+    csirt: { id: 'csirt', name: T('Your national cybersecurity centre', 'Het nationale cyberveiligheidscentrum', 'Votre centre national de cybersécurité'), contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/',
+      note: T('Find your country\'s team on this EU list and report the message there.', 'Zoek het team van je land op deze EU-lijst en meld het bericht daar.',
+        'Trouvez l\'équipe de votre pays sur cette liste de l\'UE et signalez-y le message.', 'Trouve l\'équipe de ton pays sur cette liste de l\'UE et signales-y le message.') }
+  };
+  const EU_STEPS = {
+    report: function (d) {
+      const n = deskName(d);
+      return T('Report it to ' + n.en + ', then delete it.', 'Meld het bij ' + n.nl + ' en wis het dan.', 'Signalez-le à ' + n.fr + ', puis supprimez-le.', 'Signale-le à ' + n.fr + ', puis supprime-le.');
+    },
+    bank: T('Already paid or shared a code? Call your bank now.', 'Al betaald of een code gedeeld? Bel nu je bank.', 'Déjà payé ou donné un code ? Appelez votre banque maintenant.', 'Déjà payé ou donné un code ? Appelle ta banque maintenant.'),
+    card: T('Already gave your card details or paid by card? Call your bank now to block the card.', 'Al je kaartgegevens gegeven of met je kaart betaald? Bel nu je bank om de kaart te blokkeren.',
+      'Déjà donné vos données de carte ou payé par carte ? Appelez votre banque maintenant pour bloquer la carte.', 'Déjà donné tes données de carte ou payé par carte ? Appelle ta banque maintenant pour bloquer la carte.'),
+    account: T('Already shared the code? Change your password now, turn on two-step login, and contact the app\'s own support from inside the app.',
+      'Al een code gedeeld? Verander nu je wachtwoord, zet tweestapsverificatie aan, en neem contact op met de support van de app, vanuit de app zelf.',
+      'Déjà donné le code ? Changez votre mot de passe, activez la double authentification, et contactez le support depuis l\'appli elle-même.',
+      'Déjà donné le code ? Change ton mot de passe, active la double authentification, et contacte le support depuis l\'appli elle-même.'),
+    unsure: function (d) {
+      const n = deskName(d);
+      return T('Unsure? Report it to ' + n.en + '.', 'Twijfel je? Meld het bij ' + n.nl + '.', 'Un doute ? Signalez-le à ' + n.fr + '.', 'Un doute ? Signale-le à ' + n.fr + '.');
+    },
+    childLine: T('Talk to someone you trust today. Child helpline: 116 111, free. In danger now: 112.', 'Praat vandaag nog met iemand die je vertrouwt. Kinder- en jongerentelefoon: 116 111, gratis. Nu in gevaar: 112.',
+      'Parlez-en aujourd\'hui à quelqu\'un de confiance. Ligne pour les jeunes : 116 111, gratuit. En danger maintenant : 112.', 'Parles-en aujourd\'hui à quelqu\'un de confiance. Ligne pour les jeunes : 116 111, gratuit. En danger maintenant : 112.'),
+    selfharm: T('If you think about hurting yourself, call a crisis line now (findahelpline.com lists the free ones in your country). In danger now: 112.',
+      'Denk je eraan jezelf iets aan te doen? Bel nu een crisislijn (findahelpline.com toont de gratis lijnen in jouw land). Nu in gevaar: 112.',
+      'Si vous pensez à vous faire du mal, appelez maintenant une ligne de crise (findahelpline.com liste celles de votre pays). En danger maintenant : 112.',
+      'Si tu penses à te faire du mal, appelle maintenant une ligne de crise (findahelpline.com liste celles de ton pays). En danger maintenant : 112.'),
+    youth: T('Child helpline: 116 111, free.', 'Kinder- en jongerentelefoon: 116 111, gratis.', 'Ligne pour les jeunes : 116 111, gratuit.'),
+    police: T('In danger now, or threatened: 112.', 'Nu in gevaar, of bedreigd: 112.', 'En danger maintenant, ou menacé : 112.', 'En danger maintenant, ou menacé : 112.')
+  };
+  // "CERT Polska (incydent.cert.pl)": the name plus how to reach it, unless the contact only repeats the name
+  function deskName(d) {
+    const one = function (l) {
+      let n = typeof d.name === 'object' ? (d.name[l] || d.name.en) : d.name;
+      if (d.id === 'csirt') n = n.charAt(0).toLowerCase() + n.slice(1);   // "report it to your national cybersecurity centre"
+      return d.contact && n.toLowerCase().indexOf(String(d.contact).toLowerCase()) < 0 ? n + ' (' + d.contact + ')' : n;
+    };
+    return { en: one('en'), nl: one('nl'), fr: one('fr') };
+  }
+  // Whose help: opts.country, else what a host set (setCountry), else this device (browser only; via the page engine).
+  let hostCountry = '';
+  function setCountry(c) { hostCountry = typeof c === 'string' && /^[A-Za-z]{2}$/.test(c) ? c.toUpperCase() : ''; }
+  function countryFor(opts) {
+    const c = opts && opts.country;
+    if (typeof c === 'string' && /^[A-Za-z]{2}$/.test(c)) return c.toUpperCase();
+    if (hostCountry) return hostCountry;
+    try { if (root.document && root.Veto && typeof root.Veto.deviceCountry === 'function') return root.Veto.deviceCountry() || ''; } catch (e) { /* none */ }
+    return '';
+  }
+  function scamDesk(c) {
+    let table = root.Veto && root.Veto.SCAM_DESK;
+    if (!table && isNode) { try { table = require('./veto-core.js').SCAM_DESK; } catch (e) { table = null; } }
+    return (table && table[c]) || EU.csirt;
+  }
+
   const WHY = {
     ip: T('A bare number (IP address) instead of a name', 'Een kaal nummer (IP-adres) in plaats van een naam', 'Un simple numéro (adresse IP) au lieu d\'un nom'),
     puny: T('Uses look-alike letters from other alphabets (xn--)', 'Gebruikt letters uit andere alfabetten die op gewone letters lijken (xn--)', 'Utilise des lettres d\'autres alphabets qui imitent les nôtres (xn--)'),
@@ -1075,8 +1144,11 @@
     // a code for an account (game, chat app), not for a bank: changing the password helps, calling the bank does not
     const bankCtx = has(RX_AUTH, f) || has(RX_READER, f) || appApprove.length > 0 || has(/\b(?:bank\w*|banque|card|kaart|carte|itsme|iban|rekening|compte bancaire|konto)\b/g, f);
     const cardCtx = !!(findings.delivery_fee || findings.data_request || findings.prize_bait || (findings.impersonation && bankCtx));
+    const country = countryFor(opts);
+    const be = country === 'BE';
+    const desk = be ? null : scamDesk(country);
     const talkLine = function () {
-      const t = STEPS.talk, y = STEPS.youth, p = STEPS.police;
+      const t = STEPS.talk, y = be ? STEPS.youth : EU_STEPS.youth, p = be ? STEPS.police : EU_STEPS.police;
       const join = function (a, b, c) { return [a, b, c].filter(Boolean).join(' '); };
       return T(join(t.en, minor ? y.en : '', kind === 'selfharm' ? '' : p.en), join(t.nl, minor ? y.nl : '', kind === 'selfharm' ? '' : p.nl),
         join(t.fr, minor ? y.fr : '', kind === 'selfharm' ? '' : p.fr), join(t.frTu, minor ? y.fr : '', kind === 'selfharm' ? '' : p.frTu));
@@ -1085,12 +1157,17 @@
     if (verdict === 'danger') {
       plan = kind === 'sexual' ? STEPS.sexual : kind === 'grooming' ? STEPS.grooming : kind === 'selfharm' ? STEPS.selfharm
         : kind === 'coercion' ? [STEPS.sexual[0], KEEP_BLOCK, null] : STEPS.bully;
+      // the last line names Belgian numbers; elsewhere it gives 116 111 / 112 / a crisis-line finder
+      if (!be && (kind === 'sexual' || kind === 'grooming')) plan = [plan[0], plan[1], EU_STEPS.childLine];
+      else if (!be && kind === 'selfharm') plan = [plan[0], plan[1], EU_STEPS.selfharm];
       plan = plan.map(function (s) { return s || talkLine(); });
     } else if (verdict === 'scam') {
-      const last = findings.code_request && !bankCtx ? STEPS.scamAccount : cardCtx ? STEPS.scamCard : STEPS.scamBank;
+      const acct = findings.code_request && !bankCtx;
+      const last = be ? (acct ? STEPS.scamAccount : cardCtx ? STEPS.scamCard : STEPS.scamBank)
+        : joinT(EU_STEPS.report(desk), acct ? EU_STEPS.account : cardCtx ? EU_STEPS.card : EU_STEPS.bank);
       plan = [STEPS.scam[0], null, last];
     } else if (verdict === 'suspicious') {
-      plan = STEPS.suspicious;
+      plan = be ? STEPS.suspicious : [STEPS.suspicious[0], STEPS.suspicious[1], EU_STEPS.unsure(desk)];
     } else {
       // no finding: never say "nothing asks you to pay" when the message names an amount or a way to pay
       const money = amounts.length > 0 || has(RX_PAYAPP, f) || has(re(PAYV), f);
@@ -1108,7 +1185,17 @@
     const youth = uiLang === 'fr' ? [HELP.ecoute, HELP.awel] : [HELP.awel, HELP.ecoute];
     const suicideLines = uiLang === 'fr' ? [HELP.cps, HELP.zelfmoordlijn] : [HELP.zelfmoordlijn, HELP.cps];
     let help = [];
-    if (verdict === 'danger') {
+    if (!be) {
+      // outside Belgium: Europe-wide lines and the country's scam-report service
+      if (verdict === 'danger') {
+        if (kind === 'sexual') help = minor ? [EU.child, HELP.takeitdown, EU.emergency] : [EU.emergency, HELP.takeitdown];
+        else if (kind === 'grooming') help = minor ? [EU.child, EU.emergency] : [EU.emergency, EU.child];
+        else if (kind === 'selfharm') help = [EU.lifeline, EU.emergency].concat(minor ? [EU.child] : []);
+        else help = minor ? [EU.child, EU.emergency] : [EU.emergency];
+      } else if (verdict === 'scam' || verdict === 'suspicious') {
+        help = [desk].concat(minor ? [EU.child] : []);
+      }
+    } else if (verdict === 'danger') {
       if (kind === 'sexual') help = minor ? [HELP.childfocus, HELP.cybersquad, HELP.takeitdown, HELP.police] : [HELP.police, HELP.childfocus];
       else if (kind === 'grooming') help = minor ? [HELP.childfocus, HELP.cybersquad, HELP.police] : [HELP.childfocus, HELP.police];
       else if (kind === 'selfharm') help = suicideLines.concat(minor ? youth : []);
@@ -1120,7 +1207,7 @@
       if (minor) help = help.concat((findings.image_request || parentSecret.length) ? [HELP.childfocus] : [], youth);
     }
     help = help.map(function (h) {
-      const o = { id: h.id, name: h.name, contact: h.contact, url: h.url, note: L(h.note) };
+      const o = { id: h.id, name: typeof h.name === 'object' ? (h.name[uiLang] || h.name.en) : h.name, contact: h.contact, url: h.url, note: L(h.note) };
       if (h.label) o.label = h.label;
       return o;
     });
@@ -1140,6 +1227,7 @@
       findings: list,
       links: links,
       help: help,
+      country: country || null,
       ask: top ? top.ask : ASK_SAFE,
       lead: lead,
       steps: steps,
@@ -1230,6 +1318,7 @@
   const msg = {
     version: ENGINE,
     check: checkMessage,
+    setCountry: setCountry,
     trustMessage: trustMessage,
     extractLinks: function (t) { return extractLinks(t).map(function (l) { return { url: l.url, host: l.host, at: l.at }; }); },
     hostRisk: function (host, ctx) { return hostRisk(host, ctx); },

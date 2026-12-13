@@ -614,7 +614,7 @@
             '<li>Rules miss tricks nobody has written a rule for yet, and the tiny model can be wrong.</li>' +
             '<li>False alarms happen. Measured live counts them on three honest sites.</li>' +
             '<li>Terms hidden behind a login stay hidden.</li>' +
-            '<li>It is not legal advice. A scam warning is a hint, not proof; forward doubtful messages to suspicious@safeonweb.be.</li>' +
+            '<li>It is not legal advice. A scam warning is a hint, not proof; report doubtful messages to your national scam-report service (Veto names it for your country).</li>' +
           '</ul></div>' +
         '</div>' +
         '<h3 style="margin-top:28px">Environment</h3>' +

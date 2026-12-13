@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { checkMessage, msg } = require(path.join(ROOT, 'core/veto-msg.js'));
+msg.setCountry('BE');   // the cases were written for someone in Belgium; country routing has its own test below
 
 // The cases live in data/msg-cases.js so #lab can run the same set live in the browser.
 const { CASES, SCAMMY } = require(path.join(ROOT, 'data/msg-cases.js'));
@@ -385,4 +386,20 @@ test('confusion table (expected vs Veto)', () => {
   const missed = CASES.filter((c) => c.expect !== 'safe' && results.get(c.id).verdict === 'safe').map((c) => c.id);
   assert.deepEqual(falseAlarms, [], 'false alarms on honest messages');
   assert.deepEqual(missed, [], 'scams or threats called safe');
+});
+
+test('message help follows the person\'s country, Europe-wide', () => {
+  const scam = 'Your parcel is on hold. Pay the 1.99 EUR customs fee within 24h: https://post-delivery-fee.top/pay';
+  const sext = 'I have your pictures. Pay 200 euro in gift cards or I send them to all your friends. Tell nobody.';
+  const ids = (t, c, minor) => checkMessage(t, { lang: 'en', country: c, minor: !!minor }).help.map((h) => h.id);
+  assert.ok(ids(scam, 'BE').includes('safeonweb'));
+  assert.deepEqual(ids(scam, 'FR'), ['report_fr']);
+  assert.deepEqual(ids(scam, 'ZZ'), ['csirt']);
+  assert.ok(ids(sext, 'DE', true).includes('child116111') && ids(sext, 'DE', true).includes('emergency'));
+  assert.ok(!ids(sext, 'DE', true).includes('childfocus'), 'no Belgian service outside Belgium');
+  const r = checkMessage(scam, { lang: 'en', country: 'PL' });
+  assert.ok(r.steps.en.join(' ').includes('CERT Polska') && !r.steps.en.join(' ').includes('safeonweb'));
+  for (const v of [r, checkMessage(sext, { lang: 'nl', country: 'NL', minor: true })]) {
+    for (const l of ['en', 'nl', 'fr']) assert.ok(!/safeonweb|Card Stop|Child Focus|\b101\b/.test(v.steps[l].join(' ')), l);
+  }
 });
