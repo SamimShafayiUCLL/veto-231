@@ -29,7 +29,7 @@ function walk(dir, out = []) {
   }
   return out;
 }
-const files = walk(HERE).map((p) => relative(HERE, p).replace(/\\/g, '/'));
+const files = walk(HERE).map((p) => relative(HERE, p).replace(/\\/g, '/')).filter((f) => !f.startsWith('dist/'));
 const ownJs = files.filter((f) => /\.(js|mjs)$/.test(f) && !f.startsWith('vendor/'));
 const vendorJs = files.filter((f) => f.startsWith('vendor/') && f.endsWith('.js'));
 
@@ -81,6 +81,15 @@ for (const f of [...ownJs, ...vendorJs].filter((x) => x !== 'verify.mjs')) {
     const b = src.match(OWN_BAD);
     ok(!b, 'no injection/storage/dialog API in ' + f + (b ? ' (' + b[0] + ')' : ''));
     ok(!/\p{Extended_Pictographic}/u.test(read(f)), 'no emoji in ' + f);
+  }
+}
+// The sensor draws page-derived text (button labels, prices, quotes) into the page. It builds every node with
+// createElement/createTextNode/setAttribute, so no string is ever parsed as HTML. Keep it that way (also: test/sensor-hostile.test.mjs).
+{
+  const SINK = /(\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|\bDOMParser\b|createContextualFragment|document\.write\b|\.setHTML\s*\()/;
+  for (const f of vendorJs.filter((x) => x.endsWith('veto-sensor.js'))) {
+    const b = strip(read(f)).match(SINK);
+    ok(!b, 'no HTML-string sink (innerHTML, DOMParser, ...) in ' + f + (b ? ' (' + b[0] + ')' : ''));
   }
 }
 for (const f of files.filter((x) => x.endsWith('.html'))) {

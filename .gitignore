@@ -7,3 +7,4 @@ pilot/results/*
 
 # real feedback quotes stay private
 data/feedback-cases.json
+extension/dist/

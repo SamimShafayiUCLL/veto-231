@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SW = join(ROOT, 'sw.js');
-const TOP = ['index.html', 'ai.html', 'manifest.webmanifest'];
+const TOP = ['index.html', 'ai.html', 'privacy.html', 'manifest.webmanifest'];
 const DIRS = ['app', 'core', 'scenes', 'data', 'assets'];
 const MAX_FILE = 2 * 1024 * 1024;
 const MAX_SAMPLE = 1024 * 1024;

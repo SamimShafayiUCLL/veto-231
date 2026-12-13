@@ -52,11 +52,6 @@
   function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function r1(n) { return Math.round(n * 10) / 10; }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : c === '"' ? '&quot;' : '&#39;';
-    });
-  }
   function cssStr(s) { return String(s).replace(/["\\]/g, '\\$&'); }
   function normLang(l) { l = String(l || '').slice(0, 2).toLowerCase(); return (l === 'nl' || l === 'fr' || l === 'de') ? l : 'en'; }
 
@@ -641,11 +636,12 @@
   const PRICE_NOTE_CODES = new Set(['preticked_addon', 'drip_pricing', 'hidden_fee']);
   const FIELDS = ['price', 'recurring', 'minTerm', 'trialEnds', 'exitFee', 'cancelPath', 'humanContact'];
   const DEFAULT_HELP = {
-    childfocus: { id: 'childfocus', name: 'Child Focus', contact: '116 000', url: 'https://childfocus.be' },
-    safeonweb: { id: 'safeonweb', name: 'Safeonweb', contact: 'suspicious@safeonweb.be', url: 'https://safeonweb.be' }
+    // Europe-wide stand-ins, used only if an older engine gives no help routed to the person's country
+    childfocus: { id: 'child116111', name: 'Child helpline 116 111 (most European countries)', contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines' },
+    safeonweb: { id: 'csirt', name: 'Your national cybersecurity centre (EU list)', contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/' }
   };
 
-  const REPORT_URL = 'https://consumerconnect.be';
+  const REPORT_URL = 'https://www.eccnet.eu';
   const NOT_COMMIT_GROUPS = new Set(['consent', 'nav', 'cancel', 'addon', 'plan']);
   // used only if the engine's own commit words are not loaded
   const COMMIT_FALLBACK = /\b(?:buy|pay|purchase|order|checkout|subscribe|book|confirm|koop|betaal|betalen|bestel|afrekenen|boek|bevestig|acheter|payer|commander|réserver|confirmer)\b/i;
@@ -899,6 +895,54 @@
     function later(fn, ms) { const id = setTimeout(function () { st.timers.delete(id); fn(); }, ms); st.timers.add(id); return id; }
     function listen(target, type, fn, o) { if (!target) return; target.addEventListener(type, fn, o); st.cleanups.push(function () { target.removeEventListener(type, fn, o); }); }
 
+    // ------------------------------------------------------------------ building Veto's own UI
+    // Text from the page (button labels, prices, quotes, fine print, finding titles) and from the report reaches the
+    // screen only through these helpers. A string becomes a text node or an attribute value, so it can never be
+    // parsed as markup: no string in this file is ever turned into HTML (no HTML-string setter, no parser).
+    // Tag and attribute names are always literals in the code below; the two attributes that can carry code or a
+    // destination are checked anyway (no on* handler, no style, and href only to http(s), tel: or mailto:).
+    const SAFE_HREF = /^(?:https?:\/\/|tel:|mailto:)/i;
+    function mk(tag, attrs, kids) {
+      const el = doc.createElement(tag);
+      if (attrs) {
+        Object.keys(attrs).forEach(function (k) {
+          const v = attrs[k];
+          if (v == null || /^on/i.test(k) || k === 'style' || k === 'srcdoc') return;
+          const s = String(v);
+          if ((k === 'href' || k === 'src' || k === 'action' || k === 'formaction') && !(k === 'href' && SAFE_HREF.test(s))) return;
+          el.setAttribute(k, s);
+        });
+      }
+      if (kids) addKids(el, kids);
+      return el;
+    }
+    // kids: a string (text node), a node, or a nested array of them; null, false and '' are skipped
+    function addKids(el, kids) {
+      if (kids == null || kids === false || kids === '') return;
+      if (Array.isArray(kids)) { kids.forEach(function (k) { addKids(el, k); }); return; }
+      el.appendChild(typeof kids === 'object' && kids.nodeType ? kids : doc.createTextNode(String(kids)));
+    }
+    function setKids(el, kids) { while (el.firstChild) el.removeChild(el.firstChild); addKids(el, kids); }
+    // text with one slot, marked \u0001 in what the i18n string was given; the slot becomes a node (a bold number, a timing)
+    function withSlot(s, node) {
+      s = String(s);
+      const at = s.indexOf('\u0001');
+      return at < 0 ? [s] : [s.slice(0, at), node, s.slice(at + 1)];
+    }
+    // text where numbers are set in bold: \u0001 opens and \u0002 closes a bold run
+    function boldRuns(s) {
+      const out = [];
+      let bold = false;
+      String(s).split(/([\u0001\u0002])/).forEach(function (part) {
+        if (part === '\u0001') bold = true;
+        else if (part === '\u0002') bold = false;
+        else if (part) out.push(bold ? mk('b', null, [part]) : part);
+      });
+      return out;
+    }
+    // page-derived text never carries the bold markers
+    function noMarks(s) { return String(s == null ? '' : s).replace(/[\u0001\u0002]/g, ''); }
+
     // host + shadow root
     const host = doc.createElement('div');
     host.setAttribute('data-veto-overlay', '');
@@ -920,14 +964,17 @@
     const wrap = doc.createElement('div');
     wrap.className = 'vt';
     wrap.setAttribute('part', 'veto');
-    wrap.innerHTML =
-      '<svg class="ink" aria-hidden="true" focusable="false" width="0" height="0"></svg>' +
-      '<div class="notes" aria-hidden="true"></div>' +
-      '<div class="pins"></div>' +
-      '<div class="dock"></div>' +
-      '<div class="pz" hidden></div>' +
-      '<div class="sr srlist"></div>' +
-      '<div class="sr live" aria-live="polite" aria-atomic="true"></div>';
+    const inkSvg = doc.createElementNS(SVG_NS, 'svg');
+    [['class', 'ink'], ['aria-hidden', 'true'], ['focusable', 'false'], ['width', '0'], ['height', '0']].forEach(function (a) { inkSvg.setAttribute(a[0], a[1]); });
+    setKids(wrap, [
+      inkSvg,
+      mk('div', { class: 'notes', 'aria-hidden': 'true' }),
+      mk('div', { class: 'pins' }),
+      mk('div', { class: 'dock' }),
+      mk('div', { class: 'pz', hidden: '' }),
+      mk('div', { class: 'sr srlist' }),
+      mk('div', { class: 'sr live', 'aria-live': 'polite', 'aria-atomic': 'true' })
+    ]);
     sr.appendChild(wrap);
     const ink = wrap.querySelector('.ink');
     const notesEl = wrap.querySelector('.notes');
@@ -1147,8 +1194,8 @@
     // it gets "I checked, it's safe here", which hides it for this visit only.
     function dismissBtn(f) {
       const safe = f.stake === 'safety';
-      return '<button type="button" class="lnk" data-act="' + (safe ? 'checked' : 'nottrick') + '" data-code="' + esc(f.code) + '">' +
-        esc(tr(safe ? 'card.checkedSafe' : 'card.notTrick')) + '</button>';
+      return mk('button', { type: 'button', class: 'lnk', 'data-act': safe ? 'checked' : 'nottrick', 'data-code': f.code == null ? '' : f.code },
+        [tr(safe ? 'card.checkedSafe' : 'card.notTrick')]);
     }
     function listDefs() { return st.defs.slice().sort(function (a, b) { return a.no - b.no; }); }
     // claims contradicted by the fine print are marked too, one marker per claim element (numbered '*', like the asterisk they hide behind)
@@ -1196,15 +1243,18 @@
         const title = d.gap ? tr('note.gap') : (pk(d.f.title) || String(d.f.code || ''));
         const extra = [d.extra, d.deep ? tr('card.deep', { n: d.deep }) : ''].filter(Boolean).join(', ');
         let n = st.notes.get(d.key);
-        const html = '<span class="n">' + noteNo(d) + '</span><span class="tt2">' + esc(title) + '</span>' + (extra ? '<span class="x">' + esc(extra) + '</span>' : '') +
-          (st.dismiss && !d.gap && d.f.code ? dismissBtn(d.f) : '');
+        const withBtn = st.dismiss && !d.gap && d.f.code;
+        const sig = JSON.stringify([noteNo(d), title, extra, withBtn ? [d.f.stake === 'safety', d.f.code, st.lang, st.minor] : 0]);
         if (!n) {
           n = doc.createElement('div');
           n.className = 'note';
           notesEl.appendChild(n);
           st.notes.set(d.key, n);
         }
-        if (n._html !== html) { n.innerHTML = html; n._html = html; }
+        if (n._sig !== sig) {
+          setKids(n, [mk('span', { class: 'n' }, [noteNo(d)]), mk('span', { class: 'tt2' }, [title]), extra ? mk('span', { class: 'x' }, [extra]) : null, withBtn ? dismissBtn(d.f) : null]);
+          n._sig = sig;
+        }
         let p = st.pins.get(d.key);
         if (!p) {
           p = doc.createElement('button');
@@ -1575,28 +1625,30 @@
       const add = function (h) { if (h && !seen.has(h.id || h.name)) { seen.add(h.id || h.name); list.push(h); } };
       const fromEngine = (R && R.decision && Array.isArray(R.decision.help)) ? R.decision.help : [];
       const safety = !!(R && R.findings.some(function (f) { return f.stake === 'safety'; }));
-      // The engine picks the help for the person's country; the Belgian defaults only stand in for an older engine.
+      // The engine picks the help for the person's country; the Europe-wide defaults only stand in for an older engine.
       const routed = fromEngine.some(function (h) { return !!h.role; });
       if (!routed && st.minor && R && R.findings.length) add(fromEngine.find(function (h) { return h.id === 'childfocus'; }) || DEFAULT_HELP.childfocus);
       fromEngine.forEach(add);
       if (!routed && safety) add(fromEngine.find(function (h) { return h.id === 'safeonweb'; }) || DEFAULT_HELP.safeonweb);
       return list;
     }
-    // help contacts as text lines; compact (the pause sheet): one line each, the name and one way to reach them
-    function helpHTML(items, compact) {
-      return '<ul class="help' + (compact ? ' compact' : '') + '">' + items.map(function (h) {
-        const contact = String(h.contact || '');
-        let ct = '', bare = '';
-        if (/^[\d\s+]{3,}$/.test(contact)) { bare = '<a class="ct" href="tel:' + esc(contact.replace(/\s/g, '')) + '">' + esc(contact) + '</a>'; ct = esc(tr('help.call')) + ' ' + bare; }
-        else if (/^[^@\s]+@[^@\s]+$/.test(contact)) { bare = '<a class="ct" href="mailto:' + esc(contact) + '">' + esc(contact) + '</a>'; ct = esc(tr('help.write')) + ' ' + bare; }
-        const url = safeUrl(h.url);
-        if (!ct && contact && !(url && shortUrl(contact).toLowerCase() === shortUrl(url).toLowerCase())) { ct = '<span class="ct">' + esc(contact) + '</span>'; bare = ct; }
-        const link = url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(shortUrl(url)) + '</a>' : '';
-        if (compact) return '<li><span class="who">' + esc(h.name || h.id || '') + '</span>: ' + (bare || link) + '</li>';
-        const note = h.note ? pk(h.note) : h.id && I().has && I().has('help.' + h.id) ? tr('help.' + h.id) : '';
-        return '<li><span class="who">' + esc(h.name || h.id || '') + '</span>' + (note ? '<span class="nt">' + esc(note) + '</span>' : '') +
-          (ct ? '<div>' + ct + '</div>' : '') + link + '</li>';
-      }).join('') + '</ul>';
+    // help contacts as text lines; compact (the pause sheet): one line each, the name and one way to reach them.
+    // Names, numbers and links come from the engine's own tables (veto-core.js HELP, EU_HELP ...), never from the page;
+    // a link is only ever http(s), and the phone and mail forms are checked by pattern before they are used.
+    function helpList(items, compact) {
+      return mk('ul', { class: 'help' + (compact ? ' compact' : '') }, items.map(function (it) {
+        const contact = String(it.contact || '');
+        let ct = null, bare = null;
+        if (/^[\d\s+]{3,}$/.test(contact)) { bare = mk('a', { class: 'ct', href: 'tel:' + contact.replace(/\s/g, '') }, [contact]); ct = [tr('help.call') + ' ', bare]; }
+        else if (/^[^@\s]+@[^@\s]+$/.test(contact)) { bare = mk('a', { class: 'ct', href: 'mailto:' + contact }, [contact]); ct = [tr('help.write') + ' ', bare]; }
+        const url = safeUrl(it.url);
+        if (!ct && contact && !(url && shortUrl(contact).toLowerCase() === shortUrl(url).toLowerCase())) { bare = mk('span', { class: 'ct' }, [contact]); ct = [bare]; }
+        const link = url ? mk('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, [shortUrl(url)]) : null;
+        if (compact) return mk('li', null, [mk('span', { class: 'who' }, [it.name || it.id || '']), ': ', bare || link]);
+        const note = it.note ? pk(it.note) : it.id && I().has && I().has('help.' + it.id) ? tr('help.' + it.id) : '';
+        return mk('li', null, [mk('span', { class: 'who' }, [it.name || it.id || '']), note ? mk('span', { class: 'nt' }, [note]) : null,
+          ct ? mk('div', null, ct) : null, link]);
+      }));
     }
     // ------------------------------------------------------------------ wave 2 helpers
     function hasSafety() { const R = st.report; return !!(R && R.findings.some(function (f) { return f.stake === 'safety'; })); }
@@ -1639,34 +1691,36 @@
     }
     function commitBanner() {
       const c = commitState();
-      if (!c) return '';
-      return '<p class="lede armed' + (c === 'passed' ? ' done' : '') + '">' + esc(c === 'passed' ? tr('commit.passed') : armedText()) + '</p>';
+      if (!c) return null;
+      return mk('p', { class: 'lede armed' + (c === 'passed' ? ' done' : '') }, [c === 'passed' ? tr('commit.passed') : armedText()]);
     }
     function voiceApi() { const v = root.Veto && root.Veto.voice; return v && typeof v.speak === 'function' ? v : null; }
-    // quiet text links: Read aloud, Ask someone (and, in the card, Report it)
-    function toolsHTML(where, extra) {
+    // quiet text links: Read aloud, Ask someone (and, in the card, Report it). Returns a list of nodes.
+    function toolsNodes(where, extra) {
       const v = voiceApi();
       const on = st.speakingIn === where;
       const msg = st.toolMsg[where] || '';
       const ask = st.askText[where] || '';
-      return '<div class="tools" role="group" aria-label="Veto">' +
-        (v ? '<button type="button" class="tool" data-act="speak" data-where="' + where + '" aria-pressed="' + on + '"><span class="tl">' + esc(tr(on ? 'voice.stop' : 'voice.read')) + '</span></button>' : '') +
-        '<button type="button" class="tool" data-act="askp" data-where="' + where + '" aria-describedby="vt-askd-' + where + '">' + esc(tr('askp.button')) + '</button>' +
-        (extra || '') +
-        '<span class="sr" id="vt-askd-' + where + '">' + esc(tr('askp.label')) + '</span>' +
-        '</div>' +
-        '<p class="tstat" data-tstat="' + where + '">' + esc(msg) + '</p>' +
-        (ask ? '<label class="askbox"><span class="lbl">' + esc(tr('askp.field')) + '</span><textarea readonly rows="4" data-askbox="' + where + '">' + esc(ask) + '</textarea></label>' : '');
+      return [
+        mk('div', { class: 'tools', role: 'group', 'aria-label': 'Veto' }, [
+          v ? mk('button', { type: 'button', class: 'tool', 'data-act': 'speak', 'data-where': where, 'aria-pressed': String(on) }, [mk('span', { class: 'tl' }, [tr(on ? 'voice.stop' : 'voice.read')])]) : null,
+          mk('button', { type: 'button', class: 'tool', 'data-act': 'askp', 'data-where': where, 'aria-describedby': 'vt-askd-' + where }, [tr('askp.button')]),
+          extra || null,
+          mk('span', { class: 'sr', id: 'vt-askd-' + where }, [tr('askp.label')])
+        ]),
+        mk('p', { class: 'tstat', 'data-tstat': where }, [msg]),
+        ask ? mk('label', { class: 'askbox' }, [mk('span', { class: 'lbl' }, [tr('askp.field')]), mk('textarea', { readonly: '', rows: '4', 'data-askbox': where }, [ask])]) : null
+      ];
     }
-    // weeks of pocket money for an amount in euros; { n, html, text } or null
+    // weeks of pocket money for an amount in euros; { n, nodes, text } or null
     function pocket(amount, currency) {
       const pm = st.pocketMoney, a = Number(amount);
       if (!(pm > 0) || !(a > 0) || (currency && currency !== 'EUR')) return null;
       const w = a / pm, pmTxt = money(pm, 'EUR');
-      if (w < 1) { const s = tr('pocket.less', { pm: pmTxt }); return { n: w, text: s, html: esc(s) }; }
+      if (w < 1) { const s = tr('pocket.less', { pm: pmTxt }); return { n: w, text: s, nodes: [s] }; }
       const r = Math.round(w * 10) / 10;
       const s = tr('pocket.weeks', { n: r, w: '\u0001', pm: pmTxt });
-      return { n: r, text: s.replace('\u0001', num(r)), html: esc(s).replace('\u0001', '<b>' + esc(num(r)) + '</b>') };
+      return { n: r, text: s.replace('\u0001', num(r)), nodes: withSlot(s, mk('b', null, [num(r)])) };
     }
     function payAmount() {
       const R = st.report;
@@ -1676,15 +1730,15 @@
       if (p && typeof p.amount === 'number') return { amount: p.amount, currency: p.currency || 'EUR', period: p.period };
       return null;
     }
-    function reportHTML() {
+    function reportLink() {
       const R = st.report;
-      if (!R || !R.findings.some(function (f) { return f.stake === 'money' || f.stake === 'data'; })) return '';
+      if (!R || !R.findings.some(function (f) { return f.stake === 'money' || f.stake === 'data'; })) return null;
       // where to report an unfair practice: the engine picks it for the person's country; Belgium stays the fallback
       const to = R.decision && R.decision.report && safeUrl(R.decision.report.url) ? R.decision.report : null;
-      if (!to && R.decision && 'report' in R.decision) return '';   // the engine knows the country and has no service for it
+      if (!to && R.decision && 'report' in R.decision) return null;   // the engine knows the country and has no service for it
       const url = to ? safeUrl(to.url) : REPORT_URL;
       const full = tr('report.lead') + ' ' + (to ? tr('report.to', { name: to.name }) : tr('report.link')) + ' (' + shortUrl(url) + ')';
-      return '<a class="tool rep" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(full) + '" aria-label="' + esc(full) + '">' + esc(tr('report.short')) + '</a>';
+      return mk('a', { class: 'tool rep', href: url, target: '_blank', rel: 'noopener noreferrer', title: full, 'aria-label': full }, [tr('report.short')]);
     }
     function sentence(s) { s = clean(s); return s && !/[.!?…:]$/.test(s) ? s + '.' : s; }
     function verdictText() {
@@ -1798,9 +1852,7 @@
         let ta = box.querySelector('[data-askbox="' + where + '"]');
         if (!ta) {
           const stat = box.querySelector('[data-tstat="' + where + '"]');
-          const lab = doc.createElement('label');
-          lab.className = 'askbox';
-          lab.innerHTML = '<span class="lbl">' + esc(tr('askp.field')) + '</span><textarea readonly rows="4" data-askbox="' + where + '"></textarea>';
+          const lab = mk('label', { class: 'askbox' }, [mk('span', { class: 'lbl' }, [tr('askp.field')]), mk('textarea', { readonly: '', rows: '4', 'data-askbox': where })]);
           if (stat && stat.parentNode) stat.parentNode.insertBefore(lab, stat.nextSibling); else box.appendChild(lab);
           ta = lab.querySelector('textarea');
         }
@@ -1873,49 +1925,53 @@
       return { total: p.amount, rest: rest, currency: cur };
     }
     function totLine(label, value, cls, sub) {
-      return '<p class="tot' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + '</span><b>' + esc(value) + '</b></p>';
+      return mk('p', { class: 'tot' + (cls ? ' ' + cls : '') }, [mk('span', null, [label, sub ? mk('span', { class: 'sub' }, [sub]) : null]), mk('b', null, [value])]);
     }
-    function cardHTML() {
+    function cardNode() {
       const R = st.report;
       const head = function (count) {
         const c = isCollapsed();
-        return '<div class="handle" aria-hidden="true"></div>' +
-          '<header class="hd"><h2><span class="h-open">' + esc(tr('card.title')) + '</span><span class="h-min">' + esc(count) + '</span></h2>' +
-          '<button type="button" class="tg" data-act="toggle" aria-expanded="' + (!c) + '" aria-controls="vt-body" aria-label="' + esc(tr(c ? 'card.showLabel' : 'card.hideLabel')) + '">' +
-          '<span class="tgt">' + esc(tr(c ? 'card.show' : 'card.hide')) + '</span></button></header>';
+        return [mk('div', { class: 'handle', 'aria-hidden': 'true' }),
+          mk('header', { class: 'hd' }, [
+            mk('h2', null, [mk('span', { class: 'h-open' }, [tr('card.title')]), mk('span', { class: 'h-min' }, [count])]),
+            mk('button', { type: 'button', class: 'tg', 'data-act': 'toggle', 'aria-expanded': String(!c), 'aria-controls': 'vt-body', 'aria-label': tr(c ? 'card.showLabel' : 'card.hideLabel') },
+              [mk('span', { class: 'tgt' }, [tr(c ? 'card.show' : 'card.hide')])])
+          ])];
       };
       if (!R) {
-        return '<section class="card" aria-label="' + esc(tr('card.label')) + '"><p class="okl plain">' + esc(tr('card.noReport')) + '</p></section>';
+        return mk('section', { class: 'card', 'aria-label': tr('card.label') }, [mk('p', { class: 'okl plain' }, [tr('card.noReport')])]);
       }
       const F = R.findings, n = F.length;
       const total = foundCount();
       const act = (R.decision && R.decision.action) || (n ? 'flag' : 'allow');
       const ms = typeof R.ms === 'number' ? (Math.round(R.ms * 100) / 100) : null;
-      const stamp = ms != null ? '<p class="stamp">' + esc(tr('card.checked', { ms: '\u0001' })).replace('\u0001', '<span class="ms">' + esc(num(ms) + ' ms') + '</span>') + '</p>' : '';
+      const stamp = ms != null ? mk('p', { class: 'stamp' }, withSlot(tr('card.checked', { ms: '\u0001' }), mk('span', { class: 'ms' }, [num(ms) + ' ms']))) : null;
       // nothing found: one line, in green
       if (!total) {
-        return '<section class="card quiet" aria-label="' + esc(tr('card.label')) + '"><p class="okl">' + esc(tr('card.nothing')) + '</p></section>';
+        return mk('section', { class: 'card quiet', 'aria-label': tr('card.label') }, [mk('p', { class: 'okl' }, [tr('card.nothing')])]);
       }
-      let body = '';
+      const body = [];
       if (act === 'pause' && st.skipPause) {
         const q = criticalAsk();
-        body += '<p class="lede">' + esc(tr('card.skipped')) + (q ? ' <i>' + esc(q) + '</i>' : '') + '</p>';
+        body.push(mk('p', { class: 'lede' }, [tr('card.skipped') + (q ? ' ' : ''), q ? mk('i', null, [q]) : null]));
       }
-      body += commitBanner();
+      body.push(commitBanner());
       // 1. what Veto found, numbered like the markers on the page
       if (n) {
-        body += '<ol class="found">' + listDefs().map(function (d) {
+        body.push(mk('ol', { class: 'found' }, listDefs().map(function (d) {
           const f = d.f;
           const extra = [d.extra, d.deep ? tr('card.deep', { n: d.deep }) : ''].filter(Boolean).join(', ');
-          return '<li class="trick" id="vt-t-' + d.i + '" tabindex="-1">' +
-            '<p class="tt">' + esc(pk(f.title) || f.code || '') + (extra ? ' <span class="x">' + esc(extra) + '</span>' : '') + '</p>' +
-            (f.explain ? '<p class="ex">' + esc(pk(f.explain)) + '</p>' : '') +
-            (f.ask ? '<p class="ask">' + esc(pk(f.ask)) + '</p>' : '') +
-            (f.todo ? '<p class="do"><b>' + esc(tr('card.do')) + '</b> ' + esc(pk(f.todo)) + '</p>' : '') +
-            '<div class="lnks">' + (d.items.length ? '<button type="button" class="lnk" data-act="show" data-i="' + d.i + '">' + esc(tr('card.showOnPage')) + '</button>' : '') +
-            (st.dismiss && f.code ? dismissBtn(f) : '') + '</div>' +
-            '</li>';
-        }).join('') + '</ol>';
+          return mk('li', { class: 'trick', id: 'vt-t-' + d.i, tabindex: '-1' }, [
+            mk('p', { class: 'tt' }, [(pk(f.title) || f.code || '') + (extra ? ' ' : ''), extra ? mk('span', { class: 'x' }, [extra]) : null]),
+            f.explain ? mk('p', { class: 'ex' }, [pk(f.explain)]) : null,
+            f.ask ? mk('p', { class: 'ask' }, [pk(f.ask)]) : null,
+            f.todo ? mk('p', { class: 'do' }, [mk('b', null, [tr('card.do')]), ' ' + pk(f.todo)]) : null,
+            mk('div', { class: 'lnks' }, [
+              d.items.length ? mk('button', { type: 'button', class: 'lnk', 'data-act': 'show', 'data-i': d.i }, [tr('card.showOnPage')]) : null,
+              st.dismiss && f.code ? dismissBtn(f) : null
+            ])
+          ]);
+        })));
       }
       // 2. claim vs fine print: each promise once, then every line of fine print that contradicts it
       if (R.truthGaps.length) {
@@ -1927,24 +1983,28 @@
           const fq = clean((g.fact && g.fact.quote) || '');
           if (fq && !gr.seen.has(fq)) { gr.seen.add(fq); gr.facts.push({ q: fq, kind: g.kind && I().has && I().has('gap.' + g.kind) ? tr('gap.' + g.kind) : '' }); }
         });
-        body += '<section class="sec" id="vt-gaps" tabindex="-1"><h3>' + (st.gdefs.length && st.mode !== 'card' ? '<span class="star" aria-hidden="true">* </span>' : '') + esc(tr('card.claimVsFine')) + '</h3>' + groups.map(function (gr) {
-          return '<div class="cvf">' +
-            (gr.claim ? '<span class="lbl">' + esc(tr('card.pageSays')) + '</span><span class="q">' + esc(gr.claim) + '</span>' : '') +
-            gr.facts.map(function (f) {
-              return '<span class="lbl">' + esc(tr('card.fineSays')) + (f.kind ? ' (' + esc(f.kind.charAt(0).toLowerCase() + f.kind.slice(1)) + ')' : '') + '</span><span class="q">' + esc(f.q) + '</span>';
-            }).join('') + '</div>';
-        }).join('') + '</section>';
+        body.push(mk('section', { class: 'sec', id: 'vt-gaps', tabindex: '-1' }, [
+          mk('h3', null, [st.gdefs.length && st.mode !== 'card' ? mk('span', { class: 'star', 'aria-hidden': 'true' }, ['* ']) : null, tr('card.claimVsFine')]),
+          groups.map(function (gr) {
+            return mk('div', { class: 'cvf' }, [
+              gr.claim ? [mk('span', { class: 'lbl' }, [tr('card.pageSays')]), mk('span', { class: 'q' }, [gr.claim])] : null,
+              gr.facts.map(function (f) {
+                return [mk('span', { class: 'lbl' }, [tr('card.fineSays') + (f.kind ? ' (' + f.kind.charAt(0).toLowerCase() + f.kind.slice(1) + ')' : '')]), mk('span', { class: 'q' }, [f.q])];
+              })
+            ]);
+          })
+        ]));
       }
       // 3. what you actually agree to (only when the page sells something that recurs or binds you)
       const C = R.commitment;
       if (C && ((C.recurring && C.recurring.value != null) || (C.minTerm && C.minTerm.value != null))) {
         const rows = FIELDS.filter(function (k) { return C[k] && C[k].value != null; });
         const nf = Array.isArray(C.notFound) ? C.notFound.filter(function (k) { return typeof k === 'string'; }) : [];
-        body += '<section class="sec"><h3>' + esc(tr('card.agree')) + '</h3><dl class="xr">' + rows.map(function (k) {
-          return '<dt>' + esc(tr('field.' + k)) + '</dt><dd>' + esc(fieldText(k, C[k])) + '</dd>';
-        }).join('') + '</dl>' +
-          (nf.length ? '<p class="nf">' + esc(tr('card.notFound')) + ': ' + esc(nf.map(function (k) { return I().has && I().has('field.' + k) ? tr('field.' + k).toLowerCase() : k; }).join(', ')) + '.</p>' : '') +
-          '</section>';
+        body.push(mk('section', { class: 'sec' }, [
+          mk('h3', null, [tr('card.agree')]),
+          mk('dl', { class: 'xr' }, rows.map(function (k) { return [mk('dt', null, [tr('field.' + k)]), mk('dd', null, [fieldText(k, C[k])])]; })),
+          nf.length ? mk('p', { class: 'nf' }, [tr('card.notFound') + ': ' + nf.map(function (k) { return I().has && I().has('field.' + k) ? tr('field.' + k).toLowerCase() : k; }).join(', ') + '.']) : null
+        ]));
       }
       // 4. the true total
       const T = R.trueCost;
@@ -1953,45 +2013,45 @@
         const cur = T.spend.currency || 'EUR';
         const U = unitWord(T.unit || 'units', false);
         const item = T.item || {};
-        let lines = '';
-        if (item.units != null) lines += totLine(tr('card.want'), (item.name ? pk(item.name) + ', ' : '') + num(item.units) + ' ' + U);
+        const lines = [];
+        if (item.units != null) lines.push(totLine(tr('card.want'), (item.name ? pk(item.name) + ', ' : '') + num(item.units) + ' ' + U));
         if (Array.isArray(T.plan) && T.plan.length) {
-          lines += totLine(tr('card.plan'), T.plan.map(function (p) {
+          lines.push(totLine(tr('card.plan'), T.plan.map(function (p) {
             return (p.count > 1 ? p.count + ' × ' : '') + num(p.units) + ' ' + U;
-          }).join(' + '));
+          }).join(' + ')));
         }
-        lines += totLine(tr('card.youPay'), money(T.spend.amount, cur), 'main');
+        lines.push(totLine(tr('card.youPay'), money(T.spend.amount, cur), 'main'));
         if (T.leftoverUnits != null && T.leftoverUnits > 0) {
           const lv = T.leftoverValue && typeof T.leftoverValue.amount === 'number' ? ', ' + tr('card.worth', { v: money(T.leftoverValue.amount, T.leftoverValue.currency || cur) }) : '';
-          lines += totLine(tr('card.leftover', { unit: U }), num(T.leftoverUnits) + lv, '', tr('card.leftoverNote'));
+          lines.push(totLine(tr('card.leftover', { unit: U }), num(T.leftoverUnits) + lv, '', tr('card.leftoverNote')));
         }
         const pk4 = pocket(T.spend.amount, cur);
-        if (pk4) lines += '<p class="pm">' + pk4.html + '</p>';
-        body += '<section class="sec"><h3>' + esc(tr('card.trueCost')) + '</h3>' + lines + '</section>';
+        if (pk4) lines.push(mk('p', { class: 'pm' }, pk4.nodes));
+        body.push(mk('section', { class: 'sec' }, [mk('h3', null, [tr('card.trueCost')]), lines]));
       } else if (wx) {
         const pk5 = pocket(wx.total, wx.currency);
-        body += '<section class="sec"><h3>' + esc(tr('card.trueCost')) + '</h3>' +
-          totLine(tr('card.total'), money(wx.total, wx.currency)) +
-          totLine(tr('card.withoutExtras'), money(wx.rest, wx.currency), 'main') +
-          (pk5 ? '<p class="pm">' + pk5.html + '</p>' : '') + '</section>';
+        body.push(mk('section', { class: 'sec' }, [mk('h3', null, [tr('card.trueCost')]),
+          totLine(tr('card.total'), money(wx.total, wx.currency)),
+          totLine(tr('card.withoutExtras'), money(wx.rest, wx.currency), 'main'),
+          pk5 ? mk('p', { class: 'pm' }, pk5.nodes) : null]));
       } else {
         const pv = C && C.price && C.price.value;
         const pk3 = pv && typeof pv.amount === 'number' ? pocket(pv.amount, pv.currency) : null;
-        if (pk3) body += '<p class="pm sec">' + pk3.html + '</p>';
+        if (pk3) body.push(mk('p', { class: 'pm sec' }, pk3.nodes));
       }
       // 5. people to talk to
       const help = helpItems();
-      if (help.length) body += '<section class="sec"><h3>' + esc(tr('card.help')) + '</h3>' + helpHTML(help) + '</section>';
+      if (help.length) body.push(mk('section', { class: 'sec' }, [mk('h3', null, [tr('card.help')]), helpList(help)]));
       // 6. a quiet footer: text links, then how and where Veto checked, once
-      body += '<div class="ft">' + toolsHTML('card', reportHTML()) + stamp +
-        (R.quotesVerified === false ? '<p class="stamp">' + esc(tr('card.unverified')) + '</p>' : '') +
-        '</div>';
-      return '<section class="card' + (isCollapsed() ? ' collapsed' : '') + '" aria-label="' + esc(tr('card.label')) + '">' +
-        head(tr('card.found', { n: total })) +
-        '<div class="body" id="vt-body">' + body + '</div></section>';
+      body.push(mk('div', { class: 'ft' }, [toolsNodes('card', reportLink()), stamp,
+        R.quotesVerified === false ? mk('p', { class: 'stamp' }, [tr('card.unverified')]) : null]));
+      return mk('section', { class: 'card' + (isCollapsed() ? ' collapsed' : ''), 'aria-label': tr('card.label') }, [
+        head(tr('card.found', { n: total })),
+        mk('div', { class: 'body', id: 'vt-body' }, body)
+      ]);
     }
     function renderCard() {
-      if (!hasCard()) { if (dock.firstChild) dock.innerHTML = ''; st.cardSig = ''; return; }
+      if (!hasCard()) { if (dock.firstChild) setKids(dock, null); st.cardSig = ''; return; }
       const R = st.report;
       const sig = JSON.stringify([st.lang, st.mode, st.minor, st.skipPause, commitState(), st.pocketMoney, !!voiceApi(), R &&[R.engine, R.findings, R.truthGaps, R.trueCost, R.commitment, R.pressure, R.decision, R.quotesVerified],
         allDefs().map(function (d) { return [d.key, d.items.length, d.deep, d.extra, d.no]; })]);
@@ -2005,7 +2065,7 @@
       const scroll = body ? body.scrollTop : 0;
       const a = sr.activeElement;
       const focusSel = a && dock.contains(a) ? (a.getAttribute('data-act') ? '[data-act="' + a.getAttribute('data-act') + '"]' + (a.getAttribute('data-i') ? '[data-i="' + a.getAttribute('data-i') + '"]' : '') : (a.id ? '#' + a.id : null)) : null;
-      dock.innerHTML = cardHTML();
+      setKids(dock, cardNode());
       dock.classList.toggle('min', isCollapsed());
       const nb = dock.querySelector('.body');
       if (nb && scroll) nb.scrollTop = scroll;
@@ -2027,11 +2087,15 @@
     }
     function renderSrList() {
       // without the card (marks only, or the host hides the sheet): keep a text equivalent of every mark for screen readers
-      if (hasCard() || !st.report || !st.report.findings.length) { srList.innerHTML = ''; return; }
+      if (hasCard() || !st.report || !st.report.findings.length) { setKids(srList, null); return; }
       const cs = commitState();
-      srList.innerHTML = '<h2>Veto: ' + esc(tr('card.tricks')) + '</h2>' + (cs ? '<p>' + esc(cs === 'passed' ? tr('commit.passed') : armedText()) + '</p>' : '') + '<ol>' + listDefs().map(function (d) {
-        return '<li>' + esc(pk(d.f.title)) + '. ' + esc(pk(d.f.explain)) + (d.f.ask ? ' ' + esc(tr('card.ask')) + ' ' + esc(pk(d.f.ask)) : '') + '</li>';
-      }).join('') + '</ol>';
+      setKids(srList, [
+        mk('h2', null, ['Veto: ' + tr('card.tricks')]),
+        cs ? mk('p', null, [cs === 'passed' ? tr('commit.passed') : armedText()]) : null,
+        mk('ol', null, listDefs().map(function (d) {
+          return mk('li', null, [pk(d.f.title) + '. ' + pk(d.f.explain) + (d.f.ask ? ' ' + tr('card.ask') + ' ' + pk(d.f.ask) : '')]);
+        }))
+      ]);
     }
 
     // ------------------------------------------------------------------ announcements
@@ -2062,18 +2126,18 @@
     }
     // One answer under the question, only from numbers Veto computed on this page (never a guess):
     // the cheapest way to the item and what stays unused, or the least a binding term makes you pay in total.
-    // Returns { text, html } or null. \u0001 and \u0002 mark the numbers that are set in bold.
+    // Returns { text, nodes } or null. \u0001 and \u0002 mark the numbers that are set in bold (the page cannot add them: noMarks).
     function pauseAnswer(P0) {
       const R = st.report;
       if (!R) return null;
       const B = function (v) { return '\u0001' + v + '\u0002'; };
       const out = function (s) {
-        return { text: s.replace(/[\u0001\u0002]/g, ''), html: esc(s).replace(/\u0001/g, '<b>').replace(/\u0002/g, '</b>') };
+        return { text: s.replace(/[\u0001\u0002]/g, ''), nodes: boldRuns(s) };
       };
       const T = R.trueCost;
       if (T && T.spend && typeof T.spend.amount === 'number' && Array.isArray(T.plan) && T.plan.length) {
         const cur = T.spend.currency || 'EUR';
-        const U = unitWord(T.unit || 'units', false);
+        const U = noMarks(unitWord(T.unit || 'units', false));
         const plan = T.plan.map(function (p) { return (p.count > 1 ? p.count + ' × ' : '') + num(p.units); }).join(' + ') + ' ' + U;
         let s = tr('pause.answerCost', { plan: plan, v: B(money(T.spend.amount, cur)) });
         // the pack behind the button the reader pressed, if its price is on the button and matches one pack
@@ -2102,13 +2166,13 @@
         if (total) return out(tr('pause.answerMin', { n: B(num(months)), v: B(money(total.amount, total.currency)) }));
       }
       const sa = R.saferAction;
-      if (sa && sa.why) { const w = sentence(pk(sa.why)); if (w) return out(w); }
+      if (sa && sa.why) { const w = noMarks(sentence(pk(sa.why))); if (w) return out(w); }
       return null;
     }
     function pauseKey(R) {
       return (R.findings || []).map(function (f) { return f.code + ':' + (f.elementIds || []).join(','); }).sort().join('|') || 'pause';
     }
-    function pauseHTML() {
+    function pauseNode() {
       const R = st.report, P0 = st.pause;
       const minor = st.minor;
       const reasons = (R.decision.reasons || []).map(pk).filter(Boolean);
@@ -2117,26 +2181,30 @@
       const ans = pauseAnswer(P0);
       const left = P0.ready ? 0 : Math.max(0, P0.end - Date.now());
       const rem = Math.ceil(left / 1000);
-      const helpBlock = help.length ? '<div class="hlp"><p class="lbl">' + esc(tr(minor ? 'pause.helpMinor' : 'pause.help')) + '</p>' +
-        (minor ? '<p>' + esc(tr('pause.helpMinorNote')) + '</p>' : '') + helpHTML(help, true) + '</div>' : '';
-      return '<div class="pzbox" role="alertdialog" aria-modal="true" aria-labelledby="vt-pz-h" aria-describedby="vt-pz-lead">' +
-        '<h2 id="vt-pz-h" tabindex="-1"><span class="sr">Veto: </span>' + esc(pauseTitle(P0)) + '</h2>' +
+      const helpBlock = help.length ? mk('div', { class: 'hlp' }, [mk('p', { class: 'lbl' }, [tr(minor ? 'pause.helpMinor' : 'pause.help')]),
+        minor ? mk('p', null, [tr('pause.helpMinorNote')]) : null, helpList(help, true)]) : null;
+      return mk('div', { class: 'pzbox', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'vt-pz-h', 'aria-describedby': 'vt-pz-lead' }, [
+        mk('h2', { id: 'vt-pz-h', tabindex: '-1' }, [mk('span', { class: 'sr' }, ['Veto: ']), pauseTitle(P0)]),
         // a large plain number; the sentence for screen readers is in .wait (no ring, no animation)
-        (P0.total > 0 ? '<div class="timer" aria-hidden="true"><span class="secs">' + rem + '</span><span class="wl">' + esc(P0.ready ? tr('pause.ready') : tr('pause.secondsLeft')) + '</span></div>' +
-          '<p class="wait sr' + (P0.ready ? ' ready' : '') + '" id="vt-pz-wait">' + esc(P0.ready ? tr('pause.ready') : tr('pause.wait', { s: rem })) + '</p>' : '') +
-        '<p class="lead2" id="vt-pz-lead">' + esc(pauseLead(P0)) + '</p>' +
-        (P0.pending && P0.pending.label ? '<p class="held">' + esc(tr('pause.heldWhat', { what: P0.pending.label })) + '</p>' : '') +
-        (q ? '<p class="qq">' + esc(tr('card.ask')) + ' <i>' + esc(q) + '</i></p>' : '') +
-        (ans ? '<p class="qa">' + ans.html + '</p>' : '') +
-        '<div class="acts"><button type="button" class="btn" data-act="back">' + esc(tr('pause.back')) + '</button>' +
-        '<button type="button" class="btn secondary" data-act="continue" aria-disabled="' + (!P0.ready) + '"' + (P0.total > 0 ? ' aria-describedby="vt-pz-wait"' : '') + '>' +
-        esc(P0.pending && P0.pending.label ? tr('pause.continueDo', { what: P0.pending.label }) : tr('pause.continue')) + '</button></div>' +
-        '<p class="choice">' + esc(tr('pause.choice')) + '</p>' +
-        (minor ? helpBlock : '') +
-        (reasons.length ? '<details class="why"><summary>' + esc(tr('pause.why')) + '</summary><ul>' + reasons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul></details>' : '') +
-        (minor ? '' : helpBlock) +
-        toolsHTML('pause') +
-        '</div>';
+        P0.total > 0 ? [
+          mk('div', { class: 'timer', 'aria-hidden': 'true' }, [mk('span', { class: 'secs' }, [String(rem)]), mk('span', { class: 'wl' }, [P0.ready ? tr('pause.ready') : tr('pause.secondsLeft')])]),
+          mk('p', { class: 'wait sr' + (P0.ready ? ' ready' : ''), id: 'vt-pz-wait' }, [P0.ready ? tr('pause.ready') : tr('pause.wait', { s: rem })])
+        ] : null,
+        mk('p', { class: 'lead2', id: 'vt-pz-lead' }, [pauseLead(P0)]),
+        P0.pending && P0.pending.label ? mk('p', { class: 'held' }, [tr('pause.heldWhat', { what: P0.pending.label })]) : null,
+        q ? mk('p', { class: 'qq' }, [tr('card.ask') + ' ', mk('i', null, [q])]) : null,
+        ans ? mk('p', { class: 'qa' }, ans.nodes) : null,
+        mk('div', { class: 'acts' }, [
+          mk('button', { type: 'button', class: 'btn', 'data-act': 'back' }, [tr('pause.back')]),
+          mk('button', { type: 'button', class: 'btn secondary', 'data-act': 'continue', 'aria-disabled': String(!P0.ready), 'aria-describedby': P0.total > 0 ? 'vt-pz-wait' : null },
+            [P0.pending && P0.pending.label ? tr('pause.continueDo', { what: P0.pending.label }) : tr('pause.continue')])
+        ]),
+        mk('p', { class: 'choice' }, [tr('pause.choice')]),
+        minor ? helpBlock : null,
+        reasons.length ? mk('details', { class: 'why' }, [mk('summary', null, [tr('pause.why')]), mk('ul', null, reasons.map(function (r) { return mk('li', null, [r]); }))]) : null,
+        minor ? null : helpBlock,
+        toolsNodes('pause')
+      ]);
     }
     function pauseLead(P0) {
       if (P0 && P0.gap) return tr('pause.leadGap');
@@ -2147,7 +2215,7 @@
     function refreshPause() {
       const focusIn = pz.contains(sr.activeElement);
       const fa = focusIn && sr.activeElement.getAttribute ? sr.activeElement.getAttribute('data-act') : null;
-      pz.innerHTML = pauseHTML();
+      setKids(pz, pauseNode());
       if (focusIn) {
         const f = fa ? pz.querySelector('[data-act="' + fa + '"]') : null;
         if (f) f.focus({ preventScroll: true }); else focusHeading();
@@ -2194,7 +2262,7 @@
       const ready = secs === 0 || end <= Date.now();
       const prev = pending && pending.el && pending.el.isConnected ? pending.el : activeDeep(doc);
       st.pause = { key: key, total: secs, end: end, ready: ready, prev: prev, iv: 0, pending: pending || null, manual: !!manual, gap: gapOnly() };
-      pz.innerHTML = pauseHTML();
+      setKids(pz, pauseNode());
       pz.hidden = false;
       applyClasses();
       setInert(true);
@@ -2256,7 +2324,7 @@
       // only the reader's own choice silences this pause; if the page merely changed, the same pressure may pause again
       if (st.pauseOn === 'load' && (type === 'back' || type === 'continue')) st.dismissedKey = P0.key;
       pz.hidden = true;
-      pz.innerHTML = '';
+      setKids(pz, null);
       applyClasses();
       setInert(false);
       const pending = P0.pending;

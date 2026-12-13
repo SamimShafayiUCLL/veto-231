@@ -81,7 +81,7 @@ The `test/` folder is not referenced by the manifest; leave it out of a store pa
 3. **Load unpacked** and pick the `showcase/extension` folder.
 4. Pin Veto to the toolbar. Tabs that were already open need one reload.
 
-**Firefox (128 or later)**
+**Firefox (140 or later; Firefox for Android 142 or later)**
 1. Open `about:debugging#/runtime/this-firefox`.
 2. **Load Temporary Add-on...** and pick `showcase/extension/manifest.json`.
 3. Temporary add-ons are removed when Firefox closes. For a permanent install the add-on must be signed by
@@ -144,7 +144,7 @@ iPad supports Web Extensions since iOS 15.
 | Veto on all sites | on | off = Veto reads nothing anywhere |
 | Veto on this site | on | per-site switch in the popup; the list is in the settings page |
 | Language | browser language | EN, NL, FR or DE for notes, the card, the pause, the popup |
-| I am under 16 | off | passes `context.minor` to the core: stricter pause and youth help lines (Child Focus 116 000) |
+| I am under 16 | off | passes `context.minor` to the core: stricter pause and youth help lines for your country (for example Child Focus 116 000 in Belgium) |
 | Pause before risky payments | on | off = the pause becomes a note; you are never blocked either way |
 | How Veto shows what it finds | notes, card at checkout | notes only, card only, or both always |
 | Help improve Veto | off | keep a local feedback log (see above); export and delete from the settings page |

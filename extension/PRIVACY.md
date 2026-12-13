@@ -108,9 +108,9 @@ export and pass on yourself.
 
 ## Children
 
-Veto has an "I am under 16" setting. It changes how strongly Veto pauses and which help lines it shows
-(Child Focus, 116 000, in Belgium). It does not collect anything about the child, and it is a setting, not an
-age check.
+Veto has an "I am under 16" setting. It changes how strongly Veto pauses and which help lines it shows: the
+help line for your country (for example Child Focus, 116 000, in Belgium). It does not collect anything about
+the child, and it is a setting, not an age check.
 
 ## Contact
 

@@ -65,13 +65,16 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "veto@showcase.example",
-      "strict_min_version": "128.0",
+      "id": "veto-extension@samimshafayiucll.github.io",
+      "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [
           "none"
         ]
       }
+    },
+    "gecko_android": {
+      "strict_min_version": "142.0"
     }
   }
 }

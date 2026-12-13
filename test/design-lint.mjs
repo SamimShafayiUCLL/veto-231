@@ -2,7 +2,7 @@
 //
 //   node test/design-lint.mjs            # prints every hit, exit 1 if any
 //
-// Scans app/*.js, core/veto-sensor.js, index.html, ai.html, assets/veto.css and extension/*.{html,css,js}.
+// Scans app/*.js, core/veto-sensor.js, index.html, ai.html, privacy.html, assets/veto.css and extension/*.{html,css,js}.
 // scenes/ is exempt: the fictional shops are loud on purpose.
 //
 // Style rules (checked in code and in CSS strings, comments removed):
@@ -33,6 +33,7 @@ const files = [
   path.join(ROOT, 'core/veto-sensor.js'),
   path.join(ROOT, 'index.html'),
   path.join(ROOT, 'ai.html'),
+  path.join(ROOT, 'privacy.html'),
   path.join(ROOT, 'assets/veto.css'),
   ...list('extension', /\.(html|css|js)$/),
 ];

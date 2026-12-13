@@ -191,7 +191,9 @@
   function privacyCard() {
     return card(t('privacyHead'), h('div', { class: 'privacy' },
       ['privacy.p1', 'privacy.p2', 'privacy.p3', 'privacy.p4'].map(function (k) { return h('p', { text: t(k) }); }),
-      h('p', { class: 'small' }, h('a', { href: 'PRIVACY.md', target: '_blank', rel: 'noopener', text: 'PRIVACY.md' }))));
+      h('p', { class: 'small' },
+        h('a', { href: 'PRIVACY.md', target: '_blank', rel: 'noopener', text: 'PRIVACY.md' }), ' \u00b7 ',
+        h('a', { href: 'https://samimshafayiucll.github.io/veto-231/privacy.html', target: '_blank', rel: 'noopener noreferrer', text: t('privacyWeb') }))));
   }
 
   function storedCard() {

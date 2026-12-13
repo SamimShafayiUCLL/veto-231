@@ -385,6 +385,7 @@
 
     // ---- privacy
     privacyHead: { en: 'Privacy', nl: 'Privacy', fr: 'Confidentialité', de: 'Datenschutz' },
+    privacyWeb: { en: 'Privacy policy online', nl: 'Privacybeleid online', fr: 'Politique de confidentialité en ligne', de: 'Datenschutzerklärung online' },
     privacyLine: {
       en: 'Runs only in this tab. Sends nothing. Stores your settings, and a feedback log only if you switch it on.',
       nl: 'Werkt alleen in dit tabblad. Verstuurt niets. Bewaart je instellingen, en een feedbacklog alleen als je die aanzet.',
