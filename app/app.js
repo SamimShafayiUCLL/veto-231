@@ -16,7 +16,19 @@
   var STORE_KEY = 'veto.settings';
   var LANGS = ['en', 'nl', 'fr'];
   var THEMES = ['auto', 'light', 'dark'];
-  var DEFAULTS = { lang: 'en', bigText: false, calm: false, minor: false, theme: 'auto', pocketMoney: null };
+  var DEFAULTS = { lang: 'en', bigText: false, calm: false, minor: false, theme: 'auto', pocketMoney: null, country: 'auto' };
+  // Whose help lines Veto shows: 'auto' (read on this device by the engine) or a European country code.
+  var COUNTRIES = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'CH', 'GB'];
+  function normCountry(v) { return COUNTRIES.indexOf(v) >= 0 ? v : 'auto'; }
+  function countryName(c) {
+    try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch (e) { return c; }
+  }
+  // The engine and the message check read this for every report: one place, so no view has to pass it along.
+  function applyCountry() {
+    var c = settings.country === 'auto' ? '' : settings.country;
+    try { if (typeof V.setCountry === 'function') V.setCountry(c); } catch (e) { /* engine missing: boot note shows */ }
+    try { if (V.msg && typeof V.msg.setCountry === 'function') V.msg.setCountry(c); } catch (e) { /* message check missing */ }
+  }
   // Pocket money in euros a week: a positive number up to 1000, rounded to cents; anything else means "not set".
   function normPocket(v) {
     if (v === null || v === undefined || v === '') return null;
@@ -75,6 +87,7 @@
           if (THEMES.indexOf(o.theme) >= 0) s.theme = o.theme;
           ['bigText', 'calm', 'minor'].forEach(function (b) { if (typeof o[b] === 'boolean') s[b] = o[b]; });
           s.pocketMoney = normPocket(o.pocketMoney);
+          s.country = normCountry(o.country);
         }
       }
     } catch (e) { /* storage blocked (opaque origin, private mode): defaults only */ }
@@ -86,6 +99,7 @@
 
   var settings = loadSettings();
   var subs = [];
+  applyCountry();
 
   function applyRoot() {
     var r = doc.documentElement;
@@ -112,11 +126,13 @@
       if (k === 'lang' && LANGS.indexOf(v) < 0) continue;
       if (k === 'theme' && THEMES.indexOf(v) < 0) continue;
       if (k === 'pocketMoney') v = normPocket(v);
+      else if (k === 'country') v = normCountry(v);
       else if (k !== 'lang' && k !== 'theme') v = !!v;
       if (settings[k] !== v) { settings[k] = v; changed.push(k); }
     }
     if (!changed.length) return;
     applyRoot();
+    if (changed.indexOf('country') >= 0) applyCountry();
     if (!fromStorage) saveSettings();
     syncSettingsUI();
     subs.slice().forEach(function (cb) {
@@ -371,6 +387,9 @@
             '<div class="field set-pocket"><label class="lbl" for="set-pocket">Your pocket money, in euro a week</label>' +
               '<input type="number" id="set-pocket" data-num="pocketMoney" inputmode="decimal" min="0" max="1000" step="0.5" placeholder="For example 10" aria-describedby="set-pocket-h">' +
               '<p class="small" id="set-pocket-h">Optional. When you fill it in, Veto also tells you how many weeks of pocket money a price is. Leave it empty to turn this off.</p></div>' +
+            '<div class="field set-country"><label class="lbl" for="set-country">Help lines for</label>' +
+              '<select id="set-country" data-sel="country" aria-describedby="set-country-h">' + countryOptions() + '</select>' +
+              '<p class="small" id="set-country-h">When something looks like a scam or a threat, Veto shows who to report it to and who to call in this country. Automatic reads this device’s language and time zone; nothing is sent anywhere.</p></div>' +
           '</div>' +
         '</div>' +
         '<div class="set-end"><p class="small">These choices are stored only in this browser.</p>' +
@@ -380,6 +399,13 @@
     var top = doc.querySelector('.top');
     if (top) top.appendChild(panel); else doc.body.appendChild(panel);
 
+    function countryOptions() {
+      var auto = '';
+      try { auto = typeof V.deviceCountry === 'function' ? V.deviceCountry() : ''; } catch (e) { auto = ''; }
+      var list = COUNTRIES.slice().sort(function (a, b) { return countryName(a).localeCompare(countryName(b), 'en'); });
+      return '<option value="auto">Automatic' + (auto ? ': ' + countryName(auto) : '') + ' (from this device)</option>' +
+        list.map(function (c) { return '<option value="' + c + '">' + countryName(c) + '</option>'; }).join('');
+    }
     function opt(key, label, hint) {
       var id = 'set-' + key;
       return '<div><label class="check" for="' + id + '"><input type="checkbox" id="' + id + '" data-key="' + key + '"' +
@@ -405,7 +431,9 @@
       var k = t && t.getAttribute('data-key');
       if (k) { p[k] = t.checked; setSettings(p); return; }
       var nk = t && t.getAttribute('data-num');
-      if (nk) { p[nk] = t.value; setSettings(p); syncSettingsUI(); }
+      if (nk) { p[nk] = t.value; setSettings(p); syncSettingsUI(); return; }
+      var sk = t && t.getAttribute('data-sel');
+      if (sk) { p[sk] = t.value; setSettings(p); }
     });
     panel.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { e.preventDefault(); closePanel(true); }
@@ -438,6 +466,7 @@
     Array.prototype.forEach.call(panel.querySelectorAll('input[data-key]'), function (i) {
       i.checked = !!settings[i.getAttribute('data-key')];
     });
+    Array.prototype.forEach.call(panel.querySelectorAll('select[data-sel]'), function (s) { s.value = settings[s.getAttribute('data-sel')]; });
     Array.prototype.forEach.call(panel.querySelectorAll('input[data-num]'), function (i) {
       var v = settings[i.getAttribute('data-num')];
       if (doc.activeElement !== i || v === null) i.value = v === null ? '' : String(v);

@@ -221,6 +221,8 @@ td.num,th.num{text-align:right;white-space:nowrap}
 .set-panel p.small{margin:0 0 10px;max-width:46ch}
 .set-panel .set-pocket{margin:6px 0 0}
 .set-panel .set-pocket input{max-width:12em}
+.set-panel .set-country{margin:14px 0 0}
+.set-panel .set-country select{max-width:22em}
 .set-panel .set-end{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;border-top:1px solid var(--rule);padding-top:14px;margin-top:6px}
 .set-panel .set-end p{margin:0;flex:1 1 260px}
 /* footer */
