@@ -9,6 +9,8 @@
   var MODES = ['auto', 'markup', 'card', 'both'];
   var CORNERS = ['auto', 'br', 'bl', 'tr', 'tl'];
   var MAX_HOSTS = 500;
+  // Europe: the EU, the EEA and Switzerland, plus the UK
+  var COUNTRIES = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'CH', 'GB'];
 
   var DEFAULTS = {
     enabled: true,        // Veto on all sites
@@ -19,6 +21,7 @@
     dock: 'auto',         // where the card sits: auto (the side with fewer marks), or a corner: br, bl, tr, tl
     motion: true,         // the X-ray pass and other small animations; off = still
     quiet: true,          // money tricks only where there is money: a price, a payment field, a buy / sign-up / cancel step
+    country: 'auto',      // whose help lines to show: auto = read on the device (language region, time zone), or a country code
     pausedHosts: [],      // sites where the user switched Veto off
     notTricks: []         // "host|code": findings the user marked as not a trick on that site
   };
@@ -64,6 +67,7 @@
       dock: CORNERS.indexOf(r.dock) >= 0 ? r.dock : 'auto',
       motion: r.motion !== false,
       quiet: r.quiet !== false,
+      country: COUNTRIES.indexOf(r.country) >= 0 ? r.country : 'auto',
       pausedHosts: hosts,
       notTricks: nots
     };
@@ -119,7 +123,7 @@
   }
 
   X.settings = {
-    KEY: KEY, MODES: MODES, CORNERS: CORNERS, DEFAULTS: DEFAULTS,
+    KEY: KEY, MODES: MODES, CORNERS: CORNERS, COUNTRIES: COUNTRIES, DEFAULTS: DEFAULTS,
     normalize: normalize, hostKey: hostKey, isPaused: isPaused, withHost: withHost,
     isNotTrick: isNotTrick, withNotTrick: withNotTrick, withoutHostNotTricks: withoutHostNotTricks,
     load: load, save: save, api: api

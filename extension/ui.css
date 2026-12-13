@@ -116,6 +116,9 @@ body.opts{background:var(--bg)}
 .radios legend{font-weight:600;margin-bottom:4px;padding:0}
 .radios label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
 .radios input{width:18px;height:18px;accent-color:var(--brand);margin:0}
+.field{margin:14px 0 0}
+.field>label{display:block;font-weight:600;margin-bottom:4px}
+.field .small{margin-top:4px}
 .sites{list-style:none;margin:0;padding:0}
 .sites li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--rule)}
 .status{min-height:1.5em;font-size:14px;color:var(--ok);font-weight:600}

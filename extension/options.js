@@ -70,6 +70,18 @@
       h('p', { class: 'o-lead', text: t('tagline') + ' ' + t('privacyLine') }));
   }
 
+  // Whose help lines Veto shows when something looks like a scam: read on this device, or chosen here.
+  function countryPick(s) {
+    var names = null;
+    try { names = new Intl.DisplayNames([L()], { type: 'region' }); } catch (e) { names = null; }
+    var nameOf = function (c) { try { return names ? names.of(c) : c; } catch (e) { return c; } };
+    var list = S.COUNTRIES.slice().sort(function (a, b) { return nameOf(a).localeCompare(nameOf(b), L()); });
+    var sel = h('select', { id: 'country', 'data-k': 'country', on: { change: function (e) { save({ country: e.target.value }); } } },
+      [h('option', { value: 'auto', text: t('countryAuto') })].concat(list.map(function (c) { return h('option', { value: c, text: nameOf(c) }); })));
+    sel.value = s.country || 'auto';
+    return h('div', { class: 'field' }, h('label', { for: 'country', text: t('country') }), sel, h('p', { class: 'small', text: t('countryHint') }));
+  }
+
   function settingsCard() {
     var s = st.settings;
     var modes = h('fieldset', { class: 'radios' }, h('legend', { text: t('modeHead') }), S.MODES.map(function (m) {
@@ -92,6 +104,7 @@
       sw('pause', t('pauseScreen'), s.pauseScreen, t('pauseHint'), function (on) { save({ pauseScreen: on }); }),
       modes,
       corners,
+      countryPick(s),
       sw('quiet', t('quiet'), s.quiet, t('quietHint'), function (on) { save({ quiet: on }); }),
       sw('motion', t('motion'), s.motion, t('motionHint'), function (on) { save({ motion: on }); }),
       h('p', { class: 'small mt', text: t('shortcutNote') })

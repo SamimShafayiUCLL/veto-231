@@ -61,8 +61,14 @@
   const PRICE = '(?:' + CUR + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-z]))';
   const RE_PRICE = R(PRICE);
   const RE_PRICE_1 = R(PRICE, 'i');
-  const PERIOD = '(?:\\s?(?:\\/|per|a|an|each|every|par|pro|p\\.)\\s?(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|quarter|kwartaal|trimestre|day|dag|jour)(?![a-zé]))';
+  const PERIOD = '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|quarter|kwartaal|trimestre|day|dag|jour)(?![a-zé]))';
   const RE_PRICE_PERIOD = R(PRICE + PERIOD);
+  // Intro prices: "€0,01 (was €21,99) for the first year, with a 3-year term; you pay €45,99 today".
+  const RE_FIRST_YEAR = R('(?:for (?:the )?first year|1st (?:yr|year)(?: only)?|first year only|(?:voor )?het eerste jaar|eerste jaar|(?:pour )?la première année|1(?:re|ère) année|(?:im|für das) erste[nr]? jahr)');
+  const RE_INTRO_TERM = R('(?:with|bij|met|avec|pour|bei|mit)\\s+(?:an?\\s+|een\\s+|une?\\s+|einer\\s+)?(\\d{1,2})[\\s-]?\\/?\\s?(?:yr|years?|jaar|jaren|ans?|jahre?n?)\\b|(?:term|termijn|registratie|registration|durée|engagement|laufzeit) (?:van|de|of|von) (\\d{1,2}) (?:jaar|jaren|ans|years?|jahren?)', 'i');
+  const RE_PAY_TODAY = R('(?:you(?:\'ll)? pay|je betaalt|u betaalt|vous payez|sie zahlen)\\s+(' + PRICE + ')\\s+(?:today|now|vandaag|nu|aujourd\'hui|maintenant|heute|jetzt)|(?:today|vandaag|aujourd\'hui|heute)(?: te betalen| à payer| zu zahlen)?:?\\s*(' + PRICE + ')', 'i');
+  // An "estimated value" or "worth" next to a price is not what you pay.
+  const RE_NOT_PRICE_BEFORE = /(?:estimated value|appraised value|geschatte waarde|waarde|valeur estimée|valeur|geschätzter wert|wert|worth)\s*:?\s*$/i;
   const RE_TOTAL = R('(?:total|totaal|te betalen|à payer|amount due|montant)[^€$£\\d]{0,24}' + PRICE);
 
   function parseAmount(s) {
@@ -1975,24 +1981,139 @@
       if (ctx.gaps.length) decision.reasons.push(REASONS.gaps);
       if (!decision.reasons.length) decision.reasons.push(REASONS.flag);
       decision.help = helpFor(ctx, { minor: minor, safety: safety, secrecy: secrecy, money: !!stakeSet.money, attention: !!stakeSet.attention, data: !!stakeSet.data });
+      decision.report = reportFor(ctx);
+      decision.country = countryOf(ctx) || null;
     }
     void trueCost;
     return { pressure: { score: score, outOf: 100, points: points, level: level, stacked: !!stacked, stakes: stakes }, decision: decision, stacked: stacked };
   }
 
-  // Help routed by what is at stake. Child Focus (116 000) is for threats, pictures and secrecy, so only a secrecy
-  // request sends a young person there. A scam goes to Safeonweb. Money, attention and data go to ConsumerConnect,
-  // and a young person also gets a general youth line they can call about anything: Awel (102, Dutch) or
-  // Écoute 103 (103, French); both when the language is not one of the two.
+  // Which country's help to show. Read on the device only: the time zone the device is set to, then the region of
+  // the browser language. No location permission, no GPS, nothing sent. The person can override it (context.country).
+  const TZ_COUNTRY = {
+    'Europe/Vienna': 'AT', 'Europe/Brussels': 'BE', 'Europe/Sofia': 'BG', 'Europe/Zagreb': 'HR', 'Asia/Nicosia': 'CY', 'Asia/Famagusta': 'CY', 'Europe/Nicosia': 'CY',
+    'Europe/Prague': 'CZ', 'Europe/Copenhagen': 'DK', 'Europe/Tallinn': 'EE', 'Europe/Helsinki': 'FI', 'Europe/Mariehamn': 'FI', 'Europe/Paris': 'FR',
+    'Europe/Berlin': 'DE', 'Europe/Busingen': 'DE', 'Europe/Athens': 'GR', 'Europe/Budapest': 'HU', 'Europe/Dublin': 'IE', 'Europe/Rome': 'IT',
+    'Europe/Riga': 'LV', 'Europe/Vilnius': 'LT', 'Europe/Luxembourg': 'LU', 'Europe/Malta': 'MT', 'Europe/Amsterdam': 'NL', 'Europe/Warsaw': 'PL',
+    'Europe/Lisbon': 'PT', 'Atlantic/Azores': 'PT', 'Atlantic/Madeira': 'PT', 'Europe/Bucharest': 'RO', 'Europe/Bratislava': 'SK', 'Europe/Ljubljana': 'SI',
+    'Europe/Madrid': 'ES', 'Atlantic/Canary': 'ES', 'Africa/Ceuta': 'ES', 'Europe/Stockholm': 'SE', 'Europe/London': 'GB', 'Europe/Zurich': 'CH',
+    'Europe/Oslo': 'NO', 'Atlantic/Reykjavik': 'IS', 'Europe/Vaduz': 'LI'
+  };
+  // Winter offset from UTC per country (one Windows zone covers Brussels, Paris and Madrid, so the zone alone can
+  // say "Paris" for someone in Brussels; a language region like nl-BE that fits the clock is the better hint).
+  const STD_OFFSET = { GB: 0, IE: 0, PT: 0, IS: 0, FI: 2, EE: 2, LV: 2, LT: 2, BG: 2, RO: 2, GR: 2, CY: 2 };
+  function stdOffset(c) { return c in STD_OFFSET ? STD_OFFSET[c] : 1; }
+  function deviceCountry() {
+    try {
+      const known = {};
+      Object.keys(TZ_COUNTRY).forEach(function (k) { known[TZ_COUNTRY[k]] = 1; });
+      const winter = -new Date(2026, 0, 15).getTimezoneOffset() / 60;
+      const nav = root && root.navigator;
+      const langs = nav ? (nav.languages && nav.languages.length ? nav.languages : [nav.language || '']) : [];
+      for (let i = 0; i < langs.length; i++) {
+        const m = /^[a-z]{2,3}-([A-Z]{2})\b/.exec(String(langs[i]));
+        if (m && known[m[1]] && stdOffset(m[1]) === winter) return m[1];
+      }
+      const tz = root && root.Intl && root.Intl.DateTimeFormat ? root.Intl.DateTimeFormat().resolvedOptions().timeZone : '';
+      if (tz && TZ_COUNTRY[tz]) return TZ_COUNTRY[tz];
+    } catch (e) { /* no Intl or navigator: fall through */ }
+    return '';
+  }
+  let hostCountry = '';
+  function setCountry(c) { hostCountry = typeof c === 'string' && /^[A-Za-z]{2}$/.test(c) ? c.toUpperCase() : ''; }
+  function countryOf(ctx) {
+    const c = ctx.opts.context && ctx.opts.context.country;
+    if (typeof c === 'string' && /^[A-Za-z]{2}$/.test(c)) return c.toUpperCase();
+    if (hostCountry) return hostCountry;
+    return root && root.document ? deviceCountry() : '';
+  }
+
+  // Where to report a scam, per country: the national service, checked on official pages on 13 December 2026.
+  // contact is the quickest way in (an address, a number or the site); note says what to send or call.
+  const SCAM_NOTE = {
+    mail: T('Forward the suspicious message or link to this address.', 'Stuur het verdachte bericht of de link door naar dit adres.', 'Transférez le message ou le lien suspect à cette adresse.'),
+    form: T('Report the page or message with the form on this site.', 'Meld de pagina of het bericht via het formulier op deze site.', 'Signalez la page ou le message avec le formulaire de ce site.'),
+    call: T('Call this number to report it or get advice.', 'Bel dit nummer om het te melden of advies te krijgen.', 'Appelez ce numéro pour le signaler ou demander conseil.'),
+    police: T('Report it to the police here, above all if you lost money.', 'Doe hier aangifte bij de politie, zeker als je geld kwijt bent.', 'Portez plainte ici auprès de la police, surtout si vous avez perdu de l’argent.')
+  };
+  function scamDesk(c, name, contact, url, how) { return { id: 'report_' + c.toLowerCase(), role: 'report', country: c, name: name, contact: contact, url: url, note: SCAM_NOTE[how] }; }
+  const SCAM_DESK = {
+    AT: scamDesk('AT', 'Bundeskriminalamt: Meldestelle Cybercrime', 'against-cybercrime@bmi.gv.at', 'https://bundeskriminalamt.at/en/602', 'mail'),
+    BE: scamDesk('BE', 'Safeonweb', 'suspicious@safeonweb.be', 'https://safeonweb.be', 'mail'),
+    BG: scamDesk('BG', 'ГДБОП: Киберпрестъпност', 'report.gdbop.bg', 'https://report.gdbop.bg', 'form'),
+    HR: scamDesk('HR', 'Nacionalni CERT', 'incident@cert.hr', 'https://www.cert.hr/prijava-incidenta/', 'mail'),
+    CY: scamDesk('CY', 'CyberAlert.CY (Αστυνομία Κύπρου)', 'cybercrime@police.gov.cy', 'https://www.cyberalert.cy/', 'mail'),
+    CZ: scamDesk('CZ', 'Policie ČR: Kyberkriminalita', 'policie.gov.cz', 'https://policie.gov.cz/kyberkriminalita/podvodne-sms-zpravy', 'police'),
+    DK: scamDesk('DK', 'Politi: Anmeld svindel på nettet', 'politi.dk', 'https://politi.dk/digital-kriminalitet/anmeld-oekonomisk-svindel-paa-nettet-og-digital-kriminalitet', 'police'),
+    EE: scamDesk('EE', 'CERT-EE', 'cert@cert.ee', 'https://raport.cert.ee/', 'mail'),
+    FI: scamDesk('FI', 'Kyberturvallisuuskeskus', 'kyberturvallisuuskeskus.fi', 'https://www.kyberturvallisuuskeskus.fi/fi/ilmoita', 'form'),
+    FR: scamDesk('FR', 'Cybermalveillance.gouv.fr', 'cybermalveillance.gouv.fr', 'https://www.cybermalveillance.gouv.fr/', 'form'),
+    DE: scamDesk('DE', 'Onlinewache der Polizei', 'hilfe-info.de', 'https://hilfe-info.de/WebS/hilfeinfo/EN/KnowYourRights/Strafverfahren/Anzeige/Onlinewache/Onlinewache_node.html', 'police'),
+    GR: scamDesk('GR', 'Δίωξη Ηλεκτρονικού Εγκλήματος', '11188', 'https://www.cyberalert.gr/', 'call'),
+    HU: scamDesk('HU', 'Nemzeti Kibervédelmi Intézet', 'csirt@nki.gov.hu', 'https://incidens.nki.gov.hu', 'mail'),
+    IE: scamDesk('IE', 'An Garda Síochána: Fraud', 'garda.ie', 'https://www.garda.ie/en/crime/fraud/', 'police'),
+    IT: scamDesk('IT', 'Polizia Postale', 'commissariatodips.it', 'https://www.commissariatodips.it/segnalazioni/segnala-online/index.html', 'form'),
+    LV: scamDesk('LV', 'CERT.LV', 'cert@cert.lv', 'https://cert.lv/en/incidents', 'mail'),
+    LT: scamDesk('LT', 'NKSC', 'cert@nksc.lt', 'https://www.nksc.lt/pranesti.html', 'mail'),
+    LU: scamDesk('LU', 'CIRCL', 'circl.lu', 'https://www.circl.lu/report/', 'form'),
+    MT: scamDesk('MT', 'Malta Police: Cyber Crime Unit', 'computer.crime@gov.mt', 'https://pulizija.gov.mt/', 'mail'),
+    NL: scamDesk('NL', 'Politie', '0900 8844', 'https://www.politie.nl/informatie/ik-wil-aangifte-doen-van-phishing.html', 'police'),
+    PL: scamDesk('PL', 'CERT Polska', 'incydent.cert.pl', 'https://incydent.cert.pl/', 'form'),
+    PT: scamDesk('PT', 'CERT.PT', 'cert@cert.pt', 'https://www.cncs.gov.pt/', 'mail'),
+    RO: scamDesk('RO', 'DNSC', '1911', 'https://pnrisc.dnsc.ro/', 'call'),
+    SK: scamDesk('SK', 'SK-CERT', 'sk-cert.sk', 'https://www.sk-cert.sk/en/tips-and-tricks/report-an-incident/index.html', 'form'),
+    SI: scamDesk('SI', 'SI-CERT', 'cert@cert.si', 'https://www.cert.si/prijava-incidenta/', 'mail'),
+    ES: scamDesk('ES', 'INCIBE', '017', 'https://www.incibe.es/linea-de-ayuda-en-ciberseguridad', 'call'),
+    SE: scamDesk('SE', 'Polisen', '114 14', 'https://polisen.se/utsatt-for-brott/polisanmalan/bedragerier/bedragerier/natfiske-phishing/', 'call'),
+    GB: scamDesk('GB', 'NCSC', 'report@phishing.gov.uk', 'https://www.ncsc.gov.uk/collection/phishing-scams', 'mail'),
+    CH: scamDesk('CH', 'BACS / antiphishing.ch', 'reports@antiphishing.ch', 'https://www.report.ncsc.admin.ch/en/', 'mail'),
+    NO: scamDesk('NO', 'Politiet', '02800', 'https://anmeldelse.politiet.no/', 'police'),
+    IS: scamDesk('IS', 'CERT-IS', 'cert@cert.is', 'https://island.is/tilkynna-oryggisatvik-til-cert-is', 'mail')
+  };
+  // Europe-wide lines for every country, and the fallback when the country is not known.
+  const EU_HELP = {
+    csirt: { id: 'csirt', role: 'report', name: T('Your national cybersecurity centre', 'Het nationale cyberveiligheidscentrum', 'Votre centre national de cybersécurité'), contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/',
+      note: T('Find your country’s team on this EU list and report the page there.', 'Zoek het team van je land op deze EU-lijst en meld de pagina daar.', 'Trouvez l’équipe de votre pays sur cette liste de l’UE et signalez-y la page.') },
+    ecc: { id: 'ecc', role: 'consumer', name: T('European Consumer Centre', 'Europees Consumentencentrum', 'Centre européen des consommateurs'), contact: 'eccnet.eu', url: 'https://www.eccnet.eu',
+      note: T('Free help with a shop that misled you, also when it is in another EU country.', 'Gratis hulp bij een winkel die je misleidde, ook als die in een ander EU-land zit.', 'Aide gratuite face à un vendeur trompeur, même dans un autre pays de l’UE.') },
+    child: { id: 'child116111', role: 'youth', name: T('Child helpline', 'Kinder- en jongerentelefoon', 'Ligne d’écoute pour les jeunes'), contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines',
+      note: T('Free and anonymous for children and young people, in most European countries.', 'Gratis en anoniem voor kinderen en jongeren, in de meeste Europese landen.', 'Gratuit et anonyme pour les enfants et les jeunes, dans la plupart des pays européens.') },
+    emergency: { id: 'emergency', role: 'emergency', name: T('Emergency number', 'Noodnummer', 'Numéro d’urgence'), contact: '112', url: 'https://digital-strategy.ec.europa.eu/en/policies/112',
+      note: T('In danger right now? Call 112, free everywhere in the EU.', 'Nu in gevaar? Bel 112, gratis overal in de EU.', 'En danger maintenant ? Appelez le 112, gratuit partout dans l’UE.') }
+  };
+  // EU and EEA countries the European Consumer Centres cover
+  const ECC_COUNTRIES = 'AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS NO'.split(' ');
+  function withRole(h, role) { const o = {}; Object.keys(h).forEach(function (k) { o[k] = h[k]; }); o.role = role; return o; }
+  // Where to report an unfair practice (the card's "Report it" link): Belgium's ConsumerConnect, elsewhere in the EU
+  // the European Consumer Centres; none when Veto does not know a fitting service.
+  function reportFor(ctx) {
+    const c = countryOf(ctx);
+    if (c === 'BE') return { name: 'ConsumerConnect', url: HELP.consumer.url };
+    const lang = String((ctx.opts.context && ctx.opts.context.lang) || ctx.lang || 'en').slice(0, 2);
+    if (!c || ECC_COUNTRIES.indexOf(c) >= 0) return { name: EU_HELP.ecc.name[lang] || EU_HELP.ecc.name.en, url: EU_HELP.ecc.url };
+    return null;
+  }
+
+  // Help routed by what is at stake, for the person's country (read on the device, or chosen in the settings).
+  // A scam goes to the country's scam-report service (or the EU list of national teams). Secrecy, threats and
+  // pictures go to Child Focus in Belgium; elsewhere to the 116 111 child helpline and 112. A young person also gets
+  // a general youth line: Awel / Écoute 103 in Belgium, 116 111 elsewhere. Money tricks go to the consumer service.
   function helpFor(ctx, s) {
     const out = [];
+    const c = countryOf(ctx);
     const lang = String((ctx.opts.context && ctx.opts.context.lang) || ctx.lang || 'en').slice(0, 2);
-    const youth = lang === 'nl' ? [HELP.awel] : lang === 'fr' ? [HELP.ecoute103] : [HELP.awel, HELP.ecoute103];
-    if (s.secrecy) out.push(HELP.childfocus);
-    if (s.safety) out.push(HELP.safeonweb);
-    if (s.minor) youth.forEach(function (h) { out.push(h); });
-    if (s.safety || (s.minor && (s.money || s.attention || s.data))) out.push(HELP.consumer);
-    return out;
+    const be = c === 'BE';
+    // names come out as plain text in the person's language; notes stay {en, nl, fr} for the cards
+    const loc = function (h) { if (!h || typeof h.name !== 'object') return h; const o = withRole(h, h.role); o.name = h.name[lang] || h.name.en; return o; };
+    const youth = be ? (lang === 'nl' ? [HELP.awel] : lang === 'fr' ? [HELP.ecoute103] : [HELP.awel, HELP.ecoute103]).map(function (h) { return withRole(h, 'youth'); }) : [EU_HELP.child];
+    if (s.secrecy) { if (be) out.push(withRole(HELP.childfocus, 'child')); else { out.push(EU_HELP.child); out.push(EU_HELP.emergency); } }
+    if (s.safety) out.push(be ? withRole(HELP.safeonweb, 'report') : (SCAM_DESK[c] || EU_HELP.csirt));
+    if (s.minor) youth.forEach(function (h) { if (out.indexOf(h) < 0) out.push(h); });
+    if (s.safety || (s.minor && (s.money || s.attention || s.data))) {
+      if (be) out.push(withRole(HELP.consumer, 'consumer'));
+      else if (!c || ECC_COUNTRIES.indexOf(c) >= 0) out.push(EU_HELP.ecc);
+    }
+    return out.map(loc);
   }
 
   // ---- The fine-print X-ray ---------------------------------------------------------------------------------------
@@ -2005,7 +2126,8 @@
     const c = { price: null, recurring: null, minTerm: null, cancelPath: null, humanContact: null, notFound: [] };
     const first = function (hits) { for (let i = 0; i < hits.length; i++) if (hits[i].layer === undefined || hits[i].layer <= 1) return hits[i]; return null; };
 
-    const pp = first(pageHits(ctx, RE_PRICE_PERIOD));
+    const notValue = function (h) { return !RE_NOT_PRICE_BEFORE.test(h.corpus.text.slice(Math.max(h.lo, h.index - 30), h.index)); };
+    const pp = first(pageHits(ctx, RE_PRICE_PERIOD).filter(notValue));
     if (pp) {
       const p = parsePrice(pp.quote);
       const raw = pp.m[1] || '';
@@ -2020,7 +2142,7 @@
       const tot = first(pageHits(ctx, RE_TOTAL).filter(function (h) { return !/[a-z-]$/i.test(h.corpus.text.slice(Math.max(0, h.index - 1), h.index)); }));
       const cta = findCommit(ctx);
       const ctaPrice = cta ? parsePrice(cta.text) : null;
-      const any = tot || (ctaPrice ? null : first(pageHits(ctx, RE_PRICE)));
+      const any = tot || (ctaPrice ? null : first(pageHits(ctx, RE_PRICE).filter(notValue)));
       if (tot) { const p = parsePrice(tot.quote); if (p) c.price = { value: { amount: p.amount, currency: p.currency }, quote: tot.quote, source: 'page' }; }
       else if (ctaPrice) c.price = { value: { amount: ctaPrice.amount, currency: ctaPrice.currency }, quote: ctaPrice.quote, source: 'page' };
       else if (any) { const p = parsePrice(any.quote); if (p) c.price = { value: { amount: p.amount, currency: p.currency }, quote: any.quote, source: 'page' }; }
@@ -2036,6 +2158,41 @@
         if (shown) c.price.shown = shown;
       }
     }
+    // An intro price beats a plain price: the low first-year amount, the regular price beside it, the term it needs,
+    // and what you really pay today.
+    const fy = first(pageHits(ctx, RE_FIRST_YEAR));
+    let intro = null;
+    // quotes stay verbatim (the self-check drops any that are not): trimmed, never re-spaced
+    const clean = function (x) { x = String(x).trim(); return x.indexOf(MASK) >= 0 ? '' : x; };
+    if (fy) {
+      const t = fy.corpus.text, lo = Math.max(fy.lo, fy.index - 90), hi = Math.min(fy.hi, fy.end + 160);
+      const before = t.slice(lo, fy.index), after = t.slice(fy.index, hi);
+      const re = new RegExp(RE_PRICE.source, 'gi');
+      const found = [];
+      let m;
+      while ((m = re.exec(before))) {
+        if (RE_NOT_PRICE_BEFORE.test(before.slice(Math.max(0, m.index - 30), m.index))) continue;
+        const p = parsePrice(m[0]);
+        if (p) found.push({ p: p, at: lo + m.index, end: lo + m.index + m[0].length });
+      }
+      const near = found.slice(-2);
+      if (near.length) {
+        const low = near.reduce(function (a, b) { return b.p.amount < a.p.amount ? b : a; });
+        const high = near.reduce(function (a, b) { return b.p.amount > a.p.amount ? b : a; });
+        const tm = RE_INTRO_TERM.exec(after);
+        const pt = RE_PAY_TODAY.exec(after);
+        const qEnd = Math.min(hi, Math.max(fy.end, tm ? fy.index + tm.index + tm[0].length : 0));
+        intro = { low: low.p, high: high !== low && high.p.amount > low.p.amount ? high.p : null,
+          quote: clean(t.slice(near[0].at, qEnd)) || clean(fy.quote), years: tm ? Number(tm[1] || tm[2]) : 0, termQuote: tm ? clean(tm[0]) : '',
+          today: pt ? parsePrice(pt[1] || pt[2]) : null, todayQuote: pt ? clean(pt[0]) : '' };
+      }
+    }
+    if (intro) {
+      c.price = { value: { amount: intro.low.amount, currency: intro.low.currency, period: 'firstYear' }, quote: intro.quote, source: 'page' };
+      if (!c.recurring || c.recurring.value !== 'month') c.recurring = { value: 'year', quote: intro.quote, source: 'page' };
+      // what leaves your account today rides on the price line: "€0.01 for the first year (€45.99 today)"
+      if (intro.today && intro.today.amount > intro.low.amount) c.price.value.today = { amount: intro.today.amount, currency: intro.today.currency };
+    }
     const f = ctx.facts, d = ctx.disclosed;
     const src = function (fact) { return fact.inTerms ? 'terms' : 'page'; };
     if (!c.recurring) {
@@ -2044,6 +2201,7 @@
     }
     const mt = f.min_term[0] || d.min_term;
     if (mt && mt.value !== null) c.minTerm = { value: mt.value, unit: 'months', quote: mt.quote, source: src(mt) };
+    else if (intro && intro.years >= 2) c.minTerm = { value: intro.years * 12, unit: 'months', quote: intro.termQuote, source: 'page' };
     const ch = f.cancel_channel[0] || d.cancel_channel;
     if (ch) c.cancelPath = { value: ch.value, quote: ch.quote, source: src(ch) };
     else {
@@ -2084,6 +2242,11 @@
           : T('then you pay', 'daarna betaal je', 'ensuite vous payez'),
         quote: t.quote, source: src(t)
       };
+    }
+    if (intro && intro.high && !c.trialEnds) {
+      const hp = intro.high;
+      c.trialEnds = { value: T('then ' + fmtMoney(hp.amount, hp.currency, 'en') + ' a year', 'daarna ' + fmtMoney(hp.amount, hp.currency, 'nl') + ' per jaar', 'ensuite ' + fmtMoney(hp.amount, hp.currency, 'fr') + ' par an'),
+        quote: intro.quote, source: 'page' };
     }
     const fees = withQuote([d.cancel_fee].concat(f.cancel_fee));
     if (fees.length) {
@@ -2242,6 +2405,9 @@
   return {
     analyze: analyze,
     verifyQuotes: verifyQuotes,
+    deviceCountry: deviceCountry,
+    setCountry: setCountry,
+    SCAM_DESK: SCAM_DESK,
     PATTERNS: PATTERNS,
     CODES: CODES,
     HELP: HELP,

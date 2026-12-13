@@ -204,6 +204,13 @@
     },
     quietHere: { en: 'Nothing on this page costs money, so Veto left out {n} hurry or price signs.', nl: 'Niets op deze pagina kost geld, dus Veto liet {n} tekens van haast of prijs weg.', fr: 'Rien ne coûte sur cette page, alors Veto a laissé de côté {n} signe(s) d’urgence ou de prix.' },
     quietShow: { en: 'Show them anyway', nl: 'Toch tonen', fr: 'Les afficher quand même' },
+    country: { en: 'Help lines for', nl: 'Hulplijnen voor', fr: 'Lignes d’aide pour' },
+    countryAuto: { en: 'Automatic (from this device)', nl: 'Automatisch (van dit toestel)', fr: 'Automatique (depuis cet appareil)' },
+    countryHint: {
+      en: 'When something looks like a scam, Veto shows who to report it to in your country. Automatic reads this device’s language and time zone; nothing is sent anywhere.',
+      nl: 'Lijkt iets op oplichting, dan toont Veto waar je het meldt in jouw land. Automatisch leest de taal en tijdzone van dit toestel; er wordt niets verstuurd.',
+      fr: 'Si quelque chose ressemble à une arnaque, Veto indique où le signaler dans votre pays. Automatique lit la langue et le fuseau horaire de cet appareil ; rien n’est envoyé.'
+    },
     saved: { en: 'Saved', nl: 'Opgeslagen', fr: 'Enregistré' },
     notTrick: { en: 'Not a trick here', nl: 'Hier geen truc', fr: 'Pas un piège ici' },
     notTrickDone: { en: 'Hidden on this site', nl: 'Verborgen op deze site', fr: 'Masqué sur ce site' },
@@ -329,6 +336,8 @@
     // ---- values the core puts in the fine-print X-ray
     'val.month': { en: 'month', nl: 'maand', fr: 'mois' },
     'val.year': { en: 'year', nl: 'jaar', fr: 'an' },
+    'val.firstYear': { en: 'first year', nl: 'eerste jaar', fr: 'première année' },
+    'val.today': { en: 'today', nl: 'vandaag', fr: 'aujourd’hui' },
     'val.4 weeks': { en: '4 weeks', nl: '4 weken', fr: '4 semaines' },
     'val.week': { en: 'week', nl: 'week', fr: 'semaine' },
     'val.quarter': { en: 'quarter', nl: 'kwartaal', fr: 'trimestre' },
@@ -406,6 +415,7 @@
       if (typeof v.amount === 'number') {
         var s = money(v, l);
         if (v.period || v.per) s += ' / ' + fmt(v.period || v.per, l);
+        if (v.today && typeof v.today.amount === 'number') s += ' (' + money(v.today, l) + ' ' + t('val.today', l) + ')';
         return s;
       }
       if (v.en || v.nl || v.fr) return pick(v, l);

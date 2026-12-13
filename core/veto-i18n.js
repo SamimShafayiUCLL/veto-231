@@ -62,6 +62,7 @@
     'card.do': ['What to do:', 'Wat je kunt doen:', 'Que faire' + NB + ':'],
     'card.showOnPage': ['Show on page', 'Toon op de pagina', 'Voir sur la page'],
     'card.notTrick': ['Not a trick here', 'Hier geen truc', 'Pas un piège ici'],
+    'card.checkedSafe': ['I checked, it’s safe here', 'Nagekeken, het is hier veilig', 'J’ai vérifié, c’est sûr ici'],
     'card.deep.one': ['1 click deep', '1 klik diep', 'à 1 clic'],
     'card.deep.other': ['{n} clicks deep', '{n} klikken diep', 'à {n} clics'],
     'card.noTricks': ['No tricks found', 'Geen trucs gevonden', 'Aucun piège trouvé'],
@@ -300,6 +301,7 @@
     'report.lead': ['Unfair practice?', 'Oneerlijke praktijk?', 'Pratique déloyale' + NB + '?'],
     'report.link': ['Report it to the FOD Economie', 'Meld het bij de FOD Economie', 'Signalez-la au SPF Economie'],
     'report.short': ['Report it', 'Melden', 'Signaler'],
+    'report.to': ['Report it to {name}', 'Meld het bij {name}', 'Signalez-la à {name}'],
 
     // help contacts (Belgium)
     'help.call': ['Call', 'Bel', 'Appelez le'],
@@ -354,6 +356,8 @@
     // values the engine puts in the Fine-Print X-ray
     'per.month': ['a month', 'per maand', 'par mois'],
     'per.year': ['a year', 'per jaar', 'par an'],
+    'per.firstYear': ['for the first year', 'het eerste jaar', 'la première année'],
+    'val.today': ['{amount} today', '{amount} vandaag', '{amount} aujourd’hui'],
     'per.week': ['a week', 'per week', 'par semaine'],
     'per.day': ['a day', 'per dag', 'par jour'],
     'per.quarter': ['a quarter', 'per kwartaal', 'par trimestre'],

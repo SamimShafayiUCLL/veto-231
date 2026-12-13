@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
 const core = require(path.join(ROOT, 'core/veto-core.js'));
+core.setCountry('BE');   // the fixtures are Belgian pages read by someone in Belgium; country routing has its own test
 const { htmlToSnapshot } = require(path.join(ROOT, 'core/veto-html.js'));
 const { explain } = require(path.join(ROOT, 'core/veto-explain.js'));
 

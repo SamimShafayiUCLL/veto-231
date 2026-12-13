@@ -104,7 +104,7 @@
           f.ask ? h('p', { class: 'ask' }, h('span', { class: 'sr', text: t('askYourself') + ': ' }), X.pick(f.ask, L())) : null,
           f.todo ? h('p', { class: 'do' }, h('b', { text: t('whatToDo') + ': ' }), X.pick(f.todo, L())) : null,
           h('div', { class: 'f-acts' },
-            h('button', { class: 'link', type: 'button', 'data-k': 'not-' + f.code,
+            f.stake === 'safety' ? null : h('button', { class: 'link', type: 'button', 'data-k': 'not-' + f.code,
               'aria-label': t('notTrick') + ': ' + X.pick(f.title, L()), on: { click: function () { onNotTrick(f); } } }, t('notTrick')),
             h('button', { class: 'link', type: 'button', 'data-k': 'copy-' + f.code, on: { click: function (ev) { onCopy(f, ev.currentTarget); } } }, t('copyDetails'))));
       })),
@@ -199,7 +199,8 @@
     return h('section', { class: 'p-sec' }, h('h2', { text: t('helpHead') }),
       h('ul', { class: 'help' }, help.map(function (x) {
         return h('li', null, h('b', { text: x.name || '' }), x.contact ? ': ' + x.contact : '',
-          x.url && /^https:\/\//.test(x.url) ? h('div', null, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: x.url.replace(/^https:\/\//, '') })) : null);
+          x.note ? h('div', { class: 'small', text: X.pick(x.note, L()) }) : null,
+          x.url && /^https:\/\//.test(x.url) ? h('div', null, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: x.url.replace(/^https:\/\/(?:www\.)?([^/]+).*$/, '$1') })) : null);
       })));
   }
 

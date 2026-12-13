@@ -13,6 +13,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const core = require('../core/veto-core.js');
+core.setCountry('BE');   // the fixtures are Belgian pages read by someone in Belgium; country routing has its own test
 const { htmlToSnapshot } = require('../core/veto-html.js');
 const { guard } = require('../core/veto-guard.js');
 
@@ -711,4 +712,22 @@ test('guard: the cancel-friction reason mentions cancelling only when the goal a
   assert.match(cost, /Leaving this contract is made hard/);
   assert.doesNotMatch(cost, /cancel/i);
   assert.match(why('A plan I can cancel any time'), /can cancel/);
+});
+
+test('help follows the person\'s country, Europe-wide', () => {
+  const snap = { url: 'https://secure-login.example/verify', title: 'Verify', lang: 'en', elements: [],
+    text: 'Your account is locked! Do not close this page. Call support now on +32 2 555 01 23. Press Win+R and paste the command to fix your PC.' };
+  const ids = (c, extra) => core.analyze(snap, { context: Object.assign({ country: c }, extra || {}) }).decision.help.map((h) => h.id);
+  assert.ok(ids('BE').includes('safeonweb'));
+  assert.ok(ids('FR').includes('report_fr') && !ids('FR').includes('safeonweb'));
+  assert.ok(ids('NL').includes('report_nl'));
+  assert.ok(ids('ZZ').includes('csirt'), 'an unknown country gets the EU list of national teams');
+  assert.ok(ids('ES', { minor: true }).includes('child116111'), 'a young person outside Belgium gets 116 111');
+  for (const c of Object.keys(core.SCAM_DESK)) {
+    const d = core.SCAM_DESK[c];
+    assert.ok(d.name && d.contact && /^https:\/\//.test(d.url) && d.note && d.note.en && d.note.nl && d.note.fr, c);
+  }
+  const r = core.analyze(snap, { context: { country: 'GB' } });
+  assert.equal(r.decision.report, null, 'no EU consumer centre for the UK');
+  core.setCountry('BE');
 });

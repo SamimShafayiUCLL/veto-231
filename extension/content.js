@@ -34,7 +34,8 @@
     textLen: 0, elCount: 0,
     mount: null, mountSig: '', pauseActive: false, pauseSince: 0,
     pauseDone: new Set(), closed: new Set(), forceCard: new Set(), pillClosed: new Set(),
-    pill: null, timer: 0, pendingHidden: false, started: false
+    pill: null, timer: 0, pendingHidden: false, started: false,
+    visitOk: new Set()   // "I checked, it's safe here" on a scam sign: this page, this visit, never saved
   };
   var own = new WeakSet();   // nodes Veto itself put in the page: their mutations are not page changes
   var mo = null;
@@ -147,7 +148,7 @@
       var t1 = now();
       var commit = X.commit ? X.commit.detect(snap, { url: location.href, paymentField: hasPaymentField() }) : null;
       if (commit && commit.kind) X.commit.tag(snap, commit);
-      var report = quietGate(dropNotTricks(V.analyze(snap, { useTiny: true, context: { minor: st.settings.minor, agent: false } })), snap, commit);
+      var report = quietGate(dropNotTricks(V.analyze(snap, { useTiny: true, context: { minor: st.settings.minor, agent: false, country: st.settings.country === 'auto' ? undefined : st.settings.country } })), snap, commit);
       st.snapMs = t1 - t0;
       st.report = report;
       st.commit = commit;
@@ -175,9 +176,12 @@
   // Findings the person marked "not a trick" on this site are left out (the count stays visible in the popup).
   function dropNotTricks(r) {
     st.hiddenCount = 0;
-    if (!r || !st.settings.notTricks.length) return r;
-    var host = location.hostname;
-    var keep = (r.findings || []).filter(function (f) { return !S.isNotTrick(st.settings, host, f.code); });
+    if (!r || (!st.settings.notTricks.length && !st.visitOk.size)) return r;
+    var host = location.hostname, key = pageKey();
+    var keep = (r.findings || []).filter(function (f) {
+      if (st.visitOk.has(key + '|' + f.code)) return false;
+      return f.stake === 'safety' || !S.isNotTrick(st.settings, host, f.code);   // a scam sign is never hidden for a whole site
+    });
     st.hiddenCount = (r.findings || []).length - keep.length;
     return st.hiddenCount ? Object.assign({}, r, { findings: keep }) : r;
   }
@@ -273,6 +277,11 @@
   function onAction(a) {
     var type = String(typeof a === 'string' ? a : (a && (a.type || a.action || a.id)) || '').toLowerCase();
     var key = pageKey();
+    if (type === 'checked-safe') {
+      var cc = a && typeof a.code === 'string' && /^[a-z_]{2,40}$/.test(a.code) ? a.code : '';
+      if (cc) { st.visitOk.add(key + '|' + cc); st.pauseActive = false; st.pauseDone.add(key); run('popup'); }
+      return;
+    }
     if (type === 'not-a-trick') {
       var code = a && typeof a.code === 'string' && /^[a-z_]{2,40}$/.test(a.code) ? a.code : '';
       if (code) S.save(S.withNotTrick(st.settings, location.hostname, code, true));   // the storage listener re-checks the page

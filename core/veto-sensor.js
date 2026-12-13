@@ -1142,6 +1142,13 @@
       return defs;
     }
     // the findings in the order of their numbers (card list, screen-reader list)
+    // "Not a trick here" hides a finding on the whole site, for good. A scam sign must not go away that easily:
+    // it gets "I checked, it's safe here", which hides it for this visit only.
+    function dismissBtn(f) {
+      const safe = f.stake === 'safety';
+      return '<button type="button" class="lnk" data-act="' + (safe ? 'checked' : 'nottrick') + '" data-code="' + esc(f.code) + '">' +
+        esc(tr(safe ? 'card.checkedSafe' : 'card.notTrick')) + '</button>';
+    }
     function listDefs() { return st.defs.slice().sort(function (a, b) { return a.no - b.no; }); }
     // claims contradicted by the fine print are marked too, one marker per claim element (numbered '*', like the asterisk they hide behind)
     function buildGapDefs() {
@@ -1189,7 +1196,7 @@
         const extra = [d.extra, d.deep ? tr('card.deep', { n: d.deep }) : ''].filter(Boolean).join(', ');
         let n = st.notes.get(d.key);
         const html = '<span class="n">' + noteNo(d) + '</span><span class="tt2">' + esc(title) + '</span>' + (extra ? '<span class="x">' + esc(extra) + '</span>' : '') +
-          (st.dismiss && !d.gap && d.f.code ? '<button type="button" class="lnk" data-act="nottrick" data-code="' + esc(d.f.code) + '">' + esc(tr('card.notTrick')) + '</button>' : '');
+          (st.dismiss && !d.gap && d.f.code ? dismissBtn(d.f) : '');
         if (!n) {
           n = doc.createElement('div');
           n.className = 'note';
@@ -1546,7 +1553,8 @@
       if (v == null) return '';
       if (k === 'minTerm' && typeof v === 'number') return (!fld.unit || fld.unit === 'months') ? tr('val.months', { n: v }) : num(v) + ' ' + fld.unit;
       if (v && typeof v === 'object' && typeof v.amount === 'number') {
-        return money(v.amount, v.currency) + (v.period ? (hasKey('per.' + v.period) ? ' ' + tr('per.' + v.period) : ' / ' + v.period) : '');
+        return money(v.amount, v.currency) + (v.period ? (hasKey('per.' + v.period) ? ' ' + tr('per.' + v.period) : ' / ' + v.period) : '') +
+          (v.today && typeof v.today.amount === 'number' ? ' (' + tr('val.today', { amount: money(v.today.amount, v.today.currency) }) + ')' : '');
       }
       if (typeof v === 'string') {
         const pre = k === 'recurring' ? 'every.' : (k === 'cancelPath' || k === 'humanContact') ? 'via.' : '';
@@ -1566,9 +1574,11 @@
       const add = function (h) { if (h && !seen.has(h.id || h.name)) { seen.add(h.id || h.name); list.push(h); } };
       const fromEngine = (R && R.decision && Array.isArray(R.decision.help)) ? R.decision.help : [];
       const safety = !!(R && R.findings.some(function (f) { return f.stake === 'safety'; }));
-      if (st.minor && R && R.findings.length) add(fromEngine.find(function (h) { return h.id === 'childfocus'; }) || DEFAULT_HELP.childfocus);
+      // The engine picks the help for the person's country; the Belgian defaults only stand in for an older engine.
+      const routed = fromEngine.some(function (h) { return !!h.role; });
+      if (!routed && st.minor && R && R.findings.length) add(fromEngine.find(function (h) { return h.id === 'childfocus'; }) || DEFAULT_HELP.childfocus);
       fromEngine.forEach(add);
-      if (safety) add(fromEngine.find(function (h) { return h.id === 'safeonweb'; }) || DEFAULT_HELP.safeonweb);
+      if (!routed && safety) add(fromEngine.find(function (h) { return h.id === 'safeonweb'; }) || DEFAULT_HELP.safeonweb);
       return list;
     }
     // help contacts as text lines; compact (the pause sheet): one line each, the name and one way to reach them
@@ -1582,7 +1592,7 @@
         if (!ct && contact && !(url && shortUrl(contact).toLowerCase() === shortUrl(url).toLowerCase())) { ct = '<span class="ct">' + esc(contact) + '</span>'; bare = ct; }
         const link = url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(shortUrl(url)) + '</a>' : '';
         if (compact) return '<li><span class="who">' + esc(h.name || h.id || '') + '</span>: ' + (bare || link) + '</li>';
-        const note = h.id && I().has && I().has('help.' + h.id) ? tr('help.' + h.id) : '';
+        const note = h.note ? pk(h.note) : h.id && I().has && I().has('help.' + h.id) ? tr('help.' + h.id) : '';
         return '<li><span class="who">' + esc(h.name || h.id || '') + '</span>' + (note ? '<span class="nt">' + esc(note) + '</span>' : '') +
           (ct ? '<div>' + ct + '</div>' : '') + link + '</li>';
       }).join('') + '</ul>';
@@ -1668,8 +1678,12 @@
     function reportHTML() {
       const R = st.report;
       if (!R || !R.findings.some(function (f) { return f.stake === 'money' || f.stake === 'data'; })) return '';
-      const full = tr('report.lead') + ' ' + tr('report.link') + ' (' + shortUrl(REPORT_URL) + ')';
-      return '<a class="tool rep" href="' + REPORT_URL + '" target="_blank" rel="noopener noreferrer" title="' + esc(full) + '" aria-label="' + esc(full) + '">' + esc(tr('report.short')) + '</a>';
+      // where to report an unfair practice: the engine picks it for the person's country; Belgium stays the fallback
+      const to = R.decision && R.decision.report && safeUrl(R.decision.report.url) ? R.decision.report : null;
+      if (!to && R.decision && 'report' in R.decision) return '';   // the engine knows the country and has no service for it
+      const url = to ? safeUrl(to.url) : REPORT_URL;
+      const full = tr('report.lead') + ' ' + (to ? tr('report.to', { name: to.name }) : tr('report.link')) + ' (' + shortUrl(url) + ')';
+      return '<a class="tool rep" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(full) + '" aria-label="' + esc(full) + '">' + esc(tr('report.short')) + '</a>';
     }
     function sentence(s) { s = clean(s); return s && !/[.!?…:]$/.test(s) ? s + '.' : s; }
     function verdictText() {
@@ -1898,7 +1912,7 @@
             (f.ask ? '<p class="ask">' + esc(pk(f.ask)) + '</p>' : '') +
             (f.todo ? '<p class="do"><b>' + esc(tr('card.do')) + '</b> ' + esc(pk(f.todo)) + '</p>' : '') +
             '<div class="lnks">' + (d.items.length ? '<button type="button" class="lnk" data-act="show" data-i="' + d.i + '">' + esc(tr('card.showOnPage')) + '</button>' : '') +
-            (st.dismiss && f.code ? '<button type="button" class="lnk" data-act="nottrick" data-code="' + esc(f.code) + '">' + esc(tr('card.notTrick')) + '</button>' : '') + '</div>' +
+            (st.dismiss && f.code ? dismissBtn(f) : '') + '</div>' +
             '</li>';
         }).join('') + '</ol>';
       }
@@ -2425,6 +2439,7 @@
       if (act === 'toggle') { st.collapsed = !isCollapsed(); updateCollapse(); schedule(); }
       else if (act === 'show') showFinding(i);
       else if (act === 'nottrick') emit({ type: 'not-a-trick', code: b.getAttribute('data-code') || '' });
+      else if (act === 'checked') emit({ type: 'checked-safe', code: b.getAttribute('data-code') || '' });
       else if (act === 'pin') {
         if (hasCard()) openItem(i);
         else { st.pinOpen = st.pinOpen === i ? -1 : i; renderNotesAndPins(); schedule(); }
