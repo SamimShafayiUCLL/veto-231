@@ -347,8 +347,38 @@
   // default (defaultChecked); for custom switches the first state Veto saw counts.
   const FIRST_SEEN = new WeakMap();
   const BOX_SEL = 'input[type=checkbox],[role=checkbox],[role=switch]';
+  // Boxes the person toggled themselves (trusted change/click events, seen from the first moment the sensor loads).
+  const USER_SET = new WeakSet();
+  const WATCHED = new WeakSet();
+  function watchUser(doc) {
+    if (!doc || WATCHED.has(doc) || typeof doc.addEventListener !== 'function') return;
+    WATCHED.add(doc);
+    const note = function (e) {
+      if (!e || !e.isTrusted || !e.target || typeof e.target.closest !== 'function') return;
+      let b = e.target.closest(BOX_SEL);
+      if (!b) { const lab = e.target.closest('label'); if (lab && lab.control && lab.control.matches && lab.control.matches(BOX_SEL)) b = lab.control; }
+      if (b) USER_SET.add(b);
+    };
+    doc.addEventListener('change', note, true);
+    doc.addEventListener('click', note, true);
+  }
+  // A form that posted back to itself and re-rendered (same origin and path as the referrer): the boxes it shows as
+  // `checked` are the person's own earlier choices coming back, not the site's. Trade-off: a site that pre-ticks on a
+  // re-displayed form is rare; a false "switched on for you" on the person's own choice is worse.
+  function postedBack(doc) {
+    try {
+      const ref = doc.referrer, loc = doc.location;
+      if (!ref || !loc) return false;
+      const r = new URL(ref);
+      return r.origin === loc.origin && r.pathname === loc.pathname;
+    } catch (e) { return false; }
+  }
+  try { if (typeof document !== 'undefined') watchUser(document); } catch (e) { /* no document */ }
   function presetOf(el, tag, ch) {
-    if (tag === 'INPUT' && typeof el.defaultChecked === 'boolean') return el.defaultChecked;
+    if (el.ownerDocument) watchUser(el.ownerDocument);
+    if (USER_SET.has(el)) return false;
+    if (tag === 'INPUT' && el.defaultChecked === true) return !postedBack(el.ownerDocument);
+    // Not ticked in the page's own markup: ticked later by a script of the site counts as the site's, by the person as theirs (USER_SET).
     if (!FIRST_SEEN.has(el)) FIRST_SEEN.set(el, !!ch);
     return FIRST_SEEN.get(el);
   }

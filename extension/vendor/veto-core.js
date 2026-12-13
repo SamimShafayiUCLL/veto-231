@@ -1057,7 +1057,7 @@
       els.push({
         id: e.id != null ? String(e.id) : 'el-' + i, role: e.role || 'text', text: typeof e.text === 'string' ? e.text : '',
         checked: e.checked, prominence: typeof e.prominence === 'number' ? e.prominence : undefined,
-        layer: typeof e.layer === 'number' && e.layer >= 1 ? e.layer : 1, group: e.group, price: e.price
+        layer: typeof e.layer === 'number' && e.layer >= 1 ? e.layer : 1, group: e.group, price: e.price, preset: e.preset === false ? false : undefined
       });
     }
     const terms = [];
@@ -1258,6 +1258,8 @@
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
       if (el.checked !== true) continue;
+      // The person ticked it themselves (sensor knows preset === false): never "switched on for you". Undefined = unknown, keep flagging.
+      if (el.preset === false) continue;
       if (el.group === 'consent' || el.group === 'plan') continue;
       const price = elPrice(el);
       if (isToggle(el)) {
@@ -1356,7 +1358,7 @@
     // Pre-set data sharing
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      if (!isToggle(el) || el.checked !== true) continue;
+      if (!isToggle(el) || el.checked !== true || el.preset === false) continue;
       if (el.group !== 'consent' && !(ctx.consentCtx && el.group === undefined)) continue;
       if (RE_NECESSARY.test(el.text)) continue;
       if (RE_LEGIT.test(el.text)) add(ctx, 'data_grab', 3, evEl(el));

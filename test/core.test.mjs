@@ -732,3 +732,29 @@ test('help follows the person\'s country, Europe-wide', () => {
   assert.equal(r.decision.report, null, 'no EU consumer centre for the UK');
   core.setCountry('BE');
 });
+
+test('boxes the person ticked themselves (preset:false) are never "switched on for you"; unknown preset keeps flagging', () => {
+  const snap = (el) => ({ url: 'https://shop.example/checkout', title: 'Checkout', lang: 'en', text: 'Your order. Pay now.', elements: [
+    Object.assign({ id: 'b', role: 'checkbox', checked: true, prominence: 0.3, layer: 1 }, el),
+    { id: 'pay', role: 'button', text: 'Pay now', prominence: 1, layer: 1 }], terms: [] });
+  const codes = (el) => core.analyze(snap(el)).findings.map((f) => f.code);
+  const priced = { text: 'Travel insurance +€4.99' };
+  const optin = { text: 'Send me offers and newsletters by email' };
+  const plain = { text: 'Add a gift message to my order' };
+  // (a)/(b) priced extra
+  assert.ok(codes(priced).includes('preticked_addon'), 'undefined preset still flagged');
+  assert.ok(codes(Object.assign({ preset: true }, priced)).includes('preticked_addon'), 'preset:true flagged');
+  assert.equal(core.analyze(snap(priced)).findings.find((f) => f.code === 'preticked_addon').score,
+    core.analyze(snap(Object.assign({ preset: true }, priced))).findings.find((f) => f.code === 'preticked_addon').score, 'score unchanged');
+  assert.ok(!codes(Object.assign({ preset: false }, priced)).includes('preticked_addon'), 'own tick: no preticked_addon');
+  // addon group
+  assert.ok(!codes({ text: 'Priority handling', group: 'addon', preset: false }).includes('preticked_addon'));
+  // (c) marketing opt-in
+  assert.ok(codes(optin).includes('data_grab'), 'opt-in with unknown preset still flagged');
+  assert.ok(!codes(Object.assign({ preset: false }, optin)).includes('data_grab'), 'own tick: no data_grab');
+  // (d) generic box
+  assert.ok(!codes(Object.assign({ preset: false }, plain)).includes('preticked_extra'));
+  // radio add-on
+  const radio = (p) => ({ url: 'https://shop.example/', title: 'x', lang: 'en', text: 'Choose.', elements: [{ id: 'r', role: 'radio', text: 'Premium cover +€9.00', checked: true, group: 'addon', preset: p, layer: 1, prominence: 0.3 }], terms: [] });
+  assert.ok(!core.analyze(radio(false)).findings.some((f) => f.code === 'preticked_addon'));
+});
