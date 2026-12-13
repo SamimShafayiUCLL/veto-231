@@ -478,7 +478,7 @@
       '<div class="hm-copy">' +
         '<h1>Read the small print before you pay. Or let Veto do it.</h1>' +
         '<p class="lede">Veto spots the tricks in web pages and messages that push you to pay, and says plainly what is going on. ' +
-          'Made for young people in Belgium, and for the AI agents that shop for people.</p>' +
+          'Made for young people across Europe, and for the AI agents that shop for people.</p>' +
         '<div class="hm-actions">' +
           '<a class="btn on-band" href="#playground:wayline">Try it on a sample checkout</a>' +
           '<a class="textlink" href="#agent">See it stop an AI agent</a>' +
