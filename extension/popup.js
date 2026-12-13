@@ -68,7 +68,7 @@
     // what kind of moment, what is at stake, what Veto will do: one plain line, not a row of badges
     var facts = [];
     if (sum.commit) facts.push(t('commit.' + sum.commit));
-    if ((p.stakes || []).length) facts.push(t('atStake') + ': ' + p.stakes.map(function (s) { return t('stake.' + s).toLowerCase(); }).join(', '));
+    if ((p.stakes || []).length) facts.push(t('atStake') + ': ' + p.stakes.map(function (s) { var w = t('stake.' + s); return L() === 'de' ? w : w.toLowerCase(); }).join(', '));
     if (dec.action === 'pause' && !r.pauseSkipped) facts.push(t('pauseFor', { s: dec.pauseSeconds || 30 }));
     else if (level !== 'clear') facts.push(t('decision.' + (!dec.action || dec.action === 'pause' ? 'flag' : dec.action)));
     if (facts.length) sec.appendChild(h('p', { class: 'facts', text: facts.join(' · ') }));
