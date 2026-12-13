@@ -1,6 +1,6 @@
 # Veto browser extension: privacy
 
-Short version: **Veto reads the page in your tab, in your tab. It sends nothing. It stores your settings, and, only if you switch it on, a small feedback log that stays on your device until you export or delete it yourself.**
+Short version: **Veto reads the page you are on without it ever leaving your tab. It sends nothing. It stores your settings, and, only if you switch it on, a small feedback log that stays on your device until you export or delete it yourself.**
 
 ## What Veto processes
 
