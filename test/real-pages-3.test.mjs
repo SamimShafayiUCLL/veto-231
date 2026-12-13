@@ -183,3 +183,25 @@ test('hidden fee: "a card fee may be applied" with no amount is a fee with no nu
   // a fee that is named with its amount, or that depends on the payment method you pick, is not hidden
   assert.ok(!codes(page('en', 'Prices. A processing fee of 2.50 EUR is included in the total.')).includes('hidden_fee'));
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// Autoplay switch as a plain button: "Autoplay is on" is a visible switch (no finding: it opens no card), a cancel button is a way out
+// ---------------------------------------------------------------------------------------------------------------
+test('autoplay button: a visible "is on" switch with an end-screen cancel gives no autoplay finding', () => {
+  const s = page('en', 'Harbour lights, part 2. Next episode starts in 5 seconds.', [btn('Autoplay is on'), btn('Cancel autoplay'), btn('Play now')]);
+  assert.ok(!codes(s).includes('autoplay'));
+  // the same button, switched off, gives no autoplay finding at all
+  assert.ok(!codes(page('en', 'Harbour lights, part 2. Next episode starts in 5 seconds.', [btn('Autoplay is off'), btn('Play now')])).includes('autoplay'));
+});
+
+test('autoplay button: Dutch "Automatisch afspelen staat aan" with a cancel button gives no autoplay finding', () => {
+  const s = page('nl', 'Haven in het licht, deel 2. De volgende aflevering begint over 5 seconden.', [btn('Automatisch afspelen staat aan'), btn('Automatisch afspelen annuleren')]);
+  assert.ok(!codes(s).includes('autoplay'));
+});
+
+test('autoplay text without a switch stays a full warning', () => {
+  const s = page('en', 'The next episode starts in 5 seconds.', []);
+  const af = run(s).findings.filter((f) => f.code === 'autoplay');
+  assert.equal(af.length, 1);
+  assert.equal(af[0].severity, 2);
+});

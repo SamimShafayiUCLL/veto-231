@@ -428,6 +428,11 @@
     '|(?:épisode|vidéo) suivante? dans \\d+|prochain épisode dans \\d+|lecture automatique|nächste (?:folge|episode|video|staffel) (?:startet |beginnt |läuft |spielt )?(?:in|nach) \\d+|als nächstes in \\d+|(?:startet|spielt|läuft)(?: [a-zäöü]+)? automatisch(?: ab| weiter| los)?|automatische wiedergabe|automatisch(?:es)? abspielen|wiedergabe startet automatisch|nächstes video startet');
   const RE_MEDIA_WORD = R('play|watch|stream|video|vidéo|episode|épisode|aflevering|folge|staffel|season|saison|seizoen|\\bfilm|movie|music|musique|muziek|musik|audio|podcast|\\bclip|wiedergabe|afspel|abspiel|regarder|bekijk|ansehen|anschauen|écout|luister|anhören|\\btrailer', 'i');
   const RE_AUTOPLAY_WORD = R('auto-?play|automatisch afspelen|lecture automatique|next episode|volgende aflevering|épisode suivant|automatische wiedergabe|automatisch abspielen|nächste folge|nächstes video|nächste episode', 'i');
+  // A plain button that states its own switch ("Autoplay is on"): it is a switch too, so it gets the same mild note or silence as a checked box.
+  const RE_AUTOPLAY_ON = R('\\bis on\\b|staat aan|\\bist an\\b|ist aktiviert|activée?|\\b(?:aan|on)$', 'i');
+  const RE_AUTOPLAY_OFF = R('\\bis off\\b|staat uit|\\bist aus\\b|ist deaktiviert|désactivée?|\\b(?:uit|off)$', 'i');
+  // "Cancel autoplay" on an end screen: the viewer can stop it, so the words about it are not a loop on their own.
+  const RE_AUTOPLAY_CANCEL = R('cancel autoplay|annuler la lecture automatique|automatisch afspelen annuleren|autoplay abbrechen', 'i');
   // "Always on" alone is often a label (a 24/7 stream tag, a service that never goes down). It only counts as a
   // missing off switch when it sits next to the loop feature it describes (autoplay, reminders, notifications, streaks).
   const RE_ALWAYS_ON = R('always on|altijd aan|toujours activée?s?|immer (?:an|aktiv|eingeschaltet)|dauerhaft aktiv|stets aktiv', 'gi');
@@ -1785,14 +1790,18 @@
     });
     if (ctx.byCode.streak_pressure) { cues++; loopEv.push(ctx.byCode.streak_pressure.evidence[0]); }
 
-    let toggle = null;
+    let toggle = null, toggleOn;
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      if (isToggle(el) && RE_AUTOPLAY_WORD.test(el.text)) { toggle = el; break; }
+      if (!RE_AUTOPLAY_WORD.test(el.text)) continue;
+      const stated = (el.role === 'button' || el.role === 'link') ? (RE_AUTOPLAY_ON.test(el.text) ? true : RE_AUTOPLAY_OFF.test(el.text) ? false : undefined) : undefined;
+      if (isToggle(el) || stated !== undefined) { toggle = el; toggleOn = isToggle(el) ? el.checked : stated; break; }
     }
     // "Automatic reading of your meter", "the card expires automatically": automatic is not autoplay unless something plays.
-    const auto = pageHits(ctx, RE_AUTOPLAY).filter(function (h) { return RE_MEDIA_WORD.test(around(h, 100, 100)) && !(toggle && h.el === toggle) && !negated(h.corpus.text, h.index, h.end, ctx.lang) && !/\b(?:off|uit|désactivée?)\b/i.test(around(h, 0, 12)); });
-    if (toggle && toggle.checked === true) add(ctx, 'autoplay', 1, evEl(toggle));
+    const auto = pageHits(ctx, RE_AUTOPLAY).filter(function (h) { return RE_MEDIA_WORD.test(around(h, 100, 100)) && !(toggle && h.el === toggle) && !(h.el && RE_AUTOPLAY_CANCEL.test(h.el.text)) && !negated(h.corpus.text, h.index, h.end, ctx.lang) && !/\b(?:off|uit|désactivée?)\b/i.test(around(h, 0, 12)); });
+    // A switch that says its own state on screen ("Autoplay is on" in a player) is already visible and one click away:
+    // nothing to add. A pre-ticked checkbox (a settings form) keeps its quiet note.
+    if (toggle && toggleOn === true && isToggle(toggle)) add(ctx, 'autoplay', 1, evEl(toggle));
     else if (!toggle && auto.length) { add(ctx, 'autoplay', 2, auto.slice(0, 2).map(ev)); cues++; loopEv.push(ev(auto[0])); }
 
     [RE_DAILY, RE_INFINITE, RE_WAITING].forEach(function (re) {
