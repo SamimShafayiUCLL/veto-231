@@ -126,11 +126,13 @@
   function hostNow() { return (st.summary && st.summary.host) || st.host || ''; }
   function onNotTrick(f) {
     var logged = st.settings.feedbackLog && X.feedback;   // opt-in log; the log checks the setting again itself
+    var wrote = Promise.resolve();
     if (logged) {
-      X.feedback.add({ type: 'false_alarm', host: hostNow(), code: f.code, pattern: f.pattern, quote: f.quote,
-        severity: f.severity, stake: f.stake, lang: (st.summary && st.summary.report && st.summary.report.lang) || L() });
+      // wait for the write before anything else: the popup can close the moment the person clicks
+      wrote = Promise.resolve(X.feedback.add({ type: 'false_alarm', host: hostNow(), code: f.code, pattern: f.pattern, quote: f.quote,
+        severity: f.severity, stake: f.stake, lang: (st.summary && st.summary.report && st.summary.report.lang) || L() })).catch(function () { return false; });
     }
-    change(S.withNotTrick(st.settings, hostNow(), f.code, true)).then(function () { say(t('notTrickDone') + (logged ? ' ' + t('fbNoted') : '')); });
+    return wrote.then(function () { return change(S.withNotTrick(st.settings, hostNow(), f.code, true)); }).then(function () { say(t('notTrickDone') + (logged ? ' ' + t('fbNoted') : '')); });
   }
   function onUnhide() { change(S.withoutHostNotTricks(st.settings, hostNow())); }
   // Details for the Veto team, copied only when the person asks; they choose whether and where to send them.
@@ -301,7 +303,7 @@
     if (!run) return;
     if (!text) { st.msgRes = null; render(t('msgEmpty')); return; }
     var ctry = st.settings && st.settings.country && st.settings.country !== 'auto' ? st.settings.country : undefined;
-    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor), country: ctry }); } catch (e) { st.msgRes = null; render(t('errorHead')); return; }
+    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor), country: ctry, lang: L() }); } catch (e) { st.msgRes = null; render(t('errorHead')); return; }
     render(t('msg.' + st.msgRes.verdict));
   }
 

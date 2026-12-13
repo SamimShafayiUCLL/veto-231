@@ -18,7 +18,7 @@ const require = createRequire(import.meta.url);
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const core = require(path.join(ROOT, 'core/veto-core.js'));
 const { htmlToSnapshot } = require(path.join(ROOT, 'core/veto-html.js'));
-const { merge, splitOf, codesForKind, IN_SCHEMA, OUT_SCHEMA } = await import('../tools/merge-feedback.mjs');
+const { merge, splitOf, siteOf, codesForKind, IN_SCHEMA, OUT_SCHEMA, PURPOSE } = await import('../tools/merge-feedback.mjs');
 const FAKE = path.join(ROOT, 'test/fixtures/feedback-FAKE.json');
 const REAL_CASES = path.join(ROOT, 'data/feedback-cases.json');
 
@@ -56,7 +56,20 @@ test('scrub: e-mail addresses, phone numbers, IBANs, card numbers and long numbe
     ['amex 3782 822463 10005 expires', '822463', '[number]'],
     ['order 123456 shipped', '123456', '[number]'],
     ['ref 20270123456789 shipped', '2027', '[number]'],
-    ['token a1b2c3d4e5f6g7h8i9j0k1l2 expired', 'a1b2c3', '[code]']
+    ['token a1b2c3d4e5f6g7h8i9j0k1l2 expired', 'a1b2c3', '[code]'],
+    ['ruf an (030) 12345678 bitte', '12345678', '[phone]'],
+    ['ruf an (030) 12345678 bitte', '030', '[phone]'],
+    ['ruf an 030 12345678 bitte', '12345678', '[phone]'],
+    ['ruf an +49 (0)30 1234567 bitte', '1234567', '[phone]'],
+    ['ruf an +49 (0)30 1234567 bitte', '(0)', '[phone]'],
+    ['Rijksregisternummer 85.07.30-033.28 ok', '033', '[id]'],
+    ['Rijksregisternummer 85.07.30-033.28 ok', '85.07', '[id]'],
+    ['AHV-Nummer 756.1234.5678.97 ok', '5678', '[id]'],
+    ['AHV-Nummer 756.1234.5678.97 ok', '756', '[id]'],
+    ['Steuer-ID 12 345 678 901 ok', '678', '[id]'],
+    ['Steuer-ID 86 095 742 719 ok', '095', '[id]'],
+    ['Steuer-ID 12345678901 ok', '12345678901', '[number]'],
+    ['Steuer-ID 12345 678 901 ok', '678', '[id]']
   ];
   for (const [input, gone, tag] of cases) {
     const out = scrub(input);
@@ -105,6 +118,7 @@ test('clean: keeps only known fields, never a URL or extra data, and the day wit
   });
   assert.deepEqual(Object.keys(c).sort(), ['date', 'extVersion', 'found', 'host', 'kind', 'lang', 'quote', 'type']);
   assert.equal(c.host, 'shop.example');
+  assert.equal(PURE.feedback.clean({ type: 'missed', host: 'klas5b.mijnschool.example', quote: 'abc def' }).host, 'mijnschool.example', 'a subdomain is not kept');
   assert.equal(c.quote, 'Only today, mail me at [email]');
   assert.deepEqual(JSON.parse(JSON.stringify(c.found)), ['countdown']);
   assert.match(c.date, /^\d{4}-\d{2}-\d{2}$/);
@@ -217,7 +231,6 @@ test('round trip: fake export -> merge -> cases (scrubbed again, de-duplicated, 
   assert.ok(p5.expect.gaps.includes('min_term'));
   for (const k of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']) assert.ok(codesForKind(k).every((c) => core.CODES[c].p === k) && codesForKind(k).length > 0, k);
   assert.ok(codesForKind('other').length > 20, 'no kind chosen: any finding counts');
-  for (const c of doc.cases) assert.equal(c.split, splitOf(c.claim), 'the split is a function of the wording');
   assert.deepEqual(merge([FAKE]).doc, doc, 'same input, same output');
   assert.deepEqual(merge([FAKE, FAKE]).doc, doc, 'the same file twice adds nothing');
 });
@@ -236,12 +249,34 @@ test('merge reads a folder, skips files that are not exports, and a written file
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the split is about 70% tune and 30% held, from the wording alone', () => {
+test('the split is about 70% tune and 30% held, decided by the site (registrable domain, digits normalised), never by the wording', () => {
   let tune = 0;
   const n = 2000;
-  for (let i = 0; i < n; i++) if (splitOf('sentence number ' + i) === 'tune') tune++;
-  assert.ok(tune / n > 0.66 && tune / n < 0.74, 'tune share ' + tune / n);
-  assert.equal(splitOf('Only  Today'), splitOf('only today'), 'case and spacing do not change the half');
+  const word = (i) => String.fromCharCode(97 + (i % 26), 97 + (Math.floor(i / 26) % 26), 97 + Math.floor(i / 676));   // letters only: digits are normalised away
+  for (let i = 0; i < n; i++) if (splitOf('s' + word(i) + '.example') === 'tune') tune++;
+  assert.ok(tune / n > 0.62 && tune / n < 0.78, 'tune share ' + tune / n);
+  assert.equal(siteOf('Klas5b.School.example'), 'school.example', 'a subdomain does not make a new site');
+  assert.equal(siteOf('www.shop.co.uk'), 'shop.co.uk');
+  assert.equal(splitOf('a.tidewell.example'), splitOf('other.tidewell.example'));
+  assert.equal(splitOf('shop1.example'), splitOf('shop2.example'), 'digits are normalised');
+});
+
+test('merge: every note from one site lands in one half, whatever its wording; the output says it is a regression backlog', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-fb-'));
+  try {
+    const entries = [];
+    for (let i = 0; i < 40; i++) entries.push({ type: 'missed', host: 'page' + i + '.tidewell.example', quote: 'Different wording number ' + i + ' of a template', kind: 'P1', found: [], lang: 'en', date: '2027-01-12', extVersion: '1.0.0' });
+    for (let i = 0; i < 40; i++) entries.push({ type: 'missed', host: 'a.lumen' + i + 'z.example', quote: 'Other wording number ' + i + ' of another template', kind: 'P1', found: [], lang: 'en', date: '2027-01-12', extVersion: '1.0.0' });
+    const f = path.join(dir, 'x.json');
+    fs.writeFileSync(f, JSON.stringify({ schema: IN_SCHEMA, extVersion: '1.0.0', exported: '2027-01-30', entries }));
+    const { doc, summary } = merge([f]);
+    const first = doc.cases.filter((c) => /template$/.test(c.claim) && /^Different/.test(c.claim));
+    assert.equal(first.length, 40);
+    assert.equal(new Set(first.map((c) => c.split)).size, 1, 'one site, one half');
+    assert.match(summary.purpose, /regression backlog/);
+    assert.match(summary.purpose, /not a recall measure/);
+    assert.equal(doc.purpose, PURPOSE);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 // ---------------------------------------------------------------- how Veto does on them: reported, never asserted
@@ -273,4 +308,24 @@ test('REPORT ONLY: pass rates on the feedback cases (fake round trip, and the re
     checkCases(real.cases, 'data/feedback-cases.json');
     report('feedback cases from data/feedback-cases.json', real.cases);
   } else console.log('data/feedback-cases.json does not exist yet: run tools/merge-feedback.mjs on the exported files first.');
+});
+
+test('registrable domain: last two labels, three for co.uk-style names, IP addresses and one-label hosts untouched', () => {
+  const r = PURE.feedback.registrable;
+  assert.equal(r('shop.example'), 'shop.example');
+  assert.equal(r('intranet.firm.example'), 'firm.example');
+  assert.equal(r('a.b.c.example'), 'c.example');
+  assert.equal(r('klas5b.school.co.uk'), 'school.co.uk');
+  assert.equal(r('shop.com.au'), 'shop.com.au');
+  assert.equal(r('www.uni.ac.at'), 'uni.ac.at');
+  assert.equal(r('localhost'), 'localhost');
+  assert.equal(r('192.168.1.20'), '192.168.1.20');
+  assert.equal(r('[::1]'), '[::1]');
+});
+
+test('export: hosts in the file are the registrable domain, also for entries an older version saved with a subdomain', () => {
+  const doc = PURE.feedback.exportDoc([{ type: 'missed', host: 'klas5b.mijnschool.example', quote: 'abc' }, { host: 'shop.co.uk' }, null], { version: '1', date: '2027-02-03' });
+  assert.equal(doc.entries[0].host, 'mijnschool.example');
+  assert.equal(doc.entries[1].host, 'shop.co.uk');
+  assert.equal(doc.entries[2], null);
 });

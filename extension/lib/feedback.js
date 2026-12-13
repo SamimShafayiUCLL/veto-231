@@ -31,7 +31,8 @@
 
   /* Text -> text with the personal parts blanked, whitespace collapsed, cut at max characters.
      Blanked: e-mail addresses, web addresses (host kept), IBANs, card-like numbers, phone numbers, any run of 6 or more
-     digits, and long mixed letter-and-digit codes (order numbers, tokens). Safe to run twice. */
+     digits, national ID numbers (Belgian, Swiss AHV, German Steuer-ID), and long mixed letter-and-digit codes (order
+     numbers, tokens). Safe to run twice. */
   function scrub(text, max) {
     var s = String(text == null ? '' : text)
       .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠﻿]/g, ' ')
@@ -45,8 +46,14 @@
     s = s.replace(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/gi, '[email]');
     s = blank(s, /\b[a-z]{2}\d{2}(?:[ \-]?[a-z0-9]{3,4}){3,8}\b/gi, '[iban]', 8);
     s = blank(s, /\b\d{4}[ \-]\d{6}[ \-]\d{5}\b|\b\d{4}(?:[ \-]\d{4}){2,3}(?:[ \-]\d{1,4})?\b|\b\d{13,19}\b/g, '[number]');
+    // national ID numbers with their separators: Belgian national number 85.07.30-033.28, Swiss AHV 756.1234.5678.97,
+    // German Steuer-ID as printed (12 345 678 901). Before the phone rules, so a number is not half-read as a phone.
+    s = s.replace(/(?<![\d.\-])\d{2}[. ]\d{2}[. ]\d{2}[- ]\d{3}[. ]\d{2}(?![\d.\-]\d)/g, '[id]');
+    s = s.replace(/(?<![\d.\-])756[. ]?\d{4}[. ]?\d{4}[. ]?\d{2}(?![\d.\-]\d)/g, '[id]');
+    s = s.replace(/(?<![\d+(]|\d )\b[1-9]\d ?\d{3} ?\d{3} ?\d{3}\b(?! ?\d)/g, function (m) { return /\d \d/.test(m) ? '[id]' : m; });
     s = blank(s, /(?<![\w.])(?:\+|00)\d{1,3}[\d ()./\-]{6,}\d/g, '[phone]', 8);
-    s = blank(s, /(?<![\w.,])0\d{1,3}[ ./\-]?\d[\d ./\-]{5,}\d/g, '[phone]', 9);
+    // national numbers, also with the area code in brackets: 030 12345678, (030) 12345678, (0)30 1234567
+    s = blank(s, /(?<![\w.,])(?:\(0\)\d{1,3}|\(?0\d{1,3}\)?)[ ./\-]?\d[\d ./\-]{5,}\d/g, '[phone]', 9);
     s = s.replace(/\d{6,}/g, '[number]');
     s = s.replace(/\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g, '[code]');
     if (max && s.length > max) s = s.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
@@ -59,10 +66,21 @@
     d = d || new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());   // the day only, no time
   }
+  // The registrable domain by a simple rule: the last two labels, three for names like shop.co.uk. A subdomain
+  // ("klas5b.school.example", "intranet.firm.example") can name a school or an employer, so it never leaves this file.
+  var SECOND_LEVEL = ['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gv', 'ltd', 'plc', 'sch', 'nhs', 'mil'];
+  function registrable(host) {
+    var h = String(host || '').toLowerCase().replace(/\.$/, '');
+    if (!h || h.charAt(0) === '[' || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)) return h;   // an IP address has no subdomain
+    var p = h.split('.').filter(Boolean), n = p.length;
+    if (n <= 2) return p.join('.');
+    if (p[n - 1].length === 2 && SECOND_LEVEL.indexOf(p[n - 2]) >= 0) return p.slice(-3).join('.');
+    return p.slice(-2).join('.');
+  }
   function plainHost(h) {
     var S = X.settings;
     var k = S && S.hostKey ? S.hostKey(h) : String(h || '').toLowerCase();
-    return k.replace(/:\d{1,5}$/, '');
+    return registrable(k.replace(/:\d{1,5}$/, ''));
   }
   function version() {
     try { var a = X.settings.api(); return String(a.runtime.getManifest().version || ''); } catch (e) { return ''; }
@@ -148,12 +166,17 @@
   // The file the person exports and hands over.
   function exportDoc(entries, opts) {
     opts = opts || {};
-    return { schema: SCHEMA, extVersion: opts.version != null ? opts.version : version(), exported: opts.date || today(), entries: entries };
+    // hosts are reduced here too: entries saved by an older version may still carry a subdomain
+    var list = (Array.isArray(entries) ? entries : []).map(function (e) {
+      if (!e || typeof e !== 'object' || typeof e.host !== 'string') return e;
+      var o = {}; Object.keys(e).forEach(function (k) { o[k] = e[k]; }); o.host = registrable(e.host); return o;
+    });
+    return { schema: SCHEMA, extVersion: opts.version != null ? opts.version : version(), exported: opts.date || today(), entries: list };
   }
   function exportName(date) { return 'veto-feedback-' + (date || today()) + '.json'; }
 
   X.feedback = {
     KEY: KEY, MAX_ENTRIES: MAX_ENTRIES, KINDS: KINDS, SCHEMA: SCHEMA,
-    scrub: scrub, clean: clean, today: today, load: load, add: add, clear: clear, exportDoc: exportDoc, exportName: exportName
+    scrub: scrub, registrable: registrable, clean: clean, today: today, load: load, add: add, clear: clear, exportDoc: exportDoc, exportName: exportName
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

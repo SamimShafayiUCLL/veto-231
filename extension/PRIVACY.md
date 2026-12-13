@@ -48,6 +48,9 @@ device only. It is not synced to your account.
 | `mode` | `"auto"` | how findings are shown |
 | `dock` | `"br"` | where the card sits: `auto` or a corner of the window |
 | `motion` | `true` | animations on or off |
+| `quiet` | `true` | money tricks (hurry, extras, fees, hard to leave) only count on a page with something at stake: a price, a payment field, a buy, sign-up or cancel step |
+| `country` | `"auto"` | whose help lines to show: `auto` (read on the device from the language region and time zone, never sent anywhere) or a country code you chose |
+| `feedbackLog` | `false` | whether the opt-in feedback log below is on (it is off until you switch it on) |
 | `notTricks` | `["shop.example|countdown"]` | findings you marked "not a trick" on a site (site and finding type only, max 500) |
 | `pausedHosts` | `["news.example"]` | sites where you switched Veto off (host names only, max 500) |
 
@@ -69,10 +72,11 @@ the oldest drop out first):
 | a false alarm ("Not a trick here") | `host`, `code`, `pattern`, `quote` (the sentence or button text Veto pointed at, at most 300 characters), `severity`, `stake`, `lang`, `date`, `extVersion` |
 | a miss ("Veto missed a trick") | `host`, `quote` (the text you selected, at most 500 characters), `kind` (the trick type you picked, or empty), `found` (the codes Veto found on that page, nothing else), `lang`, `date`, `extVersion` |
 
-`host` is the domain only. `date` is the day (YYYY-MM-DD), no time. Before a note is saved, these are blanked in the
-quote: e-mail addresses, phone numbers, IBANs, card-like numbers, any run of six or more digits, long letter-and-digit
+`host` is the registrable domain only (the last two labels of the site's name, three for names like `shop.co.uk`), so a subdomain that could name a school or an employer is never kept. `date` is the day (YYYY-MM-DD), no time. Before a note is saved, these are blanked in the
+quote: e-mail addresses, phone numbers, IBANs, card-like numbers, national ID numbers (for example a Belgian national
+number, a Swiss AHV number or a German tax ID), any run of six or more digits, long letter-and-digit
 codes, and the path, query and any user name or password of a web address (the host stays). Veto never saves the full
-URL, the page's HTML, anything typed into a form, or text selected inside a form field. The scrub cannot know a
+URL, the page's HTML, anything typed into a form, or text selected inside a form field, or a selection that reaches across one. The scrub cannot know a
 name or a street in ordinary sentences, so read the file before you hand it over: the settings page lists the
 saved notes, and the export is plain JSON.
 

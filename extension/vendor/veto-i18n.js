@@ -2,6 +2,7 @@
    Veto.i18n.t(key, lang, vars?, reg?) -> string (falls back to English, then to the key itself); reg 'tu' = informal French
    Veto.i18n.pick(obj, lang)      -> obj[lang] || obj.en || first value ({en,nl,fr} objects from the engine)
    Veto.i18n.add(table)           -> merge extra keys: { key: { en, nl, fr, de } } or { key: [en, nl, fr, de] }
+   Veto.i18n.hasLang(key, lang)   -> true when the key has its own text in that language (no English fallback)
    Veto.i18n.money / num / locale -> number formatting per language (euro amounts as Belgians write them)
    UMD: works as a classic browser script (window.Veto.i18n) and with require() in Node. No DOM access. */
 (function (root, factory) {
@@ -394,22 +395,22 @@
     'per.week': ['a week', 'per week', 'par semaine', 'pro Woche'],
     'per.day': ['a day', 'per dag', 'par jour', 'pro Tag'],
     'per.quarter': ['a quarter', 'per kwartaal', 'par trimestre', 'pro Quartal'],
-    'per.4 weeks': ['every 4 weeks', 'per 4 weken', 'toutes les 4 semaines'],
+    'per.4 weeks': ['every 4 weeks', 'per 4 weken', 'toutes les 4 semaines', 'alle 4 Wochen'],
     'every.month': ['Every month', 'Elke maand', 'Chaque mois', 'Jeden Monat'],
     'every.year': ['Every year', 'Elk jaar', 'Chaque année', 'Jedes Jahr'],
     'every.week': ['Every week', 'Elke week', 'Chaque semaine', 'Jede Woche'],
     'every.day': ['Every day', 'Elke dag', 'Chaque jour', 'Jeden Tag'],
     'every.quarter': ['Every quarter', 'Elk kwartaal', 'Chaque trimestre', 'Jedes Quartal'],
-    'every.4 weeks': ['Every 4 weeks', 'Om de 4 weken', 'Toutes les 4 semaines'],
+    'every.4 weeks': ['Every 4 weeks', 'Om de 4 weken', 'Toutes les 4 semaines', 'Alle 4 Wochen'],
     'every.auto-renew': ['Renews by itself', 'Verlengt automatisch', 'Se renouvelle tout seul', 'Verlängert sich von selbst'],
     'via.phone': ['By phone', 'Telefonisch', 'Par téléphone', 'Per Telefon'],
     'via.email': ['By email', 'Per e-mail', 'Par e-mail', 'Per E-Mail'],
     'via.online': ['Online', 'Online', 'En ligne', 'Online'],
     'via.post': ['By letter', 'Per brief', 'Par courrier', 'Per Brief'],
-    'via.in person': ['In person', 'Ter plaatse', 'En personne'],
+    'via.in person': ['In person', 'Ter plaatse', 'En personne', 'Persönlich vor Ort'],
     'via.form': ['Contact form', 'Contactformulier', 'Formulaire de contact', 'Kontaktformular'],
     'via.chat': ['Chat', 'Chat', 'Chat', 'Chat'],
-    'via.login required': ['Only after you log in', 'Pas nadat je inlogt', 'Seulement après connexion'],
+    'via.login required': ['Only after you log in', 'Pas nadat je inlogt', 'Seulement après connexion', 'Erst nach der Anmeldung'],
     'val.months.one': ['{n} month', '{n} maand', '{n} mois', '{n} Monat'],
     'val.months.other': ['{n} months', '{n} maanden', '{n} mois', '{n} Monate'],
 
@@ -494,6 +495,8 @@
   }
 
   function has(key) { return !!(extra[key] || S[key]); }
+  /** True when the key has its own text in this language (no fallback to English). */
+  function hasLang(key, lang) { const e = extra[key]; if (e) return e[norm(lang)] != null; const row = S[key]; return !!row && row[IDX[norm(lang)]] != null; }
 
   /** t(key, lang, vars, reg) — vars fill {name}; {Name} with a capital fills the same var capitalised.
       reg 'tu': French in the informal register (for someone under 16); other languages ignore it. */
@@ -568,7 +571,7 @@
 
   return {
     i18n: {
-      t: t, pick: pick, add: add, has: has, money: money, num: num, locale: locale, norm: norm,
+      t: t, pick: pick, add: add, has: has, hasLang: hasLang, money: money, num: num, locale: locale, norm: norm,
       langs: LANGS.slice(),
       keys: function () { return Object.keys(S).concat(Object.keys(extra)); }
     }

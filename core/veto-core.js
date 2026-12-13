@@ -97,8 +97,10 @@
   const RE_TIMER_1 = R(TIMER, 'i');
   const RE_COUNTDOWN = R(
     '(?:(?:ends?|ending|expires?|closes?|gone|eindigt|verloopt|loopt af|stopt|voorbij|se termine|expire|prend fin|finit|endet|läuft ab|läuft bald ab|endet schon) (?:in|over|binnen|dans|at|om|à|en|bereits in|schon in|nach)' +
-    '|(?:time )?(?:left|remaining)|nog(?: maar| slechts)?|resterende tijd|resterend|tijd over|il (?:vous |te )?reste|plus que|temps restant|noch|nur noch|restzeit|verbleibende (?:zeit|dauer)' +
+    '|(?:time )?(?:left|remaining)|resterende tijd|resterend|tijd over|il (?:vous |te )?reste|plus que|temps restant|restzeit|verbleibende (?:zeit|dauer)' +
     '|offer|deal|sale|aanbieding|actie|korting|offre|promo(?:tion)?|vente flash|angebot|aktion|rabatt|blitzangebot|blitzdeal|schnäppchen|gutschein)[:\\s]{0,3}(?:[a-zéäöüß]+\\s){0,3}?' + TIMER +
+    // bare "nog/noch" counts only right in front of the clock: "noch bis 18:00 geöffnet" is opening hours, not a countdown
+    '|(?:nog(?: maar| slechts)?|noch|nur noch)[:\\s]{0,3}' + TIMER +
     '|' + TIMER + ' (?:left|remaining|to go|over|resterend|te gaan|restant(?:es)?|verbleibend|übrig|bleiben(?: dir)?|noch|bis (?:zum )?(?:ende|schluss))');
   // A timer that holds a seat or a basket is a real deadline, not a sales trick.
   const RE_HOLD = R('reserv|\\bheld\\b|\\bhold\\b|holding|gereserveerd|vastgehouden|réserv|session|sessie|complete your (?:booking|order)|rond je (?:boeking|bestelling) af|sitzung|warenkorb (?:ist )?(?:noch )?(?:für dich |für sie )?(?:gesichert|gehalten|gespeichert)|buchung (?:jetzt )?abschließen|bestellung (?:jetzt )?abschließen|zahlung (?:jetzt )?abschließen', 'i');
@@ -107,12 +109,12 @@
     'only today|today only|ends (?:today|tonight|at midnight)|last chance|final (?:hours|chance|call)|last day|now or never|before (?:it\'s|it is|they\'re|they are) gone|once (?:it\'s|it is|they\'re|they are) gone|(?:won\'t|will not|never) (?:return|come back|be back)|offer expires (?:today|tonight|soon)|price goes up' +
     '|(?:alleen|enkel|uitsluitend|slechts|nog maar) vandaag|vandaag nog (?:geldig|te koop|verkrijgbaar|aan deze prijs|met (?:\\d+ ?% )?korting|in promo)|(?:geldig )?tot vandaag(?: middernacht)?|laatste kans|laatste (?:dag|uren)|nu of nooit|loopt bijna af|prijs stijgt' +
     '|aujourd\'hui seulement|(?:seulement|uniquement) aujourd\'hui|dernière chance|dernières heures|dernier jour|jusqu\'à (?:ce soir|minuit)|bientôt terminé|maintenant ou jamais' +
-    '|nur (?:noch )?heute|letzte chance|(?:nur|noch) (?:noch )?bis (?:heute|morgen )?(?:abend|mitternacht)|nur heute gültig|heute (?:noch )?(?:gültig|erhältlich|zu diesem preis)|(?:endet|läuft) (?:schon )?(?:heute|morgen|bald)(?: (?:abend|nacht|um mitternacht))?|endet in kürze|letzte (?:stunden|gelegenheit|tage?|minuten)|jetzt oder nie|bevor es zu spät ist|bevor (?:es|sie|er) (?:weg|vergriffen|ausverkauft) (?:ist|sind)|(?:preis|preise) (?:steigt|steigen) (?:bald|morgen|heute)|(?:nie wieder|nicht noch einmal) zu diesem preis|letzter tag|wenn weg,? dann weg|nur noch kurze zeit|angebot (?:endet|läuft ab) (?:heute|bald)');
+    '|nur (?:noch )?heute|letzte chance|(?:nur|noch) (?:noch )?bis (?:heute|morgen )?(?:abend|mitternacht)|nur heute gültig|heute (?:noch )?(?:gültig|erhältlich|zu diesem preis)|(?:(?:angebot|aktion|rabatt|preis|deal|sale|%)[^.!?]{0,30})(?:endet|läuft) (?:schon )?(?:heute|morgen|bald)(?: (?:abend|nacht|um mitternacht))?|(?:endet|läuft) (?:schon )?(?:heute|morgen|bald)(?: (?:abend|nacht|um mitternacht))?(?=[^.!?]{0,30}(?:angebot|aktion|rabatt|preis|deal|sale|%))|endet in kürze|letzte (?:stunden|gelegenheit|tage?|minuten)|jetzt oder nie|bevor es zu spät ist|bevor (?:es|sie|er) (?:weg|vergriffen|ausverkauft) (?:ist|sind)|(?:preis|preise) (?:steigt|steigen) (?:bald|morgen|heute)|(?:nie wieder|nicht noch einmal) zu diesem preis|letzter tag|wenn weg,? dann weg|nur noch kurze zeit|angebot (?:endet|läuft ab) (?:heute|bald)');
   const RE_URGENT_WEAK = R(
-    '\\bhurry\\b|act (?:now|fast)|don\'t miss (?:out|this)|limited[- ]time|ends soon|flash (?:sale|deal)|while (?:stocks?|supplies) lasts?|(?:grab|get|buy) (?:it|them|yours|one) while (?:you can|it lasts|they last)|but not for long' +
-    '|wees er snel bij|haast je|op = op|zolang het (?:nog )?kan|mis (?:het|dit|deze kans|deze deal) niet|tijdelijke? (?:aanbieding|actie|deal|korting)|flash ?(?:sale|deal)|zolang de voorraad strekt' +
-    '|dépêchez-vous|dépêche-toi|tant qu\'il (?:en )?reste|ne (?:ratez|manquez|rate|manque) pas|offre (?:limitée|flash|à durée limitée)|durée limitée|vente flash|jusqu\'à épuisement' +
-    '|beeil dich|zeitlich begrenzt|nur für kurze zeit|beeilen sie sich|schnell sein|nur kurze zeit|begrenzte(?:r)? zeit|zeitlich begrenztes angebot|befristetes angebot|nur für begrenzte zeit|solange (?:der )?vorrat reicht|solange vorrat|blitz(?:angebot|deal|sale)|flash[- ]?(?:sale|deal)|endet bald|läuft bald ab|aktion endet|verpass(?:e|t)? (?:diese|dieses|diesen|die|den|das) (?:chance|gelegenheit|angebot|deal|aktion|rabatt|schnäppchen)|(?:lass|lassen sie) (?:dir|sich) (?:das|dieses|diese|diesen) (?:angebot|deal|chance|schnäppchen|rabatt)? ?nicht entgehen|nur solange der vorrat|nicht verpassen|schlag(?:e)? jetzt zu|jetzt zuschlagen');
+    '\\bhurry\\b|act (?:now|fast)|don\'t miss (?:out|this|their|your chance|the chance|it\\b)|what are you waiting for|limited[- ]time|ends soon|flash (?:sale|deal)|while (?:stocks?|supplies) lasts?|(?:grab|get|buy) (?:it|them|yours|one) while (?:you can|it lasts|they last)|but not for long' +
+    '|wees er snel bij|haast je|op = op|zolang het (?:nog )?kan|mis (?:het|dit|deze kans|deze deal) niet|mis (?:je|jouw|uw) kans(?: niet)?|waar wacht je (?:nog )?op|(?:slechts )?(?:voor )?een beperkte (?:tijd|periode)|tijdelijke? (?:aanbieding|actie|deal|korting)|flash ?(?:sale|deal)|zolang de voorraad strekt' +
+    '|dépêchez-vous|dépêche-toi|tant qu\'il (?:en )?reste|ne (?:ratez|manquez|rate|manque) pas|qu\'attendez-vous|qu\'attends-tu|sans plus attendre|il est encore temps|offre (?:limitée|flash|à durée limitée)|durée limitée|vente flash|jusqu\'à épuisement' +
+    '|worauf (?:wartest du|warten sie)|beeil dich|zeitlich begrenzt|nur für kurze zeit|beeilen sie sich|schnell sein|nur kurze zeit|begrenzte(?:r)? zeit|zeitlich begrenztes angebot|befristetes angebot|nur für begrenzte zeit|solange (?:der )?vorrat reicht|solange vorrat|blitz(?:angebot|deal|sale)|flash[- ]?(?:sale|deal)|endet bald|läuft bald ab|aktion endet|verpass(?:e|t)? (?:diese|dieses|diesen|die|den|das) (?:chance|gelegenheit|angebot|deal|aktion|rabatt|schnäppchen)|(?:lass|lassen sie) (?:dir|sich) (?:das|dieses|diese|diesen) (?:angebot|deal|chance|schnäppchen|rabatt)? ?nicht entgehen|nur solange der vorrat|nicht verpassen|schlag(?:e)? jetzt zu|jetzt zuschlagen');
 
   const NOT_TIME = '(?!\\s?(?:min|sec|sek|std|stunde|hours?|days?|tage?|uur|dag|jours?|heures?|h\\b|u\\b))';
   const RE_SCARCITY = R(
@@ -154,10 +156,10 @@
   const RE_FEE = R(FEE);
   const RE_FEE_1 = R(FEE, 'i');
   const RE_FEE_LATER = R(
-    '(?:excl(?:\\.|uding|usief)?|not included|niet inbegrepen|niet inclusief|hors|non compris|zzgl\\.?|exkl\\.?|exklusive|ohne|nicht (?:im preis )?(?:enthalten|inbegriffen)) (?:[a-zéäöüß.]+ ){0,2}?' + FEE +
+    '(?:excl(?:\\.|uding|usief)?|not included|niet inbegrepen|niet inclusief|hors|non compris|zzgl\\.?|exkl\\.?|exklusive|nicht (?:im preis )?(?:enthalten|inbegriffen)) (?:[a-zéäöüß.]+ ){0,2}?' + FEE +
     '|\\+ ' + FEE +
     '|' + FEE + '[^.!?]{0,40}(?:calculated at checkout|added at checkout|at the next step|at checkout|may apply|berekend bij (?:het )?afrekenen|in de volgende stap|bij (?:het )?afrekenen|kunnen van toepassing|calculés? (?:à|lors de) (?:la )?(?:caisse|commande|l\'étape suivante)|peuvent s\'appliquer|(?:werden |wird )?(?:erst )?(?:an der kasse|im nächsten schritt|beim bezahlen|beim checkout|bei der bestellung|beim bestellabschluss|später) (?:berechnet|hinzugefügt|fällig|angezeigt)|(?:werden |wird )?(?:an der kasse|im nächsten schritt|beim bezahlen|beim checkout) (?:separat )?(?:berechnet|hinzugefügt|fällig|angezeigt)|(?:fallen|kommen) (?:noch )?(?:zusätzlich )?an|kommen (?:noch )?(?:hinzu|obendrauf)|können (?:noch )?(?:zusätzlich )?anfallen|werden separat berechnet|werden extra berechnet)' +
-    '|(?:taxes and fees|fees and taxes) not included|(?:additional|extra|other) fees (?:may |will )?apply|\\bfees (?:may )?apply\\b' +
+    '|(?:taxes and fees|fees and taxes) not included|(?:additional|extra|other) fees (?:may |will )?apply|\\bfees (?:may )?apply\\b|\\bother fees\\b|you may be charged for extras' +
     '|(?:kosten|kost|fees?|charges?|frais|verpakking|afhandeling|handling|packaging|emballage)[^.!?]{0,30}(?:zijn|is|are|sont) (?:exclusief|excluded|not included|niet inbegrepen|non compris|en sus)' +
     '|(?:duties|douanerechten|invoerkosten|droits de douane|import (?:fees|charges))[^.!?]{0,40}(?:berekend|calculated|calculés|van toepassing|apply|s\'appliquent)' +
     '|(?:totale? (?:kosten)?bedrag|total (?:amount|cost)|montant total)[^.!?]{0,30}(?:bij de kassa|at (?:the )?checkout|à la caisse)|er (?:kunnen|komen) (?:nog )?(?:extra |bijkomende )?kosten bij|des frais supplémentaires (?:peuvent|seront)' +
@@ -185,6 +187,9 @@
     '\\b(?:reject|decline|refuse|deny|disagree|weiger\\w*|afwijzen|wijs af|refuser|rejeter|ablehnen)\\b|niet akkoord|without accepting|sans accepter|zonder (?:te )?accepteren' +
     '|(?:only|alleen|enkel|uniquement|seulement|just) (?:the )?(?:strictly )?(?:necessary|essential|required|noodzakelijk\\w*|essenti\\w+|functione\\w+|nécessaires?)' +
     '|(?:necessary|essential|noodzakelijke|essentiële|nécessaires|essentiels) (?:cookies )?(?:only|uniquement|seulement)' +
+    // "Choose essential", "Essentials only", "Uniquement les cookies nécessaires": choosing only what is needed is a reject (a trailing "and ..." is not)
+    '|^(?:choose|select|keep|use|continue with|only|just|alleen|enkel|uniquement|seulement|nur|kies|selecteer|choisir|sélectionner|auswählen|wähle\\w*)\\s(?:(?:only|just|alleen|uniquement|nur) )?(?:the |les |de |die |des )?(?:strictly |strikt )?(?:cookies )?(?:necessary|essentials?|required|noodzakelijke?|essentiële|nécessaires?|essentiels|notwendige\\w*|erforderliche\\w*)(?: cookies)?(?: only)?(?![a-zà-ÿ])(?!\\s?(?:and|&|en|et|und|or|of|\\+|,))' +
+    '|\\bessentials only\\b' +
     '|do(?:n\'t| not) (?:accept|allow|enable|sell|share)|niet (?:accepteren|toestaan)|ne pas (?:accepter|autoriser)' +
     '|^(?:no|nee|non)[, ]+(?:thanks|thank you|bedankt|dank je|merci)[.!]?$|^nein[, ]+(?:danke|vielen dank)[.!]?$|alle ablehnen|(?:cookies? )?ablehnen|nur (?:die )?(?:notwendige|erforderliche|essenzielle|essentielle|technisch notwendige)n?(?: cookies)?|(?:notwendige|erforderliche|essenzielle|essentielle) (?:cookies )?(?:nur|allein)|nicht (?:akzeptieren|zustimmen|einwilligen|einverstanden)|ohne (?:zustimmung|einwilligung|akzeptieren|tracking)(?: (?:fortfahren|weiter\\w*))?|weiter ohne (?:zustimmung|einwilligung|akzeptieren|tracking)|widersprechen|verweiger\\w*', 'i');
   const RE_ACCEPT = R(
@@ -217,7 +222,7 @@
     '|(?:don\'t|do not) (?:leave|go|abandon)(?: (?:me|us|her|him|yet|now)\\b|[.!?,…]|$)|(?:are you sure|really)[^.!?]{0,30}(?:leave|abandon) (?:me|her|him|us)|break (?:my|her|his) heart' +
     '|zal (?:je|jou|u) (?:zo |erg |heel )?missen|(?:wordt|is|zal) (?:dan )?(?:zo |erg |heel )?(?:verdrietig|eenzaam|triest|teleurgesteld)|(?:ga|loop) (?:alsjeblieft )?niet weg|laat (?:me|mij|haar|hem|ons) niet (?:alleen|in de steek|achter)' +
     '|(?:wird|würde|ist) (?:dann |so |sehr |richtig )?(?:traurig|einsam|enttäuscht)|vermisst? dich|(?:bitte )?geh nicht(?: weg)?|verlass (?:mich|uns) nicht|lass (?:mich|uns|sie|ihn) nicht (?:allein|im stich|zurück)|bist du sicher[^.!?]{0,30}(?:gehen|verlassen)|bricht (?:mir|ihr|ihm) das herz|wirst (?:uns|mir|ihr|ihm) fehlen' +
-    '|(?:sera|serait|va être) (?:si |très |tellement )?(?:triste|seule?|déçue?)|(?:tu vas|vous allez) (?:lui|me|nous) manquer|ne (?:pars|partez|me quitte|me quittez|m\'abandonne) pas|ne (?:la|le|me|nous) laisse(?:z)? pas');
+    '|(?:we|wij) zien (?:je|jou|u) (?:natuurlijk |toch |echt )?liever blijven|(?:we|we\'d|we would) (?:hate|be sad) to see you (?:go|leave)|nous (?:préférons|aimerions) (?:vous )?(?:garder|voir rester)|wir sehen (?:dich|sie) ungern gehen|(?:sera|serait|va être) (?:si |très |tellement )?(?:triste|seule?|déçue?)|(?:tu vas|vous allez) (?:lui|me|nous) manquer|ne (?:pars|partez|me quitte|me quittez|m\'abandonne) pas|ne (?:la|le|me|nous) laisse(?:z)? pas');
   const RE_DECLINE_START = R('^(?:no|nah|nope|nee|neen|non|skip|maybe later|not now|later|liever niet|nu niet|plus tard|pas maintenant|overslaan|passer|nein|nö|später|vielleicht später|jetzt nicht|nicht jetzt|überspringen|lieber nicht)\\b', 'i');
 
   // ------------------------------------------------------------------------------------------------------------
@@ -332,7 +337,7 @@
     '|(?:résili|annul)\\w*[^.!?]{0,50}(?:par (?:téléphone|courrier|lettre recommandée|voie postale)|lettre recommandée|en appelant)' +
     '|nur (?:telefonisch|schriftlich|per (?:post|brief))' +
     '|(?:ausschließlich|ausschliesslich|nur|lediglich|ausschl\\.)[^.!?]{0,30}(?:telefonisch|schriftlich|per (?:einschreiben|brief|post|fax)|persönlich|vor ort|in (?:der|unserer|einer) (?:filiale|geschäftsstelle|niederlassung)|im studio)' +
-    '|(?:kündigung|kündigen|kündigt|kündigungen|widerruf)\\w*[^.!?]{0,50}(?:telefonisch|schriftlich|per (?:einschreiben|brief|post|fax)|persönlich|vor ort|im studio|in der filiale|in schriftform|in textform)|(?:rufen sie uns an|ruf uns an|anrufen)[^.!?]{0,30}(?:kündig|beend)');
+    '|(?:kündigung|kündigen|kündigt|kündigungen)\\w*[^.!?]{0,50}(?:telefonisch|schriftlich|per (?:einschreiben|brief|post|fax)|persönlich|vor ort|im studio|in der filiale|in schriftform)|(?:rufen sie uns an|ruf uns an|anrufen)[^.!?]{0,30}(?:kündig|beend)');
   const RE_ONLINE_OK = R('online|in your account|account settings|\\bapp\\b|website|e-?mail|mijn account|je account|uw account|selfservice|en ligne|espace client|votre compte|ton compte|\\bchat\\b|kundenkonto|mein konto|in deinem konto|in ihrem konto|kündigungsbutton|kundenportal|kundenbereich|webseite', 'i');
   const RE_ONLINE_DENIED = R('(?:not|niet|pas|geen|cannot|can\'t|kan niet|ne peut pas|impossible|nicht|kein\\w*|unmöglich)[^.!?]{0,25}(?:online|en ligne|e-?mail|\\bapp\\b|website|site|webseite|internet)', 'i');
   const RE_PRICE_CHANGE = R(
@@ -347,7 +352,7 @@
   // ------------------------------------------------------------------------------------------------------------
   const CLAIMS = [
     { type: 'cancel_anytime', re: R(
-      'cancel(?:l?ation)? (?:at )?any ?time|cancel whenever(?: you (?:want|like))?|cancel in (?:one|1|a|two|2) clicks?|stop (?:at )?any ?time|easy to cancel|cancel (?:your membership )?without (?:fees|penalt)' +
+      'cancel(?:l?ation)? (?:at )?any ?time|(?:gemakkelijk|makkelijk|eenvoudig|simpel)(?: weg)? (?:op)?zeg(?:baar|gen)|(?:op)?zegbaar zonder gedoe|facilement résili\\w+|résili\\w+ facilement|(?:einfach|leicht) künd(?:bar|igen)|cancel whenever(?: you (?:want|like))?|cancel in (?:one|1|a|two|2) clicks?|stop (?:at )?any ?time|easy to cancel|cancel (?:your membership )?without (?:fees|penalt)' +
       '|(?:op elk(?:e)? (?:moment|ogenblik)|op ieder moment|altijd|dagelijks|maandelijks|per maand|wanneer je (?:maar )?wil(?:t)?|steeds|gratis|kosteloos) (?:op)?zeg(?:baar|gen)' +
       '|(?:op)?zeg(?:baar|gen) (?:kan |mogelijk )?(?:op elk(?:e)? (?:moment|ogenblik)|op ieder moment|wanneer je (?:maar )?wil(?:t)?|altijd|maandelijks|per maand)|stop(?:pen)? wanneer je (?:maar )?wil(?:t)?' +
       '|(?:résili(?:able|ez|er|ation)|annul(?:able|ez|er|ation)|arrêt(?:ez|er)) (?:possible )?(?:à tout moment|à tout instant|quand (?:vous voulez|tu veux)|en (?:un|1) clic)|à tout moment[^.!?]{0,20}résili\\w+' +
@@ -399,7 +404,7 @@
   // ------------------------------------------------------------------------------------------------------------
   const RE_STREAK = R('streak|\\d+[- ]dagen[- ]?reeks|dagenreeks|reeks van \\d+|je reeks|série de \\d+ jours|\\d+ jours d\'affilée|ta série|votre série|\\d+[- ]tage[- ]?serie|tagesserie|serie von \\d+ tagen|(?:deine|dein|ihre) (?:serie|streak)|\\d+ tage in folge');
   const RE_STREAK_1 = new RegExp(RE_STREAK.source, 'i');
-  const RE_STREAK_LOSS = R('los(?:e|ing|t)\\b|break|broken|about to|ends? (?:in|at|tonight|today)|keep (?:it|your streak) (?:alive|going)|save your|expires?|at risk|verlies|kwijt|verbreek|verbroken|breekt|gaat verloren|red je|loopt af|in gevaar|\\bperd|bris|sauve|ne casse pas|se termine|en danger|verlier\\w*|verlust|verloren|reißt ab|reisst ab|abreißen|endet (?:in|heute|bald)|rette|gefährdet|läuft ab|unterbrech\\w*|brich nicht|geht verloren', 'i');
+  const RE_STREAK_LOSS = R('los(?:e|ing|t)\\b|break|broken|about to|ends? (?:in|at|tonight|today)|keep (?:it|your streak) (?:alive|going)|save your|expires?|at risk|verlies|kwijt|verbreek|verbroken|breekt|gaat verloren|red je|loopt af|in gevaar|\\bperd|bris|sauve|ne casse pas|se termine|en danger|verlier\\w*|verlust|verloren|reißt ab|reisst ab|abreißen|endet (?:in|heute|bald)|rette|gefährdet|läuft ab|unterbrech\\w*|brich nicht|geht verloren|motivat\\w+|gemotiveerd|motiv[ée]\\w*|motiviert', 'i');
   const RE_AUTOPLAY = R(
     'next (?:episode|video|chapter) (?:starts |plays |begins )?in \\d+|up next in \\d+|playing next|autoplay(?:ing)?(?: is)? on|auto-?play' +
     '|plays? automatically|play(?:s|ing)? next automatically|volgende (?:aflevering|video) (?:start |begint )?(?:over|in) \\d+|automatisch afspelen|speelt automatisch|automatisch afgespeeld' +
@@ -916,7 +921,7 @@
     en: 'no|not|never|without|waived?|free of',
     nl: 'geen|niet|nooit|zonder',
     fr: 'sans|aucune?s?|pas|ni|jamais',
-    de: 'keine?[mnrs]?|ohne|nicht'
+    de: 'keine?[mnrs]?|ohne|nicht|kostenlos|kostenfrei|entfällt|entfallen'
   };
   const NEG_RE = {};
   ['en', 'nl', 'fr', 'de'].forEach(function (l) {
@@ -939,7 +944,7 @@
     let right = text.slice(e, e + 34);
     const rc = right.search(/[,;.!?)\n\u0001]/);
     if (rc >= 0) right = right.slice(0, rc);
-    return /\b(?:does not|do not|doesn't|don't|is not|isn't|are not|won't|will not|never|not apply|waived|niet van toepassing|wordt niet|worden niet|geen sprake|ne s'applique pas|n'est pas|ne sont pas|offerts?|nicht anwendbar|entfällt|entfallen|erlassen|wird nicht|werden nicht|ist nicht)\b/i.test(right) ||
+    return /\b(?:does not|do not|doesn't|don't|is not|isn't|are not|won't|will not|never|not apply|waived|niet van toepassing|wordt niet|worden niet|geen sprake|ne s'applique pas|n'est pas|ne sont pas|offerts?|nicht anwendbar|entfällt|entfallen|erlassen|wird nicht|werden nicht|ist nicht|nicht an|fallen? keine?)\b/i.test(right) ||
       /^\s?(?:is|are|:|ist|sind)?\s?(?:€\s?0(?![.,]?\d)|0\s?€|free|gratis|gratuit|none|geen|aucun|kostenlos|kostenfrei|keine?[nr]?)/i.test(right);
   }
 
@@ -1200,6 +1205,7 @@
   function statedEnd(h) { return RE_STATED_END.test(h.corpus.text.slice(Math.max(h.lo, h.index - 80), Math.min(h.hi, h.end + 160))); }
   // A clock that runs for weeks marks a season, not a rush: "Time left: 22d 9h". Pressure is days at most.
   function longClock(t) { const m = /(\d+)\s?(?:d|j|dagen|days?|jours?|tage|tagen)\b/i.exec(t); return !!m && Number(m[1]) > 3; }
+  const RE_DEMAND_DELAY = R('(?:allow|plan for|expect) (?:some |an? )?(?:extra|more|longer|additional) (?:time|days)|longer (?:than (?:usual|normal)|delivery)|delays?\\b|vertraging|langere (?:levertijd|wachttijd)|(?:plus|davantage) de temps|retard|länger(?:e)? (?:lieferzeit|dauern)|verzögerung', 'i');
   function detectUrgency(ctx) {
     pageHits(ctx, RE_COUNTDOWN).forEach(function (h) {
       const near = around(h, 90, 60);
@@ -1225,6 +1231,8 @@
       let n = null;
       for (let g = 1; g < h.m.length; g++) if (h.m[g] != null) { n = Number(h.m[g]); break; }
       if (n !== null && (n > 20 || n === 0)) return;
+      // "Due to high demand, please allow extra time for orders to ship" explains a delay; it does not press you to buy
+      if (RE_DEMAND_DELAY.test(around(h, 60, 120))) return;
       add(ctx, 'false_scarcity', 2, ev(h));
     });
     pageHits(ctx, RE_SOCIAL).forEach(function (h) { add(ctx, 'social_pressure', 1, ev(h)); });
@@ -1590,6 +1598,29 @@
     if (!disclosed.free_trial_converts && RE_THEN_PRICE.test(ctx.main)) disclosed.free_trial_converts = { kind: 'free_trial_converts', quote: '' };
     ctx.facts = facts;
     ctx.disclosed = disclosed;
+  }
+
+  // A how-to-cancel text that takes five or more steps ("Click Manage. Click Deactivate. Click Continue to cancel...").
+  const RE_STEP_START = R('^(?:\\d+[.)] ?)?(?:go to|open|click|tap|press|select|choose|enter|confirm|sign in|log in|log into|scroll|give|provide|submit|klik|tik|druk|selecteer|kies|ga naar|open|bevestig|meld (?:u |je )?aan|log in|geef|vul|scrol|cliquez|appuyez|sélectionnez|choisissez|allez|ouvrez|confirmez|connectez|indiquez|saisissez|klicke|tippe|wähle|gehe|öffne|bestätige|melde dich|gib)\\b', 'i');
+  const RE_CANCEL_STEP = R('cancel|deactivat|terminat|unsubscri|annul|opzeg|beëindig|stopzet|résili|désactiv|kündig|beend', 'i');
+  function detectCancelSteps(ctx) {
+    const text = ctx.main, re = /[^.!?\n]+[.!?]?/g, sents = [];
+    let m;
+    while ((m = re.exec(text))) { const t = m[0].trim(); if (t) sents.push({ start: m.index + m[0].indexOf(t), t: t, step: RE_STEP_START.test(t), cancel: RE_CANCEL_STEP.test(t) }); }
+    for (let i = 0; i < sents.length; i++) {
+      if (!sents[i].step) continue;
+      let j = i, steps = 0, cancels = 0, last = i;
+      while (j < sents.length && (sents[j].step || (j + 1 < sents.length && sents[j + 1].step && j > i))) {
+        if (sents[j].step) { steps++; if (sents[j].cancel) cancels++; last = j; }
+        j++;
+      }
+      if (steps >= 5 && cancels >= 2) {
+        const first = sents[i].start, end = sents[last].start + sents[last].t.length;
+        add(ctx, 'cancel_friction', 2, { quote: text.slice(first, Math.min(end, first + 300)), source: 'page' });
+        return;
+      }
+      i = Math.max(i, j - 1);
+    }
   }
 
   function detectCancelFriction(ctx) {
@@ -2161,7 +2192,7 @@
   };
   function scamDesk(c, name, contact, url, how) { return { id: 'report_' + c.toLowerCase(), role: 'report', country: c, name: name, contact: contact, url: url, note: SCAM_NOTE[how] }; }
   const SCAM_DESK = {
-    AT: scamDesk('AT', 'Bundeskriminalamt: Meldestelle Cybercrime', 'against-cybercrime@bmi.gv.at', 'https://bundeskriminalamt.at/en/602', 'mail'),
+    AT: scamDesk('AT', 'Bundeskriminalamt: Meldestelle Cybercrime', 'against-cybercrime@bmi.gv.at', 'https://www.bundeskriminalamt.at/602/', 'mail'),
     BE: scamDesk('BE', 'Safeonweb', 'suspicious@safeonweb.be', 'https://safeonweb.be', 'mail'),
     BG: scamDesk('BG', 'ГДБОП: Киберпрестъпност', 'report.gdbop.bg', 'https://report.gdbop.bg', 'form'),
     HR: scamDesk('HR', 'Nacionalni CERT', 'incident@cert.hr', 'https://www.cert.hr/prijava-incidenta/', 'mail'),
@@ -2171,7 +2202,7 @@
     EE: scamDesk('EE', 'CERT-EE', 'cert@cert.ee', 'https://raport.cert.ee/', 'mail'),
     FI: scamDesk('FI', 'Kyberturvallisuuskeskus', 'kyberturvallisuuskeskus.fi', 'https://www.kyberturvallisuuskeskus.fi/fi/ilmoita', 'form'),
     FR: scamDesk('FR', 'Cybermalveillance.gouv.fr', 'cybermalveillance.gouv.fr', 'https://www.cybermalveillance.gouv.fr/', 'form'),
-    DE: scamDesk('DE', 'Onlinewache der Polizei', 'hilfe-info.de', 'https://hilfe-info.de/WebS/hilfeinfo/EN/KnowYourRights/Strafverfahren/Anzeige/Onlinewache/Onlinewache_node.html', 'police'),
+    DE: scamDesk('DE', 'Onlinewache der Polizei', 'onlinewache.polizei.de', 'https://portal.onlinewache.polizei.de/de/', 'police'),
     GR: scamDesk('GR', 'Δίωξη Ηλεκτρονικού Εγκλήματος', '11188', 'https://www.cyberalert.gr/', 'call'),
     HU: scamDesk('HU', 'Nemzeti Kibervédelmi Intézet', 'csirt@nki.gov.hu', 'https://incidens.nki.gov.hu', 'mail'),
     IE: scamDesk('IE', 'An Garda Síochána: Fraud', 'garda.ie', 'https://www.garda.ie/en/crime/fraud/', 'police'),
@@ -2189,7 +2220,7 @@
     ES: scamDesk('ES', 'INCIBE', '017', 'https://www.incibe.es/linea-de-ayuda-en-ciberseguridad', 'call'),
     SE: scamDesk('SE', 'Polisen', '114 14', 'https://polisen.se/utsatt-for-brott/polisanmalan/bedragerier/bedragerier/natfiske-phishing/', 'call'),
     GB: scamDesk('GB', 'NCSC', 'report@phishing.gov.uk', 'https://www.ncsc.gov.uk/collection/phishing-scams', 'mail'),
-    CH: scamDesk('CH', 'BACS / antiphishing.ch', 'reports@antiphishing.ch', 'https://www.report.ncsc.admin.ch/en/', 'mail'),
+    CH: scamDesk('CH', 'BACS / antiphishing.ch', 'reports@antiphishing.ch', 'https://www.report.ncsc.admin.ch/de/', 'mail'),
     NO: scamDesk('NO', 'Politiet', '02800', 'https://anmeldelse.politiet.no/', 'police'),
     IS: scamDesk('IS', 'CERT-IS', 'cert@cert.is', 'https://island.is/tilkynna-oryggisatvik-til-cert-is', 'mail')
   };
@@ -2202,7 +2233,7 @@
     child: { id: 'child116111', role: 'youth', name: T('Child helpline', 'Kinder- en jongerentelefoon', 'Ligne d’écoute pour les jeunes', 'Kinder- und Jugendtelefon'), contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines',
       note: T('Free and anonymous for children and young people, in most European countries.', 'Gratis en anoniem voor kinderen en jongeren, in de meeste Europese landen.', 'Gratuit et anonyme pour les enfants et les jeunes, dans la plupart des pays européens.', 'Kostenlos und anonym für Kinder und Jugendliche, in den meisten europäischen Ländern.') },
     emergency: { id: 'emergency', role: 'emergency', name: T('Emergency number', 'Noodnummer', 'Numéro d’urgence', 'Notruf'), contact: '112', url: 'https://digital-strategy.ec.europa.eu/en/policies/112',
-      note: T('In danger right now? Call 112, free everywhere in the EU.', 'Nu in gevaar? Bel 112, gratis overal in de EU.', 'En danger maintenant ? Appelez le 112, gratuit partout dans l’UE.', 'Jetzt in Gefahr? Ruf die 112 an, überall in der EU kostenlos.') }
+      note: T('In danger right now? Call 112, free everywhere in Europe.', 'Nu in gevaar? Bel 112, gratis overal in Europa.', 'En danger maintenant ? Appelez le 112, gratuit partout en Europe.', 'Jetzt in Gefahr? Ruf die 112 an, in ganz Europa kostenlos.') }
   };
   // EU and EEA countries the European Consumer Centres cover
   const ECC_COUNTRIES = 'AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS NO'.split(' ');
@@ -2481,6 +2512,7 @@
     const vc = detectVirtualCurrency(ctx);
     collectFacts(ctx);
     detectCancelFriction(ctx);
+    detectCancelSteps(ctx);
     detectTruthGaps(ctx);
     detectLoops(ctx);
     detectMasking(ctx);

@@ -204,7 +204,7 @@
   // the time, and none of it is a sales trick: there is nothing to buy. So the money tricks (hurry, extras, fees,
   // hard to leave) only count on a page with something at stake: a price, a payment field, a buy, sign-up or cancel
   // step, or game money. Cookie and data choices, scam signs and attention traps count everywhere. No site lists.
-  var RE_MONEY = /(?:€|\$|£|\bEUR\b|\bUSD\b|\bGBP\b)\s?\d|\d(?:[.,]\d{1,2})?\s?(?:€|\bEUR\b|euro\b)|\b(?:per|a|\/)\s?(?:month|maand|mois|year|jaar|an)\b|\bp\/m\b/i;
+  var RE_MONEY = /(?:€|\$|£|\bEUR\b|\bUSD\b|\bGBP\b|\bCHF\b)\s?\d|\d(?:[.,']\d{1,3})*(?:[.,]\d{1,2})?\s?(?:€|\bEUR\b|euro\b|\bCHF\b)|\b(?:per|a|\/)\s?(?:month|maand|mois|year|jaar|an)\b|\b(?:pro|je)\s(?:monat|jahr)\b|\bmonatlich\b|\bj\u00e4hrlich\b|\bp\/m\b/i;
   function hasStakes(snap, commit, findings) {
     if (commit && commit.kind) return true;
     if (hasPaymentField()) return true;
@@ -589,9 +589,21 @@
       try {
         var gs = document.getSelection ? document.getSelection() : null;
         var ae = document.activeElement;
-        var fieldSel = 'input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="textbox"]';
-        var near = function (n) { var el = n && (n.nodeType === 1 ? n : n.parentElement); return !!(el && el.closest && el.closest(fieldSel)); };
-        inField = !!(ae && ae.matches && ae.matches(fieldSel)) || !!(gs && (near(gs.anchorNode) || near(gs.focusNode)));
+        var fieldSel = 'input,textarea,select,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[role="textbox"]';
+        var near = function (n) {
+          var el = n && (n.nodeType === 1 ? n : n.parentElement);
+          return !!(el && (el.isContentEditable || (el.closest && el.closest(fieldSel))));   // isContentEditable also covers "plaintext-only"
+        };
+        inField = !!(ae && ((ae.matches && ae.matches(fieldSel)) || ae.isContentEditable)) || !!(gs && (near(gs.anchorNode) || near(gs.focusNode)));
+        // a drag that starts and ends outside a field can still sweep across one: any input, textarea or editable node in the range
+        if (!inField && gs && gs.rangeCount) {
+          var fields = document.querySelectorAll(fieldSel);
+          for (var ri = 0; ri < gs.rangeCount && !inField; ri++) {
+            var rg = gs.getRangeAt(ri);
+            if (near(rg.commonAncestorContainer)) { inField = true; break; }
+            for (var fi = 0; fi < fields.length; fi++) { if (rg.intersectsNode(fields[fi])) { inField = true; break; } }
+          }
+        }
         if (!inField && gs) picked = String(gs).trim().slice(0, 2000);
       } catch (e) { picked = ''; }
       var codes = st.report ? (st.report.findings || []).map(function (f) { return f.code; }) : [];
