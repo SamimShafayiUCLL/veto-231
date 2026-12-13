@@ -414,6 +414,7 @@
     else if (c.exitFee) fields = fields.concat(['exitFee']);
     return fields.map(function (f) {
       var v = c[f];
+      if (f === 'price' && !v && c.priceVaries) return { field: f, found: true, value: X.t('x.priceVaries', st.settings.lang), quote: c.priceVaries.quote, missing: false };
       return { field: f, found: !!v, value: v ? X.fmtEntry(f, v, st.settings.lang) : '', quote: v && v.quote,
         missing: !v && (nf.indexOf(f) >= 0 || !(f in c)) };
     }).filter(function (row) { return row.found || row.missing; });

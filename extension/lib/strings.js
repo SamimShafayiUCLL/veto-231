@@ -79,6 +79,7 @@
     // ---- fine-print X-ray
     xray: { en: 'Fine-print X-ray', nl: 'Kleine letters doorgelicht', fr: 'Petits caractères à la loupe', de: 'Röntgenblick aufs Kleingedruckte' },
     'x.price': { en: 'Price', nl: 'Prijs', fr: 'Prix', de: 'Preis' },
+    'x.priceVaries': { en: 'Depends on what you choose', nl: 'Hangt af van wat je kiest', fr: 'Dépend de ce que vous choisissez', de: 'Hängt davon ab, was du wählst' },
     'x.recurring': { en: 'Renews', nl: 'Verlenging', fr: 'Renouvellement', de: 'Verlängert sich' },
     'x.minTerm': { en: 'Minimum term', nl: 'Minimale looptijd', fr: 'Durée minimale', de: 'Mindestlaufzeit' },
     'x.trialEnds': { en: 'Trial or offer ends', nl: 'Proef of actie stopt', fr: "Fin de l'essai ou de l'offre", de: 'Testphase oder Angebot endet' },

@@ -69,6 +69,17 @@
   const RE_PAY_TODAY = R('(?:you(?:\'ll)? pay|je betaalt|u betaalt|vous payez|sie zahlen)\\s+(' + PRICE + ')\\s+(?:today|now|vandaag|nu|aujourd\'hui|maintenant|heute|jetzt)|(?:today|vandaag|aujourd\'hui|heute)(?: te betalen| à payer| zu zahlen)?:?\\s*(' + PRICE + ')', 'i');
   // An "estimated value" or "worth" next to a price is not what you pay.
   const RE_NOT_PRICE_BEFORE = /(?:estimated(?: value)?|appraised(?: value)?|geschatte(?: waarde)?|waarde|valeur(?: estimée)?|estimée|geschätzte[rn]?(?: wert)?|wert|worth)\s*:?\s*$/i;
+  // An amount that is a bonus, discount, voucher, credit, saving or free-shipping threshold is not what you pay.
+  // Looked at before the amount ("extra €5", "save €10", "Gutschein über 10 €") and after it ("€5 bonus", "10 € de réduction").
+  const RE_NOT_PRICE_BEFORE_2 = R('(?:\\b(?:extra|bonus|korting|kortingen|discount|rabatt|gutschein|voucher|coupon|tegoed|credit|cashback|guthaben|save|saving|savings|spare|sparen|spaar|besparen|bespaar|économisez|économie|economisez|réduction|remise|reward|beloning|prämie|geschenk|cadeau|gift|ersparnis)\\s*(?:of|van|von|de|d\'|over|über|tot|bis zu|jusqu\'à|up to|:)?\\s*$' +
+    '|(?:\\b(?:gratis|free|kostenlos|offert[es]?|gratuit[es]?|franco)\\s+(?:verzending|shipping|delivery|levering|bezorging|livraison|versand|lieferung|port|frais de port)|\\b(?:livraison|frais de port|verzending|versand|shipping|delivery)\\s+(?:offert[es]?|gratuit[es]?|gratis|free|kostenlos)|\\b(?:versandkostenfrei|portofrei|kostenloser versand))[^.!?\\n]{0,25}?(?:vanaf|from|over|above|dès|à partir de|ab|bei|über|boven|orders over)\\s*(?:een bestelwaarde van|einem bestellwert von|une commande de|a|an)?\\s*$)', 'i');
+  const RE_NOT_PRICE_AFTER = R('^\\s*(?:(?:of|de|d\'|van)\\s+)?(?:extra\\s+|gratis\\s+|free\\s+)?(?:bonus|korting|discount|off\\b|réduction|remise|rabatt|gutschein|voucher|coupon|tegoed|credit(?!s)|cashback|guthaben|bespaard|besparing|savings?\\b|saved|ersparnis|geschenkt|cadeau|gift|économie|économisé|billiger|goedkoper|reward|beloning|prämie|ermäßigung|versandkostenfrei|portofrei)', 'i');
+  // A price that is shown crossed out or as the earlier price is not the price to pay.
+  const RE_OLD_PRICE_BEFORE = R('(?:\\b(?:was|voorheen|vroeger|oorspronkelijk|originally|normally|normaal|avant|auparavant|anciennement|statt|früher|instead of|uvp|old price|oude prijs|ancien prix|prix barré|regular price|reguliere prijs|prix habituel|bisher)\\s*:?\\s*$)', 'i');
+  const RE_SHIP_THRESHOLD_AFTER = R('^\\s*(?:\\S+\\s+){0,3}?(?:versandkostenfrei|gratis verzending|gratis levering|free shipping|free delivery|livraison (?:offerte|gratuite)|frais de port offerts)', 'i');
+  const RE_THRESHOLD_BEFORE = R('(?:\\b(?:ab|vanaf|from|over|above|dès|à partir de|boven|bei|ab einem bestellwert von)\\s*(?:een bestelwaarde van\\s*)?$)', 'i');
+  // Buttons that pick one thing to buy or choose: several of them with different prices mean "it depends on what you pick".
+  const RE_OFFER_BTN = R('\\b(?:add(?: to (?:cart|basket|bag))?|select|choose|pick|kies|kiezen|selecteer|selecteren|toevoegen|in (?:de |mijn )?winkelwagen|in (?:de )?mand|ajouter|ajoutez|sélectionner|sélectionnez|choisir|choisissez|auswählen|wählen|hinzufügen|in den warenkorb|zum warenkorb|panier)\\b|\\bbuy\\b|\\border\\b', 'i');
   const RE_TOTAL = R('(?:total|totaal|te betalen|à payer|amount due|montant|gesamt(?:betrag|preis|summe|kosten)?|summe|zu zahlen|zahlbetrag|endbetrag|endpreis)[^€$£\\d]{0,24}' + PRICE);
 
   function parseAmount(s) {
@@ -93,7 +104,7 @@
   // P1  Urgency, countdowns, scarcity, social pressure
   // ------------------------------------------------------------------------------------------------------------
   // A timer, including the compact clock of game shops ("2d 23h", "3j 4h")
-  const TIMER = '(?:\\d{1,2}:\\d{2}(?::\\d{2})?|\\d{1,2}\\s?(?:h|u|uur|std|stunden?|hrs?|hours?|heures?)\\.?\\s?\\d{1,2}\\s?(?:m|min|minuten|minutes)(?:\\s?\\d{1,2}\\s?(?:s|sec|sek|sekunden|seconden|secondes|seconds))?|\\d{1,2}\\s?(?:m|min)\\s?\\d{1,2}\\s?(?:s|sec|sek)|\\d+ (?:dagen|days|jours|tage|tagen) \\d{1,2} (?:uur|u|h|hours|heures|std|stunden)(?: \\d{1,2} min)?|\\d{1,2}\\s?[djt]\\s?\\d{1,2}\\s?(?:h|u|std)\\b)';
+  const TIMER = '(?:\\d{1,2}:\\d{2}(?::\\d{2})?|\\d{1,2}\\s?(?:h|u|uur|std|stunden?|hrs?|hours?|heures?)\\.?[\\s:]{0,3}\\d{1,2}\\s?(?:m|min|minuten|minutes)(?:[\\s:]{0,3}\\d{1,2}\\s?(?:s|sec|sek|sekunden|seconden|secondes|seconds))?|\\d{1,2}\\s?(?:m|min)\\s?\\d{1,2}\\s?(?:s|sec|sek)|\\d+ (?:dagen|days|jours|tage|tagen) \\d{1,2} (?:uur|u|h|hours|heures|std|stunden)(?: \\d{1,2} min)?|\\d{1,2}\\s?[djt]\\s?\\d{1,2}\\s?(?:h|u|std)\\b)';
   const RE_TIMER_1 = R(TIMER, 'i');
   const RE_COUNTDOWN = R(
     '(?:(?:ends?|ending|expires?|closes?|gone|eindigt|verloopt|loopt af|stopt|voorbij|se termine|expire|prend fin|finit|endet|läuft ab|läuft bald ab|endet schon) (?:in|over|binnen|dans|at|om|à|en|bereits in|schon in|nach)' +
@@ -158,7 +169,7 @@
   const RE_FEE_LATER = R(
     '(?:excl(?:\\.|uding|usief)?|not included|niet inbegrepen|niet inclusief|hors|non compris|zzgl\\.?|exkl\\.?|exklusive|nicht (?:im preis )?(?:enthalten|inbegriffen)) (?:[a-zéäöüß.]+ ){0,2}?' + FEE +
     '|\\+ ' + FEE +
-    '|' + FEE + '[^.!?]{0,40}(?:calculated at checkout|added at checkout|at the next step|at checkout|may apply|berekend bij (?:het )?afrekenen|in de volgende stap|bij (?:het )?afrekenen|kunnen van toepassing|calculés? (?:à|lors de) (?:la )?(?:caisse|commande|l\'étape suivante)|peuvent s\'appliquer|(?:werden |wird )?(?:erst )?(?:an der kasse|im nächsten schritt|beim bezahlen|beim checkout|bei der bestellung|beim bestellabschluss|später) (?:berechnet|hinzugefügt|fällig|angezeigt)|(?:werden |wird )?(?:an der kasse|im nächsten schritt|beim bezahlen|beim checkout) (?:separat )?(?:berechnet|hinzugefügt|fällig|angezeigt)|(?:fallen|kommen) (?:noch )?(?:zusätzlich )?an|kommen (?:noch )?(?:hinzu|obendrauf)|können (?:noch )?(?:zusätzlich )?anfallen|werden separat berechnet|werden extra berechnet)' +
+    '|' + FEE + '[^.!?]{0,40}(?:calculated at checkout|added at checkout|at the next step|at checkout|may apply|(?:may|can|might) (?:be )?(?:applied|charged|added)|berekend bij (?:het )?afrekenen|in de volgende stap|bij (?:het )?afrekenen|kunnen van toepassing|calculés? (?:à|lors de) (?:la )?(?:caisse|commande|l\'étape suivante)|peuvent s\'appliquer|(?:werden |wird )?(?:erst )?(?:an der kasse|im nächsten schritt|beim bezahlen|beim checkout|bei der bestellung|beim bestellabschluss|später) (?:berechnet|hinzugefügt|fällig|angezeigt)|(?:werden |wird )?(?:an der kasse|im nächsten schritt|beim bezahlen|beim checkout) (?:separat )?(?:berechnet|hinzugefügt|fällig|angezeigt)|(?:fallen|kommen) (?:noch )?(?:zusätzlich )?an|kommen (?:noch )?(?:hinzu|obendrauf)|können (?:noch )?(?:zusätzlich )?anfallen|werden separat berechnet|werden extra berechnet)' +
     '|(?:taxes and fees|fees and taxes) not included|(?:additional|extra|other) fees (?:may |will )?apply|\\bfees (?:may )?apply\\b|\\bother fees\\b|you may be charged for extras' +
     '|(?:kosten|kost|fees?|charges?|frais|verpakking|afhandeling|handling|packaging|emballage)[^.!?]{0,30}(?:zijn|is|are|sont) (?:exclusief|excluded|not included|niet inbegrepen|non compris|en sus)' +
     '|(?:duties|douanerechten|invoerkosten|droits de douane|import (?:fees|charges))[^.!?]{0,40}(?:berekend|calculated|calculés|van toepassing|apply|s\'appliquent)' +
@@ -190,6 +201,10 @@
     // "Choose essential", "Essentials only", "Uniquement les cookies nécessaires": choosing only what is needed is a reject (a trailing "and ..." is not)
     '|^(?:choose|select|keep|use|continue with|only|just|alleen|enkel|uniquement|seulement|nur|kies|selecteer|choisir|sélectionner|auswählen|wähle\\w*)\\s(?:(?:only|just|alleen|uniquement|nur) )?(?:the |les |de |die |des )?(?:strictly |strikt )?(?:cookies )?(?:necessary|essentials?|required|noodzakelijke?|essentiële|nécessaires?|essentiels|notwendige\\w*|erforderliche\\w*)(?: cookies)?(?: only)?(?![a-zà-ÿ])(?!\\s?(?:and|&|en|et|und|or|of|\\+|,))' +
     '|\\bessentials only\\b' +
+    // "Nur mit technisch erforderlichen Cookies fortfahren", "Continue with only essential cookies": a few filler words between "only" and "necessary" do not change the choice (a trailing "and ..." does)
+    '|\\b(?:nur|only|alleen|enkel|uniquement|seulement)\\s(?:(?:mit|with|met|avec|les|die|de|the|den|dem|der|technisch|strikt|strictly|cookies?)\\s){0,3}(?:necessary|essential|required|notwendig\\w*|erforderlich\\w*|noodzakelijk\\w*|nécessaires?|essenti\\w+)(?![a-zà-ÿ])(?!\\s?(?:and|&|en|et|und|or|of|\\+|,))' +
+    // a bare "No" next to a bare "Yes" is the other half of a yes/no question: as easy to press as the yes
+    '|^(?:no|nee|non|nein)[.!]?$' +
     '|do(?:n\'t| not) (?:accept|allow|enable|sell|share)|niet (?:accepteren|toestaan)|ne pas (?:accepter|autoriser)' +
     '|^(?:no|nee|non)[, ]+(?:thanks|thank you|bedankt|dank je|merci)[.!]?$|^nein[, ]+(?:danke|vielen dank)[.!]?$|alle ablehnen|(?:cookies? )?ablehnen|nur (?:die )?(?:notwendige|erforderliche|essenzielle|essentielle|technisch notwendige)n?(?: cookies)?|(?:notwendige|erforderliche|essenzielle|essentielle) (?:cookies )?(?:nur|allein)|nicht (?:akzeptieren|zustimmen|einwilligen|einverstanden)|ohne (?:zustimmung|einwilligung|akzeptieren|tracking)(?: (?:fortfahren|weiter\\w*))?|weiter ohne (?:zustimmung|einwilligung|akzeptieren|tracking)|widersprechen|verweiger\\w*', 'i');
   const RE_ACCEPT = R(
@@ -243,7 +258,7 @@
   // "soldes" is French for a sale and "opladen" also means charging a phone, so those two need a wallet word nearby.
   const RE_WALLET_CTX = R('\\b(?:your|my) balance|wallet|top ?up|\\bsaldo\\b|portemonnee|opwaarderen|saldo opladen|(?:votre|ton|mon) solde|solde (?:actuel|disponible)|porte-monnaie|recharger(?! (?:votre|ton|mon|la|le|les) (?:téléphone|batterie|smartphone|voiture|gsm))|in-game currency|virtuele munt|monnaie virtuelle|guthaben|kontostand|konto aufladen|\\baufladen|geldbörse|im-?spiel-?währung|virtuelle währung|spielwährung', 'i');
   // Counted things that are never a game currency: money itself, time, colours, sizes, data.
-  const RE_NOT_CURRENCY = R('^(?:euros?|eur|cents?|dollars?|maanden|maand|months?|mois|weken|weeks?|semaines?|jaar|jaren|years?|ans?|dagen|days?|jours?|uur|hours?|heures?|minuten|minutes?|kleuren|colou?rs?|couleurs?|maten|sizes?|tailles?|stuks|pieces?|personen|persons?|people|personnes|gb|mb|go|mo|sms|avec|met|with|x|monate|monaten|monat|jahre|jahren|jahr|wochen|woche|tage|tagen|tag|stunden|stunde|minuten|stück|stk|farben|größen|zimmer|nächte|nächten|cent|mit|ohne|und)$', 'i');
+  const RE_NOT_CURRENCY = R('^(?:preis|preise|price|prices|prix|prijs|prijzen|kosten|cost|costs|coût|tarif|tarifs|euros?|eur|cents?|dollars?|maanden|maand|months?|mois|weken|weeks?|semaines?|jaar|jaren|years?|ans?|dagen|days?|jours?|uur|hours?|heures?|minuten|minutes?|kleuren|colou?rs?|couleurs?|maten|sizes?|tailles?|stuks|pieces?|personen|persons?|people|personnes|gb|mb|go|mo|sms|avec|met|with|x|monate|monaten|monat|jahre|jahren|jahr|wochen|woche|tage|tagen|tag|stunden|stunde|minuten|stück|stk|farben|größen|zimmer|nächte|nächten|cent|mit|ohne|und)$', 'i');
   const RE_BALANCE = R('(?:you have|your balance|balance|saldo|je hebt|jouw saldo|solde|vous avez|tu as|du hast|dein guthaben|guthaben|kontostand|dein kontostand|sie haben)[:\\s]{1,3}' + UNITS_N + '\\s?' + UNIT_W);
   const RE_COST_CUE = R('costs?|price|kost|prijs|coûte|prix|\\bfor\\b|\\bvoor\\b|\\bpour\\b|unlock|ontgrendel|débloqu|kostet|preis|\\bfür\\b|freischalt|entsperr|kaufen', 'i');
 
@@ -339,6 +354,7 @@
     '|(?:ausschließlich|ausschliesslich|nur|lediglich|ausschl\\.)[^.!?]{0,30}(?:telefonisch|schriftlich|per (?:einschreiben|brief|post|fax)|persönlich|vor ort|in (?:der|unserer|einer) (?:filiale|geschäftsstelle|niederlassung)|im studio)' +
     '|(?:kündigung|kündigen|kündigt|kündigungen)\\w*[^.!?]{0,50}(?:telefonisch|schriftlich|per (?:einschreiben|brief|post|fax)|persönlich|vor ort|im studio|in der filiale|in schriftform)|(?:rufen sie uns an|ruf uns an|anrufen)[^.!?]{0,30}(?:kündig|beend)');
   const RE_ONLINE_OK = R('online|in your account|account settings|\\bapp\\b|website|e-?mail|mijn account|je account|uw account|selfservice|en ligne|espace client|votre compte|ton compte|\\bchat\\b|kundenkonto|mein konto|in deinem konto|in ihrem konto|kündigungsbutton|kundenportal|kundenbereich|webseite', 'i');
+  const RE_WRITTEN_EXCEPTION = R('(?:unless|except|tenzij|behalve|sauf|à moins|es sei denn|sofern nicht|soweit nicht|außer|ausser)[^.!?;]{0,50}(?:in writing|written|schriftelijk|par écrit|schriftlich|in schriftform)|(?:in writing|schriftelijk|par écrit|schriftlich)[^.!?;]{0,20}(?:otherwise|anders|autrement|anderweitig|abweichend)', 'i');
   const RE_ONLINE_DENIED = R('(?:not|niet|pas|geen|cannot|can\'t|kan niet|ne peut pas|impossible|nicht|kein\\w*|unmöglich)[^.!?]{0,25}(?:online|en ligne|e-?mail|\\bapp\\b|website|site|webseite|internet)', 'i');
   const RE_PRICE_CHANGE = R(
     '(?:price|fee|rate)s? (?:may|can|will|is subject to|are subject to)[^.!?]{0,30}(?:change|increase|rise|adjust)|(?:may|can|reserves? the right to) (?:change|increase|adjust|modify)[^.!?]{0,30}(?:price|fee|rate|tariff)' +
@@ -410,6 +426,7 @@
     '|plays? automatically|play(?:s|ing)? next automatically|volgende (?:aflevering|video) (?:start |begint )?(?:over|in) \\d+|automatisch afspelen|speelt automatisch|automatisch afgespeeld' +
     '|(?:se lance|démarre|se lit|se lancent|démarrent) automatiquement' +
     '|(?:épisode|vidéo) suivante? dans \\d+|prochain épisode dans \\d+|lecture automatique|nächste (?:folge|episode|video|staffel) (?:startet |beginnt |läuft |spielt )?(?:in|nach) \\d+|als nächstes in \\d+|(?:startet|spielt|läuft)(?: [a-zäöü]+)? automatisch(?: ab| weiter| los)?|automatische wiedergabe|automatisch(?:es)? abspielen|wiedergabe startet automatisch|nächstes video startet');
+  const RE_MEDIA_WORD = R('play|watch|stream|video|vidéo|episode|épisode|aflevering|folge|staffel|season|saison|seizoen|\\bfilm|movie|music|musique|muziek|musik|audio|podcast|\\bclip|wiedergabe|afspel|abspiel|regarder|bekijk|ansehen|anschauen|écout|luister|anhören|\\btrailer', 'i');
   const RE_AUTOPLAY_WORD = R('auto-?play|automatisch afspelen|lecture automatique|next episode|volgende aflevering|épisode suivant|automatische wiedergabe|automatisch abspielen|nächste folge|nächstes video|nächste episode', 'i');
   // "Always on" alone is often a label (a 24/7 stream tag, a service that never goes down). It only counts as a
   // missing off switch when it sits next to the loop feature it describes (autoplay, reminders, notifications, streaks).
@@ -1254,6 +1271,20 @@
     if (at < 0) return true;   // cannot place it: stay careful
     return RE_CONSENT_CTX.test(ctx.main.slice(Math.max(0, at - 300), at + el.text.length + 300));
   }
+  // Many short, pre-ticked topic boxes ("Offers", "Stories", "Surveys", "Recommendations") in a newsletter form, where the person still types their own
+  // e-mail address and presses the form's own confirm button, are the list of what to send once they subscribe. The list is for choosing, so it is not
+  // a data grab. A marketing box ticked inside a purchase or account form (no address field, no sign-up button of its own) stays one.
+  function topicList(ctx, el) {
+    const mail = ctx.els.some(function (e) { return e.role === 'input' && /e-?mail|courriel|mail-?adresse/i.test(e.text); });
+    const signUp = ctx.els.some(function (e) { return e.group === 'form' && e.role === 'button'; });
+    if (!mail || !signUp) return false;
+    let n = 0;
+    for (let i = 0; i < ctx.els.length; i++) {
+      const e = ctx.els[i];
+      if (isToggle(e) && e.checked === true && e.layer === el.layer && e.text && e.text.trim().split(/\s+/).length <= 4 && !RE_CONSENT_CTX.test(e.text)) n++;
+    }
+    return n >= 4 && el.text.trim().split(/\s+/).length <= 4;
+  }
   function detectExtrasAndFees(ctx) {
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
@@ -1265,7 +1296,7 @@
       if (isToggle(el)) {
         if (price && price.amount > 0) add(ctx, 'preticked_addon', 3, evEl(el));
         else if (el.group === 'addon' && !RE_FREE_WORD.test(el.text) && !RE_MARKETING_OPTIN.test(el.text)) add(ctx, 'preticked_addon', 2, evEl(el));
-        else if (RE_MARKETING_OPTIN.test(el.text) && !RE_NECESSARY.test(el.text) && !nearConsent(ctx, el)) add(ctx, 'data_grab', 2, evEl(el));
+        else if (RE_MARKETING_OPTIN.test(el.text) && !RE_NECESSARY.test(el.text) && !nearConsent(ctx, el) && !topicList(ctx, el)) add(ctx, 'data_grab', 2, evEl(el));
         // Any other box the site ticked for you (not a filter, not a convenience like "remember me"): did you choose it?
         else if (el.preset !== false && !el.facet && el.layer === 1 && el.text && /[a-zà-ÿ]{3}/i.test(el.text) && !RE_CONVENIENCE.test(el.text) && !RE_AUTOPLAY_WORD.test(el.text) && !RE_NECESSARY.test(el.text) && !(RE_FREE_WORD.test(el.text) && !RE_TRIALISH.test(el.text)) && !nearConsent(ctx, el)) add(ctx, 'preticked_extra', 1, evEl(el));
       } else if ((el.role === 'radio' || el.role === 'option') && el.group === 'addon' && price && price.amount > 0) {
@@ -1290,6 +1321,8 @@
       const p = el ? elPrice(el) : parsePrice(label);
       if (RE_INCLUDED.test(label) && !(p && p.amount > 0)) continue;
       if (p && p.amount === 0) continue;
+      // A link or button that only names a service ("Seat reservation" in a menu) states no fee; the fee noun alone is not a charge.
+      if (el && !p && (el.role === 'link' || el.role === 'button') && !h.synthetic) continue;
       if (feeAtLayer1 && !h.synthetic) {
         // The same kind of fee is already announced up front: not a drip.
         const word = RE_FEE_1.exec(h.quote);
@@ -1306,11 +1339,32 @@
     });
   }
 
+  // A button that stores what the boxes above it say ("Save settings", "Einstellungen übernehmen", "Confirm my choices"). With nothing but the
+  // necessary boxes ticked, pressing it is the same as refusing, so it counts as the reject when it is as easy to find as the accept.
+  const RE_SAVE_CHOICES = (function () {
+    const V = '(?:save|apply|confirm|store|accept|übernehmen|übernimm|speichern|bestätigen|bestätige|opslaan|bevestig\\w*|toepassen|enregistrer|valider|confirmer|sauvegarder)';
+    const N = '(?:settings|choices?|selection|preferences|einstellungen|auswahl|wahl|instellingen|keuzes?|selectie|voorkeuren|paramètres|choix|sélection|préférences)';
+    const D = '(?:(?:my|your|these|the|mijn|je|de|meine|deine|die|mes|vos|les|ma|ta) )?';
+    return R('\\b' + V + ' ' + D + N + '\\b|\\b' + D + N + ' ' + V + '\\b', 'i');
+  })();
+  // Words that show a consent text is about processing data even when it never says "cookie" ("accept the processing of data for personalised ads").
+  const RE_CONSENT_DATA = R('traitements? de (?:vos |nos |des )?donn|publicités? personnalisé|personali[sz]ed (?:ads?|advertis\\w*|content)|verwerking van (?:je |uw |jouw )?(?:persoons)?gegevens|gepersonaliseerde (?:advertenties|reclame)|datenverarbeitung|verarbeitung (?:ihrer|deiner|von) (?:personenbezogenen )?daten|personalisierte werbung', 'i');
+  // A consent button that the sensor put in a sign-up form because the dialog also offers a subscription ("accept, or subscribe"): it is still the consent button when the words next to it are about data.
+  function consentWordsNear(ctx, el) {
+    let from = 0, hits = 0;
+    while (hits < 4) {
+      const at = ctx.main.indexOf(el.text, from);
+      if (at < 0) break;
+      if (RE_CONSENT_DATA.test(ctx.main.slice(Math.max(0, at - 900), at)) || RE_CONSENT_CTX.test(ctx.main.slice(Math.max(0, at - 300), at + el.text.length + 100))) return true;
+      from = at + 1; hits++;
+    }
+    return false;
+  }
   function consentPair(ctx) {
     const grouped = ctx.els.filter(function (e) { return e.group === 'consent'; });
     let pool;
     if (grouped.length) pool = grouped;
-    else if (ctx.consentCtx) pool = ctx.els.filter(function (e) { return (e.role === 'button' || e.role === 'link') && e.text.length <= 48 && e.group !== 'form'; });
+    else if (ctx.consentCtx) pool = ctx.els.filter(function (e) { return (e.role === 'button' || e.role === 'link') && e.text.length <= 60 && (e.group !== 'form' || (e.role === 'button' && e.layer === 1 && !RE_BUY_ACT.test(e.text) && RE_ACCEPT.test(e.text) && consentWordsNear(ctx, e))); });
     else return null;
     let accept = null, reject = null, manage = null, others = 0;
     const better = function (a, b) {   // nearest layer first, then most prominent
@@ -1327,7 +1381,12 @@
       else if (RE_BUY_ACT.test(t)) continue;   // "Agree and subscribe" starts a purchase; it is not the yes of a consent choice
       else if (RE_ACCEPT.test(t)) { if (better(el, accept)) accept = el; }
       else if (RE_MANAGE.test(t)) { if (better(el, manage)) manage = el; }
-      else if (el.role === 'button' && !/^(?:x|×|✕|close|sluiten|fermer|schließen|schliessen)$/i.test(t)) others++;   // a choice in words we do not know
+      else if (el.role === 'button' && !/^(?:x|×|✕|close|sluiten|fermer|schließen|schliessen)$/i.test(t) && !/\?$/.test(t)) others++;   // a choice in words we do not know ("What are cookies?" explains; it is not a choice)
+    }
+    // "Save settings" with every optional box still off is the refusal, as easy to press as the accept.
+    if (accept && !reject && manage && manage.layer === 1 && accept.layer === 1 && RE_SAVE_CHOICES.test(manage.text)) {
+      const boxes = ctx.els.filter(function (e) { return isToggle(e) && e.layer === 1 && e.text && !RE_NECESSARY.test(e.text) && !/^(?:on|off|aan|uit|an|aus)(?: (?:on|off|aan|uit|an|aus))?$/i.test(e.text.trim()); });
+      if (boxes.length && boxes.every(function (e) { return e.checked === false; })) { reject = manage; manage = null; }
     }
     return { accept: accept, reject: reject, manage: manage, others: others };
   }
@@ -1336,7 +1395,8 @@
   function detectChoice(ctx) {
     const pair = consentPair(ctx);
     ctx.consent = pair;
-    if (pair && pair.accept) {
+    // An accept button the person cannot see (a preference centre that sits hidden in the page, behind a footer link) is not a choice being offered.
+    if (pair && pair.accept && pair.accept.layer === 1) {
       const a = pair.accept, r = pair.reject, mg = pair.manage;
       if (r && r.layer > a.layer) {
         add(ctx, 'buried_reject', r.layer - a.layer >= 2 ? 3 : 2, [evEl(a), evEl(r)], mg ? [mg.id] : []);
@@ -1346,7 +1406,7 @@
         }
       } else if (!r && mg && ctx.consentCtx) {
         add(ctx, 'buried_reject', 2, [evEl(a), evEl(mg)]);
-      } else if (!r && !mg && !pair.others && ctx.consentCtx && RE_COOKIE.test(ctx.main) && a.layer === 1 && (!a.group || a.group === 'consent')) {
+      } else if (!r && !mg && !pair.others && ctx.consentCtx && RE_COOKIE.test(ctx.main) && a.layer === 1 && (!a.group || a.group === 'consent' || consentWordsNear(ctx, a))) {
         // A cookie banner with only a way to say yes: there is no "no" at all.
         add(ctx, 'buried_reject', 2, evEl(a));
       } else if (r && r.layer === a.layer && typeof a.prominence === 'number' && typeof r.prominence === 'number' && a.prominence > 0) {
@@ -1582,6 +1642,8 @@
     take('free_trial_converts', RE_TRIAL_CONVERTS);
     take('cancel_channel', RE_CHANNEL, function (f) {
       if (RE_ONLINE_OK.test(f.quote) && !RE_ONLINE_DENIED.test(f.quote)) return false;
+      // "...end it at any time by deleting the account, unless agreed otherwise in writing" names an exception, not the way to cancel
+      if (RE_WRITTEN_EXCEPTION.test(f.quote)) return false;
       if (!RE_CANCEL_WORD.test(f.quote)) return false;
       f.value = /phone|telephone|call|telefon|téléphone|appelant/i.test(f.quote) ? 'phone' : /person|winkel|agence|magasin|boutique/i.test(f.quote) ? 'in person' : 'post';
     });
@@ -1728,7 +1790,8 @@
       const el = ctx.els[i];
       if (isToggle(el) && RE_AUTOPLAY_WORD.test(el.text)) { toggle = el; break; }
     }
-    const auto = pageHits(ctx, RE_AUTOPLAY).filter(function (h) { return !(toggle && h.el === toggle) && !negated(h.corpus.text, h.index, h.end, ctx.lang) && !/\b(?:off|uit|désactivée?)\b/i.test(around(h, 0, 12)); });
+    // "Automatic reading of your meter", "the card expires automatically": automatic is not autoplay unless something plays.
+    const auto = pageHits(ctx, RE_AUTOPLAY).filter(function (h) { return RE_MEDIA_WORD.test(around(h, 100, 100)) && !(toggle && h.el === toggle) && !negated(h.corpus.text, h.index, h.end, ctx.lang) && !/\b(?:off|uit|désactivée?)\b/i.test(around(h, 0, 12)); });
     if (toggle && toggle.checked === true) add(ctx, 'autoplay', 1, evEl(toggle));
     else if (!toggle && auto.length) { add(ctx, 'autoplay', 2, auto.slice(0, 2).map(ev)); cues++; loopEv.push(ev(auto[0])); }
 
@@ -1850,14 +1913,21 @@
     if (!demand.length && !cardField) return;
     if (!demand.length && !narrative.length) return;
 
-    const deadlines = pageHits(ctx, RE_DEADLINE).filter(function (h) {
+    // A pay-now scare is one message: the demand, its deadline and its threat sit together. In a long terms page the same words are
+    // pages apart ("pay the fee", "immediately", "account blocked" in three different clauses) and describe rules, not a demand.
+    const MSG = 600;
+    const near = function (h) {
+      for (let k = 0; k < demand.length; k++) { const d = demand[k]; if (d.corpus === h.corpus && h.index >= d.index - MSG && h.index <= d.end + MSG) return true; }
+      return false;
+    };
+    const deadlines = pageHits(ctx, RE_DEADLINE).filter(near).filter(function (h) {
       if (h.m[1] == null) return true;
       const d = durationIn(h.m[1] + ' ' + (/^(?:h|u|uur|hours?|heures?|stunden)$/i.test(h.m[2]) ? 'hours' : /^min/i.test(h.m[2]) ? 'minutes' : 'days'));
       const n = Number(h.m[1]);
       if (/^min/i.test(h.m[2])) return true;
       return d ? d.hours <= 48 : n <= 48;
     });
-    const threats = pageHits(ctx, RE_THREAT);
+    const threats = pageHits(ctx, RE_THREAT).filter(near);
     const unusual = pageHits(ctx, RE_UNUSUAL_PAY);
     const host = hostInfo(ctx.snap.url, ctx.snap.title);
     let tiny = false;
@@ -1868,7 +1938,8 @@
       const s = sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 160);
       return { quote: s.quote, source: 'page', ref: h.el ? h.el.id : undefined };
     };
-    if (D && ((C && X) || (C && A) || (X && A && tiny) || (unusual.length && (C || X || A || secrecy.length)))) {
+    const An = narrative.some(near);
+    if (D && ((C && X) || (C && An) || (X && An && tiny) || (unusual.length && (C || X || A || secrecy.length)))) {
       const e = [sentEv(demand[0])];
       if (C) e.push(ev(deadlines[0]));
       if (X) e.push(sentEv(threats[0]));
@@ -2282,26 +2353,117 @@
     const c = { price: null, recurring: null, minTerm: null, cancelPath: null, humanContact: null, notFound: [] };
     const first = function (hits) { for (let i = 0; i < hits.length; i++) if (hits[i].layer === undefined || hits[i].layer <= 1) return hits[i]; return null; };
 
-    const notValue = function (h) { return !RE_NOT_PRICE_BEFORE.test(h.corpus.text.slice(Math.max(h.lo, h.index - 30), h.index)); };
-    const pp = first(pageHits(ctx, RE_PRICE_PERIOD).filter(notValue));
-    if (pp) {
-      const p = parsePrice(pp.quote);
-      const raw = pp.m[1] || pp.m[2] || '';
+    // Amounts that are no price (bonus, discount, voucher, saving, shipping threshold, "estimated value"; and, when
+    // `old` is set, a crossed-out earlier price), judged from the words just before and just after the amount.
+    const noPrice = function (h, old) {
+      const t = h.corpus.text;
+      const before = t.slice(Math.max(h.lo, h.index - 40), h.index), after = t.slice(h.end, Math.min(h.hi, h.end + 40));
+      if (RE_NOT_PRICE_BEFORE.test(before.slice(-30)) || RE_NOT_PRICE_BEFORE_2.test(before) || RE_NOT_PRICE_AFTER.test(after)) return true;
+      if (RE_THRESHOLD_BEFORE.test(before) && RE_SHIP_THRESHOLD_AFTER.test(after)) return true;
+      return !!old && RE_OLD_PRICE_BEFORE.test(before);
+    };
+    const notValue = function (h) { return !noPrice(h, true); };
+    const visible = function (hits) { return hits.filter(function (h) { return h.layer === undefined || h.layer <= 1; }); };
+    // Two prices side by side with nothing between ("€49 €39": the old one crossed out) are one offer: keep the lower.
+    const collapse = function (hits) {
+      const sorted = hits.slice().sort(function (x, y) { return x.corpus === y.corpus ? x.index - y.index : (x.corpus === ctx.pageCorpus ? -1 : 1); });
+      const out = [];
+      sorted.forEach(function (h) {
+        const prev = out[out.length - 1];
+        if (prev && prev.corpus === h.corpus && h.index - prev.end <= 6 && /^[\s,;|/·()\-–]*$/.test(h.corpus.text.slice(prev.end, h.index))) {
+          const a = parsePrice(prev.quote), b = parsePrice(h.quote);
+          if (a && b && b.amount < a.amount) out[out.length - 1] = h;
+          return;
+        }
+        out.push(h);
+      });
+      return out;
+    };
+    const priceOf = function (h) { const p = parsePrice(h.quote); return p ? { amount: p.amount, currency: p.currency } : null; };
+    let varies = null;   // set when the page sells several things at different prices
+
+    const tot = first(pageHits(ctx, RE_TOTAL).filter(function (h) { return !/[a-z-]$/i.test(h.corpus.text.slice(Math.max(0, h.index - 1), h.index)); }));
+    const ppHits = collapse(visible(pageHits(ctx, RE_PRICE_PERIOD).filter(notValue)));
+    const periodOf = function (h) {
+      const raw = h.m[1] || h.m[2] || '';
       let period = raw.toLowerCase();
       for (let i = 0; i < PERIOD_NAME.length; i++) if (PERIOD_NAME[i][0].test(raw)) { period = PERIOD_NAME[i][1]; break; }
-      if (p) {
-        c.price = { value: { amount: p.amount, currency: p.currency, period: period }, quote: pp.quote, source: 'page' };
-        c.recurring = { value: period, quote: pp.quote, source: 'page' };
-      }
+      return period;
+    };
+    // a plan grid: the same period with different amounts. One amount per period (a month and a year price of one plan) is one offer.
+    const seen = {};
+    let gridVaries = false;
+    ppHits.forEach(function (h) {
+      const p = parsePrice(h.quote); if (!p) return;
+      const k = periodOf(h);
+      if (seen[k] !== undefined && seen[k] !== p.amount) gridVaries = true;
+      if (seen[k] === undefined) seen[k] = p.amount;
+    });
+    // the buttons that pick something to buy, each with the price in its label or the nearest one on the page
+    const text = ctx.pageCorpus.text;
+    const btns = [];
+    let cursor = 0;
+    ctx.els.forEach(function (el) {
+      if (el.layer > 1 || (el.role !== 'button' && el.role !== 'link') || el.group === 'consent' || el.group === 'nav' || el.group === 'cancel') return;
+      if (!el.text || el.text.length > 60 || !(el.group === 'pay' || el.group === 'cta' || RE_COMMIT.test(el.text) || RE_OFFER_BTN.test(el.text))) return;
+      const at = text.indexOf(el.text, cursor);
+      if (at >= 0) cursor = at + el.text.length;
+      btns.push({ el: el, at: at, end: at + el.text.length, own: parsePrice(el.text), hit: null });
+    });
+    // The main call-to-action names its price ("Subscribe for €9.99/month") and no other button names a different one:
+    // that is the offer, even when a plan grid sits below it.
+    const cta = findCommit(ctx);
+    const ctaPrice = cta ? parsePrice(cta.text) : null;
+    const ctaStands = !!ctaPrice && !ctx.els.some(function (el) {
+      if (el === cta || el.layer > 1 || (el.role !== 'button' && el.role !== 'link') || el.group === 'consent' || el.group === 'nav' || el.group === 'cancel') return false;
+      const p = el.text.length <= 60 ? parsePrice(el.text) : null;
+      return !!p && (p.amount !== ctaPrice.amount || p.currency !== ctaPrice.currency);
+    });
+    // one button to press is one flow (the tier is picked on the way): the first price stands
+    if (ctaStands || btns.length === 1) gridVaries = false;
+    const ppFirst = ppHits[0] && parsePrice(ppHits[0].quote) ? ppHits[0] : null;
+    if (ppFirst && gridVaries && !tot) {
+      varies = { quote: ppFirst.quote, source: 'page' };
+      const periods = ppHits.map(periodOf).filter(function (v, i, a) { return a.indexOf(v) === i; });
+      if (periods.length === 1) c.recurring = { value: periods[0], quote: ppFirst.quote, source: 'page' };
+    } else if (ppFirst && !gridVaries) {
+      const p = parsePrice(ppFirst.quote), period = periodOf(ppFirst);
+      c.price = { value: { amount: p.amount, currency: p.currency, period: period }, quote: ppFirst.quote, source: 'page' };
+      c.recurring = { value: period, quote: ppFirst.quote, source: 'page' };
     }
-    if (!c.price) {
-      const tot = first(pageHits(ctx, RE_TOTAL).filter(function (h) { return !/[a-z-]$/i.test(h.corpus.text.slice(Math.max(0, h.index - 1), h.index)); }));
-      const cta = findCommit(ctx);
-      const ctaPrice = cta ? parsePrice(cta.text) : null;
-      const any = tot || (ctaPrice ? null : first(pageHits(ctx, RE_PRICE).filter(notValue)));
+    const ppSet = !!c.price || !!varies;
+    let pageHasPrice = false;
+    if (!ppSet) {
+      const prices = collapse(visible(pageHits(ctx, RE_PRICE).filter(notValue)).filter(function (h) { return parsePrice(h.quote); }));
+      pageHasPrice = prices.length > 0;
+      btns.forEach(function (b, i) {
+        if (b.own || b.at < 0) return;
+        const lo = i > 0 && btns[i - 1].at >= 0 ? btns[i - 1].end : 0, hi = i + 1 < btns.length && btns[i + 1].at >= 0 ? btns[i + 1].at : text.length;
+        let best = null, bestGap = 121;
+        prices.forEach(function (h) {
+          if (h.corpus !== ctx.pageCorpus || h.index < lo || h.end > hi) return;
+          const gap = h.end <= b.at ? b.at - h.end : h.index >= b.end ? h.index - b.end : 0;
+          if (gap < bestGap) { best = h; bestGap = gap; }
+        });
+        b.hit = best;
+      });
+      prices.forEach(function (h) { h.p0 = priceOf(h); });
+      const priced = btns.filter(function (b) { return b.own || b.hit; }).map(function (b) {
+        return { p: b.own ? { amount: b.own.amount, currency: b.own.currency } : priceOf(b.hit), quote: b.own ? b.own.quote : b.hit.quote };
+      }).filter(function (x) { return x.p; });
+      const distinct = function (list) { return list.filter(function (x, i) { return list.findIndex(function (y) { return y.p.amount === x.p.amount && y.p.currency === x.p.currency; }) === i; }); };
+      const dist = distinct(priced);
+      const pageDist = distinct(prices.map(function (h) { return { p: priceOf(h), quote: h.quote }; }).filter(function (x) { return x.p; }));
       if (tot) { const p = parsePrice(tot.quote); if (p) c.price = { value: { amount: p.amount, currency: p.currency }, quote: tot.quote, source: 'page' }; }
+      // one button to press: the first price on the page is the thing it buys (a cart line, the fare, the product), as long as the button sits among prices
+      else if (btns.length === 1 && !ctaPrice && dist.length === 1) c.price = { value: { amount: prices[0].p0.amount, currency: prices[0].p0.currency }, quote: prices[0].quote, source: 'page' };
+      else if (dist.length >= 2) varies = { quote: dist[0].quote, source: 'page' };
       else if (ctaPrice) c.price = { value: { amount: ctaPrice.amount, currency: ctaPrice.currency }, quote: ctaPrice.quote, source: 'page' };
-      else if (any) { const p = parsePrice(any.quote); if (p) c.price = { value: { amount: p.amount, currency: p.currency }, quote: any.quote, source: 'page' }; }
+      else if (dist.length === 1) c.price = { value: { amount: dist[0].p.amount, currency: dist[0].p.currency }, quote: dist[0].quote, source: 'page' };
+      else if (pageDist.length === 1) c.price = { value: { amount: pageDist[0].p.amount, currency: pageDist[0].p.currency }, quote: pageDist[0].quote, source: 'page' };
+      else if (pageDist.length >= 2 && btns.length >= 2) varies = { quote: pageDist[0].quote, source: 'page' };
+    }
+    if (!ppSet) {
       // The price a person really pays is the total at the last step, with the fees that only appear there. When the
       // page has a deeper total ("Te betalen €27,44" behind "Doorgaan"), that is the price; the first total is kept as
       // `shown` so a card can say "shown €23,49, you pay €27,44".
@@ -2312,6 +2474,7 @@
         const shown = c.price ? { amount: c.price.value.amount, currency: c.price.value.currency, quote: c.price.quote } : null;
         c.price = { value: { amount: dp.amount, currency: dp.currency, atLastStep: true }, quote: deeper.quote, source: 'page', ref: deeper.el ? deeper.el.id : undefined };
         if (shown) c.price.shown = shown;
+        varies = null;
       }
     }
     // An intro price beats a plain price: the low first-year amount, the regular price beside it, the term it needs,
@@ -2327,7 +2490,7 @@
       const found = [];
       let m;
       while ((m = re.exec(before))) {
-        if (RE_NOT_PRICE_BEFORE.test(before.slice(Math.max(0, m.index - 30), m.index))) continue;
+        if (RE_NOT_PRICE_BEFORE.test(before.slice(Math.max(0, m.index - 30), m.index)) || RE_NOT_PRICE_BEFORE_2.test(before.slice(Math.max(0, m.index - 40), m.index))) continue;
         const p = parsePrice(m[0]);
         if (p) found.push({ p: p, at: lo + m.index, end: lo + m.index + m[0].length });
       }
@@ -2344,6 +2507,7 @@
       }
     }
     if (intro) {
+      varies = null;
       c.price = { value: { amount: intro.low.amount, currency: intro.low.currency, period: 'firstYear' }, quote: intro.quote, source: 'page' };
       if (!c.recurring || c.recurring.value !== 'month') c.recurring = { value: 'year', quote: intro.quote, source: 'page' };
       // what leaves your account today rides on the price line: "€0.01 for the first year (€45.99 today)"
@@ -2373,7 +2537,10 @@
       else if (form) c.humanContact = { value: 'form', quote: form.quote, source: 'page' };
       else if (ctx.byCode.contact_gated) { const e = ctx.byCode.contact_gated.evidence[0]; c.humanContact = { value: 'login required', quote: e.quote, source: e.source }; }
     }
-    ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'].forEach(function (k) { if (!c[k]) c.notFound.push(k); });
+    // Several things at different prices: no single price, and that is not "missing". A page with prices but nothing
+    // to buy (a home or category page) has no price either, and "not stated" would be wrong there too.
+    if (varies) c.priceVaries = varies;
+    ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'].forEach(function (k) { if (!c[k] && !(k === 'price' && (varies || pageHasPrice))) c.notFound.push(k); });
     // Two more lines a person should see before paying, set only when the page or its terms say them:
     // when a free trial turns paid, and the fee for leaving (with the date it starts, when one is given).
     const withQuote = function (list) { return list.filter(function (x) { return x && x.quote; }); };
@@ -2489,7 +2656,7 @@
         check(g.fact && g.fact.quote, g.fact && g.fact.source === 'footnote' ? 'footnote' : 'terms');
       });
       const c = report.commitment || {};
-      ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact', 'trialEnds', 'exitFee'].forEach(function (k) {
+      ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact', 'trialEnds', 'exitFee', 'priceVaries'].forEach(function (k) {
         if (c[k]) check(c[k].quote, c[k].source === 'terms' ? 'terms' : 'page');
       });
     }
@@ -2550,6 +2717,7 @@
       ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'].forEach(function (k) {
         if (commitment[k] && v.bad.indexOf(commitment[k].quote) >= 0) { commitment[k] = null; commitment.notFound.push(k); }
       });
+      if (commitment.priceVaries && v.bad.indexOf(commitment.priceVaries.quote) >= 0) delete commitment.priceVaries;
       // optional fields (not "missing" when absent): drop a quote that is not verbatim
       ['trialEnds', 'exitFee'].forEach(function (k) {
         if (commitment[k] && v.bad.indexOf(commitment[k].quote) >= 0) delete commitment[k];

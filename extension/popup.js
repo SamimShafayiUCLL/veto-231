@@ -177,18 +177,22 @@
     // On a one-off purchase "no renewal found" is good news, not a warning: list the subscription rows only
     // when the page sells a subscription (something recurs or binds you) or asks you to sign up.
     var subscription = !!(c.recurring || c.minTerm || commit === 'signup' || commit === 'cancel');
+    // several things at different prices: no single price, but not "missing" either
+    var varies = !c.price && !!c.priceVaries;
     var rows = FIELDS.filter(function (f) {
       if (c[f]) return true;
+      if (f === 'price' && varies) return true;
       if (nf.indexOf(f) < 0) return false;
       return subscription || f === 'price' || f === 'humanContact';
     });
-    var anyFound = rows.some(function (f) { return !!c[f]; });
+    var anyFound = rows.some(function (f) { return !!c[f] || (f === 'price' && varies); });
     if (!rows.length || (!anyFound && !commit && !r.findings.length)) return null;   // nothing to say on a plain article page
     return h('section', { class: 'p-sec' }, h('h2', { text: t('xray') }),
       h('dl', { class: 'xr' }, rows.map(function (f) {
         var v = c[f];
         return [h('dt', { text: t('x.' + f) }),
-          v ? h('dd', { text: X.fmtEntry(f, v, L()) || t('yes') }) : h('dd', { class: 'nf', text: t('notFound') })];
+          v ? h('dd', { text: X.fmtEntry(f, v, L()) || t('yes') })
+            : (f === 'price' && varies) ? h('dd', { text: t('x.priceVaries') }) : h('dd', { class: 'nf', text: t('notFound') })];
       })));
   }
 

@@ -246,7 +246,7 @@
   const ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'option', 'input', 'text', 'price', 'timer']);
   const CONTROL_ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'option', 'input']);
   const INSIDE_SEL = 'button,a[href],label,summary,select,[role=button],[role=link],[role=checkbox],[role=switch],[role=radio],[role=option],[data-veto-id]';
-  const MAX_SCAN = 6000, MAX_ELEMENTS = 400, MAX_AUTO = 80;
+  const MAX_SCAN = 6000, MAX_ELEMENTS = 400, MAX_AUTO = 80, MAX_TAIL_BUTTONS = 40, MAX_TAIL_LINKS = 20;
   // Form fields decide what you agree to (pre-ticked boxes, opt-outs). On long pages they often sit at the very end
   // (a newsletter form in the footer), past MAX_SCAN, so they are collected from the whole page in a second pass.
   const FORM_SEL = 'input[type=checkbox],input[type=radio],select,[role=checkbox],[role=switch],[role=radio]', MAX_FORM = 200;
@@ -442,7 +442,8 @@
     const list = [], ids = new Set(), map = new Map(), ignored = [];
     let auto = 0;
     const counters = {};
-    for (let i = 0; i < n && list.length < MAX_ELEMENTS; i++) {
+    let i = 0;
+    for (; i < n && list.length < MAX_ELEMENTS; i++) {
       const el = all[i];
       const tag = el.tagName.toUpperCase();
       if (SKIP.has(tag)) continue;
@@ -497,6 +498,25 @@
         let id = el.getAttribute('data-veto-id') || (el.id && !ids.has(el.id) ? el.id : '');
         if (!id || ids.has(id)) { counters[role] = (counters[role] || 0) + 1; id = role + '-' + counters[role]; while (ids.has(id)) { counters[role]++; id = role + '-' + counters[role]; } }
         ids.add(id); map.set(id, el); have.add(el); added++;
+        list.push({ el: el, tag: tag, role: role, id: id });
+      }
+      // A cookie banner is usually appended at the very end of the page, past the cap on a long page. The last buttons and links of the page are taken too,
+      // so the choice the person is asked to make is read even when the page above it is long.
+      const taken = { button: 0, link: 0 };
+      for (let k = all.length - 1; k >= i && (taken.button < MAX_TAIL_BUTTONS || taken.link < MAX_TAIL_LINKS); k--) {
+        const el = all[k];
+        if (have.has(el)) continue;
+        const tag = el.tagName.toUpperCase();
+        if (SKIP.has(tag)) continue;
+        const role = controlRole(el, tag);
+        if (role !== 'button' && role !== 'link') continue;
+        if (taken[role] >= (role === 'button' ? MAX_TAIL_BUTTONS : MAX_TAIL_LINKS)) continue;
+        let skip = false;
+        for (let p = el, q = 0; p && q < 60; p = p.parentElement, q++) { if (p.nodeType === 1 && skipped(p)) { skip = true; break; } if (p === rootEl) break; }
+        if (skip) continue;
+        let id = el.getAttribute('data-veto-id') || (el.id && !ids.has(el.id) ? el.id : '');
+        if (!id || ids.has(id)) { counters[role] = (counters[role] || 0) + 1; id = role + '-' + counters[role]; while (ids.has(id)) { counters[role]++; id = role + '-' + counters[role]; } }
+        ids.add(id); map.set(id, el); have.add(el); taken[role]++; added++;
         list.push({ el: el, tag: tag, role: role, id: id });
       }
       // keep document order: the engine reads controls in the order a person meets them

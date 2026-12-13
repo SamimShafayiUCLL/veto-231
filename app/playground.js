@@ -670,6 +670,7 @@
             var val = f[0] === 'minTerm' && typeof c.value === 'number' ? c.value + ' month' + (c.value === 1 ? '' : 's') : fmtValue(c.value, lang);
             return '<tr><th scope="row">' + f[1] + '</th><td>' + esc(val) + shown + (c.quote ? '<span class="q small">' + esc(c.quote) + '</span>' : '') + '</td></tr>';
           }
+          if (f[0] === 'price' && cm.priceVaries) return '<tr><th scope="row">' + f[1] + '</th><td>Depends on what you choose' + (cm.priceVaries.quote ? '<span class="q small">' + esc(cm.priceVaries.quote) + '</span>' : '') + '</td></tr>';
           var miss = nf.indexOf(f[0]) >= 0;
           return '<tr><th scope="row">' + f[1] + '</th><td class="' + (miss ? 'nf' : '') + '">' + (miss ? 'Not stated anywhere on the page' : 'Not applicable') + '</td></tr>';
         }).join('') + '</tbody></table>' +
