@@ -115,7 +115,7 @@
     (report.findings || []).forEach(function (f) { (f.evidence || []).forEach(function (ev) { test(ev && ev.quote); }); });
     (report.truthGaps || []).forEach(function (g) { test(g.claim && g.claim.quote); test(g.fact && g.fact.quote); });
     var cm = report.commitment || {};
-    ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'].forEach(function (k) { test(cm[k] && cm[k].quote); });
+    ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact', 'trialEnds', 'exitFee'].forEach(function (k) { test(cm[k] && cm[k].quote); });
     return { total: total, ok: ok, bad: bad, engine: report.quotesVerified === true };
   }
 
@@ -301,7 +301,7 @@
       '<section class="sec" id="lab-s-model">' +
         '<h2>The tiny model</h2>' +
         '<div class="lab-model"></div>' +
-        '<p class="src" style="margin-top:14px">A larger v2, trained on 20,000 generated phrases, scored higher on our own sentences but not on real wording, so it was not shipped. Details in <code>model/README.md</code>.</p>' +
+        '<p class="src" style="margin-top:14px">We retrained twice: v2 on 20,000 generated phrases, and v3 with real page wording added. Both scored higher on our own sentences, but neither passed our test on real wording, which we set before scoring (v2 was no better; v3 missed too much real pressure). So the shipped model is still v1. On 88 real-page lines v1 scores macro-F1 62.6% and wrongly flags 20 of 71 plain lines, a small test set. Details in <code>model/README.md</code>.</p>' +
       '</section>' +
       '<section class="sec" id="lab-s-proof">' +
         '<h2>What this does and does not prove</h2>' +

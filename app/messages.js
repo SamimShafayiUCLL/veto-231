@@ -86,6 +86,7 @@
     copied: T('Copied. Paste it in a chat with someone you trust.', 'Gekopieerd. Plak het in een chat met iemand die je vertrouwt.', 'Copié. Collez-le dans une conversation avec une personne de confiance.'),
     copyBlocked: T('Copying is blocked here. The text is selected: press Ctrl+C or Cmd+C.', 'Kopiëren lukt hier niet. De tekst is geselecteerd: druk op Ctrl+C of Cmd+C.', 'La copie est bloquée ici. Le texte est sélectionné : appuyez sur Ctrl+C ou Cmd+C.'),
     read: T('Read aloud', 'Voorlezen', 'Lire à voix haute'),
+    noVoice: T('No on-device voice for this language, so nothing is read aloud.', 'Geen stem op dit toestel voor deze taal, dus er wordt niet voorgelezen.', 'Pas de voix sur cet appareil pour cette langue : rien n’est lu à voix haute.'),
     stop: T('Stop reading', 'Stop met voorlezen', 'Arrêter la lecture'),
     risk_high: T('high risk', 'hoog risico', 'risque élevé'),
     risk_medium: T('check first', 'eerst nakijken', 'à vérifier'),
@@ -388,7 +389,7 @@
       return sum;
     }
     function voiceOK() {
-      try { return !!(V.voice && typeof V.voice.available === 'function' && V.voice.available() && typeof V.voice.speak === 'function'); } catch (e) { return false; }
+      try { return !!(V.voice && typeof V.voice.available === 'function' && V.voice.available(state.lang) && typeof V.voice.speak === 'function'); } catch (e) { return false; }
     }
 
     function run(announce) {
@@ -477,6 +478,7 @@
         try {
           const res = V.voice.speak(words, state.lang, { onend: function () { if (!disposed && state.speaking) { state.speaking = false; const b = $('#mc-read'); if (b) { b.setAttribute('aria-pressed', 'false'); b.lastChild.textContent = t('read'); } } } });
           state.speaking = !!(res && res.ok !== false);
+          if (res && res.reason === 'no-local-voice') live.textContent = t('noVoice');
         } catch (err) { state.speaking = false; }
         rb.setAttribute('aria-pressed', String(state.speaking));
         rb.lastChild.textContent = state.speaking ? t('stop') : t('read');
@@ -494,13 +496,13 @@
     let unsub = null;
     if (typeof app.onSettings === 'function') {
       try {
-        unsub = app.onSettings(function (s) {
+        unsub = app.onSettings(function (s, changed) {
           s = s || app.settings || {};
           const minor = !!s.minor;
           const minorChanged = minor !== state.minor;
           state.minor = minor;
           if (s.lang && s.lang !== state.lang) setLang(s.lang);
-          if (minorChanged) run(false);
+          if (minorChanged || (changed && changed.indexOf('country') >= 0)) run(false);
         });
       } catch (e) { unsub = null; }
     }

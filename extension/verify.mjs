@@ -47,7 +47,7 @@ for (const d of ["script-src 'self'", "object-src 'none'", "connect-src 'none'"]
 ok(m.minimum_chrome_version === '116', 'minimum_chrome_version 116');
 ok(!!(m.browser_specific_settings && m.browser_specific_settings.gecko && m.browser_specific_settings.gecko.id), 'Firefox gecko id set');
 const cs = m.content_scripts && m.content_scripts[0];
-ok(cs && cs.matches.includes('<all_urls>') && cs.run_at === 'document_idle' && cs.all_frames === false, 'content script: <all_urls>, document_idle, top frame only');
+ok(cs && cs.matches.includes('http://*/*') && cs.matches.includes('https://*/*') && !cs.matches.includes('<all_urls>') && cs.run_at === 'document_idle' && cs.all_frames === false, 'content script: http and https pages only, document_idle, top frame only');
 for (const f of cs.js) ok(existsSync(join(HERE, f)), 'content script file exists: ' + f);
 ok(cs.js[cs.js.length - 1] === 'content.js', 'content.js runs last');
 for (const p of [m.action.default_popup, m.options_ui.page]) ok(existsSync(join(HERE, p)), 'page exists: ' + p);

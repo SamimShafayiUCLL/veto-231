@@ -182,11 +182,15 @@
       // W.scale = one scale per hidden unit, W.b1 / W.w2 (H x L, row-major) / W.b2 stay float.
       const H = W.hidden;
       if (!H || q.length !== dims * H || !W.b1 || !W.scale || !W.w2 || !W.b2 || W.w2.length !== H * L || W.b1.length !== H || W.scale.length !== H || W.b2.length !== L) return null;
+      if (![W.scale, W.b1, W.w2, W.b2].every(function (a) { return Array.prototype.every.call(a, Number.isFinite); })) return null;
       src = W;
       model = { arch: 'mlp', nb, ni, dims, labels, L, H, q, scale: Float64Array.from(W.scale), b1: Float64Array.from(W.b1), w2: Float64Array.from(W.w2), b2: Float64Array.from(W.b2), meta: W.meta || {} };
       return model;
     }
     if (q.length !== dims * L) return null;
+    // corrupt weights must not produce NaN scores: lengths and numbers are checked here, once
+    if (!Array.isArray(W.scale) || !Array.isArray(W.bias) || W.scale.length !== L || W.bias.length !== L ||
+        !W.scale.every(Number.isFinite) || !W.bias.every(Number.isFinite)) return null;
     src = W;
     model = { arch: 'lr', nb, ni, dims, labels, L, q, scale: Float64Array.from(W.scale), bias: Float64Array.from(W.bias), meta: W.meta || {} };
     return model;
@@ -239,6 +243,7 @@
     for (let c = 0; c < m.L; c++) probs[m.labels[c]] = Math.round(pr[c] * 1e4) / 1e4;
     return { label: m.labels[best], p: probs[m.labels[best]], probs };
   }
+  function finiteProbs(pr) { for (let i = 0; i < pr.length; i++) if (!Number.isFinite(pr[i])) return false; return true; }
 
   function emptyResult(m) {
     const probs = {};
@@ -252,7 +257,8 @@
     if (!m) return null;
     const f = featurize(text, m.dims, false);
     if (f.n === 0) return emptyResult(m);
-    return pack(m, softmax(logitsOf(m, f)));
+    const pr = softmax(logitsOf(m, f));
+    return finiteProbs(pr) ? pack(m, pr) : null;
   }
 
   /** Same as score(), plus the k features that pushed hardest toward the winning label. */
@@ -261,7 +267,9 @@
     if (!m) return null;
     const f = featurize(text, m.dims, true);
     if (f.n === 0) return Object.assign(emptyResult(m), { because: [] });
-    const r = pack(m, softmax(logitsOf(m, f)));
+    const pr0 = softmax(logitsOf(m, f));
+    if (!finiteProbs(pr0)) return null;
+    const r = pack(m, pr0);
     const c = m.labels.indexOf(r.label);
     if (m.arch === 'mlp') {
       // occlusion: drop every feature that belongs to one word (the word, its bigrams, its character

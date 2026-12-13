@@ -400,7 +400,7 @@
       mid: ['planned', 'Measure reading errors on screenshots of the audited sites.'],
       ham: ['research', 'Live Android screen capture, if a privacy review says it can be done safely.'] },
     { p: 'Tiny on-device model', s: 'Pressure wording classifier', live: function () { return !!(V.tiny && typeof V.tiny.score === 'function'); },
-      now: ['built', 'Trained in this repository; held-out accuracy is shown in Measured live. A larger v2 on generated phrases did not beat it on real wording.'],
+      now: ['built', 'Trained in this repository; held-out accuracy is shown in Measured live. Two retrained models (v2 on generated phrases, v3 with real page wording) did not pass our pre-set test on real wording, so this first model stays.'],
       mid: ['planned', 'More labelled sentences from the audit, in Dutch and French; publish the confusion matrix.'],
       ham: ['planned', 'Retrain on the larger set; keep it small enough for every phone.'] },
     { p: 'On-device explainer', s: 'Optional language model', live: function () { return !!(V.explain && typeof V.explain.check === 'function'); },
@@ -408,7 +408,7 @@
       mid: ['planned', 'Read-aloud and explanation tested with teenagers and older people.'],
       ham: ['research', 'A smaller model that fits on mid-range phones.'] },
     { p: 'Browser extension', s: 'For people', live: null,
-      now: ['prototype', 'Manifest V3. Same sensor and engine as this page, plus a “Check a message” box in the popup that takes the text you selected. Tested by the team in Chrome and Edge on real Belgian sites, and in Firefox on an Android phone, with a “Not a trick here” button for mistakes. Download and install steps: Browser extension, at the bottom of every page.'],
+      now: ['prototype', 'Manifest V3. Same sensor and engine as this page, plus a “Check a message” box in the popup that takes the text you selected. Run by the team in desktop Chrome, and in Firefox on an Android phone as a temporary install (it is not published on the Firefox add-on store), with a “Not a trick here” button for mistakes. Download and install steps: Browser extension, at the bottom of every page.'],
       mid: ['planned', 'Load it in Chrome and Firefox on real checkouts; first test sessions with teenagers, with the written protocol and consent form.'],
       ham: ['planned', 'Store release for Chrome and Firefox.'] },
     { p: 'Agent guard', s: 'For AI agents', live: function () { return !!(V.guard && typeof V.guard.check === 'function'); },
@@ -424,7 +424,7 @@
       mid: ['planned', 'A first list for the audited sites, downloaded whole so nobody learns which site you visit.'],
       ham: ['planned', 'Signed updates and an open format others can reuse.'] },
     { p: 'Youth: Spot the trick', s: 'Game and class mode', live: function () { return hasView('learn'); },
-      now: ['built', 'A spot-the-trick game and a class mode in English, Dutch and French. Help lines matched to what is at stake: Awel (102) or Écoute-Enfants (103) for young people, Child Focus (116 000) for threats to share pictures and for secrecy.'],
+      now: ['built', 'A spot-the-trick game and a class mode in English, Dutch and French. Help lines for your country (31 European countries, from your device or your choice) matched to what is at stake: the national scam desk, the child helpline 116 111 for young people, and in Belgium Awel (102), Écoute-Enfants (103) and Child Focus (116 000).'],
       mid: ['planned', 'A first classroom test with the written protocol and consent form.'],
       ham: ['planned', 'A one-hour classroom kit for teachers.'] }
   ];
@@ -717,7 +717,7 @@
     });
     var forget = el.querySelector('#hw-forget'), forgetMsg = el.querySelector('#hw-forget-msg');
     forget.addEventListener('click', function () {
-      try { app.set({ lang: 'en', bigText: false, calm: false, minor: false, theme: 'auto' }); } catch (e) {}
+      try { app.set({ lang: 'en', bigText: false, calm: false, minor: false, theme: 'auto', country: 'auto' }); } catch (e) {}
       var ok = true;
       try {
         var ls = root.localStorage, del = [];
@@ -759,7 +759,7 @@
         parts.push('<p>Tiny model: ' + (info.params ? '<b>' + num(info.params) + '</b> parameters' : '') + (info.bytes ? (info.params ? ', ' : '') + '<b>' + kb(info.bytes) + '</b> of weights' : '') +
           (info.trainedOn ? ', trained on ' + esc(typeof info.trainedOn === 'number' ? num(info.trainedOn) + ' labelled sentences' : info.trainedOn) : '') +
           (typeof info.heldOutAccuracy === 'number' ? '. Held-out accuracy: <b>' + num(info.heldOutAccuracy * (info.heldOutAccuracy <= 1 ? 100 : 1), 1) + '%</b>' +
-            (info.nTest ? ' on ' + num(info.nTest) + ' phrases it never saw in training' : '') + ' (from the model file; Measured live shows more).' : '.') + '</p>');
+            (info.nTest ? ' on ' + num(info.nTest) + ' phrases it never saw in training' : '') + ' (from the model file; Measured live shows more). Those phrases are our own; on 88 lines from real pages it scored lower: macro-F1 62.6%, with 20 of 71 plain lines wrongly flagged (a small test set, see model/README.md).' : '.') + '</p>');
       } else {
         parts.push('<p class="hw-missing">The tiny model is not loaded on this page, so the engine runs on rules only.</p>');
       }

@@ -45,6 +45,9 @@
     }
     K.injectStyle();
     var settings = readSettings();
+    // Same help lines as the main site: the country chosen there, else this device's (read by the engine)
+    var applyCountry = function (st) { try { if (V.setCountry) V.setCountry(st.country && st.country !== 'auto' ? st.country : ''); } catch (e) { /* engine missing */ } };
+    applyCountry(settings);
     var r = doc.documentElement;
     r.classList.toggle('big-text', !!settings.bigText);
     r.classList.toggle('calm', !!settings.calm);
@@ -98,6 +101,8 @@
       state.lang = b.getAttribute('data-v'); refreshReport();
     });
     minorEl.addEventListener('change', function () { state.minor = minorEl.checked; refreshReport(); });
+    // the country picked on the main site in another tab
+    root.addEventListener('storage', function (e) { if (e.key !== 'veto.settings') return; applyCountry(readSettings()); try { refreshReport(); } catch (err) { /* nothing to redo yet */ } });
     $('ap-use').addEventListener('click', function () {
       var st = $('ap-paste-st');
       var obj = null;
@@ -312,7 +317,7 @@
           'Not in the report: ' + res.unsupported.map(function (u) { return '<span class="bad">' + esc(u) + '</span>'; }).join(', ') + '.';
         whyEl.innerHTML = '<p class="ap-small" style="margin:0">' + why + '</p><details class="ai-model" open><summary>What the model wrote (replaced)</summary><p class="ai-text" lang="' + state.lang + '">' + K.highlightHTML(text, res) + '</p></details>';
       }
-      speakBtn.hidden = !(V.voice && V.voice.available && V.voice.available());
+      speakBtn.hidden = !(V.voice && V.voice.available && V.voice.available(state.lang));
     }
 
     function run() {

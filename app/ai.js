@@ -418,7 +418,7 @@
       tryEl.value = template(report, state.lang, { minor: state.minor });
       tryEl.setAttribute('lang', state.lang);
       tryOut.innerHTML = '';
-      voiceRow.hidden = !(V.voice && typeof V.voice.available === 'function' && V.voice.available());
+      voiceRow.hidden = !(V.voice && typeof V.voice.available === 'function' && V.voice.available(state.lang));
       updateBuiltin();
     }
 
@@ -490,7 +490,8 @@
         res.ok ? '<p class="ai-chip ok">Passes: this text could be shown</p>' :
         '<p class="ai-chip red">Fails: the rules-only explanation would be shown instead</p>';
       var lang = res.wrongLang ? '<p class="small" style="margin:8px 0 0">The text reads as ' + (LANG_NAME[res.wrongLang] || res.wrongLang) + ', not ' + LANG_NAME[state.lang] + '.</p>' : '';
-      tryOut.innerHTML = '<div style="margin-top:14px">' + head + lang + tokenListHTML(res) + (res.items.length ? '<p class="ai-text" style="font-size:16px" lang="' + state.lang + '">' + highlightHTML(t, res) + '</p>' : '') + '</div>';
+      var reassure = res.reassuring && res.reassuring.length ? '<p class="small" style="margin:8px 0 0">This text reassures (' + res.reassuring.map(function (r) { return '<span class="bad">' + esc(r.text) + '</span>'; }).join(', ') + ') although Veto flagged this page, so it would not be shown.</p>' : '';
+      tryOut.innerHTML = '<div style="margin-top:14px">' + head + lang + reassure + tokenListHTML(res) + (res.items.length ? '<p class="ai-text" style="font-size:16px" lang="' + state.lang + '">' + highlightHTML(t, res) + '</p>' : '') + '</div>';
     }
 
     function copyPrompt() {
@@ -531,6 +532,7 @@
       var again = false;
       if (changed && changed.indexOf('lang') >= 0 && LANGS.indexOf(st.lang) >= 0 && st.lang !== state.lang) { state.lang = st.lang; again = true; }
       if (changed && changed.indexOf('minor') >= 0 && !!st.minor !== state.minor) { state.minor = !!st.minor; again = true; }
+      if (changed && changed.indexOf('country') >= 0) again = true;
       if (again) refresh();
     }) : null;
 

@@ -100,16 +100,30 @@
     return false;
   }
 
+  // The observer only watches while Veto is on and checking by itself: paused, switched off or slow pages cost nothing.
+  var moOn = false;
+  function syncObserver() {
+    if (!mo) return;
+    var want = active() && st.auto;
+    if (want && !moOn) {
+      mo.observe(document.documentElement, {
+        childList: true, subtree: true, characterData: true, characterDataOldValue: true, attributes: true,
+        attributeFilter: ['hidden', 'open', 'checked', 'selected', 'disabled', 'aria-checked', 'aria-hidden', 'aria-expanded']
+      });
+      moOn = true;
+    } else if (!want && moOn) {
+      mo.disconnect();
+      moOn = false;
+    }
+  }
+
   function observe() {
     if (mo || typeof MutationObserver !== 'function') return;
     mo = new MutationObserver(function (records) {
       if (!active() || !st.auto) return;
       if (meaningful(records)) schedule('dom');
     });
-    mo.observe(document.documentElement, {
-      childList: true, subtree: true, characterData: true, characterDataOldValue: true, attributes: true,
-      attributeFilter: ['hidden', 'open', 'checked', 'selected', 'disabled', 'aria-checked', 'aria-hidden', 'aria-expanded']
-    });
+    syncObserver();
     // Ticking a checkbox changes a property, not an attribute: listen for it directly.
     document.addEventListener('change', function (e) {
       var path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
@@ -168,7 +182,7 @@
     if (st.runs > 1) {
       st.gap = Math.max(MIN_GAP, Math.round(cost * 40));
       st.slow = cost > SLOW_MS ? (st.slow || 0) + 1 : 0;
-      if (st.slow >= 2) st.auto = false;
+      if (st.slow >= 2) { st.auto = false; syncObserver(); }
     }
   }
 
@@ -563,6 +577,7 @@
     }
     if (msg.type === 'veto:rerun' || msg.type === 'veto:show') {
       reloadSettings().then(function () {
+        syncObserver();
         if (msg.type === 'veto:show') { st.closed.delete(key); st.forceCard.add(key); unmount(); }
         if (active()) run('popup'); else teardown();
         sendResponse(summary());
@@ -577,9 +592,10 @@
       if (area !== 'local' || !changes[S.KEY]) return;
       var prev = st.settings;
       st.settings = S.normalize(changes[S.KEY].newValue);
+      syncObserver();
       if (!active()) { teardown(); return; }
       var s = st.settings;
-      if (prev.lang !== s.lang || prev.minor !== s.minor || prev.pauseScreen !== s.pauseScreen || prev.mode !== s.mode || prev.dock !== s.dock || prev.motion !== s.motion || String(prev.notTricks) !== String(s.notTricks) || !st.report) {
+      if (prev.lang !== s.lang || prev.minor !== s.minor || prev.country !== s.country || prev.quiet !== s.quiet || prev.pauseScreen !== s.pauseScreen || prev.mode !== s.mode || prev.dock !== s.dock || prev.motion !== s.motion || String(prev.notTricks) !== String(s.notTricks) || !st.report) {
         unmount(); hidePill();
         st.lastRun = -Infinity;
         schedule('settings');

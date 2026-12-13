@@ -1775,7 +1775,7 @@
       if (!v) return;
       if (st.speakingIn === where) { stopSpeaking(); setToolMsg(where, ''); return; }
       stopSpeaking();
-      if (typeof v.available === 'function' && !v.available()) { setToolMsg(where, tr('voice.unavailable')); return; }
+      if (typeof v.available === 'function' && !v.available(st.lang)) { setToolMsg(where, tr('voice.unavailable')); return; }
       let res = null;
       try {
         res = v.speak(plainSummary(where), st.lang, {
@@ -1783,7 +1783,7 @@
           onend: function () { if (st.destroyed || st.speakingIn !== where) return; st.speakingIn = ''; syncSpeakButtons(); }
         });
       } catch (e) { res = { ok: false, reason: 'error' }; }
-      if (!res || !res.ok) { setToolMsg(where, tr('voice.unavailable')); return; }
+      if (!res || !res.ok) { setToolMsg(where, res && res.reason === 'no-local-voice' ? tr('voice.noVoice') : tr('voice.unavailable')); return; }
       st.speakingIn = where;
       syncSpeakButtons();
       setToolMsg(where, res.matched === false ? tr('voice.noVoice') : tr('voice.reading'));
@@ -2093,7 +2093,7 @@
       const months = typeof mt === 'number' && (!C.minTerm.unit || C.minTerm.unit === 'months') ? mt : null;
       if (months && months > 1) {
         // the engine's own minimum total if it gives one, else the monthly price times the minimum term
-        const mtot = C.minTotal || C.minimumTotal || (R.trueCost && R.trueCost.minTotal) || null;
+        const mtot = (R.minimumCost && R.minimumCost.total) || C.minTotal || C.minimumTotal || (R.trueCost && R.trueCost.minTotal) || null;
         const mv = mtot && typeof mtot === 'object' ? (typeof mtot.amount === 'number' ? mtot : (mtot.value && typeof mtot.value.amount === 'number' ? mtot.value : null)) : null;
         const p = C.price && C.price.value;
         let total = mv ? { amount: mv.amount, currency: mv.currency || 'EUR' } : null;

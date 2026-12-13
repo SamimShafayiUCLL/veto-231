@@ -901,7 +901,7 @@
         var csp = cspConnect();
         var tiny = F.tiny;
         var codesLv = F.codes ? lv('<b>' + F.codes + '</b> finding codes in EN, NL and FR') : off('Engine not loaded');
-        var tinyLv = tiny ? lv('<b>' + num(tiny.params) + '</b> parameters, held-out accuracy ' + (typeof tiny.heldOutAccuracy === 'number' ? tiny.heldOutAccuracy.toFixed(3) : 'n/a')) : off('Model not loaded');
+        var tinyLv = tiny ? lv('<b>' + num(tiny.params) + '</b> parameters, held-out accuracy ' + (typeof tiny.heldOutAccuracy === 'number' ? tiny.heldOutAccuracy.toFixed(3) : 'n/a') + ' on our own phrases; on real pages macro-F1 0.626, 20 of 71 plain lines wrongly flagged') : off('Model not loaded');
         var netLv = net ? lv('<b>' + net.n + '</b> requests to other hosts since this page opened') : off('Request count not available');
         function row(name, what, live, cls) {
           return '<tr' + (cls ? ' class="' + cls + '"' : '') + '><th scope="row" data-l="Part">' + name + '</th><td data-l="What it does">' + what + '</td>' +

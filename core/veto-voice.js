@@ -45,7 +45,7 @@
   }
   function tag(v) { return String((v && v.lang) || '').replace('_', '-').toLowerCase(); }
 
-  /** Best installed voice for a language. Offline (localService) voices win over network ones at the same rank. */
+  /** Best installed on-device voice for a language. Network voices are never used: the page promises that nothing leaves the device. */
   function pickVoice(lang) {
     const L = norm(lang);
     const list = voices();
@@ -54,13 +54,12 @@
     let best = null, bestScore = -1;
     for (let i = 0; i < list.length; i++) {
       const v = list[i], t = tag(v);
-      if (t.slice(0, 2) !== L) continue;
+      if (t.slice(0, 2) !== L || v.localService !== true) continue;
       let score = 0;
       for (let k = 0; k < prefs.length; k++) {
         const p = prefs[k].toLowerCase();
         if (t === p || (p.length === 2 && t.slice(0, 2) === p)) { score = (prefs.length - k) * 10; break; }
       }
-      if (v.localService) score += 5;
       if (v.default) score += 1;
       if (score > bestScore) { best = v; bestScore = score; }
     }
@@ -69,7 +68,10 @@
 
   function available(lang) {
     if (!synth()) return false;
-    if (lang == null) return true;
+    if (lang == null) {   // any language: true while the voice list is still loading, or when one on-device voice exists
+      const all = voices();
+      return !all.length || all.some(function (x) { return x.localService === true; });
+    }
     return !!pickVoice(lang);
   }
 
@@ -134,6 +136,7 @@
     loadRate();
     const L = norm(lang);
     const v = pickVoice(L);
+    if (!v) return { ok: false, reason: 'no-local-voice', matched: false };   // never fall back to a network voice
     const r = o.rate != null ? clampRate(o.rate) : rate;
     const id = ++session;
     current = { id: id, onend: o.onend };

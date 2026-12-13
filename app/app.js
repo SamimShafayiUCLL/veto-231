@@ -18,7 +18,7 @@
   var THEMES = ['auto', 'light', 'dark'];
   var DEFAULTS = { lang: 'en', bigText: false, calm: false, minor: false, theme: 'auto', pocketMoney: null, country: 'auto' };
   // Whose help lines Veto shows: 'auto' (read on this device by the engine) or a European country code.
-  var COUNTRIES = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'LI', 'NO', 'CH', 'GB'];
+  var COUNTRIES = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'NO', 'CH', 'GB'];
   function normCountry(v) { return COUNTRIES.indexOf(v) >= 0 ? v : 'auto'; }
   function countryName(c) {
     try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch (e) { return c; }
@@ -28,6 +28,17 @@
     var c = settings.country === 'auto' ? '' : settings.country;
     try { if (typeof V.setCountry === 'function') V.setCountry(c); } catch (e) { /* engine missing: boot note shows */ }
     try { if (V.msg && typeof V.msg.setCountry === 'function') V.msg.setCountry(c); } catch (e) { /* message check missing */ }
+    applyFooterHelp(c);
+  }
+  // The footer's help line follows the country: Belgium keeps Child Focus, everywhere else the 116 111 child helpline.
+  function applyFooterHelp(c) {
+    var el = root.document && root.document.querySelector('.foot-help');
+    if (!el) return;
+    if (!c) { try { c = typeof V.deviceCountry === 'function' ? V.deviceCountry() : ''; } catch (e) { c = ''; } }
+    el.innerHTML = (c === 'BE'
+      ? 'If something online scares you: Child Focus <a href="tel:116000">116 000</a> (free, 24/7). '
+      : 'If something online scares you: call the child helpline <a href="tel:116111">116 111</a> (free in most European countries), or 112 in an emergency. ') +
+      '<a href="#messages">Check a message</a>';
   }
   // Pocket money in euros a week: a positive number up to 1000, rounded to cents; anything else means "not set".
   function normPocket(v) {

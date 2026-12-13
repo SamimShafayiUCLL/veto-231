@@ -247,9 +247,9 @@
       'La lecture à voix haute ne fonctionne pas dans ce navigateur. Le lecteur d’écran de votre appareil peut lire la carte.'
     ],
     'voice.noVoice': [
-      'No English voice on this device, so the default voice reads it.',
-      'Geen Nederlandse stem op dit toestel, dus de standaardstem leest voor.',
-      'Pas de voix française sur cet appareil' + NB + ': la voix par défaut lit le texte.'
+      'No on-device voice for this language. Veto does not read it aloud, because a voice from the internet would send the text away.',
+      'Geen stem op dit toestel voor deze taal. Veto leest niet voor, want een stem van het internet zou de tekst wegsturen.',
+      'Pas de voix sur cet appareil pour cette langue' + NB + ': Veto ne lit pas à voix haute, car une voix en ligne enverrait le texte ailleurs.'
     ],
     'voice.verdict': ['Veto says: {v}', 'Veto zegt: {v}', 'Veto dit' + NB + ': {v}'],
     'voice.you.pay': ['You pay {v}.', 'Je betaalt {v}.', 'Vous payez {v}.'],

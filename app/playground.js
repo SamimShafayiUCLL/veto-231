@@ -806,10 +806,11 @@
     var unsub = null;
     if (typeof app.onSettings === 'function') {
       try {
-        unsub = app.onSettings(function (s) {
+        unsub = app.onSettings(function (s, changed) {
           if (!alive) return;
           s = s || app.settings || {};
           var redo = false;
+          if (changed && changed.indexOf('country') >= 0) { lastSig = ''; destroyOverlay(); if (state.veto) analyseNow(false); }
           if (LANGS.indexOf(s.lang) >= 0 && s.lang !== state.lang) { state.lang = s.lang; redo = true; }
           if (typeof s.minor === 'boolean' && s.minor !== state.minor) { state.minor = s.minor; lastSig = ''; destroyOverlay(); if (state.veto) analyseNow(false); }
           syncControls();

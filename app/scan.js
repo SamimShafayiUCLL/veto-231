@@ -20,9 +20,17 @@
       aiact: 'https://eur-lex.europa.eu/eli/reg/2024/1689/oj',
       ecd: 'https://eur-lex.europa.eu/eli/dir/2000/31/oj',
       edpb: 'https://www.edpb.europa.eu/our-work-tools/our-documents/guidelines/guidelines-052020-consent-under-regulation-2016679_en',
-      dfa: 'https://commission.europa.eu/document/download/0575d59f-554f-4a9e-b54b-e6b717175809_en',
-      safeonweb: 'https://safeonweb.be'
+      dfa: 'https://commission.europa.eu/document/download/0575d59f-554f-4a9e-b54b-e6b717175809_en'
     };
+
+    // Where to report a scam: the chosen (or device) country's scam desk from the engine, else the EU list of national teams.
+    function scamDesk() {
+      const g = typeof globalThis !== 'undefined' ? globalThis : {}, V = g.Veto || {};
+      let c = '';
+      try { c = (V.app && V.app.settings && V.app.settings.country !== 'auto' && V.app.settings.country) || (V.deviceCountry ? V.deviceCountry() : ''); } catch (e) { c = ''; }
+      const d = V.SCAM_DESK && V.SCAM_DESK[c];
+      return d ? { name: d.name, contact: d.contact, url: d.url } : { name: 'your national cybersecurity team', contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/' };
+    }
 
     // status: law = in force; guidance = authorities' reading, not binding text; upcoming = not law yet; note = not a rule
     const RULES = {
@@ -59,8 +67,8 @@
         what: 'A provider must give contact details, including an email address, that allow rapid, direct and effective contact.' },
       ai_50: { short: 'AI Act Art. 50', act: 'AI Act (EU) 2024/1689', where: 'Article 50(1)', status: 'law', url: LINK.aiact,
         what: 'AI systems meant to interact with people must tell those people they are dealing with an AI system, unless that is obvious. Applies since 2 August 2026.' },
-      scam: { short: 'Report to Safeonweb', act: 'Not a compliance question', where: '', status: 'note', url: LINK.safeonweb,
-        what: 'This reads like fraud, not like a design choice. If the page imitates your brand, forward it to Safeonweb (suspicious@safeonweb.be) and warn your customers.' }
+      scam: { get short() { return 'Report to ' + scamDesk().name; }, act: 'Not a compliance question', where: '', status: 'note', get url() { return scamDesk().url; },
+        get what() { const d = scamDesk(); return 'This reads like fraud, not like a design choice. If the page imitates your brand, report it to ' + d.name + ' (' + d.contact + ') and warn your customers.'; } }
     };
 
     const STATUS_LABEL = { law: 'In force', guidance: 'Guidance', upcoming: 'Not law yet', note: 'Note' };
@@ -456,7 +464,7 @@
       VERSION: VERSION, FOOTER: FOOTER, RULES: RULES, STATUS_LABEL: STATUS_LABEL, CODE_RULES: CODE_RULES, GAP_RULES: GAP_RULES, FIXES: FIXES, GAP_FIXES: GAP_FIXES,
       GAP_LABEL: GAP_LABEL, STAKES: STAKES, STAKE_LABEL: STAKE_LABEL, SEVERITY_LABEL: SEVERITY_LABEL, LEVEL_LABEL: LEVEL_LABEL,
       ACTION_LABEL: ACTION_LABEL, COMMIT_FIELDS: COMMIT_FIELDS, FAIL_ON: FAIL_ON,
-      pick: pick, commitValue: commitValue, stackedLine: stackedLine, trueCostLine: trueCostLine, rulesFor: rulesFor, gapRulesFor: gapRulesFor, fixFor: fixFor, gapFixFor: gapFixFor, ruleCite: ruleCite,
+      scamDesk: scamDesk, pick: pick, commitValue: commitValue, stackedLine: stackedLine, trueCostLine: trueCostLine, rulesFor: rulesFor, gapRulesFor: gapRulesFor, fixFor: fixFor, gapFixFor: gapFixFor, ruleCite: ruleCite,
       groupByStake: groupByStake, summarize: summarize, meetsThreshold: meetsThreshold, toMarkdown: toMarkdown, safeReport: safeReport
     };
   })();
@@ -890,7 +898,7 @@
       if (fair.clean) { box.innerHTML = ''; return; }
       let h = '<div class="vs-sub">';
       if (fair.scam) {
-        h += `<div class="callout" role="note" style="margin-bottom:18px"><p style="margin:0"><b>This page reads like fraud, not like a design choice.</b> If it imitates your brand, forward it to suspicious@safeonweb.be (Safeonweb), ask your host for a takedown and warn your customers.</p></div>`;
+        h += `<div class="callout" role="note" style="margin-bottom:18px"><p style="margin:0"><b>This page reads like fraud, not like a design choice.</b> If it imitates your brand, report it to ${esc(kit.scamDesk().name)} (${esc(kit.scamDesk().contact)}), ask your host for a takedown and warn your customers.</p></div>`;
       }
       if (fair.fixes.length) {
         h += `<h3>Fix these first</h3><p class="small">The most pressure removed for the least work. ${esc(kit.STAKE_LABEL[fair.lowest])} scores lowest: ${fair.stakes[fair.lowest].score} of 100 (100 = nothing found).</p><ol class="vs-fixes">${fair.fixes.map(function (fx) {

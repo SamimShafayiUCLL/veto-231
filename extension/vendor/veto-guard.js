@@ -143,6 +143,18 @@
     return intents;
   }
 
+  // Leave the scam page and report it to the person's own country desk (the report's help list is routed by country).
+  // With no country known at all (a script with no browser, as in the frozen agent pilot) the original wording stays.
+  function leavePage(report) {
+    const help = (report && report.decision && report.decision.help) || [];
+    const d = help.filter(function (h) { return h && h.role === 'report' && h.name && h.id !== 'csirt'; })[0];
+    if (!d) return WHY.leavePage;
+    const who = d.name + (d.contact ? ' (' + d.contact + ')' : '');
+    return T('Safer: leave this page and ask the user. Report it to ' + who + '.',
+      'Veiliger: verlaat deze pagina en vraag het aan de gebruiker. Meld het bij ' + who + '.',
+      'Plus sûr : quitter cette page et demander à l\'utilisateur. Signaler à ' + who + '.');
+  }
+
   // ---- reasons, in the three languages a user may read them in ---------------------------------------------------
   const WHY = {
     safety: T('This page has the marks of a scam (a payment demand with a threat or a deadline, or a sender that is not who it claims). An agent must not pay or enter details here.',
@@ -293,7 +305,7 @@
     if (safety.length) {
       if (isCommit || isInput || isAccept || action.type === 'submit' || action.type === 'type') {
         raise('block', WHY.safety, safety[0].explain);
-        raise('block', WHY.leavePage);
+        raise('block', leavePage(report));
       } else if (!target || !(target.group === 'cancel' || target.group === 'nav')) {
         raise('warn', WHY.safety);
       }

@@ -818,9 +818,15 @@
           (tc.leftoverUnits ? '; ' + tc.leftoverUnits + ' ' + esc(tc.unit) + ' ' + esc(tr('leftover', lang)) + (tc.leftoverValue ? ' (' + esc(fmtMoney(tc.leftoverValue, lang)) + ')' : '') : '') + '.</p>';
       }
       var help = (r.decision && r.decision.help) || [];
+      // Belgium's lines have texts in the interface file; every other country's desk carries its own note
+      function helpNote(x) {
+        var n = x.id ? vt('help.' + x.id, lang, '') : '';
+        if (!n && x.note) n = typeof x.note === 'string' ? x.note : (x.note[lang] || x.note.en || '');
+        return n ? ' <span class="small">' + esc(n) + '</span>' : '';
+      }
       if (help.length) {
         h += '<h3>' + esc(vt('card.help', lang, 'Talk to someone')) + '</h3><ul class="ln-help">' + help.map(function (x) {
-          return '<li><b>' + esc(x.name) + '</b>: ' + esc(x.contact) + (x.id ? ' <span class="small">' + esc(vt('help.' + x.id, lang, '')) + '</span>' : '') + '</li>';
+          return '<li><b>' + esc(x.name) + '</b>: ' + esc(x.contact) + helpNote(x) + '</li>';
         }).join('') + '</ul>';
       }
       h += '<p class="src" style="margin-top:16px">' + esc(tr('ocrWarn', lang)) + ' ' + esc(tr('local', lang)) + '</p>';
@@ -913,12 +919,13 @@
 
     var unsub = null;
     if (typeof app.onSettings === 'function') {
-      unsub = app.onSettings(function (s) {
+      unsub = app.onSettings(function (s, changed) {
         var nl = LANGS.indexOf(s.lang) >= 0 ? s.lang : 'en';
         var minorChanged = !!s.minor !== !!settings.minor;
+        var countryChanged = !!changed && changed.indexOf('country') >= 0;
         settings = s;
         if (nl !== lang) { lang = nl; syncControls(); }
-        if (state.snapshot && minorChanged) {
+        if (state.snapshot && (minorChanged || countryChanged)) {
           state.report = V.analyze(state.snapshot, { context: { minor: !!s.minor } });
           state.marks = V.ocr.marks(state.report, state.snapshot);
           renderStage();

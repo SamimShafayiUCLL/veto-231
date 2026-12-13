@@ -2405,6 +2405,10 @@
       ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'].forEach(function (k) {
         if (commitment[k] && v.bad.indexOf(commitment[k].quote) >= 0) { commitment[k] = null; commitment.notFound.push(k); }
       });
+      // optional fields (not "missing" when absent): drop a quote that is not verbatim
+      ['trialEnds', 'exitFee'].forEach(function (k) {
+        if (commitment[k] && v.bad.indexOf(commitment[k].quote) >= 0) delete commitment[k];
+      });
     }
     report.quotesVerified = v.ok;
     report.minimumCost = minimumCost(commitment);

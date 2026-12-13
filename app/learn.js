@@ -1677,7 +1677,9 @@
       var t = L();
       // help for the reader's country (read on this device by the engine); Belgium keeps its own services
       var c = '';
-      try { c = typeof V.deviceCountry === 'function' ? V.deviceCountry() : ''; } catch (e) { c = ''; }
+      var chosen = (app.settings && app.settings.country) || (settings && settings.country);
+      if (chosen && chosen !== 'auto') c = chosen;
+      else { try { c = typeof V.deviceCountry === 'function' ? V.deviceCountry() : ''; } catch (e) { c = ''; } }
       var head = '<div class="panel ln-helpbox">' + '<h2>' + esc(t.helpH) + '</h2><p>' + esc(t.helpP) + '</p>';
       if (c === 'BE') return head + '<ul><li>' + esc(t.helpCF) + ' (childfocus.be)</li><li>' + esc(t.helpSW) + ' (safeonweb.be)</li></ul></div>';
       var d = V.SCAM_DESK && V.SCAM_DESK[c];
@@ -1739,7 +1741,7 @@
 
     var unsub = app.onSettings ? app.onSettings(function (s, changed) {
       settings = app.settings || s || settings;
-      if (!changed || changed.indexOf('lang') >= 0 || changed.indexOf('minor') >= 0) {
+      if (!changed || changed.indexOf('lang') >= 0 || changed.indexOf('minor') >= 0 || changed.indexOf('country') >= 0) {
         var sy = root.scrollY;
         render();
         try { root.scrollTo(0, sy); } catch (e) {}

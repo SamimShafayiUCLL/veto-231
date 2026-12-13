@@ -22,7 +22,7 @@ const CORE_FILES = [
   { name: 'veto-tiny-weights.js', injected: true, required: false },
   { name: 'veto-tiny.js', injected: true, required: false },
   { name: 'veto-core.js', injected: true, required: true },
-  { name: 'veto-html.js', injected: true, required: false },
+  { name: 'veto-html.js', injected: false, required: false },   // options page only: the content script reads the live DOM
   { name: 'veto-guard.js', injected: false, required: false },   // agent-only; vendored for completeness
   { name: 'veto-sensor.js', injected: true, required: true },
   { name: 'veto-msg.js', injected: false, required: false }      // message check; loaded by the popup only, never in pages

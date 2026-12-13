@@ -76,9 +76,9 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Words, in EN / NL (Flemish) / FR (Belgian)                          */
+  /* Words, in EN / NL / FR                                          */
   /* ------------------------------------------------------------------ */
-  const LANG_NAME = { en: 'English', nl: 'Dutch (as written in Flanders)', fr: 'French (as written in Belgium)' };
+  const LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French' };
   const W = {
     en: {
       verdict: { allow: 'nothing found that pushes you', flag: 'worth a second look', pause: 'a short pause is suggested', block: 'the agent is stopped' },
@@ -337,13 +337,15 @@
     }
     // 4. help first when safety is at stake, then a second trick
     const help = (d.help || []).filter(function (h) { return h && h.name && h.contact; });
-    // a young person: Child Focus when the page asks for secrecy, else the youth line in their language; an adult: Safeonweb
-    const want = opts.minor ? ['childfocus', lang === 'fr' ? 'ecoute103' : 'awel', 'ecoute103', 'awel'] : ['safeonweb'];
+    // a young person: the child-protection line when the page asks for secrecy, else the youth line in their language;
+    // an adult: the country's scam-report service (the help list is already routed by country)
+    const want = opts.minor ? ['childfocus', lang === 'fr' ? 'ecoute103' : 'awel', 'ecoute103', 'awel', 'child116111'] : ['safeonweb'];
     let helpFirst = null;
     for (let i = 0; i < want.length && !helpFirst; i++) helpFirst = help.filter(function (h) { return h.id === want[i]; })[0] || null;
+    if (!helpFirst && !opts.minor) helpFirst = help.filter(function (h) { return h.role === 'report'; })[0] || null;
     helpFirst = helpFirst || help[0];
     if (helpFirst) parts.push(fill(T.help, { name: helpFirst.name, contact: helpFirst.contact }));
-    if (opts.minor && (d.action === 'pause' || d.action === 'block') && !help.some(function (h) { return h.id === 'childfocus' || h.id === 'awel' || h.id === 'ecoute103'; })) parts.push(T.adult);
+    if (opts.minor && (d.action === 'pause' || d.action === 'block') && !help.some(function (h) { return h.id === 'childfocus' || h.id === 'awel' || h.id === 'ecoute103' || h.id === 'child116111'; })) parts.push(T.adult);
     if (f2 && parts.length < 4) parts.push(titled(f2, lang, colon(lang)));
     // 5. what is missing on a calm page that still asks for money
     if (!findings.length && c.price && c.notFound && c.notFound.length && parts.length < 4) {

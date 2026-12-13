@@ -88,16 +88,18 @@ iPad supports Web Extensions since iOS 15.
 
 ## Mobile: what is honest to claim
 
-- **Built for it, not yet tested on phones:** the extension uses only APIs that Firefox for Android
-  and Safari on iOS support (content scripts, `storage`, `activeTab`, an action popup, an options page). The
-  popup and the on-page notes are built for 320 px wide screens and 44 px touch targets.
-- **Firefox for Android** installs add-ons, but only signed ones (in practice: from addons.mozilla.org).
-  We have not published Veto there.
+- **What we ran:** the extension ran in desktop Chrome, and in Firefox on an Android phone (the team's own
+  phone, as a temporary install with `web-ext run -t firefox-android`). We have not tested Edge, Safari or
+  Chrome on Android. It uses only APIs that Firefox for Android and Safari on iOS support (content scripts,
+  `storage`, `activeTab`, an action popup, an options page). The popup and the on-page notes are built for 320 px
+  wide screens and 44 px touch targets.
+- **Firefox for Android** installs only signed add-ons from addons.mozilla.org; a temporary install from a
+  computer is the exception. We have not published Veto there.
 - **Safari on iOS** needs the Xcode wrapper above and an Apple developer account to install on a real phone.
 - **Chrome on Android and iOS, and most in-app browsers, do not run extensions at all.** On those phones the
   route is the showcase web app (any browser) or, on the roadmap, a share-sheet "check this page" app that
   runs the same core.
-- The content script is about 470 KB of unminified JavaScript per page, a third of it the tiny model's
+- The content script is about 600 KB of unminified JavaScript per page, a fifth of it the tiny model's
   weights. On a laptop the first check of a page (which includes compiling the engine) took 57 to 270 ms
   in our harness runs, later checks 3 to 20 ms. Minifying would cut the size; we have not done it yet.
 - We have not measured battery or speed on phones. The core's own budget is under 10 ms per page on a laptop;
