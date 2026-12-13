@@ -6,10 +6,10 @@ or click. When a page plays fair, Veto stays quiet.
 
 - **Same core, not a copy of the idea.** `build.mjs` copies `../core/*.js` byte for byte into `vendor/` and
   records a SHA-256 for each file in `vendor/SOURCES.json`. `verify.mjs` checks the copies still match.
-- **Two permissions:** `storage` (your settings) and `activeTab` (so the toolbar button can ask the open tab
+- **Two permissions:** `storage` (your settings, and the opt-in feedback log) and `activeTab` (so the toolbar button can ask the open tab
   what Veto found). No background process, no host permissions beyond the content script, no web-accessible
   resources, nothing a page could use to detect or message Veto.
-- **Nothing leaves the tab.** See [PRIVACY.md](PRIVACY.md). The popup and settings page run under
+- **Nothing leaves the tab.** See [PRIVACY.md](PRIVACY.md). The opt-in feedback log (below) only writes to local storage. The popup and settings page run under
   `connect-src 'none'`, so the browser itself refuses any network request from them.
 - **EN, NL, FR, DE** for everything a user sees, following the browser language until you pick one.
 
@@ -36,6 +36,18 @@ characters) only when the popup asks. The popup runs `Veto.checkMessage` (`vendo
 the showcase's Message check) and shows the verdict, the quotes, risky links (read as text, never opened), what to
 do now and help contacts. `veto-msg.js` is loaded by the popup only, never injected into pages. No extra
 permission: this is not a right-click menu, because that would need a background script and two more permissions.
+
+**Feedback log (opt-in).** Settings, "Help improve Veto", off by default. While it is on, "Not a trick here" (popup and
+the card on the page) and a small "Veto missed a trick" button in the popup (it takes the text you selected on the page, and
+an optional trick type) each save one note in local storage, at most 2,000, oldest first out (`lib/feedback.js`). A note holds
+the domain, the wording, what Veto said or you picked, the language and the day; e-mail addresses, phone numbers, IBANs,
+card numbers, runs of 6 or more digits and web-address paths are blanked first, and form fields are never read. Nothing is
+sent: the settings page has "Export feedback" (a `veto-feedback-YYYY-MM-DD.json` made in the page, so no `downloads`
+permission) and "Delete all" (with an in-page confirm step). Teammates drop the exported files in a shared folder, and
+`node tools/merge-feedback.mjs <folder or files>` (one level up, in `showcase/`) turns them into
+`data/feedback-cases.json`: misses become real-wording-style cases (70% `tune`, 30% `held`, by a hash of the wording), false alarms
+become honest cases that must stay clean. `test/feedback.test.mjs` reports the pass rates and checks the schema; the cases are
+not part of any floor yet. The "missed" action is a popup button, not a right-click menu, so no `contextMenus` permission.
 
 ## Build
 
@@ -113,7 +125,8 @@ iPad supports Web Extensions since iOS 15.
 | `content.js` | the content script: snapshot, commit moments, analyse, mark up, re-check, answer the popup |
 | `lib/commit.js` | commit-moment detection (pure, unit-tested in `verify.mjs`) |
 | `lib/strings.js` | every word the user sees, in EN, NL, FR, DE |
-| `lib/settings.js` | the settings model: defaults, validation, per-site off switch |
+| `lib/settings.js` | the settings model: defaults, validation, per-site off switch, the feedback switch |
+| `lib/feedback.js` | the opt-in feedback log: privacy scrub, entries, 2,000 cap, export document (unit-tested in `test/feedback.test.mjs`) |
 | `lib/dom.js` | DOM helpers (no `innerHTML`) and the stroke icons |
 | `popup.html`, `popup.js` | toolbar popup: verdict, tricks, broken promises, fine-print X-ray, true cost, help, quick settings |
 | `options.html`, `options.js` | settings page: all settings, sites where Veto is off, privacy, live view of storage, engine self-test |
@@ -134,6 +147,7 @@ iPad supports Web Extensions since iOS 15.
 | I am under 16 | off | passes `context.minor` to the core: stricter pause and youth help lines (Child Focus 116 000) |
 | Pause before risky payments | on | off = the pause becomes a note; you are never blocked either way |
 | How Veto shows what it finds | notes, card at checkout | notes only, card only, or both always |
+| Help improve Veto | off | keep a local feedback log (see above); export and delete from the settings page |
 
 ## Known limits
 

@@ -18,7 +18,8 @@ const { htmlToSnapshot } = require('../core/veto-html.js');
 const { guard } = require('../core/veto-guard.js');
 
 const FIX = path.join(here, 'fixtures');
-const fixtures = readdirSync(FIX).filter((f) => f.endsWith('.json')).sort().map((f) => {
+// feedback-FAKE.json is the feedback log's own test data (test/feedback.test.mjs), not a page fixture
+const fixtures = readdirSync(FIX).filter((f) => f.endsWith('.json') && !f.startsWith('feedback-')).sort().map((f) => {
   const fx = JSON.parse(readFileSync(path.join(FIX, f), 'utf8'));
   if (fx.htmlFile) {
     fx.html = readFileSync(path.join(FIX, fx.htmlFile), 'utf8');

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Veto extension self-check. Node built-ins only; no browser needed.
    node verify.mjs   ->  exit code 0 when every check passes.
-   Checks: manifest (MV3, only storage + activeTab, strict CSP, no background, files exist), syntax of every
+   Checks: manifest (MV3, only storage + activeTab, strict CSP, no background, files exist), the opt-in feedback log (scrub, caps, files), syntax of every
    script, no network or HTML-injection APIs anywhere, no inline scripts or handlers, valid PNG icons,
    complete EN/NL/FR/DE strings, settings and commit-moment unit tests, vendor copies identical to ../core,
    and (when the core is built) the real engine run end to end on a fictional checkout and on every scene. */
@@ -121,7 +121,7 @@ for (const [size, p] of Object.entries(m.icons)) {
 // ---------- strings ----------
 section('strings EN/NL/FR/DE');
 const ctx = vm.createContext({ console, URL, Intl, navigator: { language: 'nl-BE' } });
-for (const f of ['lib/strings.js', 'lib/settings.js', 'lib/commit.js']) vm.runInContext(read(f), ctx, { filename: f });
+for (const f of ['lib/strings.js', 'lib/settings.js', 'lib/feedback.js', 'lib/commit.js']) vm.runInContext(read(f), ctx, { filename: f });
 const X = ctx.Veto.ext;
 const keys = Object.keys(X.strings);
 const S_MODES = X.settings.MODES;
@@ -163,6 +163,29 @@ ok(S.isPaused(s1, 'news.example') && S.isPaused(s1, 'www.news.example') && !S.is
 ok(!S.isPaused(S.withHost(s1, 'news.example', false), 'news.example'), 'resume one site');
 ok(S.normalize({ pausedHosts: ['a.example', 'A.example', 'www.a.example', 7, null] }).pausedHosts.length === 1, 'paused list is deduplicated and cleaned');
 ok(S.normalize({ pausedHosts: Array.from({ length: 900 }, (_, i) => 's' + i + '.example') }).pausedHosts.length === 500, 'paused list is capped at 500');
+
+// ---------- the opt-in feedback log ----------
+section('feedback log (opt-in, local, never sent)');
+const FB = X.feedback;
+ok(d.feedbackLog === false && S.normalize({ feedbackLog: 'yes' }).feedbackLog === false && S.normalize({ feedbackLog: true }).feedbackLog === true, 'the log is off by default and only a real true switches it on');
+ok(!!FB && FB.MAX_ENTRIES === 2000 && FB.KEY === 'feedback' && FB.SCHEMA === 'veto-feedback/1', 'log: key "feedback", 2,000 entries, schema veto-feedback/1');
+const sc = (t) => FB.scrub(t);
+ok(sc('mail a.b@mail.example now') === 'mail [email] now', 'scrub: e-mail');
+ok(!/470|12 34/.test(sc('call +32 470 12 34 56')) && !/0470/.test(sc('call 0470 12 34 56')), 'scrub: phone numbers');
+ok(!/5390|7034/.test(sc('IBAN BE68 5390 0754 7034')) && !/4111/.test(sc('card 4111 1111 1111 1111')) && !/123456/.test(sc('order 1234567')), 'scrub: IBAN, card number, run of 6+ digits');
+ok(sc('see https://shop.example/pay/x?id=9#t now') === 'see shop.example now' && sc('go http://u:pw@pay.example:80/a?b=c.') === 'go pay.example.', 'scrub: web addresses keep the host only');
+ok(sc('Pay €24.99 today. Only 2 left, ends in 09:59.') === 'Pay €24.99 today. Only 2 left, ends in 09:59.', 'scrub: prices, counts and times survive');
+const cl = FB.clean({ type: 'missed', host: 'https://www.A.example/x?y=1', quote: 'Only today x@y.example', url: 'https://a.example/secret', html: '<p>', value: 'pw' });
+ok(cl && !('url' in cl) && !('html' in cl) && !('value' in cl) && cl.host === 'a.example' && cl.quote === 'Only today [email]' && /^\d{4}-\d{2}-\d{2}$/.test(cl.date), 'entries keep known fields only, host only, date without time');
+ok(['fbHead', 'fbOn', 'fb.p1', 'fb.p2', 'fb.p3', 'fbExport', 'fbDelete', 'fbMissBtn', 'fbKind.none', 'fbKind.scam', 'fbKind.other'].concat(FB.KINDS.filter((k) => /^P/.test(k)).map((k) => 'fbKind.' + k)).every((k) => keys.includes(k)), 'strings exist for the log, the export, the miss button and every trick kind');
+ok(/feedback/i.test(X.t('privacy.p3', 'en')) && ['nl', 'fr', 'de'].every((l) => X.t('privacy.p3', l) !== X.t('privacy.p3', 'en')) && !/only your settings/i.test(X.t('privacyLine', 'en')), 'privacy texts mention the optional log, in every language');
+ok(cs.js.indexOf('lib/feedback.js') > cs.js.indexOf('lib/settings.js') && cs.js.indexOf('lib/feedback.js') < cs.js.indexOf('content.js'), 'content script loads lib/feedback.js after settings, before content.js');
+for (const f of ['popup.html', 'options.html']) ok(read(f).includes('lib/feedback.js'), f + ' loads lib/feedback.js');
+const optSrc = read('options.js');
+ok(/createObjectURL/.test(optSrc) && /download:/.test(optSrc) && !/chrome\.downloads|browser\.downloads|\.downloads\./.test(optSrc), 'export is a blob and a download link made in the page (no downloads permission)');
+ok(!/contextMenus|\.downloads|webRequest|\bhost_permissions\b/.test(JSON.stringify(m)), 'manifest asks for no menu, download or host permission');
+ok(/data_collection_permissions/.test(JSON.stringify(m)) && JSON.stringify(m.browser_specific_settings.gecko.data_collection_permissions.required) === '["none"]', 'Firefox data_collection_permissions stays "none" (nothing is transmitted)');
+ok(/feedback/i.test(read('PRIVACY.md')) && /feedback/i.test(read('README.md')), 'PRIVACY.md and README.md describe the feedback log');
 
 // ---------- commit moments ----------
 section('commit moments');
@@ -216,7 +239,7 @@ if (need.every((f) => existsSync(join(HERE, 'vendor', f)) && statSync(join(HERE,
     const p = join(HERE, 'vendor', f);
     if (existsSync(p)) vm.runInContext(readFileSync(p, 'utf8'), ectx, { filename: 'vendor/' + f });
   }
-  for (const f of ['lib/strings.js', 'lib/settings.js', 'lib/commit.js']) vm.runInContext(read(f), ectx, { filename: f });
+  for (const f of ['lib/strings.js', 'lib/settings.js', 'lib/feedback.js', 'lib/commit.js']) vm.runInContext(read(f), ectx, { filename: f });
   const Veto = ectx.Veto;
   const runOne = (html, url, title) => {
     const s = Veto.htmlToSnapshot(html, { url, title });

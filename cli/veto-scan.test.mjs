@@ -34,7 +34,7 @@ test('parseArgs: usage errors', () => {
   assert.throws(() => parseArgs(['--format', 'xml']), /--format must be/);
   assert.throws(() => parseArgs(['--fail-on']), /needs a value/);
   assert.throws(() => parseArgs(['--lang', '--minor']), /needs a value/);
-  assert.throws(() => parseArgs(['--lang', 'de']), /--lang must be/);
+  assert.throws(() => parseArgs(['--lang', 'es']), /--lang must be/);
   assert.throws(() => parseArgs(['--nope']), /unknown option/);
   assert.throws(() => parseArgs(['-']), /stdin/);
 });

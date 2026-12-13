@@ -244,6 +244,78 @@
     notTricksHead: { en: 'Marked as not a trick', nl: 'Gemarkeerd als geen truc', fr: 'Marqués comme pas un piège', de: 'Als „kein Trick“ markiert' },
     notTricksNone: { en: 'None. Use “Not a trick here” in the toolbar panel when Veto gets something wrong.', nl: 'Geen. Gebruik “Hier geen truc” in het werkbalkpaneel als Veto zich vergist.', fr: 'Aucun. Utilisez « Pas un piège ici » dans le panneau de la barre d’outils quand Veto se trompe.', de: 'Keine. Nutze „Hier kein Trick“ im Panel der Symbolleiste, wenn Veto sich irrt.' },
 
+    // ---- opt-in feedback log (settings page + popup)
+    fbHead: { en: 'Help improve Veto', nl: 'Help Veto beter te maken', fr: 'Aidez à améliorer Veto', de: 'Hilf, Veto zu verbessern' },
+    fbOn: { en: 'Keep a feedback log on this device', nl: 'Bewaar een feedbacklog op dit toestel', fr: 'Garder un journal de retours sur cet appareil', de: 'Feedback-Protokoll auf diesem Gerät führen' },
+    fbOnHint: { en: 'Off by default. Nothing is sent.', nl: 'Standaard uit. Er wordt niets verstuurd.', fr: 'Désactivé par défaut. Rien n’est envoyé.', de: 'Standardmäßig aus. Es wird nichts gesendet.' },
+    'fb.p1': {
+      en: 'When this is on, Veto saves a short note each time you tap “Not a trick here” or “Veto missed a trick”: the site’s domain, the sentence or button text, the trick Veto named or you picked, the language and the day. E-mail addresses, phone numbers, IBANs, card numbers, long numbers and the path of web addresses are blanked first.',
+      nl: 'Staat dit aan, dan bewaart Veto een korte notitie telkens als je op “Hier geen truc” of “Veto miste een truc” tikt: het domein van de site, de zin of knoptekst, de truc die Veto noemde of jij koos, de taal en de dag. E-mailadressen, telefoonnummers, IBAN’s, kaartnummers, lange cijfers en het pad van webadressen worden eerst gewist.',
+      fr: 'Si cette option est activée, Veto garde une courte note chaque fois que vous touchez « Pas un piège ici » ou « Veto a raté un piège » : le domaine du site, la phrase ou le texte du bouton, le piège nommé par Veto ou choisi par vous, la langue et le jour. Les adresses e-mail, numéros de téléphone, IBAN, numéros de carte, longs nombres et chemins d’adresses web sont d’abord effacés.',
+      de: 'Wenn das an ist, speichert Veto jedes Mal eine kurze Notiz, wenn du „Hier kein Trick“ oder „Veto hat einen Trick verpasst“ antippst: die Domain der Seite, den Satz oder Button-Text, den Trick, den Veto genannt oder du gewählt hast, die Sprache und den Tag. E-Mail-Adressen, Telefonnummern, IBANs, Kartennummern, lange Zahlen und der Pfad von Webadressen werden vorher geschwärzt.'
+    },
+    'fb.p2': {
+      en: 'Nothing is sent anywhere. The notes stay on this device until you press “Export feedback” and hand the file over yourself. You can open the file and read it first.',
+      nl: 'Er wordt nergens iets naartoe gestuurd. De notities blijven op dit toestel tot je op “Feedback exporteren” drukt en het bestand zelf doorgeeft. Je kunt het bestand eerst openen en lezen.',
+      fr: 'Rien n’est envoyé nulle part. Les notes restent sur cet appareil jusqu’à ce que vous appuyiez sur « Exporter les retours » et remettiez le fichier vous-même. Vous pouvez d’abord l’ouvrir et le lire.',
+      de: 'Es wird nirgendwohin etwas gesendet. Die Notizen bleiben auf diesem Gerät, bis du „Feedback exportieren“ drückst und die Datei selbst weitergibst. Du kannst die Datei vorher öffnen und lesen.'
+    },
+    'fb.p3': {
+      en: 'The log keeps the latest 2,000 notes. Switching it off stops new notes but keeps the saved ones until you press “Delete all”.',
+      nl: 'De log bewaart de laatste 2.000 notities. Uitzetten stopt nieuwe notities maar bewaart de opgeslagen tot je op “Alles wissen” drukt.',
+      fr: 'Le journal garde les 2 000 dernières notes. Le désactiver arrête les nouvelles notes mais garde celles déjà enregistrées jusqu’à ce que vous appuyiez sur « Tout supprimer ».',
+      de: 'Das Protokoll behält die letzten 2.000 Notizen. Wenn du es ausschaltest, kommen keine neuen dazu, die gespeicherten bleiben aber, bis du „Alles löschen“ drückst.'
+    },
+    'fbCount.one': { en: '1 note saved on this device.', nl: '1 notitie opgeslagen op dit toestel.', fr: '1 note enregistrée sur cet appareil.', de: '1 Notiz auf diesem Gerät gespeichert.' },
+    'fbCount.other': { en: '{n} notes saved on this device.', nl: '{n} notities opgeslagen op dit toestel.', fr: '{n} notes enregistrées sur cet appareil.', de: '{n} Notizen auf diesem Gerät gespeichert.' },
+    fbNone: { en: 'No notes saved.', nl: 'Geen notities opgeslagen.', fr: 'Aucune note enregistrée.', de: 'Keine Notizen gespeichert.' },
+    fbExport: { en: 'Export feedback', nl: 'Feedback exporteren', fr: 'Exporter les retours', de: 'Feedback exportieren' },
+    fbExported: { en: 'Saved as {file}', nl: 'Opgeslagen als {file}', fr: 'Enregistré sous {file}', de: 'Gespeichert als {file}' },
+    fbDelete: { en: 'Delete all', nl: 'Alles wissen', fr: 'Tout supprimer', de: 'Alles löschen' },
+    fbDeleteAsk: { en: 'Delete all {n} notes? This cannot be undone.', nl: 'Alle {n} notities wissen? Dit kan niet ongedaan worden gemaakt.', fr: 'Supprimer les {n} notes ? C’est définitif.', de: 'Alle {n} Notizen löschen? Das lässt sich nicht rückgängig machen.' },
+    fbDeleteYes: { en: 'Yes, delete', nl: 'Ja, wissen', fr: 'Oui, supprimer', de: 'Ja, löschen' },
+    fbCancel: { en: 'Cancel', nl: 'Annuleren', fr: 'Annuler', de: 'Abbrechen' },
+    fbDeleted: { en: 'Feedback log deleted', nl: 'Feedbacklog gewist', fr: 'Journal de retours supprimé', de: 'Feedback-Protokoll gelöscht' },
+    fbShow: { en: 'Read the saved notes', nl: 'De opgeslagen notities lezen', fr: 'Lire les notes enregistrées', de: 'Gespeicherte Notizen lesen' },
+    fbShowing: { en: 'Showing the newest {n}. The export has all of them.', nl: 'De nieuwste {n} getoond. De export bevat ze allemaal.', fr: 'Les {n} plus récentes sont affichées. L’export les contient toutes.', de: 'Die neuesten {n} werden gezeigt. Der Export enthält alle.' },
+    fbStoredNote: { en: 'The feedback log ({n} notes) is listed under “Help improve Veto”.', nl: 'De feedbacklog ({n} notities) staat onder “Help Veto beter te maken”.', fr: 'Le journal de retours ({n} notes) figure sous « Aidez à améliorer Veto ».', de: 'Das Feedback-Protokoll ({n} Notizen) steht unter „Hilf, Veto zu verbessern“.' },
+    fbNoted: { en: 'Noted in your feedback log.', nl: 'Genoteerd in je feedbacklog.', fr: 'Noté dans votre journal de retours.', de: 'In deinem Feedback-Protokoll notiert.' },
+    fbMissBtn: { en: 'Veto missed a trick', nl: 'Veto miste een truc', fr: 'Veto a raté un piège', de: 'Veto hat einen Trick verpasst' },
+    fbMissNone: {
+      en: 'Select the words of the trick on the page, then open Veto again.',
+      nl: 'Selecteer de woorden van de truc op de pagina en open Veto opnieuw.',
+      fr: 'Sélectionnez sur la page les mots du piège, puis rouvrez Veto.',
+      de: 'Markiere auf der Seite die Worte des Tricks und öffne Veto dann noch einmal.'
+    },
+    fbMissField: {
+      en: 'Text selected on the page (this is what is saved)',
+      nl: 'Geselecteerde tekst op de pagina (dit wordt bewaard)',
+      fr: 'Texte sélectionné sur la page (voici ce qui est gardé)',
+      de: 'Auf der Seite markierter Text (das wird gespeichert)'
+    },
+    fbMissInField: {
+      en: 'The selection is inside a form field, so Veto does not read it.',
+      nl: 'De selectie staat in een invulveld, dus Veto leest ze niet.',
+      fr: 'La sélection est dans un champ de formulaire, Veto ne la lit donc pas.',
+      de: 'Die Markierung liegt in einem Eingabefeld, deshalb liest Veto sie nicht.'
+    },
+    fbKindLabel: { en: 'What kind of trick is it?', nl: 'Wat voor truc is het?', fr: 'De quel genre de piège s’agit-il ?', de: 'Was für ein Trick ist das?' },
+    'fbKind.none': { en: 'Not sure', nl: 'Weet ik niet', fr: 'Je ne sais pas', de: 'Weiß ich nicht' },
+    'fbKind.P1': { en: 'Fake hurry or scarcity', nl: 'Valse haast of schaarste', fr: 'Fausse urgence ou rareté', de: 'Falsche Eile oder Knappheit' },
+    'fbKind.P2': { en: 'Pre-ticked extras or hidden fees', nl: 'Voorgevinkte extra’s of verborgen kosten', fr: 'Options précochées ou frais cachés', de: 'Vorangekreuzte Extras oder versteckte Gebühren' },
+    'fbKind.P3': { en: 'Pushy or lopsided choice', nl: 'Opdringerige of scheve keuze', fr: 'Choix insistant ou déséquilibré', de: 'Aufdringliche oder einseitige Auswahl' },
+    'fbKind.P4': { en: 'Game money that hides the price', nl: 'Spelgeld dat de prijs verbergt', fr: 'Monnaie de jeu qui cache le prix', de: 'Spielgeld, das den Preis verbirgt' },
+    'fbKind.P5': { en: 'Hard to cancel, or the fine print breaks a promise', nl: 'Moeilijk op te zeggen, of de kleine letters breken een belofte', fr: 'Difficile à résilier, ou les petits caractères contredisent une promesse', de: 'Schwer zu kündigen, oder das Kleingedruckte bricht ein Versprechen' },
+    'fbKind.P6': { en: 'Hard to stop (streaks, autoplay)', nl: 'Moeilijk te stoppen (reeksen, autoplay)', fr: 'Difficile à arrêter (séries, lecture auto)', de: 'Schwer zu beenden (Serien, Autoplay)' },
+    'fbKind.P7': { en: 'A bot posing as a person', nl: 'Een bot die zich als mens voordoet', fr: 'Un robot qui se fait passer pour une personne', de: 'Ein Bot, der sich als Mensch ausgibt' },
+    'fbKind.P8': { en: 'Many pressures at once', nl: 'Veel druk tegelijk', fr: 'Beaucoup de pression à la fois', de: 'Viel Druck auf einmal' },
+    'fbKind.scam': { en: 'Scam or fake message', nl: 'Oplichting of nepbericht', fr: 'Arnaque ou faux message', de: 'Betrug oder Fake-Nachricht' },
+    'fbKind.other': { en: 'Something else', nl: 'Iets anders', fr: 'Autre chose', de: 'Etwas anderes' },
+    fbMissSave: { en: 'Save note', nl: 'Notitie bewaren', fr: 'Enregistrer la note', de: 'Notiz speichern' },
+    fbMissPriv: { en: 'Kept on this device only. Nothing is sent.', nl: 'Alleen op dit toestel bewaard. Er wordt niets verstuurd.', fr: 'Gardé sur cet appareil uniquement. Rien n’est envoyé.', de: 'Nur auf diesem Gerät gespeichert. Es wird nichts gesendet.' },
+    fbMissDone: { en: 'Saved on this device. Thank you.', nl: 'Bewaard op dit toestel. Bedankt.', fr: 'Enregistré sur cet appareil. Merci.', de: 'Auf diesem Gerät gespeichert. Danke.' },
+    fbMissFail: { en: 'Could not save the note.', nl: 'De notitie bewaren lukte niet.', fr: 'La note n’a pas pu être enregistrée.', de: 'Die Notiz konnte nicht gespeichert werden.' },
+
     // ---- options page
     optTitle: { en: 'Veto settings', nl: 'Veto-instellingen', fr: 'Réglages de Veto', de: 'Veto-Einstellungen' },
     pausedSitesHead: { en: 'Sites where Veto is off', nl: 'Sites waar Veto uit staat', fr: 'Sites où Veto est désactivé', de: 'Seiten, auf denen Veto aus ist' },
@@ -314,10 +386,10 @@
     // ---- privacy
     privacyHead: { en: 'Privacy', nl: 'Privacy', fr: 'Confidentialité', de: 'Datenschutz' },
     privacyLine: {
-      en: 'Runs only in this tab. Sends nothing. Stores only your settings.',
-      nl: 'Werkt alleen in dit tabblad. Verstuurt niets. Bewaart enkel je instellingen.',
-      fr: 'Fonctionne uniquement dans cet onglet. N’envoie rien. Ne garde que vos réglages.',
-      de: 'Läuft nur in diesem Tab. Sendet nichts. Speichert nur deine Einstellungen.'
+      en: 'Runs only in this tab. Sends nothing. Stores your settings, and a feedback log only if you switch it on.',
+      nl: 'Werkt alleen in dit tabblad. Verstuurt niets. Bewaart je instellingen, en een feedbacklog alleen als je die aanzet.',
+      fr: 'Fonctionne uniquement dans cet onglet. N’envoie rien. Garde vos réglages, et un journal de retours seulement si vous l’activez.',
+      de: 'Läuft nur in diesem Tab. Sendet nichts. Speichert deine Einstellungen, und ein Feedback-Protokoll nur, wenn du es einschaltest.'
     },
     'privacy.p1': {
       en: 'Veto reads the page you have open, inside that tab, when it loads and when it changes. What it reads stays in the tab’s memory and is gone when you leave the page.',
@@ -332,16 +404,16 @@
       de: 'Veto sendet nichts. Es gibt keinen Server, kein Konto, keine Analyse und keinen Hintergrundprozess. Diese Einstellungsseite und das Panel der Symbolleiste laufen unter einer Sicherheitsrichtlinie, die jede Netzwerkanfrage blockiert.'
     },
     'privacy.p3': {
-      en: 'Veto stores only your settings, in the browser’s own extension storage on this device: language, under-16 mode, the pause, how notes are shown, where the card sits, animations, the findings you marked as not a trick, and the sites where you switched Veto off. Nothing about the pages you visit is kept.',
-      nl: 'Veto bewaart alleen je instellingen, in de eigen extensieopslag van je browser op dit toestel: taal, de modus voor jongeren onder 16, de pauze, hoe notities verschijnen, waar de kaart staat, animaties, de vondsten die je als geen truc markeerde en de sites waar je Veto uitzette. Over de pagina’s die je bezoekt wordt niets bijgehouden.',
-      fr: 'Veto ne conserve que vos réglages, dans le stockage d’extension du navigateur sur cet appareil : langue, mode moins de 16 ans, pause, affichage des notes, place de la fiche, animations, constats marqués comme pas un piège et sites où vous avez désactivé Veto. Rien sur les pages que vous visitez n’est gardé.',
-      de: 'Veto speichert nur deine Einstellungen, im eigenen Erweiterungsspeicher des Browsers auf diesem Gerät: Sprache, Unter-16-Modus, die Pause, wie Hinweise gezeigt werden, wo die Karte sitzt, Animationen, die Funde, die du als „kein Trick“ markiert hast, und die Seiten, auf denen du Veto ausgeschaltet hast. Nichts über die Seiten, die du besuchst, wird gespeichert.'
+      en: 'Veto stores your settings, in the browser’s own extension storage on this device: language, under-16 mode, the pause, how notes are shown, where the card sits, animations, the findings you marked as not a trick, and the sites where you switched Veto off. Nothing about the pages you visit is kept, with one exception that is off until you switch it on: the feedback log under “Help improve Veto”, which keeps short notes on this device only (domain, the wording you flagged, the date) until you delete them.',
+      nl: 'Veto bewaart je instellingen, in de eigen extensieopslag van je browser op dit toestel: taal, de modus voor jongeren onder 16, de pauze, hoe notities verschijnen, waar de kaart staat, animaties, de vondsten die je als geen truc markeerde en de sites waar je Veto uitzette. Over de pagina’s die je bezoekt wordt niets bijgehouden, op één uitzondering na die uit staat tot je ze aanzet: de feedbacklog onder “Help Veto beter te maken”, die korte notities alleen op dit toestel bewaart (domein, de gemarkeerde tekst, de datum) tot je ze wist.',
+      fr: 'Veto conserve vos réglages, dans le stockage d’extension du navigateur sur cet appareil : langue, mode moins de 16 ans, pause, affichage des notes, place de la fiche, animations, constats marqués comme pas un piège et sites où vous avez désactivé Veto. Rien sur les pages que vous visitez n’est gardé, sauf une exception désactivée tant que vous ne l’activez pas : le journal de retours sous « Aidez à améliorer Veto », qui garde de courtes notes sur cet appareil seulement (domaine, texte signalé, date) jusqu’à ce que vous les supprimiez.',
+      de: 'Veto speichert deine Einstellungen, im eigenen Erweiterungsspeicher des Browsers auf diesem Gerät: Sprache, Unter-16-Modus, die Pause, wie Hinweise gezeigt werden, wo die Karte sitzt, Animationen, die Funde, die du als „kein Trick“ markiert hast, und die Seiten, auf denen du Veto ausgeschaltet hast. Nichts über die Seiten, die du besuchst, wird gespeichert, mit einer Ausnahme, die aus ist, bis du sie einschaltest: das Feedback-Protokoll unter „Hilf, Veto zu verbessern“, das kurze Notizen nur auf diesem Gerät behält (Domain, der markierte Text, das Datum), bis du sie löschst.'
     },
     'privacy.p4': {
-      en: 'Permissions: storage, for those settings; activeTab, so the toolbar button can ask the open tab what Veto found. To work on every site Veto must be able to read every site; that reading never leaves the tab.',
-      nl: 'Machtigingen: storage, voor die instellingen; activeTab, zodat de werkbalkknop het open tabblad kan vragen wat Veto vond. Om op elke site te werken moet Veto elke site kunnen lezen; dat lezen verlaat het tabblad nooit.',
-      fr: 'Autorisations : storage, pour ces réglages ; activeTab, pour que le bouton de la barre d’outils puisse demander à l’onglet ouvert ce que Veto a trouvé. Pour fonctionner partout, Veto doit pouvoir lire chaque site ; cette lecture ne quitte jamais l’onglet.',
-      de: 'Berechtigungen: storage, für diese Einstellungen; activeTab, damit die Schaltfläche der Symbolleiste den geöffneten Tab fragen kann, was Veto gefunden hat. Damit Veto auf jeder Seite arbeitet, muss es jede Seite lesen können; dieses Lesen verlässt nie den Tab.'
+      en: 'Permissions: storage, for those settings and the optional feedback log; activeTab, so the toolbar button can ask the open tab what Veto found. To work on every site Veto must be able to read every site; that reading never leaves the tab.',
+      nl: 'Machtigingen: storage, voor die instellingen en de optionele feedbacklog; activeTab, zodat de werkbalkknop het open tabblad kan vragen wat Veto vond. Om op elke site te werken moet Veto elke site kunnen lezen; dat lezen verlaat het tabblad nooit.',
+      fr: 'Autorisations : storage, pour ces réglages et le journal de retours facultatif ; activeTab, pour que le bouton de la barre d’outils puisse demander à l’onglet ouvert ce que Veto a trouvé. Pour fonctionner partout, Veto doit pouvoir lire chaque site ; cette lecture ne quitte jamais l’onglet.',
+      de: 'Berechtigungen: storage, für diese Einstellungen und das optionale Feedback-Protokoll; activeTab, damit die Schaltfläche der Symbolleiste den geöffneten Tab fragen kann, was Veto gefunden hat. Damit Veto auf jeder Seite arbeitet, muss es jede Seite lesen können; dieses Lesen verlässt nie den Tab.'
     },
 
     // ---- on-page commit-moment note (content script)

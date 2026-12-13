@@ -23,7 +23,8 @@
     quiet: true,          // money tricks only where there is money: a price, a payment field, a buy / sign-up / cancel step
     country: 'auto',      // whose help lines to show: auto = read on the device (language region, time zone), or a country code
     pausedHosts: [],      // sites where the user switched Veto off
-    notTricks: []         // "host|code": findings the user marked as not a trick on that site
+    notTricks: [],        // "host|code": findings the user marked as not a trick on that site
+    feedbackLog: false    // opt-in "Help improve Veto": a local log of false alarms and misses, exported by hand (lib/feedback.js)
   };
 
   // "www.shop.example" and "shop.example" are the same site for the user.
@@ -69,7 +70,8 @@
       quiet: r.quiet !== false,
       country: COUNTRIES.indexOf(r.country) >= 0 ? r.country : 'auto',
       pausedHosts: hosts,
-      notTricks: nots
+      notTricks: nots,
+      feedbackLog: r.feedbackLog === true
     };
   }
 

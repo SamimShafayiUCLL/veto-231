@@ -18,7 +18,7 @@ const TOP = ['index.html', 'ai.html', 'manifest.webmanifest'];
 const DIRS = ['app', 'core', 'scenes', 'data', 'assets'];
 const MAX_FILE = 2 * 1024 * 1024;
 const MAX_SAMPLE = 1024 * 1024;
-const SKIP = /(^|\/)\.|\.(md|mjs|map|txt|py|bak|orig|tmp)$|\.test\.|(^|\/)(test|tests|node_modules)\//i;
+const SKIP = /(^|\/)\.|\.(md|mjs|map|txt|py|bak|orig|tmp)$|\.test\.|(^|\/)(test|tests|node_modules)\/|(^|\/)feedback-cases\.json$/i;   // teammates' feedback cases are never part of the public offline copy
 
 function walk(dir) {
   const abs = join(ROOT, dir);

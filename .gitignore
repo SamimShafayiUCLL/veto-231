@@ -4,3 +4,6 @@ __pycache__/
 .DS_Store
 pilot/results/*
 !pilot/results/.gitkeep
+
+# real feedback quotes stay private
+data/feedback-cases.json

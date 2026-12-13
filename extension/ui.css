@@ -139,3 +139,11 @@ body.opts{background:var(--bg)}
 .msg-out{margin-top:12px;border-top:1px solid var(--rule);padding-top:12px}
 .msg-out h3{font-size:15px;margin:10px 0 4px}
 .msg-out .verdict p{margin:4px 0 0}
+
+/* ---------- opt-in feedback log ---------- */
+.miss h2{margin-bottom:6px}
+.miss .miss-q{display:block;max-height:7.5em;overflow:auto;border-inline-start:3px solid var(--rule);padding:2px 0 2px 12px;margin:4px 0 8px;font-size:15px}
+.miss label{display:block;margin-bottom:4px}
+.fb-count{font-weight:600;margin-top:12px}
+.o-sec details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--act);text-decoration:underline;text-underline-offset:3px}
+.o-sec details pre{max-height:320px;overflow:auto}

@@ -10,7 +10,7 @@
 
   var app = document.getElementById('app');
   var live = document.getElementById('live');
-  var st = { settings: S.normalize({}), stored: null, eraseArmed: 0, engine: null };
+  var st = { settings: S.normalize({}), stored: null, eraseArmed: 0, engine: null, fb: [], fbAsk: false };
 
   function L() { return st.settings.lang; }
   function t(k, v) { return X.t(k, L(), v); }
@@ -36,7 +36,12 @@
 
   // ---------- storage ----------
   function readStored() {
-    return Promise.resolve(api.storage.local.get(null)).then(function (all) { st.stored = all || {}; }, function () { st.stored = {}; });
+    return Promise.resolve(api.storage.local.get(null)).then(function (all) {
+      all = all || {};
+      st.fb = Array.isArray(all[X.feedback.KEY]) ? all[X.feedback.KEY] : [];
+      delete all[X.feedback.KEY];   // the feedback log has its own section; the raw view would repeat up to 2,000 notes
+      st.stored = all;
+    }, function () { st.stored = {}; st.fb = []; });
   }
 
   function save(patch) {
@@ -111,6 +116,52 @@
     ]);
   }
 
+  // ---------- opt-in feedback log: the switch, what is saved, export, delete ----------
+  function feedbackCard() {
+    var s = st.settings, n = st.fb.length;
+    var kids = [
+      sw('feedback', t('fbOn'), s.feedbackLog, t('fbOnHint'), function (on) { st.fbAsk = false; save({ feedbackLog: on }); }),
+      h('p', { class: 'mt', text: t('fb.p1') }),
+      h('p', { text: t('fb.p2') }),
+      h('p', { text: t('fb.p3') }),
+      h('p', { class: 'fb-count', role: 'status', 'data-k': 'fb-count', text: n ? X.tn('fbCount', n, L()) : t('fbNone') })
+    ];
+    if (st.fbAsk && n) {
+      kids.push(h('div', { class: 'row mt', role: 'group', 'aria-label': t('fbDelete') },
+        h('span', { class: 'warn', text: t('fbDeleteAsk', { n: n }) }),
+        h('button', { class: 'btn small', type: 'button', 'data-k': 'fb-delete-yes', on: { click: onFbDelete } }, t('fbDeleteYes')),
+        h('button', { class: 'btn secondary small', type: 'button', 'data-k': 'fb-cancel', on: { click: function () { st.fbAsk = false; render(); } } }, t('fbCancel'))));
+    } else {
+      kids.push(h('div', { class: 'row mt' },
+        h('button', { class: 'btn small', type: 'button', 'data-k': 'fb-export', disabled: !n, on: { click: onFbExport } }, t('fbExport')),
+        h('button', { class: 'btn secondary small', type: 'button', 'data-k': 'fb-delete', disabled: !n, on: { click: function () { st.fbAsk = true; render(); } } }, t('fbDelete'))));
+    }
+    if (n) {
+      var shown = st.fb.slice(-50).reverse();
+      kids.push(h('details', { class: 'mt' }, h('summary', { text: t('fbShow') }),
+        h('p', { class: 'small', text: t('fbShowing', { n: shown.length }) }),
+        h('pre', { tabindex: '0', 'aria-label': t('fbShow'), text: JSON.stringify(shown, null, 2) })));
+    }
+    return card(t('fbHead'), kids);
+  }
+
+  // A file made in this page (blob + link), so no "downloads" permission is needed. Nothing is sent anywhere.
+  function onFbExport() {
+    var doc = X.feedback.exportDoc(st.fb);
+    var name = X.feedback.exportName(doc.exported);
+    var url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2) + '\n'], { type: 'application/json' }));
+    var a = h('a', { href: url, download: name });
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { document.body.removeChild(a); URL.revokeObjectURL(url); }, 4000);
+    say(t('fbExported', { file: name }));
+  }
+  function onFbDelete() {
+    st.fbAsk = false;
+    X.feedback.clear().then(readStored).then(function () { render(); say(t('fbDeleted')); });
+  }
+
   function sitesCard() {
     var hosts = st.settings.pausedHosts;
     var body = hosts.length
@@ -149,6 +200,7 @@
     var armed = Date.now() - st.eraseArmed < 5000;
     return card(t('storedHead'), [
       h('p', { class: 'small', text: t('storedSub') }),
+      st.fb.length ? h('p', { class: 'small', text: t('fbStoredNote', { n: st.fb.length }) }) : null,
       h('pre', { 'aria-label': t('storedHead'), tabindex: '0', text: text }),
       h('div', { class: 'row mt' },
         h('button', { class: 'btn ' + (armed ? '' : 'secondary') + ' small', type: 'button', 'data-k': 'erase', on: { click: onErase } },
@@ -164,7 +216,7 @@
       return;
     }
     st.eraseArmed = 0;
-    Promise.resolve(api.storage.local.clear()).then(function () {
+    Promise.resolve(api.storage.local.remove(S.KEY)).then(function () {   // the feedback log is deleted on its own, in its own section
       return S.load();
     }).then(function (s) {
       st.settings = s;
@@ -230,6 +282,7 @@
     X.clear(app);
     app.appendChild(header());
     app.appendChild(settingsCard());
+    app.appendChild(feedbackCard());
     app.appendChild(sitesCard());
     app.appendChild(notTricksCard());
     app.appendChild(privacyCard());

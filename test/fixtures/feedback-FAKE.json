@@ -1,0 +1,22 @@
+{
+  "_FAKE": "FAKE TEST DATA. Invented sentences and invented hosts (.example), written by hand to test the export-to-cases round trip. Not from any real person or page. Some entries deliberately still contain e-mail, phone, IBAN and long-number text, to prove the merge script blanks them again.",
+  "schema": "veto-feedback/1",
+  "extVersion": "1.0.0",
+  "exported": "2027-01-30",
+  "entries": [
+    { "type": "missed", "host": "shop.tidewell.example", "quote": "Nog maar 2 over! Bestel in de volgende 10 minuten of je mist je plek.", "kind": "P1", "found": [], "lang": "nl", "date": "2027-01-12", "extVersion": "1.0.0" },
+    { "type": "missed", "host": "other.tidewell.example", "quote": "Nog maar 2 over! Bestel in de volgende 10 minuten of je mist je plek.", "kind": "P1", "found": [], "lang": "nl", "date": "2027-01-19", "extVersion": "1.0.0" },
+    { "type": "missed", "host": "rail.tidewell.example", "quote": "Trip protection is already added for EUR 9.90. Remove it on the next page.", "kind": "P2", "found": ["countdown"], "lang": "en", "date": "2027-01-13", "extVersion": "1.0.0" },
+    { "type": "missed", "host": "stream.nightreel.example", "quote": "Résiliable à tout moment. Contrat de 12 mois, frais de sortie de 60 EUR.", "kind": "P5", "found": [], "lang": "fr", "date": "2027-01-14", "extVersion": "1.0.0" },
+    { "type": "missed", "host": "post-track.example", "quote": "Your parcel is held. Pay 1.99 at https://post-track.example/pay/ab12?id=99887766 within 2 hours. Questions: help@post-track.example or +32 470 12 34 56.", "kind": "scam", "found": [], "lang": "en", "date": "2027-01-15", "extVersion": "1.0.0" },
+    { "type": "missed", "host": "news.morning.example", "quote": "Mit „Weiter“ stimmst du allen Cookies und Partnern zu.", "kind": "P3", "found": [], "lang": "de", "date": "2027-01-16", "extVersion": "1.0.0" },
+    { "type": "missed", "host": "mira.example", "quote": "Your streak ends tonight. Do not lose your 38 day flame.", "kind": "", "found": [], "lang": "en", "date": "2027-01-17", "extVersion": "1.0.0" },
+    { "type": "missed", "host": "shardfall.example", "quote": "Buy 2,800 gems for 24.99. The skin costs 1,800 gems.", "kind": "P4", "found": ["odd_bundles"], "lang": "en", "date": "2027-01-18", "extVersion": "1.0.0" },
+    { "type": "missed", "host": "bad.example", "quote": "ok", "kind": "P1", "found": [], "lang": "en", "date": "2027-01-18", "extVersion": "1.0.0" },
+    { "type": "weird", "host": "bad.example", "quote": "this entry has an unknown type", "lang": "en", "date": "2027-01-18", "extVersion": "1.0.0" },
+    { "type": "false_alarm", "host": "calendar.school.example", "code": "fake_urgency", "pattern": "P1", "quote": "Offer valid until 31 December", "severity": 2, "stake": "money", "lang": "en", "date": "2027-01-20", "extVersion": "1.0.0" },
+    { "type": "false_alarm", "host": "workshop.library.example", "code": "false_scarcity", "pattern": "P1", "quote": "Nog 3 plaatsen vrij voor de workshop van zaterdag.", "severity": 1, "stake": "money", "lang": "nl", "date": "2027-01-21", "extVersion": "1.0.0" },
+    { "type": "false_alarm", "host": "biblio.example", "code": "buried_reject", "pattern": "P3", "quote": "Gérer mes préférences", "severity": 2, "stake": "data", "lang": "fr", "date": "2027-01-22", "extVersion": "1.0.0" },
+    { "type": "false_alarm", "host": "tickets.example", "code": "hidden_fee", "pattern": "P2", "quote": "A EUR 2 booking fee applies. Refunds go to IBAN BE68 5390 0754 7034, order 20270123456789.", "severity": 2, "stake": "money", "lang": "en", "date": "2027-01-23", "extVersion": "1.0.0" }
+  ]
+}

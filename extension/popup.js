@@ -9,7 +9,7 @@
 
   var app = document.getElementById('app');
   var live = document.getElementById('live');
-  var st = { settings: null, tab: null, url: '', host: '', summary: null, asked: false, busy: false, msgText: '', msgRes: null };
+  var st = { settings: null, tab: null, url: '', host: '', summary: null, asked: false, busy: false, msgText: '', msgRes: null, miss: null };
 
   function L() { return st.settings ? st.settings.lang : X.uiLang(); }
   function t(k, v) { return X.t(k, L(), v); }
@@ -124,7 +124,14 @@
       h('button', { class: 'link', type: 'button', 'data-k': 'unhide', on: { click: onUnhide } }, t('showHidden')));
   }
   function hostNow() { return (st.summary && st.summary.host) || st.host || ''; }
-  function onNotTrick(f) { change(S.withNotTrick(st.settings, hostNow(), f.code, true)).then(function () { say(t('notTrickDone')); }); }
+  function onNotTrick(f) {
+    var logged = st.settings.feedbackLog && X.feedback;   // opt-in log; the log checks the setting again itself
+    if (logged) {
+      X.feedback.add({ type: 'false_alarm', host: hostNow(), code: f.code, pattern: f.pattern, quote: f.quote,
+        severity: f.severity, stake: f.stake, lang: (st.summary && st.summary.report && st.summary.report.lang) || L() });
+    }
+    change(S.withNotTrick(st.settings, hostNow(), f.code, true)).then(function () { say(t('notTrickDone') + (logged ? ' ' + t('fbNoted') : '')); });
+  }
   function onUnhide() { change(S.withoutHostNotTricks(st.settings, hostNow())); }
   // Details for the Veto team, copied only when the person asks; they choose whether and where to send them.
   function onCopy(f, btn) {
@@ -202,6 +209,55 @@
           x.note ? h('div', { class: 'small', text: X.pick(x.note, L()) }) : null,
           x.url && /^https:\/\//.test(x.url) ? h('div', null, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: x.url.replace(/^https:\/\/(?:www\.)?([^/]+).*$/, '$1') })) : null);
       })));
+  }
+
+  // ---------- "Veto missed a trick": one small button, only while the opt-in feedback log is on ----------
+  function missBlock() {
+    if (!X.feedback || !st.settings.feedbackLog) return null;
+    var m = st.miss;
+    if (!m) {
+      return h('section', { class: 'p-sec miss' },
+        h('button', { class: 'btn secondary small', type: 'button', 'data-k': 'miss-open', on: { click: onMissOpen } }, t('fbMissBtn')));
+    }
+    if (m.done) return h('section', { class: 'p-sec miss' }, h('p', { class: 'small', role: 'status', text: t('fbMissDone') }));
+    var kids = [h('h2', { text: t('fbMissBtn') })];
+    if (m.inField) kids.push(h('p', { class: 'small', text: t('fbMissInField') }));
+    else if (!m.text) kids.push(h('p', { class: 'small', text: t('fbMissNone') }));
+    else {
+      // what will be saved: the selection after the privacy scrub, so the person sees it before it is kept
+      kids.push(h('p', { class: 'small', id: 'miss-q-l', text: t('fbMissField') }),
+        h('span', { class: 'q miss-q', 'aria-labelledby': 'miss-q-l', text: X.feedback.scrub(m.text, 500) }),
+        h('label', { for: 'miss-kind', class: 'small mt', text: t('fbKindLabel') }),
+        h('select', { id: 'miss-kind', 'data-k': 'miss-kind', on: { change: function (e) { m.kind = e.target.value; } } },
+          [''].concat(X.feedback.KINDS).map(function (k) {
+            var o = h('option', { value: k, text: t('fbKind.' + (k || 'none')) });
+            if (k === (m.kind || '')) o.selected = true;
+            return o;
+          })),
+        h('div', { class: 'row mt' },
+          h('button', { class: 'btn small', type: 'button', 'data-k': 'miss-save', on: { click: onMissSave } }, t('fbMissSave')),
+          h('button', { class: 'link', type: 'button', 'data-k': 'miss-cancel', on: { click: function () { st.miss = null; render(); } } }, t('fbCancel'))));
+    }
+    if (m.inField || !m.text) kids.push(h('div', { class: 'row mt' },
+      h('button', { class: 'link', type: 'button', 'data-k': 'miss-cancel', on: { click: function () { st.miss = null; render(); } } }, t('fbCancel'))));
+    kids.push(h('p', { class: 'small mt', text: t('fbMissPriv') }));
+    return h('section', { class: 'p-sec miss' }, kids);
+  }
+  function onMissOpen() {
+    ask('veto:miss').then(function (r) {
+      st.miss = { text: (r && r.text) || '', inField: !!(r && r.inField), found: (r && r.found) || [], lang: (r && r.lang) || '', kind: '' };
+      render(true);
+      var f = app.querySelector('[data-k="miss-kind"]') || app.querySelector('[data-k="miss-cancel"]');
+      if (f) f.focus();
+    });
+  }
+  function onMissSave() {
+    var m = st.miss;
+    if (!m || !m.text) return;
+    X.feedback.add({ type: 'missed', host: hostNow(), quote: m.text, kind: m.kind || '', found: m.found, lang: m.lang || L() }).then(function (ok) {
+      if (ok) { m.done = true; render(t('fbMissDone')); }
+      else say(t('fbMissFail'));
+    });
   }
 
   // ---------- check a message (text the user pasted or selected on the page) ----------
@@ -311,7 +367,7 @@
       var v = verdict(sum);
       app.appendChild(v.el);
       spoken = v.text;
-      [findingsBlock(r), quietBlock(sum), gapsBlock(r), xrayBlock(r, sum.commit), costBlock(r), helpBlock(r)].forEach(function (b) { if (b) app.appendChild(b); });
+      [findingsBlock(r), quietBlock(sum), gapsBlock(r), xrayBlock(r, sum.commit), costBlock(r), helpBlock(r), missBlock()].forEach(function (b) { if (b) app.appendChild(b); });
     }
     var mb = msgBlock();
     if (mb) app.appendChild(mb);

@@ -5,7 +5,7 @@
    4. runs Veto.analyze (the same core as the showcase, the agent guard and the CLI),
    5. marks up the page with Veto.sensor.mount only when something is found, and stays quiet otherwise,
    6. re-checks on real DOM changes: debounced, at most once every 2 s, never while the tab is hidden.
-   It sends nothing anywhere and stores nothing; the toolbar popup asks it for a summary over runtime messaging. */
+   It sends nothing anywhere and stores nothing (but the opt-in feedback log, lib/feedback.js); the toolbar popup asks it for a summary over runtime messaging. */
 (function () {
   'use strict';
   var G = globalThis;
@@ -304,7 +304,10 @@
     }
     if (type === 'not-a-trick') {
       var code = a && typeof a.code === 'string' && /^[a-z_]{2,40}$/.test(a.code) ? a.code : '';
-      if (code) S.save(S.withNotTrick(st.settings, location.hostname, code, true));   // the storage listener re-checks the page
+      if (code) {
+        logFalseAlarm(code);   // only when the person switched the feedback log on; the log itself checks
+        S.save(S.withNotTrick(st.settings, location.hostname, code, true));   // the storage listener re-checks the page
+      }
       return;
     }
     if (/continue|proceed|anyway|skip|back|leave|done|resume/.test(type)) {
@@ -314,6 +317,16 @@
       st.pauseActive = false; st.pauseDone.add(key); st.closed.add(key);
       setTimeout(unmount, 0);
     }
+  }
+
+  // Opt-in feedback log: "Not a trick here" on the card. The log writes nothing unless the setting is on.
+  function logFalseAlarm(code) {
+    if (!X.feedback || !st.settings.feedbackLog || !st.report) return;
+    var f = (st.report.findings || []).filter(function (x) { return x.code === code; })[0];
+    if (!f) return;
+    var ev = (f.evidence || [])[0];
+    X.feedback.add({ type: 'false_alarm', host: location.hostname, code: f.code, pattern: f.pattern, quote: ev ? ev.quote : '',
+      severity: f.severity, stake: f.stake, lang: st.report.lang || st.settings.lang });
   }
 
   function unmount() {
@@ -568,6 +581,21 @@
       var sel = '';
       try { sel = String(document.getSelection ? document.getSelection() : '').trim().slice(0, 5000); } catch (e) { sel = ''; }
       sendResponse({ v: 1, text: sel });
+      return false;
+    }
+    if (msg.type === 'veto:miss') {
+      // "Veto missed a trick": the selected words, plus the codes Veto found here. Never text from a form field.
+      var picked = '', inField = false;
+      try {
+        var gs = document.getSelection ? document.getSelection() : null;
+        var ae = document.activeElement;
+        var fieldSel = 'input,textarea,select,[contenteditable=""],[contenteditable="true"],[role="textbox"]';
+        var near = function (n) { var el = n && (n.nodeType === 1 ? n : n.parentElement); return !!(el && el.closest && el.closest(fieldSel)); };
+        inField = !!(ae && ae.matches && ae.matches(fieldSel)) || !!(gs && (near(gs.anchorNode) || near(gs.focusNode)));
+        if (!inField && gs) picked = String(gs).trim().slice(0, 2000);
+      } catch (e) { picked = ''; }
+      var codes = st.report ? (st.report.findings || []).map(function (f) { return f.code; }) : [];
+      sendResponse({ v: 1, text: picked, inField: inField, found: codes, lang: (st.report && st.report.lang) || '', host: location.hostname });
       return false;
     }
     if (msg.type === 'veto:get') {

@@ -43,6 +43,7 @@
         "vendor/veto-sensor.js",
         "lib/strings.js",
         "lib/settings.js",
+        "lib/feedback.js",
         "lib/dom.js",
         "lib/commit.js",
         "content.js"

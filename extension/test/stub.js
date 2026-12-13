@@ -35,7 +35,16 @@
         });
         return Promise.resolve();
       },
-      clear: function () { store = {}; return Promise.resolve(); }
+      clear: function () { store = {}; return Promise.resolve(); },
+      remove: function (k) {
+        [].concat(k).forEach(function (key) {
+          var old = store[key]; delete store[key];
+          var c = {}; c[key] = { oldValue: old };
+          changed.forEach(function (fn) { fn(c, 'local'); });
+          frames.forEach(function (w) { w.postMessage({ vetoHarness: 'changed', changes: c }, '*'); });
+        });
+        return Promise.resolve();
+      }
     };
     var send = function (msg, cb) { listeners.forEach(function (fn) { fn(msg, { id: 'veto-harness' }, cb); }); };
     window.addEventListener('message', function (e) {
@@ -46,11 +55,12 @@
       if (d.op === 'get') local.get(d.arg).then(reply);
       else if (d.op === 'set') local.set(d.arg).then(reply);
       else if (d.op === 'clear') local.clear().then(reply);
+      else if (d.op === 'remove') local.remove(d.arg).then(reply);
       else if (d.op === 'send') send(d.arg, reply);
       else if (d.op === 'log') { var l = document.getElementById('h-log'); if (l) l.textContent += d.arg + '\n'; reply(true); }
     });
     globalThis.chrome = {
-      runtime: { id: 'veto-harness', onMessage: { addListener: function (fn) { listeners.push(fn); } } },
+      runtime: { id: 'veto-harness', getManifest: function () { return { version: 'harness' }; }, onMessage: { addListener: function (fn) { listeners.push(fn); } } },
       storage: { local: local, onChanged: { addListener: function (fn) { changed.push(fn); } } }
     };
     globalThis.__vetoSend = send;
@@ -72,9 +82,9 @@
     if (d.vetoHarness === 'changed') changed.forEach(function (fn) { fn(d.changes, 'local'); });
   });
   globalThis.chrome = {
-    runtime: { id: 'veto-harness', openOptionsPage: function () { rpc('log', 'openOptionsPage()'); } },
+    runtime: { id: 'veto-harness', getManifest: function () { return { version: 'harness' }; }, openOptionsPage: function () { rpc('log', 'openOptionsPage()'); } },
     storage: {
-      local: { get: function (k) { return rpc('get', k); }, set: function (o) { return rpc('set', o); }, clear: function () { return rpc('clear'); } },
+      local: { get: function (k) { return rpc('get', k); }, set: function (o) { return rpc('set', o); }, clear: function () { return rpc('clear'); }, remove: function (k) { return rpc('remove', k); } },
       onChanged: { addListener: function (fn) { changed.push(fn); } }
     },
     tabs: {

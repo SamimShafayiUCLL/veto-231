@@ -1,0 +1,276 @@
+// The opt-in feedback log: the privacy scrub, the log itself, the export file, and the round trip into test cases.
+// Run: node --test test/feedback.test.mjs
+//
+// Failing assertions are limited to structure: the scrubber must blank what it promises, the log must obey its cap and
+// its switch, and every file and case must match its schema. How many feedback cases Veto passes is only REPORTED:
+// these cases are not wired into any floor (tests/real-wording.test.mjs and #lab do not read them).
+// Cases come from test/fixtures/feedback-FAKE.json (invented data) and, when it exists, data/feedback-cases.json.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const core = require(path.join(ROOT, 'core/veto-core.js'));
+const { htmlToSnapshot } = require(path.join(ROOT, 'core/veto-html.js'));
+const { merge, splitOf, codesForKind, IN_SCHEMA, OUT_SCHEMA } = await import('../tools/merge-feedback.mjs');
+const FAKE = path.join(ROOT, 'test/fixtures/feedback-FAKE.json');
+const REAL_CASES = path.join(ROOT, 'data/feedback-cases.json');
+
+// ---- the extension's own files, run in a sandbox with an in-memory stand-in for chrome.storage.local ----
+function sandbox(initial) {
+  const store = Object.assign({}, initial);
+  const local = {
+    get: async (k) => (k == null ? JSON.parse(JSON.stringify(store)) : (k in store ? { [k]: JSON.parse(JSON.stringify(store[k])) } : {})),
+    set: async (o) => { for (const k of Object.keys(o)) store[k] = JSON.parse(JSON.stringify(o[k])); },
+    remove: async (k) => { delete store[k]; }
+  };
+  const ctx = vm.createContext({ console, URL, Intl, navigator: { language: 'en' }, chrome: { storage: { local }, runtime: { getManifest: () => ({ version: '9.9.9' }) } } });
+  for (const f of ['lib/strings.js', 'lib/settings.js', 'lib/feedback.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'extension', f), 'utf8'), ctx, { filename: f });
+  return { X: ctx.Veto.ext, store };
+}
+const { X: PURE } = sandbox();
+const scrub = (s, n) => PURE.feedback.scrub(s, n);
+
+// ---------------------------------------------------------------- the scrubber
+test('scrub: e-mail addresses, phone numbers, IBANs, card numbers and long numbers are blanked', () => {
+  const cases = [
+    ['write to anna.dupont+shop@mail.example now', 'anna.dupont+shop@', '[email]'],
+    ['call +32 470 12 34 56 today', '470', '[phone]'],
+    ['call 0470 12 34 56 today', '0470', '[phone]'],
+    ['call 02/123.45.67 today', '123', '[phone]'],
+    ['bel 06-12345678 vandaag', '12345678', '[phone]'],
+    ['ring +49 30 1234567 an', '1234567', '[phone]'],
+    ['IBAN BE68 5390 0754 7034 please', '5390', '[iban]'],
+    ['IBAN BE68539007547034 please', '539007547034', '[iban]'],
+    ['IBAN NL91 ABNA 0417 1643 00 please', '0417', '[iban]'],
+    ['IBAN DE89 3704 0044 0532 0130 00 please', '0532', '[iban]'],
+    ['card 4111 1111 1111 1111 expires', '4111', '[number]'],
+    ['card 4111-1111-1111-1111 expires', '4111', '[number]'],
+    ['card 4111111111111111 expires', '4111', '[number]'],
+    ['amex 3782 822463 10005 expires', '822463', '[number]'],
+    ['order 123456 shipped', '123456', '[number]'],
+    ['ref 20270123456789 shipped', '2027', '[number]'],
+    ['token a1b2c3d4e5f6g7h8i9j0k1l2 expired', 'a1b2c3', '[code]']
+  ];
+  for (const [input, gone, tag] of cases) {
+    const out = scrub(input);
+    assert.ok(!out.includes(gone), input + ' -> ' + out + ' still has ' + gone);
+    assert.ok(out.includes(tag), input + ' -> ' + out + ' lacks ' + tag);
+  }
+});
+
+test('scrub: web addresses keep the host only (no path, query, fragment, user, password or port)', () => {
+  assert.equal(scrub('see https://Shop.Tidewell.example/pay/ab12?id=99&t=xyz#top now'), 'see shop.tidewell.example now');
+  assert.equal(scrub('go to http://user:pw@pay.example:8080/a/b?c=d.'), 'go to pay.example.');
+  assert.equal(scrub('visit www.tidewell.example/checkout?x=1, then'), 'visit tidewell.example, then');
+  assert.equal(scrub('bare shop.example/cart/step2 here'), 'bare shop.example here');
+  assert.equal(scrub('(see https://a.example/x/y)'), '(see a.example)');
+  assert.ok(!/[?#]|\/pay|\/x\/y/.test(scrub('https://a.example/pay?token=abc#frag')));
+});
+
+test('scrub: ordinary wording survives (prices, dates, times, counts, percentages, units)', () => {
+  const keep = [
+    'Only 2 left. Offer ends in 09:59.',
+    'Pay €24.99 today, then €9.99/month for 12 months.',
+    'Valid until 31/12/2026 and 01-12-2026.',
+    'Save 50% on 3 items, 1,800 shards for 14.99 EUR.',
+    'Cancel at any time, 30 days notice, and/or by phone.',
+    'Nog 3 plaatsen vrij voor de workshop van zaterdag.',
+    'Résiliable à tout moment. Contrat de 12 mois, 60 € de frais.',
+    'Mit „Weiter“ stimmst du allen Cookies zu.'
+  ];
+  for (const s of keep) assert.equal(scrub(s), s);
+});
+
+test('scrub: control characters go, whitespace collapses, length is capped, running it twice changes nothing', () => {
+  assert.equal(scrub('a\u0000b‮c \n\t d  e'), 'a b c d e');
+  const long = ('word ' + 'x'.repeat(3) + ' ').repeat(300);
+  const cut = scrub(long, 500);
+  assert.ok(cut.length <= 500 && cut.endsWith('…'));
+  for (const s of ['mail a@b.example, +32 470 12 34 56, BE68 5390 0754 7034, https://a.example/x?y=1, 123456789', 'nothing to hide here']) assert.equal(scrub(scrub(s)), scrub(s));
+  assert.equal(scrub(null), '');
+});
+
+// ---------------------------------------------------------------- the entry and the log
+test('clean: keeps only known fields, never a URL or extra data, and the day without a time', () => {
+  const c = PURE.feedback.clean({
+    type: 'missed', host: 'https://www.Shop.Example:8443/a/b?c=d', quote: 'Only today, mail me at x@y.example', kind: 'P1', found: ['countdown', 'bad code!', 'countdown'],
+    lang: 'nl', html: '<html>secret</html>', url: 'https://shop.example/a?b=c', formValue: 'hunter2'
+  });
+  assert.deepEqual(Object.keys(c).sort(), ['date', 'extVersion', 'found', 'host', 'kind', 'lang', 'quote', 'type']);
+  assert.equal(c.host, 'shop.example');
+  assert.equal(c.quote, 'Only today, mail me at [email]');
+  assert.deepEqual(JSON.parse(JSON.stringify(c.found)), ['countdown']);
+  assert.match(c.date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(PURE.feedback.clean({ type: 'missed', host: 'a.example', quote: 'ab' }), null, 'too short to be a wording');
+  assert.equal(PURE.feedback.clean({ type: 'false_alarm', host: 'a.example', code: 'Not A Code', quote: 'x' }), null);
+  assert.equal(PURE.feedback.clean({ type: 'other', host: 'a.example', quote: 'abc' }), null);
+  assert.equal(PURE.feedback.clean({ type: 'missed', host: '', quote: 'abc' }), null);
+  const fa = PURE.feedback.clean({ type: 'false_alarm', host: 'a.example', code: 'countdown', pattern: 'P1', quote: 'Ends in 09:59', severity: 2, stake: 'money', lang: 'en' });
+  assert.deepEqual(Object.keys(fa).sort(), ['code', 'date', 'extVersion', 'host', 'lang', 'pattern', 'quote', 'severity', 'stake', 'type']);
+});
+
+test('the log is off by default, saves nothing until switched on, and keeps what it has when switched off', async () => {
+  const { X, store } = sandbox();
+  const entry = { type: 'false_alarm', host: 'a.example', code: 'countdown', pattern: 'P1', quote: 'Ends in 09:59', severity: 2, stake: 'money', lang: 'en' };
+  assert.equal(X.settings.normalize({}).feedbackLog, false);
+  assert.equal(await X.feedback.add(entry), false);
+  assert.equal(store.feedback, undefined, 'nothing is stored while the log is off');
+  await X.settings.save({ feedbackLog: true });
+  assert.equal(await X.feedback.add(entry), true);
+  assert.equal(await X.feedback.add(entry), false, 'the same note twice is one note');
+  assert.equal(store.feedback.length, 1);
+  assert.equal(store.feedback[0].extVersion, '9.9.9');
+  await X.settings.save({ feedbackLog: false });
+  assert.equal(await X.feedback.add(Object.assign({}, entry, { code: 'fake_urgency' })), false);
+  assert.equal(store.feedback.length, 1, 'switching off keeps the saved notes');
+  await X.feedback.clear();
+  assert.equal(store.feedback, undefined, 'Delete all removes them');
+  assert.ok(store.settings, 'and leaves the settings alone');
+});
+
+test('the log keeps the latest 2,000 notes, oldest first out', async () => {
+  const { X, store } = sandbox({ settings: { feedbackLog: true } });
+  const old = Array.from({ length: 1999 }, (_, i) => ({ type: 'missed', host: 'a.example', quote: 'old wording ' + i, kind: '', found: [], lang: 'en', date: '2027-01-01', extVersion: 't' }));
+  store.feedback = old;
+  assert.equal(await X.feedback.add({ type: 'missed', host: 'a.example', quote: 'newest wording A', lang: 'en' }), true);
+  assert.equal(store.feedback.length, 2000);
+  assert.equal(await X.feedback.add({ type: 'missed', host: 'a.example', quote: 'newest wording B', lang: 'en' }), true);
+  assert.equal(store.feedback.length, 2000);
+  assert.equal(store.feedback[0].quote, 'old wording 1', 'the oldest one dropped out');
+  assert.equal(store.feedback[1999].quote, 'newest wording B');
+});
+
+test('the export document has the schema, the version, the day and the entries', () => {
+  const doc = PURE.feedback.exportDoc([{ a: 1 }], { version: '1.2.3', date: '2027-02-03' });
+  assert.deepEqual(JSON.parse(JSON.stringify(doc)), { schema: 'veto-feedback/1', extVersion: '1.2.3', exported: '2027-02-03', entries: [{ a: 1 }] });
+  assert.equal(PURE.feedback.exportName('2027-02-03'), 'veto-feedback-2027-02-03.json');
+});
+
+// ---------------------------------------------------------------- the file, the merge, the cases
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// the same plain page real-wording.test.mjs builds from a case (claim as page text, optional buttons and fine print)
+function pageOf(c) {
+  let html = '<html lang="' + (c.lang || 'en') + '"><body><main><p>' + esc(c.claim) + '</p>';
+  if (c.buttons) html += '<div>' + c.buttons.map((b) => '<button type="button">' + esc(b) + '</button>').join('') + '</div>';
+  html += '</main>';
+  if (c.terms) html += '<section data-veto-terms="' + (c.termsSource || 'terms') + '"><p>' + esc(c.terms) + '</p></section>';
+  return html + '</body></html>';
+}
+function judge(c) {
+  const r = core.analyze(htmlToSnapshot(pageOf(c), { url: 'https://example.test/' + c.id }), { useTiny: false });
+  const kinds = r.truthGaps.map((g) => g.kind), codes = r.findings.map((f) => f.code);
+  let ok;
+  if (c.expect.notCodes) ok = !codes.some((k) => c.expect.notCodes.includes(k));   // a false alarm: the same flag must not come back
+  else if (c.expect.clean) ok = kinds.length === 0 && !r.findings.some((f) => f.severity >= 2);
+  else if (c.expect.noGap) ok = kinds.length === 0;
+  else ok = codes.some((k) => c.expect.codes.includes(k)) || (!!c.expect.gaps && kinds.some((k) => c.expect.gaps.includes(k)));
+  return { ok, codes, kinds };
+}
+const CASE_KEYS = ['id', 'split', 'source', 'sector', 'pattern', 'lang', 'claim', 'terms', 'expect'];
+function checkCases(cases, label) {
+  const ids = new Set();
+  for (const c of cases) {
+    for (const k of CASE_KEYS) assert.ok(k in c, label + ' ' + c.id + ' lacks ' + k);
+    assert.ok(!ids.has(c.id), label + ' duplicate id ' + c.id); ids.add(c.id);
+    assert.ok(['tune', 'held'].includes(c.split), label + ' ' + c.id + ' split');
+    assert.equal(c.source, 'feedback');
+    assert.ok(typeof c.claim === 'string' && c.claim.length >= 3, label + ' ' + c.id + ' claim');
+    assert.ok(['en', 'nl', 'fr', 'de'].includes(c.lang), label + ' ' + c.id + ' lang');
+    assert.ok(c.expect && (Array.isArray(c.expect.codes) || c.expect.clean || c.expect.noGap), label + ' ' + c.id + ' expect');
+    assert.ok(!('host' in c), label + ' ' + c.id + ' must not carry a host name');
+    assert.equal(c.claim, scrub(c.claim), label + ' ' + c.id + ' claim is already scrubbed');
+  }
+}
+
+test('the fake export is a valid veto-feedback/1 file and is clearly marked fake', () => {
+  const doc = JSON.parse(fs.readFileSync(FAKE, 'utf8'));
+  assert.equal(doc.schema, IN_SCHEMA);
+  assert.match(doc.extVersion, /^\d+\.\d+\.\d+$/);
+  assert.match(doc.exported, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(Array.isArray(doc.entries) && doc.entries.length >= 10);
+  assert.match(String(doc._FAKE), /^FAKE TEST DATA/);
+  assert.ok(doc.entries.every((e) => /\.example$/.test(e.host)), 'invented hosts only');
+});
+
+test('round trip: fake export -> merge -> cases (scrubbed again, de-duplicated, invalid dropped, deterministic split)', () => {
+  const { doc, summary } = merge([FAKE]);
+  assert.equal(doc.schema, OUT_SCHEMA);
+  assert.equal(summary.entriesRead, 14);
+  assert.equal(summary.invalid, 2, 'a 2-letter quote and an unknown type');
+  assert.equal(summary.duplicates, 1, 'the same wording from a second site');
+  assert.equal(doc.cases.length, 11);
+  assert.deepEqual(summary.byType, { missed: 7, false_alarm: 4 });
+  checkCases(doc.cases, 'fake');
+  const text = JSON.stringify(doc);
+  for (const secret of ['help@post-track', '470 12 34', '5390', '99887766', '20270123456789', 'ab12?id']) assert.ok(!text.includes(secret), 'merge output still has ' + secret);
+  const scam = doc.cases.find((c) => /parcel is held/.test(c.claim));
+  assert.ok(scam && scam.expect.codes.includes('impersonation') && !scam.expect.codes.includes('countdown'), 'scam kind maps to the safety codes');
+  const p5 = doc.cases.find((c) => c.pattern === 'P5');
+  assert.deepEqual(p5.expect.codes, ['cancel_friction']);
+  assert.ok(p5.expect.gaps.includes('min_term'));
+  for (const k of ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']) assert.ok(codesForKind(k).every((c) => core.CODES[c].p === k) && codesForKind(k).length > 0, k);
+  assert.ok(codesForKind('other').length > 20, 'no kind chosen: any finding counts');
+  for (const c of doc.cases) assert.equal(c.split, splitOf(c.claim), 'the split is a function of the wording');
+  assert.deepEqual(merge([FAKE]).doc, doc, 'same input, same output');
+  assert.deepEqual(merge([FAKE, FAKE]).doc, doc, 'the same file twice adds nothing');
+});
+
+test('merge reads a folder, skips files that are not exports, and a written file loads back', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-fb-'));
+  try {
+    fs.copyFileSync(FAKE, path.join(dir, 'veto-feedback-2027-01-30.json'));
+    fs.writeFileSync(path.join(dir, 'notes.json'), '{"hello":1}');
+    fs.writeFileSync(path.join(dir, 'broken.json'), '{nope');
+    fs.writeFileSync(path.join(dir, 'readme.txt'), 'ignored');
+    const { doc, summary } = merge([dir]);
+    assert.equal(summary.files, 1);
+    assert.equal(summary.skippedFiles.length, 2);
+    assert.equal(doc.cases.length, 11);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the split is about 70% tune and 30% held, from the wording alone', () => {
+  let tune = 0;
+  const n = 2000;
+  for (let i = 0; i < n; i++) if (splitOf('sentence number ' + i) === 'tune') tune++;
+  assert.ok(tune / n > 0.66 && tune / n < 0.74, 'tune share ' + tune / n);
+  assert.equal(splitOf('Only  Today'), splitOf('only today'), 'case and spacing do not change the half');
+});
+
+// ---------------------------------------------------------------- how Veto does on them: reported, never asserted
+function report(label, cases) {
+  const rows = cases.map((c) => Object.assign({ c }, judge(c)));
+  const part = (xs) => xs.filter((x) => x.ok).length + ' of ' + xs.length;
+  const out = [label + ': ' + cases.length + ' cases'];
+  for (const split of ['tune', 'held']) {
+    const h = rows.filter((x) => x.c.split === split);
+    const miss = h.filter((x) => x.c.id.startsWith('fb-miss-')), fa = h.filter((x) => x.c.id.startsWith('fb-ok-'));
+    out.push('  ' + split.padEnd(5) + ' misses re-found ' + part(miss) + ', false alarms no longer raised ' + part(fa));
+  }
+  const byKind = {};
+  for (const x of rows.filter((y) => y.c.id.startsWith('fb-miss-'))) { const k = x.c.pattern || 'other'; byKind[k] = byKind[k] || []; byKind[k].push(x); }
+  out.push('  misses by kind: ' + (Object.entries(byKind).sort().map(([k, v]) => k + ' ' + part(v)).join(', ') || 'none'));
+  console.log(out.join('\n'));
+  return rows;
+}
+
+test('REPORT ONLY: pass rates on the feedback cases (fake round trip, and the real file when it exists)', () => {
+  const { doc } = merge([FAKE]);
+  const rows = report('feedback cases from feedback-FAKE.json (invented data, so the rates mean nothing)', doc.cases);
+  assert.equal(rows.length, doc.cases.length);
+  for (const x of rows) assert.ok(Array.isArray(x.codes), x.c.id);
+  if (fs.existsSync(REAL_CASES)) {
+    const real = JSON.parse(fs.readFileSync(REAL_CASES, 'utf8'));
+    assert.equal(real.schema, OUT_SCHEMA, 'data/feedback-cases.json schema');
+    assert.ok(Array.isArray(real.cases));
+    checkCases(real.cases, 'data/feedback-cases.json');
+    report('feedback cases from data/feedback-cases.json', real.cases);
+  } else console.log('data/feedback-cases.json does not exist yet: run tools/merge-feedback.mjs on the exported files first.');
+});

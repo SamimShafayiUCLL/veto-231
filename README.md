@@ -82,7 +82,8 @@ exception carries a `lint-allow: <rule> (reason)` comment on its line.
 | `samples/` | eight phone-sized fictional screenshots for `#lens`; `samples/src/` renders them |
 | `agent/veto-mcp.mjs` | MCP server (stdio) exposing `veto_check_page` and `veto_guard_action` |
 | `cli/veto-scan.mjs` | `veto-scan` CLI for CI and compliance checks, text/JSON/Markdown output, Commitment Label |
-| `extension/` | Manifest V3 extension; `build.mjs` copies the core into `extension/vendor/`; the popup has a "Check a message" box |
+| `extension/` | Manifest V3 extension; `build.mjs` copies the core into `extension/vendor/`; the popup has a "Check a message" box; opt-in feedback log (`lib/feedback.js`), off by default, exported by hand |
+| `tools/merge-feedback.mjs` | turns exported feedback files into `data/feedback-cases.json` (misses into real-wording-style cases, false alarms into honest cases, 70% `tune` / 30% `held`); `test/feedback.test.mjs` reports pass rates only |
 | `pilot/` | real-model agent pilot: pages, protocol (JS and Python), GPU notebook, converter |
 | `model/` | corpus, split, training script, metrics, model README |
 | `docs/user-test/` | classroom user-test protocol, consent form (EN/NL/FR), results template |
@@ -110,7 +111,7 @@ Run from this folder, Node 24, no `npm install`:
 
 ```
 node --test test/core.test.mjs test/tiny.test.mjs test/gold.test.mjs test/msg.test.mjs test/ocr.test.mjs \
-  test/explain.test.mjs test/diff.test.mjs test/label.test.mjs test/real-wording.test.mjs cli/veto-scan.test.mjs \
+  test/explain.test.mjs test/diff.test.mjs test/label.test.mjs test/real-wording.test.mjs test/feedback.test.mjs cli/veto-scan.test.mjs \
   icons/sw.test.mjs pilot/test/pilot.test.mjs
 node test/smoke.mjs                          # loads every page script in a fake window; static checks
 node test/design-lint.mjs                    # DESIGN.md rules on the shipped UI files

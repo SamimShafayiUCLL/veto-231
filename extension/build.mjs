@@ -27,7 +27,7 @@ const CORE_FILES = [
   { name: 'veto-sensor.js', injected: true, required: true },
   { name: 'veto-msg.js', injected: false, required: false }      // message check; loaded by the popup only, never in pages
 ];
-const OWN_CONTENT = ['lib/strings.js', 'lib/settings.js', 'lib/dom.js', 'lib/commit.js', 'content.js'];
+const OWN_CONTENT = ['lib/strings.js', 'lib/settings.js', 'lib/feedback.js', 'lib/dom.js', 'lib/commit.js', 'content.js'];
 
 const log = (...a) => console.log(...a);
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
