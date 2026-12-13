@@ -68,7 +68,7 @@
   const RE_INTRO_TERM = R('(?:with|bij|met|avec|pour|bei|mit)\\s+(?:an?\\s+|een\\s+|une?\\s+|einer\\s+)?(\\d{1,2})[\\s-]?\\/?\\s?(?:yr|years?|jaar|jaren|ans?|jahre?n?)\\b|(?:term|termijn|registratie|registration|durée|engagement|laufzeit) (?:van|de|of|von) (\\d{1,2}) (?:jaar|jaren|ans|years?|jahren?)', 'i');
   const RE_PAY_TODAY = R('(?:you(?:\'ll)? pay|je betaalt|u betaalt|vous payez|sie zahlen)\\s+(' + PRICE + ')\\s+(?:today|now|vandaag|nu|aujourd\'hui|maintenant|heute|jetzt)|(?:today|vandaag|aujourd\'hui|heute)(?: te betalen| à payer| zu zahlen)?:?\\s*(' + PRICE + ')', 'i');
   // An "estimated value" or "worth" next to a price is not what you pay.
-  const RE_NOT_PRICE_BEFORE = /(?:estimated value|appraised value|geschatte waarde|waarde|valeur estimée|valeur|geschätzter wert|wert|worth)\s*:?\s*$/i;
+  const RE_NOT_PRICE_BEFORE = /(?:estimated(?: value)?|appraised(?: value)?|geschatte(?: waarde)?|waarde|valeur(?: estimée)?|estimée|geschätzte[rn]?(?: wert)?|wert|worth)\s*:?\s*$/i;
   const RE_TOTAL = R('(?:total|totaal|te betalen|à payer|amount due|montant)[^€$£\\d]{0,24}' + PRICE);
 
   function parseAmount(s) {
@@ -2195,7 +2195,7 @@
         const tm = RE_INTRO_TERM.exec(after);
         const pt = RE_PAY_TODAY.exec(after);
         const qEnd = Math.min(hi, Math.max(fy.end, tm ? fy.index + tm.index + tm[0].length : 0));
-        intro = { low: low.p, high: high !== low && high.p.amount > low.p.amount ? high.p : null,
+        intro = { low: low.p, high: high !== low && high.p.amount > low.p.amount && high.p.currency === low.p.currency ? high.p : null,
           quote: clean(t.slice(near[0].at, qEnd)) || clean(fy.quote), years: tm ? Number(tm[1] || tm[2]) : 0, termQuote: tm ? clean(tm[0]) : '',
           today: pt ? parsePrice(pt[1] || pt[2]) : null, todayQuote: pt ? clean(pt[0]) : '' };
       }

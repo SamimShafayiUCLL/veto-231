@@ -233,6 +233,11 @@
     return 'both';
   }
 
+  // An offer with a catch: an intro price, a minimum term, or a price that changes after a first period.
+  function hasCatch(r) {
+    var c = (r && r.commitment) || {};
+    return !!(c.minTerm || c.trialEnds || (c.price && c.price.value && c.price.value.period === 'firstYear'));
+  }
   function render() {
     var r = st.report;
     if (!r) return;
@@ -242,7 +247,8 @@
       mountOrUpdate(effective(r));
     } else {
       unmount();
-      if (!foundSomething(r) && st.commit && st.commit.kind && !st.pillClosed.has(key)) showPill(r, st.commit.kind);
+      var kind = st.commit && (st.commit.kind || (st.commit.cart && hasCatch(r) ? 'pay' : null));
+      if (!foundSomething(r) && kind && !st.pillClosed.has(key)) showPill(r, kind);
       else hidePill();
     }
   }

@@ -22,6 +22,9 @@
     signup: /^(subscribe|subscribe now|start (my |your )?(free )?(trial|subscription|membership)|try (it )?(for )?free|sign up|join now|get started|abonneer|abonneren|nu abonneren|start (je |mijn )?(gratis )?(proefperiode|abonnement)|gratis proberen|probeer gratis|word lid|s'abonner|je m'abonne|commencer (l'|mon )?essai|essai gratuit|essayer gratuitement|démarrer (l'|mon )?essai|abonnieren|jetzt abonnieren|kostenlos testen)\b/
   };
 
+  // "Add to cart": not a payment yet. It counts only when the offer has a catch (see content.js render).
+  var CART_RE = /^(add to (cart|basket|bag)|add to my (cart|basket)|in (de |je |mijn )?(winkelwagen|winkelmand|mandje)|aan (de |je |mijn )?(winkelwagen|winkelmand|mandje) toevoegen|toevoegen aan (de |je |mijn )?(winkelwagen|winkelmand|mandje)|ajouter au panier|mettre (dans le|au) panier|in den warenkorb|zum warenkorb hinzuf)/;
+
   // Input labels that only appear where card or bank details are typed.
   var CARD_RE = /(card ?number|credit card|debit card|cvc|cvv|security code|expiry|expiration date|name on card|kaartnummer|kredietkaart|bankkaart|vervaldatum|beveiligingscode|numéro de carte|carte bancaire|date d'expiration|cryptogramme|kartennummer|prüfnummer|\biban\b)/;
 
@@ -52,7 +55,7 @@
      A kind needs a score of 3 or more, so a lone "Buy" link in a menu is not a commit moment. */
   function detect(snap, opts) {
     opts = opts || {};
-    var out = { kind: null, score: 0, elementIds: [], why: [] };
+    var out = { kind: null, score: 0, elementIds: [], why: [], cart: false };
     if (!snap) return out;
     var path = urlPart(opts.url || snap.url || '');
     var els = Array.isArray(snap.elements) ? snap.elements : [];
@@ -73,6 +76,7 @@
       if (el.role === 'input' && CARD_RE.test(norm(el.text))) hasCard = true;
       if (!CONTROL_ROLES[el.role]) continue;
       if ((el.layer || 1) > 1) continue; // only what the user can see right now
+      if (CART_RE.test(norm(el.text))) out.cart = true;
       for (var j = 0; j < kinds.length; j++) {
         var k = kinds[j];
         if (matchButton(el.text, k)) {
@@ -108,5 +112,5 @@
     return n;
   }
 
-  X.commit = { detect: detect, tag: tag, matchButton: matchButton, norm: norm, URL_RE: URL_RE, BTN_RE: BTN_RE };
+  X.commit = { detect: detect, tag: tag, matchButton: matchButton, norm: norm, URL_RE: URL_RE, BTN_RE: BTN_RE, CART_RE: CART_RE };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
