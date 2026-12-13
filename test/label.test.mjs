@@ -52,7 +52,7 @@ test('label module loads with the fixed format', () => {
   assert.equal(typeof L.fromReport, 'function');
   assert.equal(L.SCHEMA, 'veto-commitment-label/0.1');
   assert.deepEqual(L.LINES, ['price', 'billingPeriod', 'minimumTerm', 'noticePeriod', 'earlyCancelFee', 'autoRenew', 'cancel', 'humanContact', 'virtualCurrency']);
-  for (const id of L.LINES) for (const l of ['en', 'nl', 'fr']) assert.ok(L.TEXT.line[id][l], `${id} ${l}`);
+  for (const id of L.LINES) for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(L.TEXT.line[id][l], `${id} ${l}`);
 });
 
 test('nightreel: the truth gaps surface as warnings on the right lines', () => {
@@ -82,7 +82,7 @@ test('nightreel: the truth gaps surface as warnings on the right lines', () => {
   const w = ln.minimumTerm.warnings[0];
   assert.equal(w.claim.quote, 'Résiliable à tout moment*');
   assert.match(w.fact.quote, /12 mois/);
-  for (const l of ['en', 'nl', 'fr']) assert.ok(w.text[l], 'warning text in ' + l);
+  for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(w.text[l], 'warning text in ' + l);
   for (const q of quotesOf(json)) assert.ok(inSnapshot(snap, q), 'verbatim: ' + q);
   assert.match(json.summary.en, /4 warnings/);
   assert.match(json.summary.fr, /4 avertissements/);
@@ -195,7 +195,7 @@ test('verify: a label written from the ad copy is caught line by line (nightreel
   assert.ok(by['autoRenew:auto_renew']);
   assert.ok(by['noticePeriod:notice_period']);
   assert.ok(by['price:quote_not_found'], 'a quote that is not on the page is caught');
-  for (const m of v.mismatches) for (const l of ['en', 'nl', 'fr']) assert.ok(m.text[l], `${m.kind} text in ${l}`);
+  for (const m of v.mismatches) for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(m.text[l], `${m.kind} text in ${l}`);
   assert.equal(by['cancel:cancel_channel'].labelSays.en, 'Online');
   assert.equal(by['cancel:cancel_channel'].pageSays.en, 'Only by phone');
 });

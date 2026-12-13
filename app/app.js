@@ -14,7 +14,7 @@
   if (!doc) return;
 
   var STORE_KEY = 'veto.settings';
-  var LANGS = ['en', 'nl', 'fr'];
+  var LANGS = ['en', 'nl', 'fr', 'de'];
   var THEMES = ['auto', 'light', 'dark'];
   var DEFAULTS = { lang: 'en', bigText: false, calm: false, minor: false, theme: 'auto', pocketMoney: null, country: 'auto' };
   // Whose help lines Veto shows: 'auto' (read on this device by the engine) or a European country code.
@@ -37,7 +37,9 @@
     if (!c) { try { c = typeof V.deviceCountry === 'function' ? V.deviceCountry() : ''; } catch (e) { c = ''; } }
     el.innerHTML = (c === 'BE'
       ? 'If something online scares you: Child Focus <a href="tel:116000">116 000</a> (free, 24/7). '
-      : 'If something online scares you: call the child helpline <a href="tel:116111">116 111</a> (free in most European countries), or 112 in an emergency. ') +
+      : c === 'AT' || c === 'CH'
+        ? 'If something online scares you: call ' + (c === 'AT' ? 'Rat auf Draht' : '147 Pro Juventute') + ' <a href="tel:147">147</a> (free, 24/7), or 112 in an emergency. '
+        : 'If something online scares you: call the child helpline <a href="tel:116111">116 111</a> (free in most European countries), or 112 in an emergency. ') +
       '<a href="#messages">Check a message</a>';
   }
   // Pocket money in euros a week: a positive number up to 1000, rounded to cents; anything else means "not set".
@@ -382,6 +384,7 @@
                 '<button type="button" data-lang="en" lang="en">English</button>' +
                 '<button type="button" data-lang="nl" lang="nl">Nederlands</button>' +
                 '<button type="button" data-lang="fr" lang="fr">Français</button>' +
+                '<button type="button" data-lang="de" lang="de">Deutsch</button>' +
               '</div>' +
               '<p class="small">Changes what Veto tells you. The showcase itself stays in English.</p></div>' +
             '<div class="group" role="group" aria-labelledby="set-theme-l"><span class="lbl" id="set-theme-l">Colours</span>' +

@@ -184,7 +184,7 @@
     function pick(obj, lang) {
       if (obj == null) return '';
       if (typeof obj === 'string') return obj;
-      return obj[lang] || obj.en || obj.nl || obj.fr || Object.keys(obj).map(function (k) { return obj[k]; }).find(function (v) { return typeof v === 'string'; }) || '';
+      return obj[lang] || obj.en || obj.nl || obj.fr || obj.de || Object.keys(obj).map(function (k) { return obj[k]; }).find(function (v) { return typeof v === 'string'; }) || '';
     }
 
     function ruleIdsFor(finding, ctx) {
@@ -573,7 +573,7 @@
   function mount(el, app) {
     const settings = (app && app.settings) || {};
     const state = {
-      html: '', label: '', lang: ['en', 'nl', 'fr'].indexOf(settings.lang) >= 0 ? settings.lang : 'en',
+      html: '', label: '', lang: ['en', 'nl', 'fr', 'de'].indexOf(settings.lang) >= 0 ? settings.lang : 'en',
       minor: !!settings.minor, platform: false, report: null, snapshot: null, error: '', bytes: 0, totalMs: 0, at: '', done: {},
       tab: 'report', business: '', labelOut: null, verifyRan: false
     };
@@ -582,7 +582,7 @@
     });
     const engineReady = typeof V.analyze === 'function' && typeof V.htmlToSnapshot === 'function';
     const langChoice = function (id, labelId) {
-      return `<div class="choice" role="group" aria-labelledby="${labelId}" id="${id}">${['en', 'nl', 'fr'].map(function (l) {
+      return `<div class="choice" role="group" aria-labelledby="${labelId}" id="${id}">${['en', 'nl', 'fr', 'de'].map(function (l) {
         return `<button type="button" data-lang="${l}" aria-pressed="${l === state.lang}">${l.toUpperCase()}</button>`;
       }).join('')}</div>`;
     };
@@ -1087,7 +1087,7 @@
       setLang(b.getAttribute('data-lang'));
     });
     function setLang(l) {
-      if (['en', 'nl', 'fr'].indexOf(l) < 0 || l === state.lang) return;
+      if (['en', 'nl', 'fr', 'de'].indexOf(l) < 0 || l === state.lang) return;
       state.lang = l;
       el.querySelectorAll('#vs-lang button, #vs-llang button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === l)); });
       render();

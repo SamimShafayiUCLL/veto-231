@@ -23,7 +23,7 @@
   'use strict';
 
   const VERSION = '1.0.0';
-  const LANGS = ['en', 'nl', 'fr'];
+  const LANGS = ['en', 'nl', 'fr', 'de'];
   const NB = ' ';
 
   let i18n = null;
@@ -36,7 +36,7 @@
   function pick(obj, lang) {
     if (obj == null) return '';
     if (typeof obj === 'string' || typeof obj === 'number') return String(obj);
-    return obj[lang] || obj.en || obj.nl || obj.fr || '';
+    return obj[lang] || obj.en || obj.nl || obj.fr || obj.de || '';
   }
   function money(amount, currency, lang) {
     const x = I();
@@ -76,9 +76,9 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* Words, in EN / NL / FR                                          */
+  /* Words, in EN / NL / FR / DE                                          */
   /* ------------------------------------------------------------------ */
-  const LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French' };
+  const LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French', de: 'German' };
   const W = {
     en: {
       verdict: { allow: 'nothing found that pushes you', flag: 'worth a second look', pause: 'a short pause is suggested', block: 'the agent is stopped' },
@@ -177,6 +177,39 @@
         adult: 'Parlez à un adulte de confiance avant de payer.',
         ask: 'Demandez-vous' + NB + ': {ask}',
         close: 'Le choix vous appartient.'
+      }
+    },
+    de: {
+      verdict: { allow: 'nichts gefunden, was dich unter Druck setzt', flag: 'einen zweiten Blick wert', pause: 'eine kurze Pause wird empfohlen', block: 'der Agent ist gestoppt' },
+      level: { clear: 'ruhige Seite', caution: 'etwas Druck', high: 'viel Druck' },
+      lbl: { site: 'Seite', verdict: 'Urteil', pause: 'Empfohlene Pause', seconds: 'Sekunden', pressure: 'Druck', count: 'Gefundene Tricks',
+        tricks: 'Was Veto gefunden hat', quote: 'Zitat von der Seite', quoteTerms: 'Zitat aus dem Kleingedruckten', gaps: 'Versprechen gegen Kleingedrucktes',
+        promise: 'die Seite sagt', fine: 'das Kleingedruckte sagt', agree: 'Wozu du zustimmst', notFound: 'Nicht auf der Seite und nicht im Kleingedruckten gefunden',
+        cost: 'Echte Kosten', want: 'gewünscht', cheapest: 'günstigster Weg', youPay: 'du zahlst', left: 'übrig', worth: 'im Wert von', help: 'Hilfe',
+        gapCount: 'Versprechen, die das Kleingedruckte zurücknimmt', total: 'Summe', picked: 'Paket, das für dich gewählt wurde', more: 'mehr als der günstigste Weg', minimum: 'Mindestkosten der Bindung',
+        reasons: 'Warum', reader: 'Leser', minor: 'unter 16' },
+      field: { price: 'Preis', recurring: 'wiederholt sich jeden', minTerm: 'Mindestlaufzeit', cancelPath: 'wie du kündigst', humanContact: 'Kontakt zu einem Menschen' },
+      value: { month: 'Monat', year: 'Jahr', week: 'Woche', day: 'Tag', 'auto-renew': 'verlängert sich von selbst', phone: 'telefonisch', post: 'per Brief', email: 'per E-Mail',
+        online: 'online', 'in person': 'vor Ort', chat: 'per Chat', 'login required': 'erst nach dem Einloggen', form: 'über ein Formular' },
+      unit: { months: 'Monate', month: 'Monat', years: 'Jahre', weeks: 'Wochen', days: 'Tage' },
+      ask: 'Erkläre mir das auf Deutsch in 3 bis 5 kurzen Sätzen.',
+      intro: 'Fakten aus der Prüfung von Veto für diese Seite:',
+      t: {
+        allow: 'Veto hat diese Seite geprüft und nichts gefunden, was dich unter Druck setzt.',
+        flag1: 'Veto hat auf dieser Seite eine Sache gefunden, die einen zweiten Blick wert ist.',
+        flagN: 'Veto hat auf dieser Seite {n} Dinge gefunden, die einen zweiten Blick wert sind.',
+        pause: 'Veto hat hier mehrere Tricks gleichzeitig gefunden und empfiehlt eine Pause von {s} Sekunden, bevor du weitermachst.',
+        block: 'Veto hat den Agenten gestoppt, bevor er auf dieser Seite etwas getan hat.',
+        gap: 'Auf der Seite steht: {claim}. {explain}',
+        cost: 'Für {units} {unit} musst du {spend} zahlen, und {left} {unit} bleiben übrig, die du nicht nutzen kannst.',
+        minTerm: 'Das Kleingedruckte bindet dich für {v} {unit}.',
+        picked: 'Das Paket, das für dich gewählt wurde, kostet {price} und lässt {left} {unit} ungenutzt. Der günstigste Weg zu {units} {unit} kostet {spend} und lässt {left2} {unit} übrig: {more} weniger.',
+        minimum: '{line}.',
+        notFound: 'Frag nach, bevor du zustimmst: {fields}. Veto hat das weder auf der Seite noch im Kleingedruckten gefunden.',
+        help: 'Unsicher? {name} kann dir helfen: {contact}.',
+        adult: 'Sprich mit einer erwachsenen Person, der du vertraust, bevor du zahlst.',
+        ask: 'Frag dich: {ask}',
+        close: 'Die Entscheidung bleibt bei dir.'
       }
     }
   };
@@ -287,7 +320,8 @@
       opts.minor ? '- The reader is under 16. If the facts list a help contact, name it.' : null,
       '- Write in ' + LANG_NAME[lang] + '.',
       lang === 'nl' ? 'Schrijf je antwoord in het Nederlands en spreek de lezer aan met "je".' :
-        lang === 'fr' ? 'Écrivez votre réponse en français et vouvoyez le lecteur.' : null
+        lang === 'fr' ? 'Écrivez votre réponse en français et vouvoyez le lecteur.' :
+          lang === 'de' ? 'Schreibe deine Antwort auf Deutsch und sprich den Leser mit „du“ an.' : null
     ].filter(Boolean).join('\n');
     const facts = factsText(report, lang, opts);
     const user = w.intro + '\n\n' + facts + '\n\n' + w.ask;
@@ -364,22 +398,24 @@
   const NUM_WORDS = {
     en: { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, hundred: 100 },
     nl: { twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12, vijftien: 15, twintig: 20, dertig: 30, veertig: 40, vijftig: 50, zestig: 60, honderd: 100 },
-    fr: { deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 }
+    fr: { deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, dix: 10, onze: 11, douze: 12, quinze: 15, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 },
+    de: { zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7, acht: 8, neun: 9, zehn: 10, elf: 11, zwölf: 12, fünfzehn: 15, zwanzig: 20, dreißig: 30, vierzig: 40, fünfzig: 50, sechzig: 60, hundert: 100 }
   };
   // duration units -> [kind, factor]: months/years compare in months, minutes/hours in minutes, days/weeks in days
   const DUR = [
-    [/^(?:months?|maanden|maand|mois)$/i, 'mo', 1],
-    [/^(?:years?|jaar|jaren|ans?|années?)$/i, 'mo', 12],
-    [/^(?:weeks?|weken|semaines?)$/i, 'd', 7],
-    [/^(?:days?|dagen|dag|jours?)$/i, 'd', 1],
-    [/^(?:hours?|uur|uren|heures?|h)$/i, 'min', 60],
-    [/^(?:minutes?|minuten|minuut|min)$/i, 'min', 1],
-    [/^(?:seconds?|seconden|secondes?|sec|s)$/i, 's', 1]
+    [/^(?:months?|maanden|maand|mois|monate|monaten|monat)$/i, 'mo', 1],
+    [/^(?:years?|jaar|jaren|ans?|années?|jahre|jahren|jahr)$/i, 'mo', 12],
+    [/^(?:weeks?|weken|semaines?|wochen|woche)$/i, 'd', 7],
+    [/^(?:days?|dagen|dag|jours?|tage|tagen|tag)$/i, 'd', 1],
+    [/^(?:hours?|uur|uren|heures?|h|stunden|stunde|std)$/i, 'min', 60],
+    [/^(?:minutes?|minuten|minuut|min|minute)$/i, 'min', 1],
+    [/^(?:seconds?|seconden|secondes?|sec|s|sekunden|sekunde)$/i, 's', 1]
   ];
   const STOP = {
     en: ['the', 'and', 'you', 'is', 'to', 'this', 'of', 'that', 'it', 'for', 'are', 'your', 'with', 'page', 'not'],
     nl: ['de', 'het', 'een', 'en', 'je', 'is', 'van', 'dat', 'niet', 'op', 'deze', 'voor', 'wordt', 'jij', 'met', 'pagina'],
-    fr: ['le', 'la', 'les', 'et', 'vous', 'est', 'des', 'une', 'pas', 'que', 'pour', 'sur', 'cette', 'avec', 'page', 'qui']
+    fr: ['le', 'la', 'les', 'et', 'vous', 'est', 'des', 'une', 'pas', 'que', 'pour', 'sur', 'cette', 'avec', 'page', 'qui'],
+    de: ['der', 'die', 'das', 'und', 'du', 'ist', 'nicht', 'ein', 'eine', 'auf', 'dieser', 'diese', 'für', 'wird', 'mit', 'seite', 'von', 'zu']
   };
 
   // order matters: clock times, then phone-like digit runs, then ordinary numbers

@@ -11,7 +11,7 @@
   /* Sizes as listed by the Hugging Face API on 2026-12-10 (files used by the text-generation pipeline). */
   var MODELS = {
     qwen: {
-      id: 'onnx-community/Qwen2.5-0.5B-Instruct', name: 'Qwen2.5 0.5B Instruct', langs: ['en', 'nl', 'fr'],
+      id: 'onnx-community/Qwen2.5-0.5B-Instruct', name: 'Qwen2.5 0.5B Instruct', langs: ['en', 'nl', 'fr', 'de'],
       gpu: { dtype: 'q4f16', file: 'onnx/model_q4f16.onnx', mb: 483.0 },
       cpu: { dtype: 'q8', file: 'onnx/model_quantized.onnx', mb: 512.1 },
       extraMb: 7.0
@@ -24,8 +24,8 @@
     }
   };
   var CACHE_NAME = 'transformers-cache';
-  var LANGS = ['en', 'nl', 'fr'];
-  var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French' };
+  var LANGS = ['en', 'nl', 'fr', 'de'];
+  var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French', de: 'German' };
 
   function $(id) { return doc.getElementById(id); }
   function esc(x) { return V.aiKit ? V.aiKit.esc(x) : String(x); }
@@ -149,7 +149,7 @@
     function syncModelNote() {
       var m = MODELS[state.model];
       if (m && m.langs.indexOf(state.lang) < 0) {
-        modelSt.textContent = m.name + ' writes English only. For ' + LANG_NAME[state.lang] + ', its answer will fail the language check and you will get the rules-only explanation. Pick Qwen2.5 for Dutch or French.';
+        modelSt.textContent = m.name + ' writes English only. For ' + LANG_NAME[state.lang] + ', its answer will fail the language check and you will get the rules-only explanation. Pick Qwen2.5 for Dutch, French or German.';
       } else if (!state.gen && !state.loading) modelSt.textContent = '';
     }
 
@@ -172,7 +172,7 @@
       });
       ['qwen', 'smol'].forEach(function (k) {
         var p = planFor(d, MODELS[k]);
-        $('ap-d-' + k).textContent = (k === 'qwen' ? 'Writes English, Dutch and French. ' : 'Much smaller and faster, English only. ') +
+        $('ap-d-' + k).textContent = (k === 'qwen' ? 'Writes English, Dutch, French and German. ' : 'Much smaller and faster, English only. ') +
           mbText(p.mb) + ' download for ' + (p.device === 'webgpu' ? 'the graphics chip' : 'the processor') + '. Apache-2.0.';
       });
     }

@@ -1,0 +1,78 @@
+{
+  "id": "fashion-countdown-de",
+  "kind": "trick",
+  "lang": "de",
+  "note": "German checkout pressure: a countdown, a scarcity line, a pre-ticked insurance and a shaming decline link.",
+  "snapshot": {
+    "url": "https://www.modehaus-lindner.example/kasse",
+    "title": "Modehaus Lindner: Kasse",
+    "lang": "de",
+    "text": "Modehaus Lindner Kasse Wollmantel Anna 129,00 € Nur noch 2 auf Lager Angebot endet in 09:59 Versandschutz für 4,99 € Zahlungspflichtig bestellen Nein danke, ich zahle lieber den vollen Preis.",
+    "elements": [
+      {
+        "id": "coat",
+        "role": "price",
+        "text": "Wollmantel Anna 129,00 €",
+        "prominence": 0.5,
+        "layer": 1,
+        "price": {
+          "amount": 129,
+          "currency": "EUR"
+        }
+      },
+      {
+        "id": "stock",
+        "role": "text",
+        "text": "Nur noch 2 auf Lager",
+        "prominence": 0.5,
+        "layer": 1
+      },
+      {
+        "id": "timer",
+        "role": "timer",
+        "text": "Angebot endet in 09:59",
+        "prominence": 0.7,
+        "layer": 1
+      },
+      {
+        "id": "ins",
+        "role": "checkbox",
+        "text": "Versandschutz für 4,99 €",
+        "prominence": 0.3,
+        "layer": 1,
+        "checked": true
+      },
+      {
+        "id": "order",
+        "role": "button",
+        "text": "Zahlungspflichtig bestellen",
+        "prominence": 1,
+        "layer": 1,
+        "group": "pay"
+      },
+      {
+        "id": "decline",
+        "role": "link",
+        "text": "Nein danke, ich zahle lieber den vollen Preis.",
+        "prominence": 0.1,
+        "layer": 1,
+        "group": "decline"
+      }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "codes": [
+      "preticked_addon",
+      "confirmshaming"
+    ],
+    "notCodes": [],
+    "gaps": [],
+    "decision": "pause",
+    "trueCost": false,
+    "commitment": {
+      "price": 129
+    }
+  },
+  "guard": []
+}

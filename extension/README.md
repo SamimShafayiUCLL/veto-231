@@ -11,7 +11,7 @@ or click. When a page plays fair, Veto stays quiet.
   resources, nothing a page could use to detect or message Veto.
 - **Nothing leaves the tab.** See [PRIVACY.md](PRIVACY.md). The popup and settings page run under
   `connect-src 'none'`, so the browser itself refuses any network request from them.
-- **EN, NL, FR** for everything a user sees, following the browser language until you pick one.
+- **EN, NL, FR, DE** for everything a user sees, following the browser language until you pick one.
 
 ## What it does on a page
 
@@ -112,7 +112,7 @@ iPad supports Web Extensions since iOS 15.
 | `manifest.json` | MV3 manifest: two permissions, strict CSP, Firefox id, `Alt+Shift+V` shortcut |
 | `content.js` | the content script: snapshot, commit moments, analyse, mark up, re-check, answer the popup |
 | `lib/commit.js` | commit-moment detection (pure, unit-tested in `verify.mjs`) |
-| `lib/strings.js` | every word the user sees, in EN, NL, FR |
+| `lib/strings.js` | every word the user sees, in EN, NL, FR, DE |
 | `lib/settings.js` | the settings model: defaults, validation, per-site off switch |
 | `lib/dom.js` | DOM helpers (no `innerHTML`) and the stroke icons |
 | `popup.html`, `popup.js` | toolbar popup: verdict, tricks, broken promises, fine-print X-ray, true cost, help, quick settings |
@@ -120,7 +120,7 @@ iPad supports Web Extensions since iOS 15.
 | `ui.css` | the showcase design tokens (Chrome 116 safe: no `light-dark()`) |
 | `vendor/` | the shared core, copied by `build.mjs`, with `SOURCES.json` hashes |
 | `icons/` | 16/32/48/128 px PNGs drawn by `build.mjs`, plus the SVG mark |
-| `_locales/` | name and description in EN, NL, FR for the browser's extension list |
+| `_locales/` | name and description in EN, NL, FR, DE for the browser's extension list |
 | `build.mjs`, `verify.mjs` | build and self-check (Node built-ins only) |
 | `test/` | browser harness: a scene as the open tab, the real content script and popup, an API stand-in |
 
@@ -130,7 +130,7 @@ iPad supports Web Extensions since iOS 15.
 |---|---|---|
 | Veto on all sites | on | off = Veto reads nothing anywhere |
 | Veto on this site | on | per-site switch in the popup; the list is in the settings page |
-| Language | browser language | EN, NL or FR for notes, the card, the pause, the popup |
+| Language | browser language | EN, NL, FR or DE for notes, the card, the pause, the popup |
 | I am under 16 | off | passes `context.minor` to the core: stricter pause and youth help lines (Child Focus 116 000) |
 | Pause before risky payments | on | off = the pause becomes a note; you are never blocked either way |
 | How Veto shows what it finds | notes, card at checkout | notes only, card only, or both always |
@@ -140,5 +140,5 @@ iPad supports Web Extensions since iOS 15.
 - Reads the top frame only. Payment forms inside cross-origin iframes (most card processors) are invisible
   to every extension's content script; Veto still sees the surrounding checkout page.
 - Pages already open when Veto is installed need a reload (no `scripting` permission, on purpose).
-- The core detects patterns in EN, NL and FR (DE partly). Other languages get structural checks only
+- The core detects patterns in EN, NL, FR and DE. Other languages get structural checks only
   (pre-ticked boxes, button prominence, hidden reject options).

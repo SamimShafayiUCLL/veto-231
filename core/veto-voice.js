@@ -7,7 +7,7 @@
        matched: false when no voice for that language exists, so the device's default voice reads it
    Veto.voice.stop()            stops anything Veto is reading
    Veto.voice.speaking()        -> boolean
-   Veto.voice.pickVoice(lang)   -> SpeechSynthesisVoice | null   (nl: nl-BE, then nl-*; fr: fr-BE, then fr-*; en: en-IE, en-GB, en-*)
+   Veto.voice.pickVoice(lang)   -> SpeechSynthesisVoice | null   (nl: nl-BE, then nl-*; fr: fr-BE, then fr-*; de: de-DE, de-AT, de-CH, de-BE, de-*; en: en-IE, en-GB, en-*)
    Veto.voice.setRate(r) / getRate()   0.5 .. 1.5, default 0.95; remembered in localStorage when allowed
 
    UMD; safe to require() in Node (no DOM or speech access at load). */
@@ -21,9 +21,10 @@
   const PREF = {
     en: ['en-IE', 'en-GB', 'en-US', 'en'],
     nl: ['nl-BE', 'nl-NL', 'nl'],
-    fr: ['fr-BE', 'fr-FR', 'fr-CA', 'fr-CH', 'fr']
+    fr: ['fr-BE', 'fr-FR', 'fr-CA', 'fr-CH', 'fr'],
+    de: ['de-DE', 'de-AT', 'de-CH', 'de-BE', 'de-LU', 'de']
   };
-  const BCP = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE' };
+  const BCP = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' };
   const RATE_KEY = 'veto.voice.rate';
   let rate = 0.95;
   let rateLoaded = false;
@@ -36,7 +37,7 @@
   }
   function norm(lang) {
     const l = String(lang || '').slice(0, 2).toLowerCase();
-    return l === 'nl' || l === 'fr' ? l : 'en';
+    return l === 'nl' || l === 'fr' || l === 'de' ? l : 'en';
   }
   function voices() {
     const s = synth();

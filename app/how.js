@@ -388,11 +388,11 @@
   function hasView(id) { return (V.views || []).some(function (v) { return v && v.id === id; }); }
   var ROADMAP = [
     { p: 'Core engine', s: 'Rules P1–P8, truth gaps, true cost', live: function () { return typeof V.analyze === 'function'; },
-      now: ['built', 'English, Dutch and French. Every finding quotes its evidence, and the engine checks each quote against the page.'],
+      now: ['built', 'English, Dutch, French and German. Every finding quotes its evidence, and the engine checks each quote against the page.'],
       mid: ['planned', 'Run on saved pages of the 51 audited sites; cut false alarms using the Measured live numbers.'],
-      ham: ['planned', 'Rule packs per sector (travel, games, subscriptions) and German.'] },
+      ham: ['planned', 'Rule packs per sector (travel, games, subscriptions) and more EU languages.'] },
     { p: 'Message check', s: 'Texts, chats, e-mails', live: function () { return typeof V.checkMessage === 'function'; },
-      now: ['built', 'Scam families in EN, NL and FR, link checks on the host name, help contacts, a message for someone you trust. Share to Veto from the phone once installed.'],
+      now: ['built', 'Scam families in EN, NL, FR and DE, link checks on the host name, help contacts, a message for someone you trust. Share to Veto from the phone once installed.'],
       mid: ['planned', 'Test on real forwarded messages; measure false alarms on ordinary messages.'],
       ham: ['planned', 'More scam families as they appear, kept as rules anyone can read.'] },
     { p: 'Screenshot reader', s: 'In-app shops, any screen', live: function () { return !!(V.ocr && typeof V.ocr.toSnapshot === 'function'); },
@@ -424,7 +424,7 @@
       mid: ['planned', 'A first list for the audited sites, downloaded whole so nobody learns which site you visit.'],
       ham: ['planned', 'Signed updates and an open format others can reuse.'] },
     { p: 'Youth: Spot the trick', s: 'Game and class mode', live: function () { return hasView('learn'); },
-      now: ['built', 'A spot-the-trick game and a class mode in English, Dutch and French. Help lines for your country (31 European countries, from your device or your choice) matched to what is at stake: the national scam desk, the child helpline 116 111 for young people, and in Belgium Awel (102), Écoute-Enfants (103) and Child Focus (116 000).'],
+      now: ['built', 'A spot-the-trick game and a class mode in English, Dutch, French and German. Help lines for your country (31 European countries, from your device or your choice) matched to what is at stake: the national scam desk, the child helpline 116 111 for young people, and in Belgium Awel (102), Écoute-Enfants (103) and Child Focus (116 000).'],
       mid: ['planned', 'A first classroom test with the written protocol and consent form.'],
       ham: ['planned', 'A one-hour classroom kit for teachers.'] }
   ];

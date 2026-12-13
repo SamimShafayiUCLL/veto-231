@@ -15,9 +15,9 @@
   var V = root.Veto = root.Veto || {};
 
   var STYLE_ID = 'veto-ai-style';
-  var LANGS = ['en', 'nl', 'fr'];
-  var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French' };
-  var LANG_NATIVE = { en: 'English', nl: 'Nederlands', fr: 'Français' };
+  var LANGS = ['en', 'nl', 'fr', 'de'];
+  var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French', de: 'German' };
+  var LANG_NATIVE = { en: 'English', nl: 'Nederlands', fr: 'Français', de: 'Deutsch' };
   var DECISION = {
     allow: { word: 'Nothing found', cls: 'good' },
     flag: { word: 'Flagged: look before you act', cls: 'bad' },
@@ -27,11 +27,11 @@
 
   /* Words next to the explanation: a Veto user sees these, so EN / NL / FR. */
   var STR = {
-    checked: ['Checked: every number and quote is in Veto’s report', 'Nagekeken: elk getal en elk citaat staat in het rapport van Veto', 'Vérifié' + ' ' + ': chaque chiffre et chaque citation figurent dans le rapport de Veto'],
-    replaced: ['Replaced: the model wrote something that is not in Veto’s report, so you see the rules-only explanation', 'Vervangen: het model schreef iets wat niet in het rapport van Veto staat, dus je ziet de uitleg van de regels', 'Remplacé' + ' ' + ': le modèle a écrit quelque chose qui n’est pas dans le rapport de Veto, voici donc l’explication des règles'],
-    rules: ['Rules-only explanation', 'Uitleg van de regels', 'Explication des règles'],
-    model: ['Explained by a language model on this device', 'Uitgelegd door een taalmodel op dit toestel', 'Expliqué par un modèle de langue sur cet appareil'],
-    weak: ['Your device will use the rules-only explanation; that is the same verdict, in simpler words.', 'Je toestel gebruikt de uitleg van de regels; dat is hetzelfde oordeel, in eenvoudiger woorden.', 'Votre appareil utilisera l’explication des règles' + ' ' + ': c’est le même verdict, en mots plus simples.']
+    checked: ['Checked: every number and quote is in Veto’s report', 'Nagekeken: elk getal en elk citaat staat in het rapport van Veto', 'Vérifié' + ' ' + ': chaque chiffre et chaque citation figurent dans le rapport de Veto', 'Geprüft: Jede Zahl und jedes Zitat steht im Bericht von Veto'],
+    replaced: ['Replaced: the model wrote something that is not in Veto’s report, so you see the rules-only explanation', 'Vervangen: het model schreef iets wat niet in het rapport van Veto staat, dus je ziet de uitleg van de regels', 'Remplacé' + ' ' + ': le modèle a écrit quelque chose qui n’est pas dans le rapport de Veto, voici donc l’explication des règles', 'Ersetzt: Das Modell hat etwas geschrieben, das nicht im Bericht von Veto steht, deshalb siehst du die Erklärung der Regeln'],
+    rules: ['Rules-only explanation', 'Uitleg van de regels', 'Explication des règles', 'Erklärung der Regeln'],
+    model: ['Explained by a language model on this device', 'Uitgelegd door een taalmodel op dit toestel', 'Expliqué par un modèle de langue sur cet appareil', 'Erklärt von einem Sprachmodell auf diesem Gerät'],
+    weak: ['Your device will use the rules-only explanation; that is the same verdict, in simpler words.', 'Je toestel gebruikt de uitleg van de regels; dat is hetzelfde oordeel, in eenvoudiger woorden.', 'Votre appareil utilisera l’explication des règles' + ' ' + ': c’est le même verdict, en mots plus simples.', 'Dein Gerät nutzt die Erklärung der Regeln; das ist dasselbe Urteil, in einfacheren Worten.']
   };
   function s(key, lang) { var i = Math.max(0, LANGS.indexOf(lang)); return STR[key][i]; }
 
@@ -94,7 +94,7 @@
   function pick(obj, lang) {
     if (obj == null) return '';
     if (typeof obj === 'string') return obj;
-    return obj[lang] || obj.en || obj.nl || obj.fr || '';
+    return obj[lang] || obj.en || obj.nl || obj.fr || obj.de || '';
   }
   function icon(n, l) { try { return (V.icon ? V.icon(n, l) : '') || ''; } catch (e) { return ''; } }
   function injectStyle() {
@@ -284,7 +284,7 @@
 
   /* ---------------- the view ---------------- */
   function madeUp(lang) {
-    return { en: ' It also costs €4.50 extra every week.', nl: ' Het kost ook elke week €4,50 extra.', fr: ' Cela coûte aussi 4,50 € de plus chaque semaine.' }[lang];
+    return { en: ' It also costs €4.50 extra every week.', nl: ' Het kost ook elke week €4,50 extra.', fr: ' Cela coûte aussi 4,50 € de plus chaque semaine.', de: ' Außerdem kostet es jede Woche 4,50 € extra.' }[lang];
   }
 
   function mount(el, app) {

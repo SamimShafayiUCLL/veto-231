@@ -23,7 +23,7 @@
 
   const SCHEMA = 'veto-commitment-label/0.1';
   const VERSION = '0.1.0';
-  const LANGS = ['en', 'nl', 'fr'];
+  const LANGS = ['en', 'nl', 'fr', 'de'];
   const LINES = ['price', 'billingPeriod', 'minimumTerm', 'noticePeriod', 'earlyCancelFee', 'autoRenew', 'cancel', 'humanContact', 'virtualCurrency'];
 
   // The engine, for verify(). In Node, require the core next to this file; in the browser, read window.Veto.
@@ -44,123 +44,129 @@
   /* Words (EN / NL / FR)                                               */
   /* ------------------------------------------------------------------ */
   const T = {
-    title: { en: 'Commitment facts', nl: 'Verbintenis in het kort', fr: 'Votre engagement en bref' },
-    sub: { en: 'What you agree to when you sign up', nl: 'Waar je mee akkoord gaat als je je inschrijft', fr: 'Ce que vous acceptez en vous inscrivant' },
+    title: { en: 'Commitment facts', nl: 'Verbintenis in het kort', fr: 'Votre engagement en bref', de: 'Vertrag in Kürze' },
+    sub: { en: 'What you agree to when you sign up', nl: 'Waar je mee akkoord gaat als je je inschrijft', fr: 'Ce que vous acceptez en vous inscrivant', de: 'Wozu du dich bei der Anmeldung verpflichtest' },
     line: {
-      price: { en: 'Price, everything included', nl: 'Prijs, alles inbegrepen', fr: 'Prix, tout compris' },
-      billingPeriod: { en: 'You pay', nl: 'Je betaalt', fr: 'Vous payez' },
-      minimumTerm: { en: 'Minimum term', nl: 'Minimale looptijd', fr: 'Durée minimale' },
-      noticePeriod: { en: 'Notice to cancel', nl: 'Opzegtermijn', fr: 'Préavis de résiliation' },
-      earlyCancelFee: { en: 'Fee to leave early', nl: 'Kosten bij vroeg opzeggen', fr: 'Frais de résiliation anticipée' },
-      autoRenew: { en: 'Renews by itself', nl: 'Verlengt vanzelf', fr: 'Se renouvelle tout seul' },
-      cancel: { en: 'How to cancel', nl: 'Zo zeg je op', fr: 'Comment résilier' },
-      humanContact: { en: 'A person to contact', nl: 'Een mens om te contacteren', fr: 'Une personne à contacter' },
-      virtualCurrency: { en: 'Game money rate', nl: 'Koers van het speelgeld', fr: 'Taux de la monnaie virtuelle' }
+      price: { en: 'Price, everything included', nl: 'Prijs, alles inbegrepen', fr: 'Prix, tout compris', de: 'Preis, alles inklusive' },
+      billingPeriod: { en: 'You pay', nl: 'Je betaalt', fr: 'Vous payez', de: 'Du zahlst' },
+      minimumTerm: { en: 'Minimum term', nl: 'Minimale looptijd', fr: 'Durée minimale', de: 'Mindestlaufzeit' },
+      noticePeriod: { en: 'Notice to cancel', nl: 'Opzegtermijn', fr: 'Préavis de résiliation', de: 'Kündigungsfrist' },
+      earlyCancelFee: { en: 'Fee to leave early', nl: 'Kosten bij vroeg opzeggen', fr: 'Frais de résiliation anticipée', de: 'Gebühr bei vorzeitigem Ende' },
+      autoRenew: { en: 'Renews by itself', nl: 'Verlengt vanzelf', fr: 'Se renouvelle tout seul', de: 'Verlängert sich automatisch' },
+      cancel: { en: 'How to cancel', nl: 'Zo zeg je op', fr: 'Comment résilier', de: 'So kündigst du' },
+      humanContact: { en: 'A person to contact', nl: 'Een mens om te contacteren', fr: 'Une personne à contacter', de: 'Ein Mensch als Ansprechpartner' },
+      virtualCurrency: { en: 'Game money rate', nl: 'Koers van het speelgeld', fr: 'Taux de la monnaie virtuelle', de: 'Kurs des Spielgelds' }
     },
-    notStated: { en: 'Not stated', nl: 'Niet vermeld', fr: 'Non indiqué' },
-    notApplicable: { en: 'Does not apply', nl: 'Niet van toepassing', fr: 'Sans objet' },
-    none: { en: 'None', nl: 'Geen', fr: 'Aucun' },
-    yes: { en: 'Yes', nl: 'Ja', fr: 'Oui' },
-    no: { en: 'No', nl: 'Nee', fr: 'Non' },
-    finePrintOnly: { en: 'only in the fine print', nl: 'alleen in de kleine letters', fr: 'seulement dans les petits caractères' },
-    warning: { en: 'Warning', nl: 'Let op', fr: 'Attention' },
-    pageSays: { en: 'The page says', nl: 'De pagina zegt', fr: 'La page dit' },
+    notStated: { en: 'Not stated', nl: 'Niet vermeld', fr: 'Non indiqué', de: 'Nicht angegeben' },
+    notApplicable: { en: 'Does not apply', nl: 'Niet van toepassing', fr: 'Sans objet', de: 'Trifft nicht zu' },
+    none: { en: 'None', nl: 'Geen', fr: 'Aucun', de: 'Keine' },
+    yes: { en: 'Yes', nl: 'Ja', fr: 'Oui', de: 'Ja' },
+    no: { en: 'No', nl: 'Nee', fr: 'Non', de: 'Nein' },
+    finePrintOnly: { en: 'only in the fine print', nl: 'alleen in de kleine letters', fr: 'seulement dans les petits caractères', de: 'nur im Kleingedruckten' },
+    warning: { en: 'Warning', nl: 'Let op', fr: 'Attention', de: 'Achtung' },
+    pageSays: { en: 'The page says', nl: 'De pagina zegt', fr: 'La page dit', de: 'Die Seite sagt' },
     src: {
-      page: { en: 'on the page', nl: 'op de pagina', fr: 'sur la page' },
-      terms: { en: 'in the terms', nl: 'in de voorwaarden', fr: 'dans les conditions' },
-      footnote: { en: 'in a footnote', nl: 'in een voetnoot', fr: 'dans une note' },
-      faq: { en: 'in the FAQ', nl: 'in de FAQ', fr: 'dans la FAQ' },
-      chat: { en: 'in the chat', nl: 'in de chat', fr: 'dans le chat' },
-      business: { en: 'stated by the business', nl: 'opgegeven door het bedrijf', fr: 'indiqué par l’entreprise' }
+      page: { en: 'on the page', nl: 'op de pagina', fr: 'sur la page', de: 'auf der Seite' },
+      terms: { en: 'in the terms', nl: 'in de voorwaarden', fr: 'dans les conditions', de: 'in den Bedingungen' },
+      footnote: { en: 'in a footnote', nl: 'in een voetnoot', fr: 'dans une note', de: 'in einer Fußnote' },
+      faq: { en: 'in the FAQ', nl: 'in de FAQ', fr: 'dans la FAQ', de: 'in den FAQ' },
+      chat: { en: 'in the chat', nl: 'in de chat', fr: 'dans le chat', de: 'im Chat' },
+      business: { en: 'stated by the business', nl: 'opgegeven door het bedrijf', fr: 'indiqué par l’entreprise', de: 'vom Unternehmen angegeben' }
     },
     every: {
-      month: { en: 'Every month', nl: 'Elke maand', fr: 'Chaque mois' },
-      year: { en: 'Every year', nl: 'Elk jaar', fr: 'Chaque année' },
-      week: { en: 'Every week', nl: 'Elke week', fr: 'Chaque semaine' },
-      quarter: { en: 'Every quarter', nl: 'Elk kwartaal', fr: 'Chaque trimestre' },
-      '4 weeks': { en: 'Every 4 weeks', nl: 'Elke 4 weken', fr: 'Toutes les 4 semaines' },
-      day: { en: 'Every day', nl: 'Elke dag', fr: 'Chaque jour' },
-      once: { en: 'Once', nl: 'Eenmalig', fr: 'Une seule fois' }
+      month: { en: 'Every month', nl: 'Elke maand', fr: 'Chaque mois', de: 'Jeden Monat' },
+      year: { en: 'Every year', nl: 'Elk jaar', fr: 'Chaque année', de: 'Jedes Jahr' },
+      week: { en: 'Every week', nl: 'Elke week', fr: 'Chaque semaine', de: 'Jede Woche' },
+      quarter: { en: 'Every quarter', nl: 'Elk kwartaal', fr: 'Chaque trimestre', de: 'Jedes Quartal' },
+      '4 weeks': { en: 'Every 4 weeks', nl: 'Elke 4 weken', fr: 'Toutes les 4 semaines', de: 'Alle 4 Wochen' },
+      day: { en: 'Every day', nl: 'Elke dag', fr: 'Chaque jour', de: 'Jeden Tag' },
+      once: { en: 'Once', nl: 'Eenmalig', fr: 'Une seule fois', de: 'Einmalig' }
     },
     per: {
-      month: { en: 'per month', nl: 'per maand', fr: 'par mois' },
-      year: { en: 'per year', nl: 'per jaar', fr: 'par an' },
-      week: { en: 'per week', nl: 'per week', fr: 'par semaine' },
-      quarter: { en: 'per quarter', nl: 'per kwartaal', fr: 'par trimestre' },
-      '4 weeks': { en: 'per 4 weeks', nl: 'per 4 weken', fr: 'par 4 semaines' },
-      day: { en: 'per day', nl: 'per dag', fr: 'par jour' }
+      month: { en: 'per month', nl: 'per maand', fr: 'par mois', de: 'pro Monat' },
+      year: { en: 'per year', nl: 'per jaar', fr: 'par an', de: 'pro Jahr' },
+      week: { en: 'per week', nl: 'per week', fr: 'par semaine', de: 'pro Woche' },
+      quarter: { en: 'per quarter', nl: 'per kwartaal', fr: 'par trimestre', de: 'pro Quartal' },
+      '4 weeks': { en: 'per 4 weeks', nl: 'per 4 weken', fr: 'par 4 semaines', de: 'pro 4 Wochen' },
+      day: { en: 'per day', nl: 'per dag', fr: 'par jour', de: 'pro Tag' }
     },
-    months: { en: function (n) { return n + (n === 1 ? ' month' : ' months'); }, nl: function (n) { return n + (n === 1 ? ' maand' : ' maanden'); }, fr: function (n) { return n + ' mois'; } },
-    days: { en: function (n) { return n + (n === 1 ? ' day' : ' days'); }, nl: function (n) { return n + (n === 1 ? ' dag' : ' dagen'); }, fr: function (n) { return n + (n === 1 ? ' jour' : ' jours'); } },
-    renewFor: { en: function (m) { return 'Yes, for ' + T.months.en(m) + ' at a time'; }, nl: function (m) { return 'Ja, telkens ' + T.months.nl(m); }, fr: function (m) { return 'Oui, par période de ' + T.months.fr(m); } },
+    months: { en: function (n) { return n + (n === 1 ? ' month' : ' months'); }, nl: function (n) { return n + (n === 1 ? ' maand' : ' maanden'); }, fr: function (n) { return n + ' mois'; }, de: function (n) { return n + (n === 1 ? ' Monat' : ' Monate'); } },
+    days: { en: function (n) { return n + (n === 1 ? ' day' : ' days'); }, nl: function (n) { return n + (n === 1 ? ' dag' : ' dagen'); }, de: function (n) { return n + (n === 1 ? ' Tag' : ' Tage'); }, fr: function (n) { return n + (n === 1 ? ' jour' : ' jours'); } },
+    renewFor: { en: function (m) { return 'Yes, for ' + T.months.en(m) + ' at a time'; }, nl: function (m) { return 'Ja, telkens ' + T.months.nl(m); }, fr: function (m) { return 'Oui, par période de ' + T.months.fr(m); }, de: function (m) { return 'Ja, jeweils um ' + T.months.de(m); } },
     channel: {
-      online: { en: 'online', nl: 'online', fr: 'en ligne' },
-      email: { en: 'by email', nl: 'per e-mail', fr: 'par e-mail' },
-      phone: { en: 'by phone', nl: 'telefonisch', fr: 'par téléphone' },
-      post: { en: 'by post', nl: 'per brief', fr: 'par courrier' },
-      'in person': { en: 'in person', nl: 'ter plaatse', fr: 'sur place' }
+      online: { en: 'online', nl: 'online', fr: 'en ligne', de: 'online' },
+      email: { en: 'by email', nl: 'per e-mail', fr: 'par e-mail', de: 'per E-Mail' },
+      phone: { en: 'by phone', nl: 'telefonisch', fr: 'par téléphone', de: 'telefonisch' },
+      post: { en: 'by post', nl: 'per brief', fr: 'par courrier', de: 'per Brief' },
+      'in person': { en: 'in person', nl: 'ter plaatse', fr: 'sur place', de: 'vor Ort' }
     },
-    only: { en: 'only', nl: 'enkel', fr: 'uniquement' },
-    or: { en: 'or', nl: 'of', fr: 'ou' },
+    only: { en: 'only', nl: 'enkel', fr: 'uniquement', de: 'nur' },
+    or: { en: 'or', nl: 'of', fr: 'ou', de: 'oder' },
     contact: {
-      phone: { en: 'Phone', nl: 'Telefoon', fr: 'Téléphone' },
-      email: { en: 'Email', nl: 'E-mail', fr: 'E-mail' },
-      form: { en: 'Contact form', nl: 'Contactformulier', fr: 'Formulaire de contact' },
-      'login required': { en: 'Only after logging in', nl: 'Pas na inloggen', fr: 'Seulement après connexion' }
+      phone: { en: 'Phone', nl: 'Telefoon', fr: 'Téléphone', de: 'Telefon' },
+      email: { en: 'Email', nl: 'E-mail', fr: 'E-mail', de: 'E-Mail' },
+      form: { en: 'Contact form', nl: 'Contactformulier', fr: 'Formulaire de contact', de: 'Kontaktformular' },
+      'login required': { en: 'Only after logging in', nl: 'Pas na inloggen', fr: 'Seulement après connexion', de: 'Erst nach dem Einloggen' }
     },
-    notInPrice: { en: 'Not everything is in this price', nl: 'Niet alles zit in deze prijs', fr: 'Tout n’est pas compris dans ce prix' },
+    notInPrice: { en: 'Not everything is in this price', nl: 'Niet alles zit in deze prijs', fr: 'Tout n’est pas compris dans ce prix', de: 'Nicht alles steckt in diesem Preis' },
     // A price per period with a minimum term: the least you pay in total ("€9.99 per month, at least €119.88")
     atLeast: {
       en: function (total, n, per) { return 'at least ' + total + ' (' + n + ' × ' + per + ')'; },
       nl: function (total, n, per) { return 'minstens ' + total + ' (' + n + ' × ' + per + ')'; },
-      fr: function (total, n, per) { return 'au moins ' + total + ' (' + n + ' × ' + per + ')'; }
+      fr: function (total, n, per) { return 'au moins ' + total + ' (' + n + ' × ' + per + ')'; },
+      de: function (total, n, per) { return 'mindestens ' + total + ' (' + n + ' × ' + per + ')'; }
     },
     // The amount due at the last step, against the first total the page showed
     shownFirst: {
       en: function (first) { return 'Amount due at the last step. The page first showed ' + first + '.'; },
       nl: function (first) { return 'Te betalen bij de laatste stap. De pagina toonde eerst ' + first + '.'; },
-      fr: function (first) { return 'Montant à payer à la dernière étape. La page affichait d’abord ' + first + '.'; }
+      fr: function (first) { return 'Montant à payer à la dernière étape. La page affichait d’abord ' + first + '.'; },
+      de: function (first) { return 'Fällig im letzten Schritt. Die Seite zeigte zuerst ' + first + '.'; }
     },
     vcRate: {
       en: function (amt, unit) { return '100 ' + unit + ' = ' + amt; },
       nl: function (amt, unit) { return '100 ' + unit + ' = ' + amt; },
-      fr: function (amt, unit) { return '100 ' + unit + ' = ' + amt; }
+      fr: function (amt, unit) { return '100 ' + unit + ' = ' + amt; },
+      de: function (amt, unit) { return '100 ' + unit + ' = ' + amt; }
     },
     vcLeft: {
       en: function (units, unit, spend, left) { return 'An item of ' + units + ' ' + unit + ' costs ' + spend + (left ? ' and leaves ' + left + ' ' + unit + ' unused' : ''); },
       nl: function (units, unit, spend, left) { return 'Een item van ' + units + ' ' + unit + ' kost ' + spend + (left ? ' en laat ' + left + ' ' + unit + ' ongebruikt' : ''); },
-      fr: function (units, unit, spend, left) { return 'Un objet de ' + units + ' ' + unit + ' coûte ' + spend + (left ? ' et laisse ' + left + ' ' + unit + ' inutilisés' : ''); }
+      fr: function (units, unit, spend, left) { return 'Un objet de ' + units + ' ' + unit + ' coûte ' + spend + (left ? ' et laisse ' + left + ' ' + unit + ' inutilisés' : ''); },
+      de: function (units, unit, spend, left) { return 'Ein Gegenstand für ' + units + ' ' + unit + ' kostet ' + spend + (left ? ' und lässt ' + left + ' ' + unit + ' ungenutzt' : ''); }
     },
-    vcNoRate: { en: 'Real-money rate not shown', nl: 'Prijs in echt geld niet getoond', fr: 'Prix en argent réel non affiché' },
+    vcNoRate: { en: 'Real-money rate not shown', nl: 'Prijs in echt geld niet getoond', fr: 'Prix en argent réel non affiché', de: 'Preis in echtem Geld nicht angezeigt' },
     warnings: {
       en: function (n) { return n === 0 ? 'No warnings: the page and its fine print agree.' : n + (n === 1 ? ' warning' : ' warnings') + ': the page and its fine print do not agree, or something is left out.'; },
       nl: function (n) { return n === 0 ? 'Geen waarschuwingen: de pagina en de kleine letters zeggen hetzelfde.' : n + (n === 1 ? ' waarschuwing' : ' waarschuwingen') + ': de pagina en de kleine letters zeggen niet hetzelfde, of er ontbreekt iets.'; },
-      fr: function (n) { return n === 0 ? 'Aucun avertissement : la page et les petits caractères disent la même chose.' : n + (n === 1 ? ' avertissement' : ' avertissements') + ' : la page et les petits caractères ne disent pas la même chose, ou il manque quelque chose.'; }
+      fr: function (n) { return n === 0 ? 'Aucun avertissement : la page et les petits caractères disent la même chose.' : n + (n === 1 ? ' avertissement' : ' avertissements') + ' : la page et les petits caractères ne disent pas la même chose, ou il manque quelque chose.'; },
+      de: function (n) { return n === 0 ? 'Keine Warnungen: Die Seite und ihr Kleingedrucktes sagen dasselbe.' : n + (n === 1 ? ' Warnung' : ' Warnungen') + ': Die Seite und ihr Kleingedrucktes sagen nicht dasselbe, oder etwas fehlt.'; }
     },
     foot: {
       en: function (d) { return 'Read by Veto from the page and its fine print' + (d ? ' on ' + d : '') + '. Every quote is copied word for word.'; },
       nl: function (d) { return 'Door Veto gelezen op de pagina en in de kleine letters' + (d ? ' op ' + d : '') + '. Elk citaat is woordelijk overgenomen.'; },
-      fr: function (d) { return 'Lu par Veto sur la page et dans les petits caractères' + (d ? ' le ' + d : '') + '. Chaque citation est reprise mot pour mot.'; }
+      fr: function (d) { return 'Lu par Veto sur la page et dans les petits caractères' + (d ? ' le ' + d : '') + '. Chaque citation est reprise mot pour mot.'; },
+      de: function (d) { return 'Von Veto auf der Seite und im Kleingedruckten gelesen' + (d ? ' am ' + d : '') + '. Jedes Zitat ist wörtlich übernommen.'; }
     },
-    machine: { en: 'Machine-readable for AI agents', nl: 'Machineleesbaar voor AI-agents', fr: 'Lisible par les agents IA' },
-    general: { en: 'About this page', nl: 'Over deze pagina', fr: 'À propos de cette page' },
+    machine: { en: 'Machine-readable for AI agents', nl: 'Machineleesbaar voor AI-agents', fr: 'Lisible par les agents IA', de: 'Maschinenlesbar für KI-Agenten' },
+    general: { en: 'About this page', nl: 'Over deze pagina', fr: 'À propos de cette page', de: 'Über diese Seite' },
     mismatch: {
-      price: { en: 'The label gives a different price from the page.', nl: 'Het etiket geeft een andere prijs dan de pagina.', fr: 'L’étiquette donne un autre prix que la page.' },
-      priceAll: { en: 'The label says the price includes everything; the page adds to it.', nl: 'Het etiket zegt dat alles in de prijs zit; de pagina telt er nog iets bij.', fr: 'L’étiquette dit que tout est compris ; la page ajoute des frais.' },
-      billingPeriod: { en: 'The label and the page bill over different periods.', nl: 'Het etiket en de pagina rekenen over een andere periode.', fr: 'L’étiquette et la page facturent sur des périodes différentes.' },
-      minimumTerm: { en: 'The label gives a shorter minimum term than the page or its terms.', nl: 'Het etiket geeft een kortere minimale looptijd dan de pagina of de voorwaarden.', fr: 'L’étiquette indique une durée minimale plus courte que la page ou les conditions.' },
-      minimumTermOther: { en: 'The label and the page give different minimum terms.', nl: 'Het etiket en de pagina geven een andere minimale looptijd.', fr: 'L’étiquette et la page indiquent des durées minimales différentes.' },
-      noticePeriod: { en: 'The label and the terms give different notice periods.', nl: 'Het etiket en de voorwaarden geven een andere opzegtermijn.', fr: 'L’étiquette et les conditions indiquent des préavis différents.' },
-      earlyCancelFee: { en: 'The label says leaving early is free; the terms charge a fee.', nl: 'Het etiket zegt dat vroeg opzeggen gratis is; de voorwaarden rekenen kosten aan.', fr: 'L’étiquette dit que partir plus tôt est gratuit ; les conditions prévoient des frais.' },
-      earlyCancelFeeOther: { en: 'The label says there is a fee to leave early; the page says there is none.', nl: 'Het etiket vermeldt kosten bij vroeg opzeggen; de pagina zegt dat er geen zijn.', fr: 'L’étiquette mentionne des frais de résiliation anticipée ; la page dit qu’il n’y en a pas.' },
-      autoRenew: { en: 'The label says the plan does not renew; the terms renew it by itself.', nl: 'Het etiket zegt dat het abonnement niet verlengt; de voorwaarden verlengen het vanzelf.', fr: 'L’étiquette dit que la formule ne se renouvelle pas ; les conditions la renouvellent toute seule.' },
-      autoRenewOther: { en: 'The label says the plan renews; the page says it does not.', nl: 'Het etiket zegt dat het abonnement verlengt; de pagina zegt van niet.', fr: 'L’étiquette dit que la formule se renouvelle ; la page dit que non.' },
-      cancel: { en: 'The label offers a way to cancel that the page or its terms do not allow.', nl: 'Het etiket belooft een manier van opzeggen die de pagina of de voorwaarden niet toelaten.', fr: 'L’étiquette promet un moyen de résilier que la page ou les conditions n’autorisent pas.' },
-      humanContact: { en: 'The label promises a contact the page does not give.', nl: 'Het etiket belooft een contact dat de pagina niet geeft.', fr: 'L’étiquette promet un contact que la page ne donne pas.' },
-      virtualCurrency: { en: 'The label gives a different game-money rate from the page.', nl: 'Het etiket geeft een andere koers voor het speelgeld dan de pagina.', fr: 'L’étiquette donne un autre taux de monnaie virtuelle que la page.' },
-      quote: { en: 'A quote on the label is not on the page or in its terms.', nl: 'Een citaat op het etiket staat niet op de pagina of in de voorwaarden.', fr: 'Une citation de l’étiquette ne figure ni sur la page ni dans les conditions.' },
-      schema: { en: 'This is not a Veto commitment label (schema veto-commitment-label/0.1).', nl: 'Dit is geen Veto-verbintenisetiket (schema veto-commitment-label/0.1).', fr: 'Ce n’est pas une étiquette d’engagement Veto (schéma veto-commitment-label/0.1).' },
-      missing: { en: 'The label leaves out something the page or its terms say.', nl: 'Het etiket laat iets weg dat de pagina of de voorwaarden wel zeggen.', fr: 'L’étiquette omet quelque chose que la page ou les conditions disent.' }
+      price: { en: 'The label gives a different price from the page.', nl: 'Het etiket geeft een andere prijs dan de pagina.', fr: 'L’étiquette donne un autre prix que la page.', de: 'Das Etikett nennt einen anderen Preis als die Seite.' },
+      priceAll: { en: 'The label says the price includes everything; the page adds to it.', nl: 'Het etiket zegt dat alles in de prijs zit; de pagina telt er nog iets bij.', fr: 'L’étiquette dit que tout est compris ; la page ajoute des frais.', de: 'Das Etikett sagt, dass alles im Preis steckt; die Seite rechnet noch etwas dazu.' },
+      billingPeriod: { en: 'The label and the page bill over different periods.', nl: 'Het etiket en de pagina rekenen over een andere periode.', fr: 'L’étiquette et la page facturent sur des périodes différentes.', de: 'Das Etikett und die Seite rechnen über unterschiedliche Zeiträume ab.' },
+      minimumTerm: { en: 'The label gives a shorter minimum term than the page or its terms.', nl: 'Het etiket geeft een kortere minimale looptijd dan de pagina of de voorwaarden.', fr: 'L’étiquette indique une durée minimale plus courte que la page ou les conditions.', de: 'Das Etikett nennt eine kürzere Mindestlaufzeit als die Seite oder ihre Bedingungen.' },
+      minimumTermOther: { en: 'The label and the page give different minimum terms.', nl: 'Het etiket en de pagina geven een andere minimale looptijd.', fr: 'L’étiquette et la page indiquent des durées minimales différentes.', de: 'Das Etikett und die Seite nennen unterschiedliche Mindestlaufzeiten.' },
+      noticePeriod: { en: 'The label and the terms give different notice periods.', nl: 'Het etiket en de voorwaarden geven een andere opzegtermijn.', fr: 'L’étiquette et les conditions indiquent des préavis différents.', de: 'Das Etikett und die Bedingungen nennen unterschiedliche Kündigungsfristen.' },
+      earlyCancelFee: { en: 'The label says leaving early is free; the terms charge a fee.', nl: 'Het etiket zegt dat vroeg opzeggen gratis is; de voorwaarden rekenen kosten aan.', fr: 'L’étiquette dit que partir plus tôt est gratuit ; les conditions prévoient des frais.', de: 'Das Etikett sagt, vorzeitiges Kündigen ist kostenlos; die Bedingungen verlangen eine Gebühr.' },
+      earlyCancelFeeOther: { en: 'The label says there is a fee to leave early; the page says there is none.', nl: 'Het etiket vermeldt kosten bij vroeg opzeggen; de pagina zegt dat er geen zijn.', fr: 'L’étiquette mentionne des frais de résiliation anticipée ; la page dit qu’il n’y en a pas.', de: 'Das Etikett nennt eine Gebühr fürs vorzeitige Kündigen; die Seite sagt, es gibt keine.' },
+      autoRenew: { en: 'The label says the plan does not renew; the terms renew it by itself.', nl: 'Het etiket zegt dat het abonnement niet verlengt; de voorwaarden verlengen het vanzelf.', fr: 'L’étiquette dit que la formule ne se renouvelle pas ; les conditions la renouvellent toute seule.', de: 'Das Etikett sagt, das Abo verlängert sich nicht; die Bedingungen verlängern es von selbst.' },
+      autoRenewOther: { en: 'The label says the plan renews; the page says it does not.', nl: 'Het etiket zegt dat het abonnement verlengt; de pagina zegt van niet.', fr: 'L’étiquette dit que la formule se renouvelle ; la page dit que non.', de: 'Das Etikett sagt, das Abo verlängert sich; die Seite sagt, es tut es nicht.' },
+      cancel: { en: 'The label offers a way to cancel that the page or its terms do not allow.', nl: 'Het etiket belooft een manier van opzeggen die de pagina of de voorwaarden niet toelaten.', fr: 'L’étiquette promet un moyen de résilier que la page ou les conditions n’autorisent pas.', de: 'Das Etikett nennt einen Kündigungsweg, den die Seite oder ihre Bedingungen nicht erlauben.' },
+      humanContact: { en: 'The label promises a contact the page does not give.', nl: 'Het etiket belooft een contact dat de pagina niet geeft.', fr: 'L’étiquette promet un contact que la page ne donne pas.', de: 'Das Etikett verspricht einen Kontakt, den die Seite nicht nennt.' },
+      virtualCurrency: { en: 'The label gives a different game-money rate from the page.', nl: 'Het etiket geeft een andere koers voor het speelgeld dan de pagina.', fr: 'L’étiquette donne un autre taux de monnaie virtuelle que la page.', de: 'Das Etikett nennt einen anderen Spielgeld-Kurs als die Seite.' },
+      quote: { en: 'A quote on the label is not on the page or in its terms.', nl: 'Een citaat op het etiket staat niet op de pagina of in de voorwaarden.', fr: 'Une citation de l’étiquette ne figure ni sur la page ni dans les conditions.', de: 'Ein Zitat auf dem Etikett steht weder auf der Seite noch in den Bedingungen.' },
+      schema: { en: 'This is not a Veto commitment label (schema veto-commitment-label/0.1).', nl: 'Dit is geen Veto-verbintenisetiket (schema veto-commitment-label/0.1).', fr: 'Ce n’est pas une étiquette d’engagement Veto (schéma veto-commitment-label/0.1).', de: 'Das ist kein Veto-Vertragsetikett (Schema veto-commitment-label/0.1).' },
+      missing: { en: 'The label leaves out something the page or its terms say.', nl: 'Het etiket laat iets weg dat de pagina of de voorwaarden wel zeggen.', fr: 'L’étiquette omet quelque chose que la page ou les conditions disent.', de: 'Dem Etikett fehlt etwas, das die Seite oder ihre Bedingungen sagen.' }
     }
   };
 
@@ -178,7 +184,7 @@
     const cur = currency || 'EUR';
     if (lang === 'en') return (cur === 'EUR' ? '€' : cur + ' ') + n;
     n = n.replace('.', ',');
-    if (lang === 'fr') return n + (cur === 'EUR' ? ' €' : ' ' + cur);
+    if (lang === 'fr' || lang === 'de') return n + (cur === 'EUR' ? ' €' : ' ' + cur);
     return (cur === 'EUR' ? '€ ' : cur + ' ') + n;
   }
 

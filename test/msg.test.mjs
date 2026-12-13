@@ -62,12 +62,12 @@ test('every quote is a verbatim substring at its stated position', () => {
 
 test('every finding has title, explain and ask in EN, NL and FR', () => {
   for (const [code, m] of Object.entries(msg.CODES)) {
-    for (const k of ['title', 'explain', 'ask']) for (const l of ['en', 'nl', 'fr']) assert.ok(m[k] && m[k][l] && m[k][l].length > 2, code + '.' + k + '.' + l);
+    for (const k of ['title', 'explain', 'ask']) for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(m[k] && m[k][l] && m[k][l].length > 2, code + '.' + k + '.' + l);
     assert.ok(['money', 'data', 'safety', 'attention'].includes(m.stake), code);
   }
   for (const c of CASES) {
     const r = results.get(c.id);
-    for (const l of ['en', 'nl', 'fr']) {
+    for (const l of ['en', 'nl', 'fr', 'de']) {
       assert.equal(r.steps[l].length, 3, c.id + ' 3 steps in ' + l);
       assert.ok(r.ask[l], c.id + ' ask ' + l);
     }
@@ -201,7 +201,7 @@ test('no finding: honest wording, and never "nothing asks you to pay" when money
     assert.match(r.steps.nl[0], /^Veto vond geen bekende waarschuwingstekens/);
     assert.match(r.steps.fr[0], /^Veto n'a trouvé aucun signal d'alerte connu/);
     assert.match(r.summary.en, /no known warning signs/);
-    for (const l of ['en', 'nl', 'fr']) for (const s of r.steps[l]) assert.doesNotMatch(s, forbidden, t);
+    for (const l of ['en', 'nl', 'fr', 'de']) for (const s of r.steps[l]) assert.doesNotMatch(s, forbidden, t);
     // what Veto does not check, said plainly
     assert.match(r.steps.en[2], /does not check whether a message is true, or every kind of bullying/);
   }
@@ -243,7 +243,7 @@ test('help is routed by what is at stake', () => {
   // every help line has a contact, a link and a note in three languages
   for (const h of Object.values(msg.HELP)) {
     assert.ok(h.contact && /^https:\/\//.test(h.url), h.id);
-    for (const l of ['en', 'nl', 'fr']) assert.ok(h.note[l], h.id + ' ' + l);
+    for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(h.note[l], h.id + ' ' + l);
   }
 });
 
@@ -253,7 +253,7 @@ test('a known name in front of someone else\'s domain is said plainly', () => {
   assert.equal(l.risk, 'high');
   assert.match(l.why[0].en, /"bpost" sits in front of levering-info\.example, which is someone else's address/);
   assert.ok(!l.why.some((w) => /Words like/.test(w.en)), 'no generic "words like secure" line');
-  for (const k of ['nl', 'fr']) assert.match(l.why[0][k], /levering-info\.example/);
+  for (const k of ['nl', 'fr', 'de']) assert.match(l.why[0][k], /levering-info\.example/);
   const glued = checkMessage(CASES.find((c) => c.id === 'nl-parcel-fee').text).links[0];
   assert.match(glued.why[0].en, /"parcelo" is glued to other words/);
   // the brand's own address stays low
@@ -296,7 +296,7 @@ test('links: extracted without opening them, host risk explained', () => {
   assert.equal(hr('lumenb4nk.example', { senders: ['lumenbank'] }).risk, 'high');
   assert.equal(hr('parcelo.example', { senders: ['parcelo'] }).risk, 'low');
   assert.equal(hr('school-agenda.example').risk, 'low');
-  for (const l of ['en', 'nl', 'fr']) assert.ok(hr('192.0.2.44').why[0][l]);
+  for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(hr('192.0.2.44').why[0][l]);
   const r = checkMessage('Lumen Bank: log in at http://lumenbank.example@203.0.113.9/login');
   assert.ok(r.links.some((l) => l.risk === 'high'));
 });
@@ -342,7 +342,7 @@ test('samples in app/messages.js come out as labelled', () => {
   const view = require(path.join(ROOT, 'app/messages.js'));
   assert.ok(Array.isArray(view.SAMPLES) && view.SAMPLES.length >= 10, 'about ten samples');
   const langs = new Set(view.SAMPLES.map((s) => s.lang));
-  for (const l of ['en', 'nl', 'fr']) assert.ok(langs.has(l), 'sample in ' + l);
+  for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(langs.has(l), 'sample in ' + l);
   for (const s of view.SAMPLES) {
     const r = checkMessage(s.text, { minor: !!s.minor });
     assert.equal(r.verdict, s.expect, s.id + ': ' + r.verdict + ' ' + r.findings.map((f) => f.code).join(','));
@@ -400,6 +400,6 @@ test('message help follows the person\'s country, Europe-wide', () => {
   const r = checkMessage(scam, { lang: 'en', country: 'PL' });
   assert.ok(r.steps.en.join(' ').includes('CERT Polska') && !r.steps.en.join(' ').includes('safeonweb'));
   for (const v of [r, checkMessage(sext, { lang: 'nl', country: 'NL', minor: true })]) {
-    for (const l of ['en', 'nl', 'fr']) assert.ok(!/safeonweb|Card Stop|Child Focus|\b101\b/.test(v.steps[l].join(' ')), l);
+    for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(!/safeonweb|Card Stop|Child Focus|\b101\b/.test(v.steps[l].join(' ')), l);
   }
 });

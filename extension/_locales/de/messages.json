@@ -1,0 +1,6 @@
+{
+  "extName": { "message": "Veto", "description": "Extension name. Do not translate." },
+  "extDescription": { "message": "Zeigt dir die Tricks einer Seite, bevor du zahlst, dich anmeldest oder klickst. Läuft nur in deinem Tab und sendet nichts.", "description": "Store and add-on manager description, max 132 characters." },
+  "actionTitle": { "message": "Veto: Was auf dieser Seite steckt", "description": "Tooltip of the toolbar button." },
+  "commandOpen": { "message": "Veto für diesen Tab öffnen", "description": "Keyboard shortcut description." }
+}

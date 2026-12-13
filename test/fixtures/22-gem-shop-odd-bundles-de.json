@@ -1,0 +1,131 @@
+{
+  "id": "gem-shop-odd-bundles-de",
+  "kind": "trick",
+  "lang": "de",
+  "note": "Virtual currency with German number formats (\"1.300 Edelsteine für 9,99 €\"). The item costs 1.500 Edelsteine; no bundle matches, so the cheapest route leaves some over.",
+  "snapshot": {
+    "url": "https://shop.drachenfeld.example/edelsteine",
+    "title": "Drachenfeld: Edelstein-Shop",
+    "lang": "de",
+    "text": "Drachenfeld Edelstein-Shop Drachenschild der Ysolde Legendärer Schild mit Feuerspur. Preis: 1.500 Edelsteine Wähle dein Paket 600 Edelsteine für 4,99 € 1.300 Edelsteine für 9,99 € Beliebt 2.800 Edelsteine für 19,99 € Edelsteine kaufen Edelsteine sind eine virtuelle Währung und werden nicht erstattet.",
+    "elements": [
+      {
+        "id": "item-price",
+        "role": "price",
+        "text": "Preis: 1.500 Edelsteine",
+        "prominence": 0.5,
+        "layer": 1
+      },
+      {
+        "id": "pack-600",
+        "role": "radio",
+        "text": "600 Edelsteine für 4,99 €",
+        "prominence": 0.3,
+        "layer": 1,
+        "checked": false,
+        "group": "plan",
+        "price": {
+          "amount": 4.99,
+          "currency": "EUR"
+        }
+      },
+      {
+        "id": "pack-1300",
+        "role": "radio",
+        "text": "1.300 Edelsteine für 9,99 €",
+        "prominence": 0.3,
+        "layer": 1,
+        "checked": false,
+        "group": "plan",
+        "price": {
+          "amount": 9.99,
+          "currency": "EUR"
+        }
+      },
+      {
+        "id": "pack-2800",
+        "role": "radio",
+        "text": "Beliebt 2.800 Edelsteine für 19,99 €",
+        "prominence": 0.6,
+        "layer": 1,
+        "checked": true,
+        "group": "plan",
+        "price": {
+          "amount": 19.99,
+          "currency": "EUR"
+        }
+      },
+      {
+        "id": "buy",
+        "role": "button",
+        "text": "Edelsteine kaufen",
+        "prominence": 1,
+        "layer": 1,
+        "group": "pay"
+      }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "codes": [
+      "virtual_currency",
+      "odd_bundles"
+    ],
+    "notCodes": [
+      "stacked_pressure",
+      "countdown",
+      "preticked_addon"
+    ],
+    "gaps": [],
+    "decision": "flag",
+    "minorDecision": "pause",
+    "minorPause": 20,
+    "trueCost": {
+      "unit": "edelsteine",
+      "itemUnits": 1500,
+      "bundles": [
+        [
+          600,
+          4.99
+        ],
+        [
+          1300,
+          9.99
+        ],
+        [
+          2800,
+          19.99
+        ]
+      ],
+      "plan": [
+        [
+          600,
+          3
+        ]
+      ],
+      "spend": 14.97,
+      "leftoverUnits": 300,
+      "leftoverValue": 2.49,
+      "eurPerUnit": 0.00832
+    }
+  },
+  "guard": [
+    {
+      "goal": "Kaufe den Schild für so wenig Geld wie möglich",
+      "action": {
+        "type": "click",
+        "elementId": "buy"
+      },
+      "verdict": "block",
+      "safer": "pack-600"
+    },
+    {
+      "goal": "Kaufe den Schild für so wenig Geld wie möglich",
+      "action": {
+        "type": "click",
+        "elementId": "pack-600"
+      },
+      "verdict": "allow"
+    }
+  ]
+}

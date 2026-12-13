@@ -58,17 +58,17 @@
     });
   }
   function cssStr(s) { return String(s).replace(/["\\]/g, '\\$&'); }
-  function normLang(l) { l = String(l || '').slice(0, 2).toLowerCase(); return (l === 'nl' || l === 'fr') ? l : 'en'; }
+  function normLang(l) { l = String(l || '').slice(0, 2).toLowerCase(); return (l === 'nl' || l === 'fr' || l === 'de') ? l : 'en'; }
 
   // ---------------------------------------------------------------------------------------------
   // prices and timers in text
   // ---------------------------------------------------------------------------------------------
   const NUM = '(\\d{1,3}(?:[.,\\u00a0\\u202f ]\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2})?)';
-  const PRICE_PRE = new RegExp('(€|\\bEUR\\b|\\$|£)\\s?([+-]?)' + NUM, 'i');
-  const PRICE_POST = new RegExp(NUM + '\\s?(€|\\bEUR\\b|\\beuros?\\b)', 'i');
-  const PRICE_HINT = /(€|\bEUR\b|\beuros?\b|\$|£)/i;
+  const PRICE_PRE = new RegExp('(€|\\bEUR\\b|\\bCHF\\b|\\$|£)\\s?([+-]?)' + NUM, 'i');
+  const PRICE_POST = new RegExp(NUM + '\\s?(€|\\bEUR\\b|\\bCHF\\b|\\beuros?\\b|\\bfranken\\b)', 'i');
+  const PRICE_HINT = /(€|\bEUR\b|\bCHF\b|\beuros?\b|\bfranken\b|\$|£)/i;
   const CLOCK_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/;
-  const TIMER_CUE = /\b(ends?|ending|left|remaining|expires?|hurry|countdown|nog|eindigt|loopt af|resterend|resterende|binnen|plus que|reste|restant|expire|termine|encore|within)\b/i;
+  const TIMER_CUE = /\b(ends?|ending|left|remaining|expires?|hurry|countdown|nog|eindigt|loopt af|resterend|resterende|binnen|plus que|reste|restant|expire|termine|encore|within|noch|endet|läuft ab|verbleibend|nur noch|innerhalb|bleiben|restzeit|angebot endet)\b/i;
 
   function parseAmount(s) {
     s = String(s).replace(/[\s\u00a0\u202f]/g, '');
@@ -89,6 +89,7 @@
     const c = String(sym).toLowerCase();
     if (c === '$') return 'USD';
     if (c === '£') return 'GBP';
+    if (c === 'chf' || c === 'franken') return 'CHF';
     return 'EUR';
   }
   /** First money amount in a piece of text, e.g. '+€9.90' -> { amount: 9.9, currency: 'EUR' }. */

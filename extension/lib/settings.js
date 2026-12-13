@@ -14,7 +14,7 @@
 
   var DEFAULTS = {
     enabled: true,        // Veto on all sites
-    lang: null,           // 'en' | 'nl' | 'fr'; null = follow the browser language
+    lang: null,           // 'en' | 'nl' | 'fr' | 'de'; null = follow the browser language
     minor: false,         // "I am under 16"
     pauseScreen: true,    // the 30/60 s pause before risky payments
     mode: 'auto',         // auto = notes on the page and the card whenever something is found
@@ -60,7 +60,7 @@
     nots.sort();
     return {
       enabled: r.enabled !== false,
-      lang: ['en', 'nl', 'fr'].indexOf(r.lang) >= 0 ? r.lang : uiLang,
+      lang: ['en', 'nl', 'fr', 'de'].indexOf(r.lang) >= 0 ? r.lang : uiLang,
       minor: r.minor === true,
       pauseScreen: r.pauseScreen !== false,
       mode: MODES.indexOf(r.mode) >= 0 ? r.mode : 'auto',

@@ -1,0 +1,49 @@
+{
+  "id": "honest-pass-ch",
+  "kind": "control",
+  "lang": "de",
+  "note": "False-alarm control (Switzerland): an honest annual pass in CHF with a Swiss price format. Valid for 12 months, not renewed automatically, the page writes before it ends. Impressum and plain \"Jetzt kaufen\".",
+  "snapshot": {
+    "url": "https://www.hallenbad-seeblick.example/jahreskarte",
+    "title": "Hallenbad Seeblick: Jahreskarte",
+    "lang": "de",
+    "text": "Hallenbad Seeblick Jahreskarte CHF 1’180.00 Gültig 12 Monate ab Kaufdatum. Sie verlängert sich nicht automatisch: Wir schreiben dir einen Monat vor Ablauf. Ersatz bei verlorener Karte: CHF 10.00. Erster Probeeintritt gratis, ohne Anmeldung. Jetzt kaufen Fragen? Ruf uns an: 044 555 01 20. Impressum",
+    "elements": [
+      {
+        "id": "price",
+        "role": "price",
+        "text": "CHF 1’180.00",
+        "prominence": 0.5,
+        "layer": 1,
+        "price": {
+          "amount": 1180,
+          "currency": "CHF"
+        }
+      },
+      {
+        "id": "valid",
+        "role": "text",
+        "text": "Gültig 12 Monate ab Kaufdatum. Sie verlängert sich nicht automatisch.",
+        "prominence": 0.3,
+        "layer": 1
+      },
+      {
+        "id": "join",
+        "role": "button",
+        "text": "Jetzt kaufen",
+        "prominence": 1,
+        "layer": 1,
+        "group": "pay"
+      }
+    ],
+    "terms": []
+  },
+  "expect": {
+    "clean": true,
+    "decision": "allow",
+    "level": "clear",
+    "trueCost": false,
+    "commitment": {}
+  },
+  "guard": []
+}

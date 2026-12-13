@@ -34,7 +34,7 @@ of 58 Belgian sites; no brand is named.
   every page), unzip it, open `chrome://extensions` or `edge://extensions`, turn on Developer mode, Load unpacked, pick
   the `veto-extension` folder. Try it on `cli/examples/tricky-checkout.html` (should flag) and
   `cli/examples/honest-booking.html` (should stay quiet), then on any shop. Rebuild the ZIP after extension changes.
-- Settings (top right): language EN/NL/FR for everything Veto says, big text, calm mode (no motion), "I am under 16",
+- Settings (top right): language EN/NL/FR/DE for everything Veto says, big text, calm mode (no motion), "I am under 16",
   theme. Stored in `localStorage` only.
 
 Views. The top bar has six sections, each with its own row of views: Overview (`#home`, the X-ray of a sample
@@ -64,7 +64,7 @@ exception carries a `lint-allow: <rule> (reason)` comment on its line.
 | `core/veto-core.js`, `veto-html.js`, `veto-guard.js` | the engine (`Veto.analyze`: findings in P1–P8, truth gaps, true cost with the pre-selected pack, minimum cost of a commitment, one count, a stacked-pressure summary, decision and help routing), HTML reader, agent guard |
 | `core/veto-sensor.js`, `veto-i18n.js`, `veto-voice.js` | live DOM sensor, marks, Veto card, pause at the pay click (with the answer line: cheapest route, minimum cost), `{ sheet: false }` for hosts that show their own panel; every Veto text in EN/NL/FR (French "tu" under 16); read aloud with on-device voices |
 | `core/veto-tiny.js`, `veto-tiny-weights.js` | `Veto.tiny`: 98,310-parameter int8 text classifier, trained from scratch |
-| `core/veto-msg.js` | `Veto.checkMessage`: scam, threat, sextortion, self-harm, bullying and grooming families in EN/NL/FR (some DE), look-alike link checks, help routed by what is at stake, a message for someone you trust |
+| `core/veto-msg.js` | `Veto.checkMessage`: scam, threat, sextortion, self-harm, bullying and grooming families in EN/NL/FR/DE, look-alike link checks, help routed by what is at stake, a message for someone you trust |
 | `core/veto-ocr.js` | `Veto.ocr.toSnapshot`: words and boxes from text recognition into a snapshot, plus marks on the image |
 | `core/veto-explain.js` | `Veto.explain`: prompt builder, grounding check (every number and quote must be in the report), fixed-text fallback |
 | `core/veto-diff.js` | `Veto.diffTerms`: clause diff of two versions of terms, commitment changes (worse / better) with quotes |

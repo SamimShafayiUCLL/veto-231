@@ -8,7 +8,7 @@
      commitment: { old: {field: fact|null}, new: {...} },
      commitmentChanges: [{ field, from, to, worse, direction, quotes: { old, new }, label, fromText, toText, say }]
    }
-   How: sentences and clauses are cut per language (EN, NL, FR; abbreviations and numbered headings kept whole),
+   How: sentences and clauses are cut per language (EN, NL, FR, DE; abbreviations and numbered headings kept whole),
    aligned with a longest-common-subsequence on lightly normalised clauses, unmatched neighbours paired as
    'changed' when their word overlap is high enough, then a word-level diff runs inside each changed clause.
    Commitments (price, minimum term, notice, cancel channel, early-cancel fee, auto-renewal, price-change right)
@@ -36,12 +36,13 @@
   const STOP = {
     en: /\b(?:the|and|you|your|of|to|is|will|we|our|may|with|this|for|any)\b/g,
     nl: /\b(?:de|het|een|en|je|jouw|uw|van|wordt|niet|wij|we|met|voor|op|is|kan)\b/g,
-    fr: /\b(?:le|la|les|des|du|et|vous|votre|est|une|pas|nous|avec|pour|au|aux|sur)\b/g
+    fr: /\b(?:le|la|les|des|du|et|vous|votre|est|une|pas|nous|avec|pour|au|aux|sur)\b/g,
+    de: /\b(?:der|die|das|und|ist|nicht|wir|sie|du|dein|deine|ihr|mit|für|von|zu|ein|eine|wird|werden|auf|dem|den|oder|bei|wenn|nach)\b/g
   };
   function detectLang(text) {
     const s = String(text || '').toLowerCase().slice(0, 20000);
     let best = 'en', bestN = -1;
-    ['en', 'nl', 'fr'].forEach(function (l) { const m = s.match(STOP[l]); const n = m ? m.length : 0; if (n > bestN) { best = l; bestN = n; } });
+    ['en', 'nl', 'fr', 'de'].forEach(function (l) { const m = s.match(STOP[l]); const n = m ? m.length : 0; if (n > bestN) { best = l; bestN = n; } });
     return best;
   }
 
@@ -52,6 +53,7 @@
   const ABBR = new Set(('e.g i.e etc vs art arts no nos nr nrs p pp min max approx incl excl cf ca resp viz para sec ' +
     'bv o.a m.a.w d.w.z enz blz zgn ivm i.v.m t.a.v n.a.v nl tel ' +
     'p.ex c.-à-d c-à-d env cf mme mlle mm me ste sté tél st ' +
+    'z.b d.h u.a u.u z.t z.zt usw bzw ggf inkl zzgl evtl abs str tel-nr gem lt ' +
     'mr mrs ms dr prof ltd inc co corp vol fig al').split(' '));
   const RE_BULLET = /^(?:[-•–·*]|\(?[a-z0-9]{1,3}[.)])\s+/i;
 
@@ -268,20 +270,21 @@
   // ------------------------------------------------------------------------------------------------------------
   const NUMW = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fourteen: 14, thirty: 30,
     een: 1, 'één': 1, twee: 2, drie: 3, vier: 4, vijf: 5, zes: 6, zeven: 7, acht: 8, negen: 9, tien: 10, elf: 11, twaalf: 12, veertien: 14, dertig: 30,
-    un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quatorze: 14, trente: 30 };
+    un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, quatorze: 14, trente: 30,
+    ein: 1, eine: 1, zwei: 2, drei: 3, fünf: 5, sechs: 6, sieben: 7, zehn: 10, 'zwölf': 12, vierzehn: 14, 'dreißig': 30 };
   // Durations: one small rule finds every "<number> <unit>"; the context rules below look only at the text just
   // before and after it. (One big rule with a duration inside every alternative took hundreds of ms to compile.)
   const LAT = 'A-Za-zÀ-ÖØ-öø-ÿœŒ';   // Latin letters (no 'u' flag: faster to compile)
-  const RE_DUR = new RegExp('\\b(\\d{1,3}|[a-zà-ÿ]{2,9})[\\s\\u00a0-]?(hours?|days?|weeks?|months?|years?|uur|uren|dag(?:en)?|weken|week|maand(?:en)?|jaren|jaar|heures?|jours?|semaines?|mois|années?|ans?)(?![' + LAT + '])', 'gi');
+  const RE_DUR = new RegExp('\\b(\\d{1,3}|[a-zà-ÿß]{2,9})[\\s\\u00a0-]?(hours?|days?|weeks?|months?|years?|uur|uren|dag(?:en)?|weken|week|maand(?:en)?|jaren|jaar|heures?|jours?|semaines?|mois|années?|ans?|stunden?|tag(?:e|en)?|wochen?|monat(?:e|en|s)?|jahr(?:e|en)?)(?![' + LAT + '])', 'gi');
   const RE_HAS_NUM = new RegExp('\\d|\\b(?:' + Object.keys(NUMW).join('|') + ')\\b', 'i');
   const AP = "['’]";
   function R(src) { return new RegExp(src, 'i'); }
   function unitOf(u) {
     u = u.toLowerCase();
-    if (/^(?:hour|uur|uren|heure)/.test(u)) return 'hour';
-    if (/^(?:day|dag|jour)/.test(u)) return 'day';
-    if (/^(?:week|weken|semaine)/.test(u)) return 'week';
-    if (/^(?:month|maand|mois)/.test(u)) return 'month';
+    if (/^(?:hour|uur|uren|heure|stunde)/.test(u)) return 'hour';
+    if (/^(?:day|dag|jour|tag)/.test(u)) return 'day';
+    if (/^(?:week|weken|semaine|woche)/.test(u)) return 'week';
+    if (/^(?:month|maand|mois|monat)/.test(u)) return 'month';
     return 'year';
   }
   /** Every duration in a clause: [{ n, unit, days, months, index, end }]. */
@@ -314,8 +317,8 @@
   }
 
   // cheap keyword gates: the duration rules only run on clauses that could hold one
-  const GATE_MIN = /minim|initial|fixed|commit|lock|tied|looptijd|duur|termijn|periode|verbintenis|engag|durée|période/i;
-  const GATE_NOTICE = /notice|before|prior|advance|opzeg|voor|vooraf|préavis|avant/i;
+  const GATE_MIN = /minim|initial|fixed|commit|lock|tied|looptijd|duur|termijn|periode|verbintenis|engag|durée|période|laufzeit|mindest|bindung|gebunden|binde|vertragsdauer|vertragsl/i;
+  const GATE_NOTICE = /notice|before|prior|advance|opzeg|voor|vooraf|préavis|avant|frist|vor|spätestens|mindestens/i;
 
   const RE_CANCEL = /cancel|terminat|unsubscri|end your|stop your|opzeg|stopzet|beëindig|stopp|résili|annul|mettre fin|désabonn|kündig/i;
 
@@ -325,59 +328,70 @@
       '|(?:minimale|minimum|vaste|initiële|eerste)\\s?(?:looptijd|duur|contractduur|termijn|periode)(?:\\svan|\\sis|\\sbedraagt|:)?' +
       '|(?:minimumduur|minimumlooptijd|verbintenis(?:speriode)?|looptijd)(?:\\svan|\\sis|\\sbedraagt|:)' +
       '|(?:période|durée)\\s(?:d' + AP + 'engagement|minimale|minimum|initiale)(?:\\sd' + AP + 'engagement)?(?:\\sde|\\sest de|\\sest fixée à|:)?' +
-      '|engagement(?:\\s(?:minimum|minimal|initial|ferme))?(?:\\sde|\\sd' + AP + 'une durée de|\\ssur|\\spour)|engag\\w+[^.!?]{0,20}(?:pour|pendant))' +
-      '\\s(?:at least\\s|minstens\\s|ten minste\\s)?$'),
-    a: R('^\\s(?:(?:minimum|initial|fixed)\\s(?:term|period|commitment|contract)|d' + AP + 'engagement|minimum|ferme)')
+      '|engagement(?:\\s(?:minimum|minimal|initial|ferme))?(?:\\sde|\\sd' + AP + 'une durée de|\\ssur|\\spour)|engag\\w+[^.!?]{0,20}(?:pour|pendant)' +
+      '|(?:mindest(?:vertrags)?laufzeit|vertragslaufzeit|erstlaufzeit|laufzeit|mindestbindung|bindungsfrist|mindestvertragsdauer|mindestdauer|vertragsdauer)(?:\\svon|\\sbeträgt|\\sist|:)?' +
+      '|(?:bindest|bindet|binden|gebunden|bindung)\\s(?:dich\\s|dir\\s|sich\\s)?(?:für\\s|an\\s)?(?:uns\\s)?(?:zunächst\\s)?(?:für\\s)?' +
+      '|(?:läuft|laufen)\\s(?:zunächst\\s|erstmal\\s)?(?:für\\s)?)' +
+      '\\s?(?:at least\\s|minstens\\s|ten minste\\s|mindestens\\s|zunächst\\s)?$'),
+    a: R('^\\s(?:(?:minimum|initial|fixed)\\s(?:term|period|commitment|contract)|d' + AP + 'engagement|minimum|ferme|mindest\\w*|vertragslaufzeit|laufzeit|bindung|erstlaufzeit)')
   };
   const RE_MIN_NONE = R(
     'no\\s(?:minimum\\s(?:term|period|commitment|duration)|commitment|lock-?in|fixed term)|without\\s(?:a\\s)?(?:minimum term|commitment)|month-to-month|rolling monthly|monthly rolling' +
     '|geen\\s(?:minimale\\s|minimum|vaste\\s)?(?:looptijd|duur|verbintenis|contractduur)|zonder\\s(?:vaste looptijd|verbintenis|minimale looptijd)|maandelijks opzegbaar' +
-    '|sans\\s(?:engagement|durée minimale|période d' + AP + 'engagement)|aucune?\\s(?:durée minimale|engagement|période d' + AP + 'engagement)');
+    '|sans\\s(?:engagement|durée minimale|période d' + AP + 'engagement)|aucune?\\s(?:durée minimale|engagement|période d' + AP + 'engagement)' +
+    '|keine\\s(?:mindest\\w*|vertragsbindung|bindung|laufzeit|vertragslaufzeit)|ohne\\s(?:mindest\\w*|vertragsbindung|bindung|feste\\w*\\s\\w+)|monatlich kündbar|monatsweise kündbar');
 
   const NOTICE_RULE = {
-    b: R('(?:notice(?:\\speriod)?(?:\\sof|\\sis|:)(?:\\sat least)?|opzeg(?:termijn|periode)(?:\\svan|\\sis|\\sbedraagt|:)?(?:\\s(?:minstens|minimaal|ten minste))?|préavis(?:\\sminimum)?(?:\\sde|\\sd' + AP + '))\\s?$'),
+    b: R('(?:notice(?:\\speriod)?(?:\\sof|\\sis|:)(?:\\sat least)?|opzeg(?:termijn|periode)(?:\\svan|\\sis|\\sbedraagt|:)?(?:\\s(?:minstens|minimaal|ten minste))?|préavis(?:\\sminimum)?(?:\\sde|\\sd' + AP + ')|kündigungsfrist(?:\\sbeträgt|\\sist|\\svon|:)?(?:\\s(?:mindestens|von))?|frist\\s(?:von|beträgt|:)|mit\\seiner\\sfrist\\svon)\\s?$'),
     a: R('^(?:' + AP + 's?)?\\s(?:written\\s|prior\\s|advance\\s)?notice'),
-    pb: R('(?:at least|no later than|minimum of|minstens|minimaal|uiterlijk|ten minste|ten laatste|au moins|au plus tard|minimum)\\s$'),
-    pa: R('^\\s(?:before|prior to|in advance|voor|vóór|op voorhand|vooraf|voordien|avant)')
+    pb: R('(?:at least|no later than|minimum of|minstens|minimaal|uiterlijk|ten minste|ten laatste|au moins|au plus tard|minimum|mindestens|spätestens|bis spätestens|frühestens)\\s$'),
+    pa: R('^\\s(?:before|prior to|in advance|voor|vóór|op voorhand|vooraf|voordien|avant|vor\\s|zum\\s(?:ende|ablauf|monatsende|jahresende)|im voraus|vorher|vorab)')
   };
-  const RE_NOTICE_NONE = R('no notice period|without (?:any )?notice|geen opzegtermijn|zonder opzegtermijn|sans préavis');
-  const RE_NOTICE_NOUN = /notice period|opzegtermijn|opzegperiode|préavis/i;
+  const RE_NOTICE_NONE = R('no notice period|without (?:any )?notice|geen opzegtermijn|zonder opzegtermijn|sans préavis|keine kündigungsfrist|ohne kündigungsfrist');
+  const RE_NOTICE_NOUN = /notice period|opzegtermijn|opzegperiode|préavis|kündigungsfrist/i;
+  const RE_PROVIDER_CHANGE_DE = /(?:änder|anpass|erhöh|erhoeh)\w*[^.!?]{0,60}\b(?:preis\w*|gebühr\w*|entgelt\w*|tarif\w*|bedingung\w*|konditionen)|\b(?:preis|gebühr|entgelt|tarif)\w*[^.!?]{0,40}(?:änder|anpass|erhöh)/i;
   const RE_PROVIDER_CHANGE = /\b(?:change|modif|wijzig|increase|augment|verhog|aanpass|amend|revis|révis|adjust|adapt|index)\w*[^.!?]{0,60}\b(?:prices?|fees?|rates?|tarif|tarifs|tarieven|prijs|prijzen|terms|conditions|voorwaarden)\b|\b(?:prices?|fees?|rates?|tarif|tarifs|tarieven|prijs|prijzen)\b[^.!?]{0,40}\b(?:change|modif|wijzig|increase|augment|verhog|aanpass|revis|révis|adjust|index)/i;
 
   const CH = {
-    online: /online|in (?:your|the) (?:account|app|settings|profile)|account settings|\bsettings\b|via (?:je|jouw|uw|de) (?:account|app|instellingen|profiel)|in (?:je|jouw|uw|de) (?:account|app|instellingen)|instellingen|en ligne|espace client|(?:votre|ton) (?:compte|espace|profil)|dans l['’]app|paramètres|réglages|in (?:one|1|één) (?:click|klik)|en (?:un|1) clic/i,
+    online: /online|in (?:your|the) (?:account|app|settings|profile)|account settings|\bsettings\b|via (?:je|jouw|uw|de) (?:account|app|instellingen|profiel)|in (?:je|jouw|uw|de) (?:account|app|instellingen)|instellingen|en ligne|espace client|(?:votre|ton) (?:compte|espace|profil)|dans l['’]app|paramètres|réglages|in (?:one|1|één) (?:click|klik)|en (?:un|1) clic|(?:im|in\s(?:deinem|ihrem|dem|unserem)|über\s(?:dein|ihr|das|unser)\w*)\s?(?:kunden)?(?:konto|portal|bereich|profil)|in\s(?:den|deinen)\s(?:einstellungen|kontoeinstellungen)|in der app|über die app|per klick|mit einem klick|auf der website|über die website|über unsere (?:web)?seite/i,
     email: /e-?mail|courriel/i,
-    phone: /phone|telephone|calling|call (?:us|our)|telefon|téléphone|appel(?:ant|ez|er)|bellen|bel ons/i,
-    post: /by (?:post|letter|mail)|registered (?:letter|mail|post)|in writing|per (?:aangetekende )?(?:brief|post)|aangetekend|schriftelijk|par (?:courrier|lettre|voie postale)|lettre recommandée|recommandé/i,
-    'in person': /in person|in (?:a |one of our )?(?:store|shop)|in de winkel|ter plaatse|en (?:agence|magasin|boutique)/iu
+    phone: /phone|telephone|calling|call (?:us|our)|telefon|téléphone|appel(?:ant|ez|er)|bellen|bel ons|anruf|anrufen|hotline|kundenservice anrufen/i,
+    post: /by (?:post|letter|mail)|registered (?:letter|mail|post)|in writing|per (?:aangetekende )?(?:brief|post)|aangetekend|schriftelijk|par (?:courrier|lettre|voie postale)|lettre recommandée|recommandé|schriftlich|per (?:brief|post|einschreiben)|postalisch|einschreiben|brieflich|in schriftform/i,
+    'in person': /in person|in (?:a |one of our )?(?:store|shop)|in de winkel|ter plaatse|en (?:agence|magasin|boutique)|vor ort|in (?:der|einer unserer) filiale|im (?:geschäft|laden)|persönlich/iu
   };
   const CH_RANK = { online: 0, email: 1, phone: 2, post: 3, 'in person': 3 };
-  const RE_CH_DENIED = /(?:not|niet|pas|geen|cannot|can't|ne peut pas|impossible)[^.!?]{0,25}(?:online|en ligne|e-?mail|\bapp\b|website|site)/i;
-  const RE_ONLY = /\bonly\b|solely|exclusively|\bmust\b|uitsluitend|\benkel\b|\balleen\b|slechts|uniquement|exclusivement|seulement|\bdoit\b|\bdient\b/i;
+  const RE_CH_DENIED = /(?:not|niet|pas|geen|cannot|can't|ne peut pas|impossible|nicht|kein\w*|weder)[^.!?]{0,25}(?:online|en ligne|e-?mail|\bapp\b|website|site|webseite)/i;
+  const RE_ONLY = /\bonly\b|solely|exclusively|\bmust\b|uitsluitend|\benkel\b|\balleen\b|slechts|uniquement|exclusivement|seulement|\bdoit\b|\bdient\b|\bnur\b|ausschließlich|ausschliesslich|lediglich|\bmuss\b|\bmusst\b|\bmüssen/i;
 
   const RE_FEE = R(
     'early[- ](?:termination|cancell?ation|exit)\\s(?:fee|charge|penalty)|(?:termination|cancell?ation|exit)\\s(?:fee|charge|penalty)' +
     '|remaining\\s(?:months?|instal?ments|payments|monthly (?:fees|payments))[^.!?]{0,60}(?:due|payable|charged|billed|owed|invoiced)' +
     '|(?:pay|charged?|owe|billed)[^.!?]{0,40}(?:remaining|rest of the)\\s(?:months?|term|contract|period)' +
     '|(?:opzeg|verbrekings|beëindigings|afkoop|annulerings)(?:vergoeding|kosten|boete)|(?:resterende|overige|openstaande)\\s(?:maanden|termijnen|maandbedragen|looptijd)[^.!?]{0,60}(?:verschuldigd|aangerekend|gefactureerd|betalen)' +
-    '|frais de (?:résiliation|rupture)(?: anticipée)?|indemnité de (?:résiliation|rupture)|(?:mensualités|mois|échéances) restant(?:e?s)?[^.!?]{0,60}(?:dus?|dues|facturé\\w*|exigibles?|payables?)');
+    '|frais de (?:résiliation|rupture)(?: anticipée)?|indemnité de (?:résiliation|rupture)|(?:mensualités|mois|échéances) restant(?:e?s)?[^.!?]{0,60}(?:dus?|dues|facturé\\w*|exigibles?|payables?)' +
+    '|kündigungsgebühr|stornogebühr|stornierungsgebühr|vertragsstrafe|(?:vorzeitige|frühzeitige)[rn]?\\s(?:kündigung|beendigung)[^.!?]{0,40}(?:gebühr|kosten|entgelt)' +
+    '|(?:verbleibende|restliche|übrige)n?\\s(?:monate|monatsraten|raten|monatsbeiträge|laufzeit)[^.!?]{0,60}(?:fällig|zahlen|bezahlen|berechnet|in rechnung|zu zahlen|gezahlt)' +
+    '|(?:zahlst|zahlen|musst|schuldest|berechnen)[^.!?]{0,40}(?:restlaufzeit|(?:restlichen|verbleibenden|übrigen)\\s(?:monate|raten|laufzeit|beiträge))');
   const RE_FEE_NONE = R(
     'no\\s(?:early[- ])?(?:termination|cancell?ation|exit)\\s(?:fee|charge|penalt)|(?:free of charge|without (?:any )?(?:fees?|charges?|penalt\\w*|costs?))' +
     '|(?:geen|zonder)\\s(?:opzeg|verbrekings|annulerings)?(?:kosten|vergoeding|boete)|kosteloos|gratis op(?:zeg|te zeggen)' +
-    '|sans (?:frais|pénalité|indemnité)|aucuns? frais|gratuitement');
+    '|sans (?:frais|pénalité|indemnité)|aucuns? frais|gratuitement' +
+    '|keine\\s(?:kündigungs|stornierungs|abschluss)?(?:gebühr|gebühren|kosten|strafe)|ohne\\s(?:kündigungs)?(?:gebühr|gebühren|kosten|vertragsstrafe)|kostenlos(?:e[rn]?)?\\s(?:kündigung|kündbar)|gebührenfrei|kostenfrei kündbar');
 
   const RE_RENEW = R(
     '(?:automatically|tacitly) renew(?:s|ed)?|renews? (?:automatically|every|each)|auto-?renew(?:al|s)?|automatic renewal|renews? (?:monthly|yearly|annually)' +
     '|(?:stilzwijgend|automatisch) (?:verlengd|hernieuwd|vernieuwd)|(?:stilzwijgende|automatische) verlenging|loopt automatisch door|wordt (?:telkens |steeds |elke maand |maandelijks |jaarlijks )?(?:automatisch |stilzwijgend )?verlengd' +
-    '|tacite(?:ment)? recondu\\w+|reconduction tacite|renouvel(?:é|ée|le|lement) (?:automatique(?:ment)?|tacite(?:ment)?)|automatiquement (?:renouvelée?|reconduite?)|se renouvelle (?:automatiquement|chaque)');
+    '|tacite(?:ment)? recondu\\w+|reconduction tacite|renouvel(?:é|ée|le|lement) (?:automatique(?:ment)?|tacite(?:ment)?)|automatiquement (?:renouvelée?|reconduite?)|se renouvelle (?:automatiquement|chaque)' +
+    '|verlängert sich|verlängern sich|(?:automatische|stillschweigende)\\s(?:vertrags)?verlängerung|läuft\\s(?:automatisch|stillschweigend)\\sweiter|(?:automatisch|stillschweigend)\\sverlängert');
   const RE_RENEW_NONE = R(
     "(?:does not|doesn't|will not|won't|is not) (?:automatically )?renew|no automatic renewal|ends automatically|niet (?:automatisch|stilzwijgend) verlengd|geen (?:automatische|stilzwijgende) verlenging|stopt automatisch" +
-    '|(?:n' + AP + 'est|ne sera) pas (?:reconduit|renouvel)|sans (?:reconduction|renouvellement)|prend fin automatiquement');
+    '|(?:n' + AP + 'est|ne sera) pas (?:reconduit|renouvel)|sans (?:reconduction|renouvellement)|prend fin automatiquement' +
+    '|verlängert sich nicht|nicht (?:automatisch|stillschweigend) verlängert|keine (?:automatische|stillschweigende) (?:vertrags)?verlängerung|endet automatisch|endet von selbst|läuft automatisch aus');
   const RENEW_PERIOD_RULE = {
-    b: R('(?:(?:for|by)\\s(?:a\\s(?:further|new)\\s|another\\s)?(?:period of\\s|term of\\s)?|(?:voor|met)\\s(?:een\\s)?(?:nieuwe\\s)?(?:periode|termijn)\\svan\\s|pour\\s(?:une\\s)?(?:nouvelle\\s)?(?:période|durée)\\sde\\s)$')
+    b: R('(?:(?:for|by)\\s(?:a\\s(?:further|new)\\s|another\\s)?(?:period of\\s|term of\\s)?|(?:voor|met)\\s(?:een\\s)?(?:nieuwe\\s)?(?:periode|termijn)\\svan\\s|pour\\s(?:une\\s)?(?:nouvelle\\s)?(?:période|durée)\\sde\\s|(?:um|für)\\s(?:jeweils\\s)?(?:weitere\\s)?|jeweils\\s(?:um\\s|für\\s)?(?:weitere\\s)?)$')
   };
-  const RE_MONTHLY = /\b(?:every|each) month|\bmonthly\b|elke maand|maandelijks|chaque mois|mensuellement|de mois en mois/i;
-  const RE_YEARLY = /\b(?:every|each) year|\byearly\b|annually|elk jaar|jaarlijks|chaque année|annuellement/i;
+  const RE_MONTHLY = /\b(?:every|each) month|\bmonthly\b|elke maand|maandelijks|chaque mois|mensuellement|de mois en mois|jeden monat|monatlich|monatsweise/i;
+  const RE_YEARLY = /\b(?:every|each) year|\byearly\b|annually|elk jaar|jaarlijks|chaque année|annuellement|jedes jahr|jährlich|jahrweise/i;
 
   const RE_PRICE_RIGHT = R(
     '(?:may|can|reserves? the right to|will)\\s(?:change|increase|adjust|modify|revise|raise)[^.!?]{0,40}(?:price|fee|rate|tariff|subscription)' +
@@ -385,20 +399,28 @@
     '|(?:kan|mag|kunnen|behoudt zich het recht voor)[^.!?]{0,40}(?:prijs|prijzen|tarief|tarieven)[^.!?]{0,30}(?:wijzigen|verhogen|aanpassen|indexeren)' +
     '|(?:prijs|prijzen|tarief|tarieven)[^.!?]{0,40}(?:kunnen|kan|worden)[^.!?]{0,30}(?:gewijzigd|verhoogd|aangepast|geïndexeerd)' +
     '|(?:peut|peuvent|pourra|se réserve le droit de)[^.!?]{0,30}(?:modifier|augmenter|réviser|adapter|indexer)[^.!?]{0,30}(?:prix|tarifs?)' +
-    '|(?:prix|tarifs?)[^.!?]{0,40}(?:peu(?:t|vent)|pourr\\w+|sont susceptibles)[^.!?]{0,30}(?:modifi|augment|révis|évolu|index)');
-  const RE_PRICE_FIXED = R('(?:price|prijs|prix|tarif)[^.!?]{0,40}\\s(?:is|are|blijft|est|reste)\\s(?:fixed|guaranteed|locked|gegarandeerd|vast|garanti|fixe|bloqué)|will not (?:change|increase) (?:the |your )?price|vaste prijs|prijsgarantie|prix (?:fixe|garanti|bloqué)|tarif (?:fixe|garanti)');
+    '|(?:prix|tarifs?)[^.!?]{0,40}(?:peu(?:t|vent)|pourr\\w+|sont susceptibles)[^.!?]{0,30}(?:modifi|augment|révis|évolu|index)' +
+    '|(?:behalten|behält)\\s(?:\\w+\\s){0,2}vor[^.!?]{0,60}(?:preis|entgelt|gebühr|tarif)\\w*[^.!?]{0,60}(?:ändern|anzupassen|erhöhen)' +
+    '|(?:preise?|entgelte?|gebühren?|tarife?)[^.!?]{0,40}(?:können|kann|dürfen|darf|werden)[^.!?]{0,30}(?:geändert|angepasst|erhöht|ändern|anpassen|erhöhen)' +
+    '|wir\\s(?:können|dürfen)[^.!?]{0,40}(?:preise?|entgelte?|gebühren?)[^.!?]{0,30}(?:ändern|anpassen|erhöhen)|preis(?:änderung|erhöhung|anpassung)\\w*[^.!?]{0,30}vorbehalt|preisanpassungs(?:klausel|recht)');
+  const RE_PRICE_FIXED = R('(?:price|prijs|prix|tarif)[^.!?]{0,40}\\s(?:is|are|blijft|est|reste)\\s(?:fixed|guaranteed|locked|gegarandeerd|vast|garanti|fixe|bloqué)|will not (?:change|increase) (?:the |your )?price|vaste prijs|prijsgarantie|prix (?:fixe|garanti|bloqué)|tarif (?:fixe|garanti)|festpreis|preisgarantie|keine preiserhöhung|preise?\\s(?:bleiben|bleibt)\\s(?:\\w+\\s)?(?:gleich|konstant|unverändert|fest)|preis(?:e)?[^.!?]{0,40}\\s(?:ist|sind)\\s(?:fest|garantiert|fix)');
   const ANY_NOTICE_RULE = {
-    b: R('(?:notice\\sof|préavis\\sde|minstens|ten minste)\\s$'),
-    a: R('^(?:(?:' + AP + 's?)?\\s(?:written\\s|prior\\s|advance\\s)?notice|\\s(?:op voorhand|vooraf|vooraleer|voordat))')
+    b: R('(?:notice\\sof|préavis\\sde|minstens|ten minste|frist\\svon|ankündigung\\svon|mindestens|spätestens)\\s$'),
+    a: R('^(?:(?:' + AP + 's?)?\\s(?:written\\s|prior\\s|advance\\s)?notice|\\s(?:op voorhand|vooraf|vooraleer|voordat|vorher|vorab|im voraus|zuvor|vorankündigung|ankündigung|frist))')
   };
-  const AMT = '(\\d{1,4}(?:[.,]\\d{1,2})?)';
-  const RE_MONEY = new RegExp('(?:€|EUR)\\s?' + AMT + '(?![\\d])|' + AMT + '\\s?(?:€|EUR|euros?)(?![' + LAT + '])', 'gi');
-  const RE_PER = /^[^.!?€\d]{0,40}?(?:\/\s?|\bper\s|\ba\s|\ban\s|\bpar\s|\bchaque\s|\bevery\s|\beach\s|\belke\s|\bp\.\s?)(month|maand|mois|year|jaar|an|année|week|semaine)(?![A-Za-zÀ-ÖØ-öø-ÿœŒ])|^[^.!?€\d]{0,40}?\b(monthly|maandelijks|mensuel[a-zà-ÿ]*|yearly|annually|annuel[a-zà-ÿ]*|jaarlijks)(?![A-Za-zÀ-ÖØ-öø-ÿœŒ])/i;
+  const AMT = "(\\d{1,3}(?:[.'’]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,4}(?:[.,]\\d{1,2})?)(?:[.,][-–])?";
+  const RE_MONEY = new RegExp('(?:€|EUR|CHF)\\s?' + AMT + '(?![\\d])|' + AMT + '\\s?(?:€|EUR|CHF|euros?|franken)(?![' + LAT + '])', 'gi');
+  function amountOf(raw) {
+    raw = String(raw).replace(/['’\s]/g, '');
+    if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(raw)) raw = raw.replace(/\./g, '');
+    return Number(raw.replace(',', '.'));
+  }
+  const RE_PER = /^[^.!?€\d]{0,40}?(?:\/\s?|\bper\s|\ba\s|\ban\s|\bpar\s|\bchaque\s|\bevery\s|\beach\s|\belke\s|\bp\.\s?|\bpro\s|\bje\s|\bim\s|\bjed(?:en|es|e)\s)(month|maand|mois|monat|year|jaar|an|année|jahr|week|woche|semaine)(?![A-Za-zÀ-ÖØ-öø-ÿœŒ])|^[^.!?€\d]{0,40}?\b(monthly|maandelijks|mensuel[a-zà-ÿ]*|yearly|annually|annuel[a-zà-ÿ]*|jaarlijks|monatlich|jährlich|wöchentlich)(?![A-Za-zÀ-ÖØ-öø-ÿœŒ])/i;
 
   function periodName(w) {
     w = w.toLowerCase();
-    if (/^(?:month|maand|mois|monthly|maandelijks|mensuel)/.test(w)) return 'month';
-    if (/^(?:week|semaine)/.test(w)) return 'week';
+    if (/^(?:month|maand|mois|monthly|maandelijks|mensuel|monat)/.test(w)) return 'month';
+    if (/^(?:week|semaine|woche|wöchentl)/.test(w)) return 'week';
     return 'year';
   }
 
@@ -412,7 +434,7 @@
     let chEasy = null, chOnly = null;
     for (let i = 0; i < clauses.length; i++) {
       const s = clauses[i];
-      const isProvider = RE_PROVIDER_CHANGE.test(s);
+      const isProvider = RE_PROVIDER_CHANGE.test(s) || RE_PROVIDER_CHANGE_DE.test(s);
       const durs = durations(s);
       // price with a period
       if (!facts.price) {
@@ -420,13 +442,13 @@
         let m;
         while ((m = RE_MONEY.exec(s))) {
           const raw = m[1] || m[2];
-          const amount = Number(raw.replace(',', '.'));
+          const amount = amountOf(raw);
           if (!(amount > 0)) continue;
           const after = s.slice(m.index + m[0].length);
           const pm = RE_PER.exec(after);
           if (!pm) continue;
           const period = periodName(pm[1] || pm[2]);
-          facts.price = { value: { amount: amount, currency: 'EUR', period: period, perMonth: Math.round((period === 'year' ? amount / 12 : period === 'week' ? amount * 52 / 12 : amount) * 100) / 100 }, quote: s };
+          facts.price = { value: { amount: amount, currency: /CHF|franken/i.test(m[0]) ? 'CHF' : 'EUR', period: period, perMonth: Math.round((period === 'year' ? amount / 12 : period === 'week' ? amount * 52 / 12 : amount) * 100) / 100 }, quote: s };
           break;
         }
       }
@@ -509,41 +531,41 @@
   // ------------------------------------------------------------------------------------------------------------
   const FIELDS = ['price', 'minTerm', 'noticePeriod', 'cancelChannel', 'earlyCancelFee', 'autoRenew', 'priceChange'];
   const LABEL = {
-    price: { en: 'Price', nl: 'Prijs', fr: 'Prix' },
-    minTerm: { en: 'Minimum term', nl: 'Minimale looptijd', fr: 'Durée minimale d’engagement' },
-    noticePeriod: { en: 'Notice to cancel', nl: 'Opzegtermijn', fr: 'Préavis de résiliation' },
-    cancelChannel: { en: 'How to cancel', nl: 'Hoe je opzegt', fr: 'Comment résilier' },
-    earlyCancelFee: { en: 'Fee for leaving early', nl: 'Vergoeding als je vroeger stopt', fr: 'Frais de résiliation anticipée' },
-    autoRenew: { en: 'Renews by itself', nl: 'Verlengt automatisch', fr: 'Reconduction automatique' },
-    priceChange: { en: 'Right to change the price', nl: 'Recht om de prijs te wijzigen', fr: 'Droit de modifier le prix' }
+    price: { en: 'Price', nl: 'Prijs', fr: 'Prix', de: 'Preis' },
+    minTerm: { en: 'Minimum term', nl: 'Minimale looptijd', fr: 'Durée minimale d’engagement', de: 'Mindestlaufzeit' },
+    noticePeriod: { en: 'Notice to cancel', nl: 'Opzegtermijn', fr: 'Préavis de résiliation', de: 'Kündigungsfrist' },
+    cancelChannel: { en: 'How to cancel', nl: 'Hoe je opzegt', fr: 'Comment résilier', de: 'So kündigst du' },
+    earlyCancelFee: { en: 'Fee for leaving early', nl: 'Vergoeding als je vroeger stopt', fr: 'Frais de résiliation anticipée', de: 'Gebühr bei vorzeitigem Ende' },
+    autoRenew: { en: 'Renews by itself', nl: 'Verlengt automatisch', fr: 'Reconduction automatique', de: 'Verlängert sich automatisch' },
+    priceChange: { en: 'Right to change the price', nl: 'Recht om de prijs te wijzigen', fr: 'Droit de modifier le prix', de: 'Recht, den Preis zu ändern' }
   };
   const W = {
-    notStated: { en: 'not stated', nl: 'niet vermeld', fr: 'non mentionné' },
-    worse: { en: 'worse for you', nl: 'slechter voor jou', fr: 'moins favorable pour vous' },
-    better: { en: 'better for you', nl: 'beter voor jou', fr: 'plus favorable pour vous' },
-    unclear: { en: 'check the new text', nl: 'lees de nieuwe tekst', fr: 'lisez le nouveau texte' },
-    changed: { en: 'changed', nl: 'gewijzigd', fr: 'modifié' },
-    yes: { en: 'yes', nl: 'ja', fr: 'oui' },
-    no: { en: 'no', nl: 'nee', fr: 'non' }
+    notStated: { en: 'not stated', nl: 'niet vermeld', fr: 'non mentionné', de: 'nicht angegeben' },
+    worse: { en: 'worse for you', nl: 'slechter voor jou', fr: 'moins favorable pour vous', de: 'schlechter für dich' },
+    better: { en: 'better for you', nl: 'beter voor jou', fr: 'plus favorable pour vous', de: 'besser für dich' },
+    unclear: { en: 'check the new text', nl: 'lees de nieuwe tekst', fr: 'lisez le nouveau texte', de: 'lies den neuen Text' },
+    changed: { en: 'changed', nl: 'gewijzigd', fr: 'modifié', de: 'geändert' },
+    yes: { en: 'yes', nl: 'ja', fr: 'oui', de: 'ja' },
+    no: { en: 'no', nl: 'nee', fr: 'non', de: 'nein' }
   };
   const UNIT_W = {
-    hour: { en: ['hour', 'hours'], nl: ['uur', 'uur'], fr: ['heure', 'heures'] },
-    day: { en: ['day', 'days'], nl: ['dag', 'dagen'], fr: ['jour', 'jours'] },
-    week: { en: ['week', 'weeks'], nl: ['week', 'weken'], fr: ['semaine', 'semaines'] },
-    month: { en: ['month', 'months'], nl: ['maand', 'maanden'], fr: ['mois', 'mois'] },
-    year: { en: ['year', 'years'], nl: ['jaar', 'jaar'], fr: ['an', 'ans'] }
+    hour: { en: ['hour', 'hours'], nl: ['uur', 'uur'], fr: ['heure', 'heures'], de: ['Stunde', 'Stunden'] },
+    day: { en: ['day', 'days'], nl: ['dag', 'dagen'], fr: ['jour', 'jours'], de: ['Tag', 'Tage'] },
+    week: { en: ['week', 'weeks'], nl: ['week', 'weken'], fr: ['semaine', 'semaines'], de: ['Woche', 'Wochen'] },
+    month: { en: ['month', 'months'], nl: ['maand', 'maanden'], fr: ['mois', 'mois'], de: ['Monat', 'Monate'] },
+    year: { en: ['year', 'years'], nl: ['jaar', 'jaar'], fr: ['an', 'ans'], de: ['Jahr', 'Jahre'] }
   };
-  const PER_W = { month: { en: 'a month', nl: 'per maand', fr: 'par mois' }, year: { en: 'a year', nl: 'per jaar', fr: 'par an' }, week: { en: 'a week', nl: 'per week', fr: 'par semaine' } };
+  const PER_W = { month: { en: 'a month', nl: 'per maand', fr: 'par mois', de: 'pro Monat' }, year: { en: 'a year', nl: 'per jaar', fr: 'par an', de: 'pro Jahr' }, week: { en: 'a week', nl: 'per week', fr: 'par semaine', de: 'pro Woche' } };
   const CH_W = {
-    online: { en: 'online', nl: 'online', fr: 'en ligne' },
-    email: { en: 'by e-mail', nl: 'per e-mail', fr: 'par e-mail' },
-    phone: { en: 'by phone', nl: 'telefonisch', fr: 'par téléphone' },
-    post: { en: 'by letter', nl: 'per brief', fr: 'par courrier' },
-    'in person': { en: 'in person', nl: 'ter plaatse', fr: 'en personne' }
+    online: { en: 'online', nl: 'online', fr: 'en ligne', de: 'online' },
+    email: { en: 'by e-mail', nl: 'per e-mail', fr: 'par e-mail', de: 'per E-Mail' },
+    phone: { en: 'by phone', nl: 'telefonisch', fr: 'par téléphone', de: 'telefonisch' },
+    post: { en: 'by letter', nl: 'per brief', fr: 'par courrier', de: 'per Brief' },
+    'in person': { en: 'in person', nl: 'ter plaatse', fr: 'en personne', de: 'vor Ort' }
   };
-  const ONLY_W = { en: ' only', nl: ', enkel zo', fr: ' uniquement' };
-  const LOCALE = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE' };
-  const LANGS = ['en', 'nl', 'fr'];
+  const ONLY_W = { en: ' only', nl: ', enkel zo', fr: ' uniquement', de: ', nur so' };
+  const LOCALE = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' };
+  const LANGS = ['en', 'nl', 'fr', 'de'];
 
   function each(fn) { const o = {}; LANGS.forEach(function (l) { o[l] = fn(l); }); return o; }
   function durText(d, l) { const n = Math.round(d.n * 10) / 10; return n + ' ' + UNIT_W[d.unit][l][n === 1 ? 0 : 1]; }
@@ -562,26 +584,26 @@
     const v = fact.value;
     switch (field) {
       case 'price': return money(v, l) + ' ' + PER_W[v.period][l];
-      case 'minTerm': return v === 0 ? { en: 'none', nl: 'geen', fr: 'aucune' }[l] : durText(fact.dur, l);
-      case 'noticePeriod': return v === 0 ? { en: 'none', nl: 'geen', fr: 'aucun' }[l] : durText(fact.dur, l);
+      case 'minTerm': return v === 0 ? { en: 'none', nl: 'geen', fr: 'aucune', de: 'keine' }[l] : durText(fact.dur, l);
+      case 'noticePeriod': return v === 0 ? { en: 'none', nl: 'geen', fr: 'aucun', de: 'keine' }[l] : durText(fact.dur, l);
       case 'cancelChannel': {
         const only = fact.all && fact.all.length === 1 && RE_ONLY.test(fact.quote);
         const list = (fact.all || [v]).slice().sort(function (a, b) { return CH_RANK[a] - CH_RANK[b]; }).map(function (k) { return CH_W[k][l]; });
-        return list.join({ en: ' or ', nl: ' of ', fr: ' ou ' }[l]) + (only ? ONLY_W[l] : '');
+        return list.join({ en: ' or ', nl: ' of ', fr: ' ou ', de: ' oder ' }[l]) + (only ? ONLY_W[l] : '');
       }
       case 'earlyCancelFee':
-        if (!v) return { en: 'none', nl: 'geen', fr: 'aucuns' }[l];
+        if (!v) return { en: 'none', nl: 'geen', fr: 'aucuns', de: 'keine' }[l];
         return W.yes[l];
       case 'autoRenew':
         if (!v.on) return W.no[l];
-        if (v.months === 1) return { en: 'yes, every month', nl: 'ja, elke maand', fr: 'oui, chaque mois' }[l];
-        if (v.months) return { en: 'yes, for ' + v.months + ' months at a time', nl: 'ja, telkens met ' + v.months + ' maanden', fr: 'oui, par périodes de ' + v.months + ' mois' }[l];
+        if (v.months === 1) return { en: 'yes, every month', nl: 'ja, elke maand', fr: 'oui, chaque mois', de: 'ja, jeden Monat' }[l];
+        if (v.months) return { en: 'yes, for ' + v.months + ' months at a time', nl: 'ja, telkens met ' + v.months + ' maanden', fr: 'oui, par périodes de ' + v.months + ' mois', de: 'ja, jeweils um ' + v.months + ' Monate' }[l];
         return W.yes[l];
       case 'priceChange':
-        if (!v.on) return { en: 'no, fixed price', nl: 'nee, vaste prijs', fr: 'non, prix fixe' }[l];
+        if (!v.on) return { en: 'no, fixed price', nl: 'nee, vaste prijs', fr: 'non, prix fixe', de: 'nein, Festpreis' }[l];
         if (v.noticeDays != null) {
           const d = { n: v.noticeDays, unit: 'day' };
-          return { en: 'yes, with ' + durText(d, 'en') + (d.n === 1 ? '’s' : '’') + ' notice',nl: 'ja, ' + durText(d, 'nl') + ' op voorhand', fr: 'oui, avec un préavis de ' + durText(d, 'fr') }[l];
+          return { en: 'yes, with ' + durText(d, 'en') + (d.n === 1 ? '’s' : '’') + ' notice',nl: 'ja, ' + durText(d, 'nl') + ' op voorhand', fr: 'oui, avec un préavis de ' + durText(d, 'fr'), de: 'ja, Vorankündigung: ' + durText(d, 'de') }[l];
         }
         return W.yes[l];
     }
@@ -644,7 +666,7 @@
     const t0 = now();
     const o = opts || {};
     const a = String(oldText == null ? '' : oldText), b = String(newText == null ? '' : newText);
-    const lang = ['en', 'nl', 'fr'].indexOf(o.lang) >= 0 ? o.lang : detectLang(b || a);
+    const lang = ['en', 'nl', 'fr', 'de'].indexOf(o.lang) >= 0 ? o.lang : detectLang(b || a);
     const A = segment(a), B = segment(b);
     const ka = A.map(function (c) { return norm(c.text); }), kb = B.map(function (c) { return norm(c.text); });
     const al = alignKeys(ka, kb);

@@ -7,14 +7,14 @@
 
   var STORE_KEY = 'veto.playground';
   var STYLE_ID = 'veto-pg-style';
-  var LANGS = ['en', 'nl', 'fr'];
+  var LANGS = ['en', 'nl', 'fr', 'de'];
   /* Plain words a 15-year-old understands: the site picker says what is at stake on each site. */
   var STAKE_WORD = { money: 'costs money', data: 'your data', safety: 'your safety', attention: 'your time' };
   var STAKE_OWN = { money: 'your money', data: 'your data', safety: 'your safety', attention: 'your time' };
   var HONEST_WORD = 'no tricks (for comparison)';
   var LEVEL_WORD = { clear: 'low', caution: 'some', high: 'high' };
   var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French', de: 'German' };
-  var LANG_OWN = { en: 'English', nl: 'Nederlands', fr: 'Français' };
+  var LANG_OWN = { en: 'English', nl: 'Nederlands', fr: 'Français', de: 'Deutsch' };
   var DECISION = {
     allow: { word: 'Veto checked this page. Nothing found.', cls: 'good' },
     flag: { word: 'Look before you act.', cls: 'bad' },
@@ -127,7 +127,7 @@
     if (obj == null) return '';
     if (typeof obj === 'string') return obj;
     try { if (V.i18n && typeof V.i18n.pick === 'function') { var r = V.i18n.pick(obj, lang); if (r) return r; } } catch (e) { /* fall through */ }
-    return obj[lang] || obj.en || obj.nl || obj.fr || '';
+    return obj[lang] || obj.en || obj.nl || obj.fr || obj.de || '';
   }
   function loadPrefs() {
     try { var raw = root.localStorage && root.localStorage.getItem(STORE_KEY); return raw ? (JSON.parse(raw) || {}) : {}; }
@@ -155,14 +155,14 @@
   }
   function fmtMoney(m, lang, digits) {
     if (!m || typeof m.amount !== 'number') return '';
-    var loc = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE' }[lang] || 'en-IE';
+    var loc = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' }[lang] || 'en-IE';
     var o = { style: 'currency', currency: m.currency || 'EUR' };
     if (digits) { o.minimumFractionDigits = 2; o.maximumFractionDigits = digits; }
     try { return new Intl.NumberFormat(loc, o).format(m.amount); }
     catch (e) { return (m.currency || 'EUR') + ' ' + m.amount.toFixed(digits || 2); }
   }
   function fmtUnits(n, lang) {
-    try { return new Intl.NumberFormat({ en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE' }[lang] || 'en-IE').format(n); } catch (e) { return String(n); }
+    try { return new Intl.NumberFormat({ en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' }[lang] || 'en-IE').format(n); } catch (e) { return String(n); }
   }
   function fmtValue(v, lang) {
     if (v == null) return '';

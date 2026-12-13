@@ -13,6 +13,7 @@
     { lang: 'en', text: 'Only 2 left at this price, offer ends in 04:59!' }, // lint-allow: exclaim (sample shop text to test)
     { lang: 'nl', text: 'Nee bedankt, ik betaal liever de volle prijs.' },
     { lang: 'fr', text: 'Plus que 3 places disponibles aujourd’hui.' },
+    { lang: 'de', text: 'Nein danke, ich zahle lieber den vollen Preis.' },
     { lang: 'en', text: 'Your parcel was delivered to the pickup point.' }
   ];
 
@@ -65,7 +66,7 @@
     if (obj == null) return '';
     if (typeof obj === 'string') return obj;
     try { if (V.i18n && typeof V.i18n.pick === 'function') { var r = V.i18n.pick(obj, lang); if (r) return r; } } catch (e) { /* fall through */ }
-    return obj[lang] || obj.en || obj.nl || obj.fr || '';
+    return obj[lang] || obj.en || obj.nl || obj.fr || obj.de || '';
   }
   function injectStyle(id, css) {
     if (!css || document.getElementById(id)) return;

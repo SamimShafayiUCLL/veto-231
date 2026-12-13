@@ -237,7 +237,7 @@
     if (o == null) return '';
     if (typeof o === 'string') return o;
     if (V.i18n && typeof V.i18n.pick === 'function') { try { var r = V.i18n.pick(o, lang); if (r) return r; } catch (e) { /* fall through */ } }
-    return o[lang] || o.en || o.nl || o.fr || '';
+    return o[lang] || o.en || o.nl || o.fr || o.de || '';
   }
   var FALLBACK_T = { 'card.claim': 'Claim', 'card.fine': 'Fine print', 'card.ask': 'Ask yourself:' };
   function tr(key, lang, vars) {
@@ -900,7 +900,7 @@
         var net = offHostRequests();
         var csp = cspConnect();
         var tiny = F.tiny;
-        var codesLv = F.codes ? lv('<b>' + F.codes + '</b> finding codes in EN, NL and FR') : off('Engine not loaded');
+        var codesLv = F.codes ? lv('<b>' + F.codes + '</b> finding codes in EN, NL, FR and DE') : off('Engine not loaded');
         var tinyLv = tiny ? lv('<b>' + num(tiny.params) + '</b> parameters, held-out accuracy ' + (typeof tiny.heldOutAccuracy === 'number' ? tiny.heldOutAccuracy.toFixed(3) : 'n/a') + ' on our own phrases; on real pages macro-F1 0.626, 20 of 71 plain lines wrongly flagged') : off('Model not loaded');
         var netLv = net ? lv('<b>' + net.n + '</b> requests to other hosts since this page opened') : off('Request count not available');
         function row(name, what, live, cls) {
@@ -1045,7 +1045,7 @@
           '<p class="pt-msg" role="status" id="pt-msg"></p>' +
           '<div class="pt-tools">' +
             '<div class="choice" role="group" aria-label="Language of Veto\u2019s notes">' +
-              '<button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="nl" lang="nl">NL</button><button type="button" data-lang="fr" lang="fr">FR</button>' +
+              '<button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="nl" lang="nl">NL</button><button type="button" data-lang="fr" lang="fr">FR</button><button type="button" data-lang="de" lang="de">DE</button>' +
             '</div>' +
             '<button type="button" class="link" id="pt-notes-btn" aria-pressed="false" aria-controls="pt-notes" aria-keyshortcuts="N" title="Speaker notes (N)"><span class="tx">Notes</span></button>' +
             '<button type="button" class="link" id="pt-video-btn" aria-haspopup="dialog" aria-keyshortcuts="V" title="Video script (V)"><span class="tx">Video script</span></button>' +

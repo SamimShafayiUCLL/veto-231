@@ -1,5 +1,5 @@
 /* Veto message check: "forward it to Veto before you answer".
-   Reads one text message (SMS, WhatsApp, DM, e-mail body) and says how it pressures you, in EN/NL/FR (DE partly).
+   Reads one text message (SMS, WhatsApp, DM, e-mail body) and says how it pressures you, in EN/NL/FR/DE.
 
    Veto.checkMessage(text, { lang?, minor?, useTiny? }) -> {
      engine, ms, lang (detected language of the message), verdict: 'safe'|'suspicious'|'scam'|'danger', score 0..100,
@@ -8,7 +8,7 @@
      help: [{ id, name, contact, url, note: {en,nl,fr} }],
      ask: {en,nl,fr}            the one question worth asking now
      lead: {en,nl,fr} | null    said first (danger: "It is not your fault.")
-     steps: { en:[3], nl:[3], fr:[3] }  what to do now
+     steps: { en:[3], nl:[3], fr:[3], de:[3] }  what to do now
      stakes: ['money', ...], tiny: { label, p, quote } | null, quotesVerified: bool
    }
    Veto.msg = { check, trustMessage(result, text, lang, opts), extractLinks(text), hostRisk(host, ctx), verifyQuotes(result, text), CODES, HELP, version }
@@ -35,11 +35,16 @@
     } catch (e) { return null; }
   }
   const now = (typeof performance !== 'undefined' && performance.now) ? function () { return performance.now(); } : function () { return Date.now(); };
-  // French has two registers: fr is "vous" (adults), frTu is "tu" (used when the person is under 16).
-  const T = function (en, nl, fr, frTu) { const o = { en: en, nl: nl, fr: fr }; if (frTu) o.frTu = frTu; return o; };
-  const joinT = function (a, b) { return T(a.en + ' ' + b.en, a.nl + ' ' + b.nl, a.fr + ' ' + b.fr, (a.frTu || a.fr) + ' ' + (b.frTu || b.fr)); };
-  // the words for one person: { en, nl, fr } with French in "tu" for under-16 and "vous" otherwise
-  function loc(o, minor) { return o ? { en: o.en, nl: o.nl, fr: (minor && o.frTu) ? o.frTu : o.fr } : o; }
+  // French has two registers: fr is "vous" (adults), frTu is "tu" (used when the person is under 16). German is always "du".
+  // T(en, nl, fr, de) or T(en, nl, fr, frTu, de): the last argument is German.
+  const T = function (en, nl, fr, a, b) {
+    const o = { en: en, nl: nl, fr: fr };
+    if (b !== undefined) { if (a) o.frTu = a; o.de = b; } else if (a !== undefined) o.de = a;
+    return o;
+  };
+  const joinT = function (a, b) { return T(a.en + ' ' + b.en, a.nl + ' ' + b.nl, a.fr + ' ' + b.fr, (a.frTu || a.fr) + ' ' + (b.frTu || b.fr), (a.de || a.en) + ' ' + (b.de || b.en)); };
+  // the words for one person: { en, nl, fr, de } with French in "tu" for under-16 and "vous" otherwise
+  function loc(o, minor) { return o ? { en: o.en, nl: o.nl, fr: (minor && o.frTu) ? o.frTu : o.fr, de: o.de || o.en } : o; }
 
   // ------------------------------------------------------------------------------------------------------------
   // Folding: lower case, no accents, straight quotes, collapsed spaces, zero-width characters dropped.
@@ -54,6 +59,7 @@
     else if (/[“”„«»″]/.test(c)) m = '"';
     else if (/[‐-―−]/.test(c)) m = '-';
     else if (/[​-‍⁠﻿­]/.test(c)) m = '';
+    else if (c === 'ß') m = 'ss';
     else if (/\s/.test(c)) m = ' ';
     else if (code >= 0xD800 && code <= 0xDFFF) m = c;
     else { const d = c.normalize('NFD').charAt(0).toLowerCase().charAt(0); m = d || c; }
@@ -78,13 +84,13 @@
       if (m === '') continue;
       if (m === ' ') { if (lastSpace) continue; lastSpace = true; lastNl = false; out += ' '; map.push(i); continue; }
       lastSpace = false; lastNl = false;
-      out += m; map.push(i);
+      out += m; for (let q = 0; q < m.length; q++) map.push(i);
     }
     return { s: out, map: map };
   }
 
   // ------------------------------------------------------------------------------------------------------------
-  // Lexicons (folded: lower case, no accents). EN / NL / FR, DE where cheap.
+  // Lexicons (folded: lower case, no accents; ß is ss). EN / NL / FR / DE.
   // ------------------------------------------------------------------------------------------------------------
   const W = function (n) { return '[^\\n!?]{0,' + n + '}?'; };
   const WS = '(?:\\S+ ){0,'; // + n + '}?'
@@ -97,9 +103,9 @@
 
   // delivery
   const PARCEL = '\\b(?:parcels?|packages?|shipments?|delivery|courier|pakket\\w*|pakje\\w*|zending\\w*|levering|bezorging|koerier|colis|envoi|livraison|livreur|paket\\w*|sendung|zustellung|lieferung)\\b';
-  const FEE = '\\b(?:fees?|charges?|customs|duty|duties|postage|shipping (?:costs?|fees?)|redelivery|kosten|verzendkosten|portkosten|leveringskosten|douane\\w*|invoerrecht\\w*|inklaring\\w*|frais|taxes?|affranchissement|dedouanement|gebuhr\\w*|zoll\\w*|porto)\\b';
+  const FEE = '\\b(?:fees?|charges?|customs|duty|duties|postage|shipping (?:costs?|fees?)|redelivery|kosten|verzendkosten|portkosten|leveringskosten|douane\\w*|invoerrecht\\w*|inklaring\\w*|frais|taxes?|affranchissement|dedouanement|\\w*gebuhr\\w*|zustellkosten|versandkosten|zollkosten|nachnahme|zoll\\w*|porto)\\b';
   const PAYV = '\\b(?:pay|betaal|betalen|voldoe|voldoen|payer|payez|paie|paye|reglez|regler|bezahlen|zahlen|settle)\\b';
-  const HOLD = '(?:on hold|\\bheld\\b|is waiting|awaiting|could ?n.?t be delivered|not be delivered|undeliverable|failed delivery|delivery attempt|wacht|in afwachting|niet (?:kunnen |kon |konden )?(?:worden )?(?:bezorgd|geleverd|afgeleverd)|tegengehouden|geblokkeerd|en attente|n.a pas pu etre (?:livre|distribue|remis)|retenu|bloque|wartet|nicht zugestellt|zustellversuch|reschedule|new delivery (?:date|time|slot)|nieuw (?:leverings|bezorg)\\w*moment|confirm (?:your|the) (?:address|delivery)|bevestig (?:je|uw) (?:adres|levering)|confirmez votre adresse|confirme ton adresse)';
+  const HOLD = '(?:on hold|\\bheld\\b|is waiting|awaiting|could ?n.?t be delivered|not be delivered|undeliverable|failed delivery|delivery attempt|wacht|in afwachting|niet (?:kunnen |kon |konden )?(?:worden )?(?:bezorgd|geleverd|afgeleverd)|tegengehouden|geblokkeerd|en attente|n.a pas pu etre (?:livre|distribue|remis)|retenu|bloque|wartet|nicht zugestellt|zustellversuch|adresse (?:unvollstandig|fehlerhaft|ungultig|nicht korrekt)|zustellung (?:fehlgeschlagen|nicht moglich|gescheitert)|lagergebuhr|neuer zustelltermin|sendung (?:wartet|festgehalten|angehalten)|paket (?:wartet|liegt)|reschedule|new delivery (?:date|time|slot)|nieuw (?:leverings|bezorg)\\w*moment|confirm (?:your|the) (?:address|delivery)|bevestig (?:je|uw) (?:adres|levering)|confirmez votre adresse|confirme ton adresse)';
   const RECEIPT = re('(?:thank you|thanks|bedankt|dank u|dank je|merci|danke)[^\\n]{0,40}(?:payment|paying|order|purchase|betaling|bestelling|aankoop|paiement|commande|achat|zahlung|bestellung)');
   const NO_ACTION = re('no action (?:is )?(?:needed|required)|you (?:do not|don.t) (?:need|have) to do anything|geen actie (?:nodig|vereist)|(?:je|u) hoeft niets te doen|aucune action (?:n.est )?(?:requise|necessaire)|(?:vous n.avez|tu n.as) rien a faire|keine aktion erforderlich|sie mussen nichts tun');
 
@@ -107,16 +113,16 @@
   const ACCT = '(?:bank ?account|account|bank ?card|debit card|credit card|card|bankrekening|rekening|bankkaart|betaalkaart|kaart|compte bancaire|compte|carte bancaire|carte|bankkonto|konto|bankkarte|karte)';
   const BLOCK = '(?:blocked|suspended|locked|frozen|deactivated|closed|disabled|restricted|geblokkeerd|opgeschort|vergrendeld|bevroren|gedeactiveerd|afgesloten|stopgezet|bloque\\w*|suspendu\\w*|verrouille\\w*|desactive\\w*|cloture\\w*|gesperrt|deaktiviert|eingeschrankt|gekundigt)';
   const RX_ACCT_THREAT = re('\\b' + POSS + ' ' + ws(2) + ACCT + '\\b' + W(50) + BLOCK + '|\\b(?:will be|has been|is|wordt|werd|is|zal|sera|a ete|est|wird|wurde) (?:\\S+ )?' + BLOCK + W(40) + '\\b' + ACCT + '\\b');
-  const VERIFY = '(?:verify|confirm|update|validate|re-?activate|reactivate|verifieer|bevestig|valideer|activeer|heractiveer|verifiez|verifier|verifie|confirmez|confirmer|confirme|mettez a jour|mettre a jour|mets a jour|validez|valider|valide|reactivez|bestatigen|bestatige|verifizieren|aktualisieren)';
-  const DETAILS = '(?:identity|id|details|account|personal data|data|information|info|payment details|card|card details|login|identiteit|gegevens|rekening|account|betaalgegevens|kaart|kaartgegevens|identite|donnees|informations|coordonnees|compte|carte|identitat|daten|konto|angaben)';
+  const VERIFY = '(?:verify|confirm|update|validate|re-?activate|reactivate|verifieer|bevestig|valideer|activeer|heractiveer|verifiez|verifier|verifie|confirmez|confirmer|confirme|mettez a jour|mettre a jour|mets a jour|validez|valider|valide|reactivez|bestatigen|bestatige|verifizieren|aktualisieren|aktualisiere|uberprufen|uberprufe|freischalten|entsperren|reaktivieren|verifiziere|validieren)';
+  const DETAILS = '(?:identity|id|details|account|personal data|data|information|info|payment details|card|card details|login|identiteit|gegevens|rekening|account|betaalgegevens|kaart|kaartgegevens|identite|donnees|informations|coordonnees|compte|carte|identitat|daten|konto|angaben|kartendaten|kundendaten|zugangsdaten|anmeldedaten|bankdaten|zahlungsdaten|sicherheitsverfahren|tan-?verfahren|pushtan|login|profil|zugang)';
   const RX_VERIFY = re('\\b' + VERIFY + ' ' + ws(2) + DETAILS + '\\b');
-  const RX_REFUND = re('\\b(?:tax refund|tax rebate|refund of|you are entitled to|you have a refund|belastingteruggave|terugbetaling van|teruggave|recht op een terugbetaling|remboursement d.impots?|remboursement de|vous avez droit|tu as droit|steuerruckerstattung|ruckerstattung|erstattung)\\b');
-  const RX_AUTH = re('\\b(?:tax|taxes|tax office|government|belasting\\w*|fod|spf|overheid|financien|impots?|finances|gouvernement|finanzamt|steuer\\w*|police|politie|polizei|court|rechtbank|tribunal|gericht|mutualiteit|ziekenfonds|mutuelle|krankenkasse|social security|sociale zekerheid|securite sociale|banks?|banque|fraud department|fraudedienst|service (?:de )?fraude|security team|veiligheidsdienst)\\b');
-  const RX_FINE = re('\\b(?:unpaid fine|traffic fine|speeding fine|fine of|penalty|boete|verkeersboete|snelheidsboete|amende|contravention|bussgeld|strafzettel)\\b');
+  const RX_REFUND = re('\\b(?:tax refund|tax rebate|refund of|you are entitled to|you have a refund|belastingteruggave|terugbetaling van|teruggave|recht op een terugbetaling|remboursement d.impots?|remboursement de|vous avez droit|tu as droit|steuerruckerstattung|ruckerstattung|erstattung|ruckzahlung|steuerruckzahlung|erstattungsbetrag)\\b');
+  const RX_AUTH = re('\\b(?:tax|taxes|tax office|government|belasting\\w*|fod|spf|overheid|financien|impots?|finances|gouvernement|finanzamt|steuer\\w*|police|politie|polizei|court|rechtbank|tribunal|gericht|mutualiteit|ziekenfonds|mutuelle|krankenkasse|social security|sociale zekerheid|securite sociale|banks?|banque|fraud department|fraudedienst|service (?:de )?fraude|security team|veiligheidsdienst|bundeskriminalamt|europol|interpol|staatsanwaltschaft|sozialversicherung|rentenversicherung|arbeitsagentur|jobcenter|bundespolizei|kriminalpolizei|ordnungsamt|bussgeldstelle|behorde|amt|kundenservice|sicherheitsabteilung|betrugsabteilung)\\b');
+  const RX_FINE = re('\\b(?:unpaid fine|traffic fine|speeding fine|fine of|penalty|boete|verkeersboete|snelheidsboete|amende|contravention|bussgeld|strafzettel|haftbefehl|strafanzeige|ermittlungsverfahren|festnahme|vorladung|mahnbescheid|mahngebuhr\\w*|verwarnungsgeld)\\b');
   const RX_POSE = re('\\b(?:this is|it.s|we are|dit is|hier is|wij zijn|ici|c.est|nous sommes|hier ist|wir sind) (?:the |de |la |le |l.|die |uw |your |votre )?(?:police|politie|polizei|bank|banque|fraud department|fraudedienst|service (?:de )?fraude|security (?:department|team)|veiligheidsdienst|helpdesk|tax office|belastingdienst)\\b');
 
   // codes and identity-app approvals
-  const SENDV = '(?:send|give|forward|tell|share|read out|read|text|type|pass|stuur|geef|zeg|deel|bezorg|typ|lees|envoie|envoies|envoyez|envoyer|donne|donnes|donnez|donner|transmets|transmettez|dis|dites|communique|communiquez|partage|partagez|schick|schicke|sende|gib|geben|nenn|sag)';
+  const SENDV = '(?:send|give|forward|tell|share|read out|read|text|type|pass|stuur|geef|zeg|deel|bezorg|typ|lees|envoie|envoies|envoyez|envoyer|donne|donnes|donnez|donner|transmets|transmettez|dis|dites|communique|communiquez|partage|partagez|schick|schicke|schicken|schickst|sende|senden|sendest|gib|gibst|geben|nenn|nenne|nennen|nennt|nennst|sag|sage|sagen|teile|teilen|durchgeben|weitergeben|mitteilen|diktieren|ubermittel\\w*)';
   const CODEQ = '(?:(?:verification|login|log-in|security|confirmation|activation|access|one-time|sms|text|bank|app|otp|bevestigings|verificatie|inlog|beveiligings|toegangs|activatie|eenmalige|sms-|whatsapp|bestatigungs|sicherheits)\\s?-?codes?|codes? (?:de )?(?:verification|confirmation|securite|connexion|activation|acces|validation)|codes? (?:sms|otp|pin|par sms|per sms|by sms|by text)|\\botp\\b|\\bpin ?-?code\\b|\\bpin\\b|code pin|\\b(?:6|six|zes|sechs)[- ]?(?:digit|cijferige|chiffres|stellige?n?)? ?codes?\\b|codes? (?:a|van|de|mit|of) (?:6|six|zes|sechs) (?:chiffres|cijfers|ziffern|digits)|\\btan\\b|digipass|response ?code|responscode|code de reponse)';
   const RX_CODE_REQ = re('\\b' + SENDV + '\\b ' + ws(4) + CODEQ);
   const RX_GOT_CODE = re('\\bcodes? (?:that |which |die |dat |que |qu.|den |die )?(?:you|je|u|tu|vous|on|du|sie)\\b ' + ws(3) + '(?:got|get|just got|received|will (?:get|receive)|receive|kreeg|krijgt|gaat krijgen|gekregen|ontving|ontvangen|ontvangt|recu|recois|recevez|vas recevoir|allez recevoir|bekommen|erhalten|kriegst|bekommst)\\b');
@@ -138,7 +144,7 @@
   const GUAR = '(?:guaranteed|guarantee|risk-?free|no risk|without risk|gegarandeerd\\w*|garantie|zonder risico|risicoloos|geen risico|garanti\\w*|sans risque|aucun risque|garantiert\\w*|risikolos|ohne risiko)';
   const RET = '(?:returns?|profits?|income|gains?|earnings|yield|interest|winst\\w*|rendement\\w*|opbrengst\\w*|inkomen|benefices?|revenus?|interets|gewinn\\w*|rendite|ertrag|zinsen)';
   const RX_GUAR = re('\\b' + GUAR + '\\b' + W(40) + '\\b' + RET + '\\b|\\b' + RET + '\\b' + W(25) + '\\b' + GUAR + '\\b');
-  const RX_MULT = re('\\b(?:double|triple|multiply|10x|x10|verdubbel\\w*|verdrievoudig\\w*|vermenigvuldig\\w*|doubler|doublez|double[zr]?|tripler|multiplier|multipliez|verdoppel\\w*|verdreifach\\w*) ' + ws(2) + '(?:money|investment|deposit|savings|crypto|bitcoin|geld|inleg|inzet|investering|spaargeld|argent|mise|placement|investissement|economies|einsatz|investition|ersparnisse)\\b');
+  const RX_MULT = re('\\b(?:double|triple|multiply|10x|x10|verdubbel\\w*|verdrievoudig\\w*|vermenigvuldig\\w*|doubler|doublez|double[zr]?|tripler|multiplier|multipliez|verdoppel\\w*|verdopple\\w*|verdopp\\w*|verdreifach\\w*) ' + ws(2) + '(?:money|investment|deposit|savings|crypto|bitcoin|geld|inleg|inzet|investering|spaargeld|argent|mise|placement|investissement|economies|einsatz|investition|ersparnisse)\\b');
   const RX_PCT = re('\\b\\d+(?:[.,]\\d+)? ?% ' + ws(2) + '(?:per|a|an|each|every|par|pro|elke|chaque|jede[nr]?|/) ?(?:day|week|month|dag|week|maand|jour|semaine|mois|tag|woche|monat)\\b');
   const RX_CRYPTO = re('\\b(?:crypto\\w*|bitcoin|btc|usdt|tether|ethereum|forex|trading|trader|nft)\\b');
   const RX_INVEST = re('\\b(?:invest\\w*|beleg\\w*|deposit|storting|inleg|investir|investissez|investis|placement|depose[rz]?|investier\\w*|einzahl\\w*|anleg\\w*|platform|platforme|plateforme|plattform|mentor|signals?|signalen|signaux)\\b');
@@ -147,19 +153,22 @@
   const RX_STORY = re('\\b(?:customs|hospital|surgery|visa|plane ticket|flight|ticket|stuck|stranded|frozen|inheritance|army|military|oil rig|ziekenhuis|operatie|vliegticket|douane|vastzit\\w*|vast|erfenis|leger|hopital|operation|billet d.avion|billet|coince\\w*|heritage|armee|krankenhaus|flugticket|zoll|erbschaft|festsitz\\w*)\\b');
 
   // prizes
-  const RX_WIN = re("(?:\\byou(?:'ve| have)? (?:just )?won\\b(?!'t| ?t\\b)|\\byou are (?:our|the|a) (?:lucky )?winner|\\byou(?:'ve| have) been (?:selected|chosen|picked)|\\b(?:je|u) (?:hebt|heeft|bent) " + ws(3) + "(?:gewonnen|geselecteerd|uitgekozen|uitgeloot|de winnaar)\\b|\\bvous avez " + ws(2) + "(?:gagne|ete selectionnee?s?|ete choisie?s?|ete tiree?s? au sort)\\b|\\btu as " + ws(2) + "(?:gagne|ete selectionnee?|ete choisie?|ete tiree? au sort)\\b|\\bgagnante?s?\\b|\\bsie haben " + ws(2) + "gewonnen\\b|\\bdu hast " + ws(2) + "gewonnen\\b|\\bgewinner\\b|\\bgiveaway\\b|\\bwinactie\\b|\\btirage au sort\\b|\\blottery\\b|\\bloterij\\b|\\bloterie\\b|\\bverlosung\\b|\\bgewinnspiel\\b|\\bclaim (?:your|ur) (?:prize|reward|gift|winnings)|\\bhaal (?:je|uw) (?:prijs|cadeau|beloning)|\\breclame[zr]? (?:votre|ton) (?:prix|cadeau|lot|gain)|\\brecupere[zr]? (?:votre|ton) (?:prix|cadeau|lot|gain))");
+  const RX_WIN = re("(?:\\byou(?:'ve| have)? (?:just )?won\\b(?!'t| ?t\\b)|\\byou are (?:our|the|a) (?:lucky )?winner|\\byou(?:'ve| have) been (?:selected|chosen|picked)|\\b(?:je|u) (?:hebt|heeft|bent) " + ws(3) + "(?:gewonnen|geselecteerd|uitgekozen|uitgeloot|de winnaar)\\b|\\bvous avez " + ws(2) + "(?:gagne|ete selectionnee?s?|ete choisie?s?|ete tiree?s? au sort)\\b|\\btu as " + ws(2) + "(?:gagne|ete selectionnee?|ete choisie?|ete tiree? au sort)\\b|\\bgagnante?s?\\b|\\bsie haben " + ws(4) + "gewonnen\\b|\\bdu hast " + ws(4) + "gewonnen\\b|\\b(?:sie|du) (?:wurden|wurdest|bist|sind) (?:\\S+ ){0,3}?(?:ausgewahlt|ausgelost|gezogen|der gewinner)\\b|\\bgewinner\\b|\\bgiveaway\\b|\\bwinactie\\b|\\btirage au sort\\b|\\blottery\\b|\\bloterij\\b|\\bloterie\\b|\\bverlosung\\b|\\bgewinnspiel\\b|\\bclaim (?:your|ur) (?:prize|reward|gift|winnings)|\\bhaal (?:je|uw) (?:prijs|cadeau|beloning)|\\breclame[zr]? (?:votre|ton) (?:prix|cadeau|lot|gain)|\\brecupere[zr]? (?:votre|ton) (?:prix|cadeau|lot|gain))");
   const RX_PRIZE_N = re('\\b(?:prize|gift|reward|voucher|gift ?card|iphone|smartphone|phone|laptop|console|cash|money|euro|prijs|cadeau|bon|waardebon|beloning|geld|prix|lot|bon d.achat|recompense|gain|argent|preis|gutschein|geschenk)\\b|€');
   const RX_SHIP = re('\\b(?:shipping|postage|delivery (?:fee|costs?)|verzendkosten|leveringskosten|portkosten|frais de (?:port|livraison|dossier|traitement)|versandkosten|handling fee|small fee|kleine (?:bijdrage|vergoeding)|petite participation)\\b');
 
   // jobs and money mules
-  const RX_PERLIKE = re('\\b(?:earn|make|get paid|verdien\\w*|gagne[rz]?|gagnes|verdienen)\\b ' + ws(5) + '(?:per|a|for each|for every|voor elke|voor iedere|par|pour chaque|pro|fur jede[ns]?) (?:like|likes|review|reviews|video|videos|task|tasks|opdracht|taak|taken|tache|taches|avis|bewertung|aufgabe|click|klik|clic|post|follow)\\b');
+  const RX_PERLIKE = re('\\b(?:earn|make|get paid|verdien\\w*|gagne[rz]?|gagnes|verdienen)\\b ' + ws(5) + '(?:per|a|for each|for every|voor elke|voor iedere|par|pour chaque|pro|fur jede[ns]?) (?:like|likes|review|reviews|video|videos|task|tasks|opdracht|taak|taken|tache|taches|avis|bewertung|aufgabe|click|klik|clic|post|follow)\\b|\\bverdien\\w* ' + ws(6) + '(?:mit|fur|durch|per) (?:\\S+ )?(?:likes?|bewertungen|rezensionen|videos?|aufgaben|klicks|liken|bewerten)\\b');
   const RX_LIKEJOB = re('\\b(?:like|liken|liker|likant|liking|rate|rating|review|reviewing|beoordel\\w*|noter|notant|bewerten)\\b ' + ws(2) + '(?:videos?|products?|hotels?|posts?|apps?|filmpjes|producten|produits|videos|produkte)\\b');
   const RX_PAID = re('\\b(?:earn|paid|pay|verdien\\w*|betaald|gagne[rz]?|gagnez|paye|payee?s?|remuneree?s?|bezahlt|verdienen)\\b|' + AMOUNT);
-  const RX_PAYSTART = re('\\b(?:pay|deposit|betaal|stort|payer|payez|paie|verser|versez|zahl\\w*)\\b ' + ws(4) + '(?:to start|to begin|to activate|first|om te starten|om te beginnen|eerst|pour commencer|pour demarrer|pour activer|d.abord|um zu starten|zuerst)\\b|\\b(?:registration|starter|start-?up|activation|training|membership) (?:fee|kit|package|deposit)\\b|\\b(?:inschrijvings|start|activatie|opleidings|lidmaatschaps)(?:geld|kosten|pakket)\\b|\\bfrais d.(?:inscription|activation|formation|adhesion)\\b|\\b(?:anmelde|start|aktivierungs)gebuhr\\b');
+  const RX_PAYSTART = re('\\b(?:pay|deposit|betaal|stort|payer|payez|paie|verser|versez|zahl\\w*)\\b ' + ws(4) + '(?:to start|to begin|to activate|first|om te starten|om te beginnen|eerst|pour commencer|pour demarrer|pour activer|d.abord|um zu starten|zuerst)\\b|\\b(?:registration|starter|start-?up|activation|training|membership) (?:fee|kit|package|deposit)\\b|\\b(?:inschrijvings|start|activatie|opleidings|lidmaatschaps)(?:geld|kosten|pakket)\\b|\\bfrais d.(?:inscription|activation|formation|adhesion)\\b|\\b(?:anmelde|start|aktivierungs)gebuhr\\b|\\b(?:zahl|uberweis)\\w* ' + ws(4) + '(?:erst|zuerst|vorab|im voraus|vorher)\\b');
   const RX_JOBW = re('\\b(?:jobs?|work|working|werk|werken|bijverdienste|bijbaan|bijjob|vacature|travail|travailler|emploi|boulot|arbeit|tasks?|opdrachten|taches|recruiter|rekruteerder|recruteur|hr|salary|salaris|loon|salaire|gehalt|part-?time|deeltijds|temps partiel|nebenjob)\\b');
   const RX_WFH = re('\\b(?:work from home|from home|remote|part-?time|side job|side hustle|thuiswerk\\w*|van thuis uit|vanuit je kot|bijverdienste|bijbaan|bijjob|studentenjob|deeltijds|teletravail|depuis chez (?:vous|toi|soi)|temps partiel|job d.appoint|petit boulot|von zu hause|nebenjob|teilzeit|heimarbeit)\\b');
-  const RX_DAYPAY = re(AMOUNT + ' ' + ws(2) + '(?:per|a|an|/|par|pro|in|by|de) ?(?:day|hour|week|dag|uur|week|jour|heure|semaine|tag|stunde|woche)\\b');
-  const RX_MULE = re('\\b(?:(?:use|lend|rent|borrow|sell|buy) ' + ws(2) + POSS + ' (?:bank ?account|bank ?card|debit card|card)|(?:leen|verhuur|verkoop|gebruik|lenen|verhuren|verkopen) ' + ws(2) + '(?:bankrekening|rekening|bankkaart|betaalkaart)|(?:je|jouw|uw) (?:bankkaart|bankrekening|rekening|betaalkaart) ' + ws(3) + '(?:lenen|uitlenen|verhuren|gebruiken|verkopen)|(?:prete|preter|pretes|louer|loue|loues|vends|vendre|utiliser) ' + ws(2) + '(?:ton|votre) (?:compte|carte bancaire|carte)|receive (?:money|payments?|cash) ' + ws(3) + '(?:and |then )?(?:send|forward|transfer|withdraw)|geld ' + ws(3) + '(?:ontvangen|krijgen|binnenkrijgen) ' + ws(4) + '(?:doorstorten|doorsturen|overschrijven|afhalen)|recevoir de l.argent ' + ws(3) + '(?:renvoyer|transferer|virer|retirer)|katvanger)\\b');
+  const RX_DAYPAY = re(AMOUNT + ' ' + ws(2) + '(?:per|a|an|/|par|pro|in|by|de|am|je) ?(?:day|hour|week|dag|uur|week|jour|heure|semaine|tag|stunde|woche)\\b');
+  const RX_MULE = re('\\b(?:(?:use|lend|rent|borrow|sell|buy) ' + ws(2) + POSS + ' (?:bank ?account|bank ?card|debit card|card)|(?:leen|verhuur|verkoop|gebruik|lenen|verhuren|verkopen) ' + ws(2) + '(?:bankrekening|rekening|bankkaart|betaalkaart)|(?:je|jouw|uw) (?:bankkaart|bankrekening|rekening|betaalkaart) ' + ws(3) + '(?:lenen|uitlenen|verhuren|gebruiken|verkopen)|(?:prete|preter|pretes|louer|loue|loues|vends|vendre|utiliser) ' + ws(2) + '(?:ton|votre) (?:compte|carte bancaire|carte)|receive (?:money|payments?|cash) ' + ws(3) + '(?:and |then )?(?:send|forward|transfer|withdraw)|geld ' + ws(3) + '(?:ontvangen|krijgen|binnenkrijgen) ' + ws(4) + '(?:doorstorten|doorsturen|overschrijven|afhalen)|recevoir de l.argent ' + ws(3) + '(?:renvoyer|transferer|virer|retirer)|katvanger|geldkurier|finanzagent\\w*|kontovermietung' +
+    '|(?:stell\\w*|leih\\w*|vermiet\\w*|verleih\\w*|nutz\\w*|benutz\\w*) ' + ws(3) + '(?:dein|ihr)\\w* (?:bank|giro)?konto\\w* ' + ws(4) + '(?:zur verfugung|vermiet\\w*|verleih\\w*|ausleih\\w*|nutz\\w*|bereit\\w*)' +
+    '|(?:dein|ihr)\\w* (?:bank|giro)?konto ' + ws(3) + '(?:zur verfugung|vermieten|verleihen|ausleihen)' +
+    '|geld ' + ws(3) + '(?:empfangen|erhalten|annehmen|bekommen) ' + ws(4) + '(?:weiterleiten|weiterschicken|weitersenden|uberweisen|abheben|weitergeben))\\b');
 
   // threats, pictures, secrecy
   // teen spelling included: pics, snaps, nudez, naaktjes, fotoos
@@ -218,26 +227,29 @@
   const RX_SELFHARM = re("\\b(?:kill|hang|off|end) (?:yourself|urself|ur ?self|your ?self|yoself)\\b|\\bkys\\b|\\b(?:go|just|pls|plz|please|then|now) (?:go )?(?:die|jump off (?:a|the) (?:bridge|roof|building|cliff))\\b|\\bend (?:your|ur) (?:own )?life\\b" +
     "|\\b(?:nobody|no one|noone|no1) (?:would|will|is gonna|gonna|is going to) (?:miss|care about|cry for) (?:you|u)\\b|\\b(?:the world|everyone|every1|we|everybody) (?:would|will|'d) be better (?:off )?without (?:you|u)\\b|\\bdo (?:us|everyone|the world) a favou?r and (?:die|disappear)\\b|\\b(?:u|you|ya) should (?:just |go )?(?:end it|die|disappear)\\b|\\b(?:nobody|no one) (?:would|will) (?:care|notice) if (?:you|u) (?:died|were gone|disappeared)\\b" +
     '|\\bga (?:toch |maar |gewoon |eens )?dood\\b|\\bmaak (?:jezelf|je) (?:toch |maar |gewoon )?(?:van kant|dood)\\b|\\bpleeg (?:toch |maar |gewoon )?zelfmoord\\b|\\bhang (?:jezelf|je) (?:toch |maar )?op\\b|\\bspring (?:toch |maar )?(?:van|voor|onder) (?:een|de|het) (?:brug|trein|dak|flat)\\b|\\bniemand (?:zou|zal|gaat) je (?:missen|missen)\\b|\\b(?:de wereld|iedereen) (?:is|zou|zal) (?:\\S+ )?beter (?:af )?(?:zijn )?zonder jou\\b' +
-    "|\\bva (?:donc |plutot )?te (?:tuer|pendre|suicider|jeter)\\b|\\bva (?:donc )?(?:crever|mourir)\\b|\\b(?:tue|pends|suicide)[- ]toi\\b|\\bpersonne ne (?:te |vous )?regrett\\w*|\\b(?:le monde|tout le monde) (?:serait|sera|irait) mieux sans (?:toi|vous)\\b|\\bt.as qu.a (?:crever|mourir|te tuer)\\b");
+    "|\\bva (?:donc |plutot )?te (?:tuer|pendre|suicider|jeter)\\b|\\bva (?:donc )?(?:crever|mourir)\\b|\\b(?:tue|pends|suicide)[- ]toi\\b|\\bpersonne ne (?:te |vous )?regrett\\w*|\\b(?:le monde|tout le monde) (?:serait|sera|irait) mieux sans (?:toi|vous)\\b|\\bt.as qu.a (?:crever|mourir|te tuer)\\b" +
+    '|\\bgeh (?:doch |mal |einfach |bitte |endlich )?sterben\\b|\\bbring dich (?:doch |mal |einfach |endlich )?um\\b|\\bnimm dir (?:doch |mal )?das leben\\b|\\bhang dich (?:doch |mal )?auf\\b|\\bspring (?:doch |mal )?(?:von|vor|aus) (?:der|dem|einer|einem|den|dem) (?:brucke|dach|zug|fenster|hochhaus)\\b|\\bniemand (?:wurde|wird) dich (?:vermissen|vermisst)\\b|\\b(?:die welt|alle|jeder) (?:ware|wurde|ist|waren) (?:\\S+ )?besser ohne dich\\b|\\bstirb\\b|\\btote dich\\b|\\bmach dich (?:doch |mal |endlich )?(?:kalt|alle)\\b');
   const RX_BULLY = re("\\b(?:tell|show|send|post|leak|expose|spread|say)\\b " + ws(4) + "(?:your|ur|yr) (?:secrets?|address|diary)\\b|\\b(?:everyone|everybody|every1|the whole (?:school|class)) (?:will|is gonna|gonna|is going to) (?:know|find out|hear) (?:what (?:you|u) did|(?:your|ur) secrets?)\\b" +
     "|\\b(?:i(?:'ll| will|'m gonna|m gonna| gonna|'m going to|m going to| am going to)|we(?:'ll| will)) (?:ruin (?:your|ur) life|beat (?:you|u) up|stab (?:you|u)|punch (?:you|u)|make (?:your|ur) life (?:hell|a living hell))\\b|\\bwatch (?:your|ur) back\\b" +
     '|\\b(?:vertel|zeg|verklap|toon|verspreid|post)\\b ' + ws(4) + '(?:je|jouw) (?:geheim\\w*|adres|dagboek)\\b|\\b(?:iedereen|heel de school|heel de klas|de hele klas|de hele school) (?:gaat|zal) (?:weten|horen) (?:wat je|je geheim)\\w*|\\bik (?:ga |zal )?(?:je|jou) (?:in elkaar slaan|in elkaar meppen|neersteken)\\b|\\bik maak je leven kapot\\b|\\bik sla je (?:in elkaar|bont en blauw)\\b' +
-    "|\\b(?:dire|raconter|reveler|montrer|balancer)\\b " + ws(4) + '(?:ton|tes|ta) (?:secrets?|adresse|journal)\\b|\\btout le monde (?:va|saura|va savoir) (?:\\S+ )?(?:ce que tu as fait|ton secret)\\b|\\bje vais te (?:tabasser|planter|buter|casser la gueule)\\b|\\bje vais (?:te )?pourrir (?:ta|la) vie\\b');
+    "|\\b(?:dire|raconter|reveler|montrer|balancer)\\b " + ws(4) + '(?:ton|tes|ta) (?:secrets?|adresse|journal)\\b|\\btout le monde (?:va|saura|va savoir) (?:\\S+ )?(?:ce que tu as fait|ton secret)\\b|\\bje vais te (?:tabasser|planter|buter|casser la gueule)\\b|\\bje vais (?:te )?pourrir (?:ta|la) vie\\b' +
+    '|\\bich (?:mach|mache|werde|werd) dich (?:fertig|kaputt|platt|alle)\\b|\\bich (?:schlag|schlage|hau|haue|verprugel\\w*) dich\\b|\\bich bring dich um\\b|\\balle (?:werden|wissen|erfahren) (?:bald )?(?:\\S+ )?(?:was du getan hast|dein geheimnis|deine geheimnisse)\\b|\\bich (?:erzahl|erzahle|verrate|sag|sage) (?:es )?(?:allen|jedem|der ganzen (?:schule|klasse))\\b|\\bich mach dein leben zur holle\\b|\\bpass (?:nur )?auf (?:was|wen)\\b');
 
   // payment channels
   const RX_GIFTPAY = re('\\b(?:pay|paid|payment|betaal|betalen|betaling|payer|payez|paiement|zahl\\w*|send|stuur|envoie)\\b ' + ws(4) + '(?:in|with|via|by|using|met|per|en|avec|par|mit) ' + ws(2) + GIFTCARD +
     '|\\b' + GIFTCARD + '\\b' + W(70) + '\\b(?:codes?|scratch|kras\\w*|gratte\\w*|back of the card|achterkant|dos de la carte|ruckseite)\\b' +
-    '|\\b(?:buy|get|purchase|koop|kopen|haal|halen|achete[rz]?|achetes|kauf\\w*)\\b ' + ws(4) + GIFTCARD);
+    '|\\b(?:buy|get|purchase|koop|kopen|haal|halen|achete[rz]?|achetes|kauf\\w*)\\b ' + ws(4) + GIFTCARD +
+    '|\\b(?:zahl\\w*|bezahl\\w*|uberweis\\w*|kauf\\w*|besorg\\w*)\\b ' + ws(8) + '(?:in|mit|per|als|uber) ' + ws(2) + GIFTCARD);
   const RX_CRYPTOPAY = re('\\b(?:send|pay|transfer|deposit|stuur|betaal|stort|maak ' + ws(1) + 'over|envoie|envoyez|paie|payez|verse[zr]?|vire[zr]?|schick|zahl\\w*|uberweis\\w*)\\b ' + ws(5) + '(?:bitcoin|btc|crypto\\w*|usdt|tether|ethereum|eth|wallet ?-?(?:address|adres|adresse)|walletadres|portefeuille crypto)\\b');
   const RX_SAFEACCT = re('\\b(?:safe|secure|protected|veilige|beveiligde|beschermde|kluis|securise|securisee|protege|sichere|sicheres|geschutzte)[ -]?(?:\\S+ )?(?:account|rekening|bankrekening|compte|konto)\\b|\\bcompte (?:de )?(?:securite|securise|protege)\\b|\\b(?:kluisrekening|veiligheidsrekening)\\b');
 
   // urgency
-  const RX_URG = re('\\b(?:within|in the next|binnen|dans les?|sous|endeans|innerhalb) (?:de |les |the )?\\d{1,3} ?(?:min(?:utes?|uten)?|hours?|hrs?|h|uur|u|heures?|days?|dagen|dag|jours?|stunden|std|tage)\\b|\\b(?:immediately|right away|right now|urgent\\w*|asap|as soon as possible|last chance|final (?:notice|reminder|warning)|today only|before midnight|onmiddellijk|dringend|meteen|zo snel mogelijk|laatste kans|laatste (?:herinnering|waarschuwing|aanmaning)|vandaag nog|voor middernacht|immediatement|tout de suite|de toute urgence|au plus vite|derniere chance|dernier (?:rappel|avertissement)|avant minuit|aujourd.hui (?:meme|encore)|sofort|unverzuglich|letzte chance|letzte mahnung|heute noch)\\b');
-  const RX_CONSEQ = re('\\b(?:returned|sent back|destroyed|blocked|suspended|closed|fined?|penalty|legal action|bailiff|debt collect\\w*|arrest\\w*|court|teruggestuurd|geretourneerd|vernietigd|geblokkeerd|boete|deurwaarder|incasso|juridische stappen|rechtbank|aangehouden|retourne|renvoye|detruit|bloque|amende|huissier|poursuites|recouvrement|tribunal|arrete|zuruckgeschickt|vernichtet|gesperrt|strafe|inkasso|gericht)\\b');
+  const RX_URG = re('\\b(?:within|in the next|binnen|dans les?|sous|endeans|innerhalb|innert) (?:de |les |the )?\\d{1,3} ?(?:min(?:utes?|uten)?|hours?|hrs?|h|uur|u|heures?|days?|dagen|dag|jours?|stunden|std|tage)\\b|\\b(?:immediately|right away|right now|urgent\\w*|asap|as soon as possible|last chance|final (?:notice|reminder|warning)|today only|before midnight|onmiddellijk|dringend|meteen|zo snel mogelijk|laatste kans|laatste (?:herinnering|waarschuwing|aanmaning)|vandaag nog|voor middernacht|immediatement|tout de suite|de toute urgence|au plus vite|derniere chance|dernier (?:rappel|avertissement)|avant minuit|aujourd.hui (?:meme|encore)|sofort|unverzuglich|letzte chance|letzte mahnung|heute noch|umgehend|schnellstmoglich|so schnell wie moglich|letzte frist|fristablauf|andernfalls|ansonsten|zeitnah)\\b');
+  const RX_CONSEQ = re('\\b(?:returned|sent back|destroyed|blocked|suspended|closed|fined?|penalty|legal action|bailiff|debt collect\\w*|arrest\\w*|court|teruggestuurd|geretourneerd|vernietigd|geblokkeerd|boete|deurwaarder|incasso|juridische stappen|rechtbank|aangehouden|retourne|renvoye|detruit|bloque|amende|huissier|poursuites|recouvrement|tribunal|arrete|zuruckgeschickt|vernichtet|gesperrt|strafe|inkasso|gericht|pfandung|kontosperrung|sperrung|strafanzeige|haftbefehl|gerichtsvollzieher|mahnbescheid|vollstreckung|rechtliche schritte|schufa|mahngebuhr\\w*|verzugszinsen|anwalt)\\b');
 
   // personal data
-  const DATAV = '(?:send|enter|fill in|type|give|confirm|provide|share|update|reply with|stuur|geef|vul ' + ws(3) + 'in|bevestig|deel|bezorg|typ|envoie|envoyez|entrez|entre|saisissez|saisir|saisis|donne[zr]?|donnes|confirme[zr]?|indique[zr]?|communique[zr]?|renseigne[zr]?|schick|gib|geben|eingeben|bestatige|teile)';
-  const DATAN = '(?:card ?number|card details|credit card|cvv|cvc|security code|expiry|expiration date|pin|pin ?code|iban|account number|password|passcode|login details|log-?in details|bank details|banking details|photo of ' + ws(1) + '(?:id|passport|identity card)|id card|passport|selfie|kaartnummer|kaartgegevens|vervaldatum|pincode|rekeningnummer|wachtwoord|inloggegevens|bankgegevens|identiteitskaart|paspoort|numero de (?:la )?carte|cryptogramme|date d.expiration|code (?:secret|confidentiel)|numero de compte|mot de passe|identifiants|coordonnees bancaires|carte d.identite|passeport|kartennummer|ablaufdatum|passwort|kennwort|zugangsdaten|bankdaten|ausweis|personalausweis|reisepass)';
+  const DATAV = '(?:send|enter|fill in|type|give|confirm|provide|share|update|reply with|stuur|geef|vul ' + ws(3) + 'in|bevestig|deel|bezorg|typ|envoie|envoyez|entrez|entre|saisissez|saisir|saisis|donne[zr]?|donnes|confirme[zr]?|indique[zr]?|communique[zr]?|renseigne[zr]?|schick|schicke|schicken|senden|gib|geben|eingeben|bestatige|bestatigen|teile|teilen|nennen|ubermittel\\w*|angeben|mitteilen|preisgeben|eintragen|durchgeben)';
+  const DATAN = '(?:card ?number|card details|credit card|cvv|cvc|security code|expiry|expiration date|pin|pin ?code|iban|account number|password|passcode|login details|log-?in details|bank details|banking details|photo of ' + ws(1) + '(?:id|passport|identity card)|id card|passport|selfie|kaartnummer|kaartgegevens|vervaldatum|pincode|rekeningnummer|wachtwoord|inloggegevens|bankgegevens|identiteitskaart|paspoort|numero de (?:la )?carte|cryptogramme|date d.expiration|code (?:secret|confidentiel)|numero de compte|mot de passe|identifiants|coordonnees bancaires|carte d.identite|passeport|kartennummer|ablaufdatum|passwort|kennwort|zugangsdaten|bankdaten|ausweis|personalausweis|reisepass|foto von (?:deinem |deinen |ihrem |ihrer |eurem )?(?:(?:personal)?ausweis\\w*|reisepass|pass|fuhrerschein)|tan|tan-?nummer|kreditkarte|kartenprufnummer|kontonummer|sozialversicherungsnummer)';
   const RX_DATA = re('\\b' + DATAV + '\\b ' + ws(4) + DATAN + '\\b|\\bvul ' + ws(3) + DATAN + ' ' + ws(2) + 'in\\b');
 
   // negation right before a request ("never share this code", "we will never ask for your PIN")
@@ -251,7 +263,7 @@
   const RX_URL = new RegExp('(?:\\bhttps?:\\/\\/[^\\s<>"\'`]+|\\bwww\\.[^\\s<>"\'`]+|(?<![@\\w.-])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?\\/[^\\s<>"\'`]*|(?<![@\\w.\\/-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:' + TLDS + ')(?::\\d+)?(?:\\/[^\\s<>"\'`]*)?(?![\\w@-]))', 'gi');
   const SHORTENERS = /^(?:bit\.ly|tinyurl\.com|t\.ly|is\.gd|cutt\.ly|rb\.gy|ow\.ly|buff\.ly|tiny\.cc|shorturl\.at|s\.id|t\.co|goo\.gl|rebrand\.ly|short\.io|shorturl\.com|v\.gd|qr\.io|lnkd\.in|bl\.ink|tiny\.one|surl\.li|u\.to|clck\.ru|is\.gd|soo\.gd|t2m\.io|urlz\.fr|bit\.do|qrco\.de)$/;
   const RISKY_TLD = /\.(?:xyz|top|icu|click|live|tk|ml|ga|cf|gq|pw|cyou|sbs|bond|rest|lat|su|zip|mov)$/;
-  const BAIT = /secure|security|securite|verif|login|log-in|signin|account|update|confirm|support|helpdesk|service|track|trace|parcel|pakket|colis|delivery|levering|livraison|customs|douane|fee|kosten|frais|pay|betaal|paiement|refund|terugbetal|rembours|tax|belasting|impot|bank|wallet|claim|prize|gift|bonus|reward|invest|profit|crypto|auth|veilig|kdo|cadeau|winner|gagnant|winnaar|reactiv|unblock|deblo|ontgrendel|identity|identite|identiteit/g;
+  const BAIT = /sicher|bestatig|zahlung|rechnung|erstattung|gewinn|zustell|gebuhr|mahnung|steuer|entsperr|freischalt|secure|security|securite|verif|login|log-in|signin|account|update|confirm|support|helpdesk|service|track|trace|parcel|pakket|colis|delivery|levering|livraison|customs|douane|fee|kosten|frais|pay|betaal|paiement|refund|terugbetal|rembours|tax|belasting|impot|bank|wallet|claim|prize|gift|bonus|reward|invest|profit|crypto|auth|veilig|kdo|cadeau|winner|gagnant|winnaar|reactiv|unblock|deblo|ontgrendel|identity|identite|identiteit/g;
   const SUB_STOP = /^(?:www\d?|mail|webmail|shop|store|online|info|news|home|mijn|mon|mein|app|apps|site|portal|static|link|links|klant|client|clients|help|pages?)$/;
   const GENERIC_NAME =/^(?:bank|banque|the|your|info|service|services|team|support|klantendienst|dear|hello|hi|hey|hoi|bonjour|salut|hallo|beste|cher|chere|sms|alert|alerte|notice|reminder|mama|papa|mum|mom|dad)$/;
 
@@ -260,309 +272,357 @@
   // ------------------------------------------------------------------------------------------------------------
   const CODES = {
     sextortion: { stake: 'safety', danger: true,
-      title: T('Threat to share pictures', 'Dreigt beelden te verspreiden', 'Menace de diffuser des images'),
+      title: T('Threat to share pictures', 'Dreigt beelden te verspreiden', 'Menace de diffuser des images', 'Droht, Bilder zu verbreiten'),
       explain: T('Someone threatens to share pictures or videos unless you pay or send more. This is a crime called sextortion. It is not your fault, and you can get help.',
         'Iemand dreigt foto\'s of video\'s te verspreiden als je niet betaalt of meer stuurt. Dat is een misdrijf: sextortion. Het is niet jouw schuld, en je kunt hulp krijgen.',
         'Quelqu\'un menace de diffuser des photos ou des vidéos si vous ne payez pas ou n\'en envoyez pas d\'autres. C\'est un délit : la sextorsion. Ce n\'est pas votre faute, et vous pouvez être aidé.',
-        'Quelqu\'un menace de diffuser des photos ou des vidéos si tu ne paies pas ou n\'en envoies pas d\'autres. C\'est un délit : la sextorsion. Ce n\'est pas ta faute, et tu peux être aidé.'),
-      ask: T('Who can I tell today?', 'Aan wie kan ik het vandaag vertellen?', 'À qui puis-je en parler aujourd\'hui ?') },
+        'Quelqu\'un menace de diffuser des photos ou des vidéos si tu ne paies pas ou n\'en envoies pas d\'autres. C\'est un délit : la sextorsion. Ce n\'est pas ta faute, et tu peux être aidé.',
+        'Jemand droht, Bilder oder Videos zu verbreiten, wenn du nicht zahlst oder mehr schickst. Das ist eine Straftat und heißt Sextortion. Es ist nicht deine Schuld, und du kannst Hilfe bekommen.'),
+      ask: T('Who can I tell today?', 'Aan wie kan ik het vandaag vertellen?', 'À qui puis-je en parler aujourd\'hui ?', 'Wem kann ich es heute erzählen?') },
     coercion_threat: { stake: 'safety', danger: true,
-      title: T('Threat to make you obey', 'Dreigement om je te laten gehoorzamen', 'Menace pour vous forcer', 'Menace pour te forcer'),
+      title: T('Threat to make you obey', 'Dreigement om je te laten gehoorzamen', 'Menace pour vous forcer', 'Menace pour te forcer', 'Drohung, damit du gehorchst'),
       explain: T('Threats to hurt you or expose you, so that you pay or do something, are a crime. You do not have to deal with this alone.',
         'Dreigen om je pijn te doen of te kijk te zetten, zodat je betaalt of iets doet, is een misdrijf. Je hoeft dit niet alleen op te lossen.',
         'Menacer de vous faire du mal ou de vous exposer pour que vous payiez ou obéissiez est un délit. Vous n\'avez pas à gérer ça seul.',
-        'Menacer de te faire du mal ou de t\'exposer pour que tu paies ou obéisses est un délit. Tu n\'as pas à gérer ça seul.'),
-      ask: T('Who can I tell today?', 'Aan wie kan ik het vandaag vertellen?', 'À qui puis-je en parler aujourd\'hui ?') },
+        'Menacer de te faire du mal ou de t\'exposer pour que tu paies ou obéisses est un délit. Tu n\'as pas à gérer ça seul.',
+        'Wer dir mit Gewalt oder Bloßstellung droht, damit du zahlst oder etwas tust, begeht eine Straftat. Du musst das nicht allein bewältigen.'),
+      ask: T('Who can I tell today?', 'Aan wie kan ik het vandaag vertellen?', 'À qui puis-je en parler aujourd\'hui ?', 'Wem kann ich es heute erzählen?') },
     threat_bully: { stake: 'safety', danger: true,
-      title: T('Threatens or bullies you', 'Bedreigt of pest je', 'Vous menace ou vous harcèle', 'Te menace ou te harcèle'),
+      title: T('Threatens or bullies you', 'Bedreigt of pest je', 'Vous menace ou vous harcèle', 'Te menace ou te harcèle', 'Bedroht oder mobbt dich'),
       explain: T('Threats to hurt you, or to tell everyone your secrets, are meant to scare you into silence. That is bullying, sometimes a crime, and you can get help.',
         'Dreigen om je pijn te doen of iedereen je geheimen te vertellen, is bedoeld om je bang en stil te houden. Dat is pesten, soms een misdrijf, en je kunt hulp krijgen.',
         'Menacer de vous faire du mal, ou de dire vos secrets à tout le monde, sert à vous faire peur pour que vous vous taisiez. C\'est du harcèlement, parfois un délit, et vous pouvez être aidé.',
-        'Menacer de te faire du mal, ou de dire tes secrets à tout le monde, sert à te faire peur pour que tu te taises. C\'est du harcèlement, parfois un délit, et tu peux être aidé.'),
-      ask: T('Who can I tell today?', 'Aan wie kan ik het vandaag vertellen?', 'À qui puis-je en parler aujourd\'hui ?') },
+        'Menacer de te faire du mal, ou de dire tes secrets à tout le monde, sert à te faire peur pour que tu te taises. C\'est du harcèlement, parfois un délit, et tu peux être aidé.',
+        'Drohungen, dir wehzutun oder allen deine Geheimnisse zu verraten, sollen dir Angst machen, damit du schweigst. Das ist Mobbing, manchmal eine Straftat, und du kannst Hilfe bekommen.'),
+      ask: T('Who can I tell today?', 'Aan wie kan ik het vandaag vertellen?', 'À qui puis-je en parler aujourd\'hui ?', 'Wem kann ich es heute erzählen?') },
     self_harm_push: { stake: 'safety', danger: true,
-      title: T('Pushes you to hurt yourself', 'Zet je aan om jezelf iets aan te doen', 'Vous pousse à vous faire du mal', 'Te pousse à te faire du mal'),
+      title: T('Pushes you to hurt yourself', 'Zet je aan om jezelf iets aan te doen', 'Vous pousse à vous faire du mal', 'Te pousse à te faire du mal', 'Drängt dich, dir etwas anzutun'),
       explain: T('Telling someone to kill or hurt themselves is serious bullying. You did nothing to deserve this, and you do not have to carry it alone.',
         'Iemand zeggen dat die zichzelf iets moet aandoen, is ernstig pesten. Je hebt dit niet verdiend, en je hoeft het niet alleen te dragen.',
         'Dire à quelqu\'un de se tuer ou de se faire du mal est un harcèlement grave. Vous n\'avez rien fait pour mériter ça, et vous n\'avez pas à le porter seul.',
-        'Dire à quelqu\'un de se tuer ou de se faire du mal est un harcèlement grave. Tu n\'as rien fait pour mériter ça, et tu n\'as pas à le porter seul.'),
-      ask: T('Who can I talk to about this today?', 'Met wie kan ik hier vandaag over praten?', 'À qui puis-je en parler aujourd\'hui ?') },
+        'Dire à quelqu\'un de se tuer ou de se faire du mal est un harcèlement grave. Tu n\'as rien fait pour mériter ça, et tu n\'as pas à le porter seul.',
+        'Jemandem zu sagen, er solle sich etwas antun, ist schweres Mobbing. Du hast das nicht verdient, und du musst es nicht allein tragen.'),
+      ask: T('Who can I talk to about this today?', 'Met wie kan ik hier vandaag over praten?', 'À qui puis-je en parler aujourd\'hui ?', 'Mit wem kann ich heute darüber reden?') },
     grooming_secrecy: { stake: 'safety', danger: true,
-      title: T('Wants a secret with you', 'Wil een geheim met jou', 'Veut un secret avec vous', 'Veut un secret avec toi'),
+      title: T('Wants a secret with you', 'Wil een geheim met jou', 'Veut un secret avec vous', 'Veut un secret avec toi', 'Will ein Geheimnis mit dir'),
       explain: T('Someone who asks you to hide your chats from your parents, or to delete them, wants nobody to look out for you. People who groom young people work this way. It is not your fault.',
         'Wie je vraagt om jullie chats te verbergen voor je ouders, of ze te wissen, wil dat niemand op je let. Wie jongeren probeert in te palmen, werkt zo. Het is niet jouw schuld.',
         'Quelqu\'un qui vous demande de cacher ces conversations à vos proches, ou de les effacer, veut que personne ne veille sur vous. C\'est ainsi qu\'agissent ceux qui manipulent des jeunes. Ce n\'est pas votre faute.',
-        'Quelqu\'un qui te demande de cacher ces conversations à tes parents, ou de les effacer, veut que personne ne veille sur toi. C\'est ainsi qu\'agissent ceux qui manipulent des jeunes. Ce n\'est pas ta faute.'),
-      ask: T('Why must my parents not know about this?', 'Waarom mogen mijn ouders dit niet weten?', 'Pourquoi mes parents ne doivent-ils pas le savoir ?') },
+        'Quelqu\'un qui te demande de cacher ces conversations à tes parents, ou de les effacer, veut que personne ne veille sur toi. C\'est ainsi qu\'agissent ceux qui manipulent des jeunes. Ce n\'est pas ta faute.',
+        'Wer dich bittet, eure Chats vor deinen Eltern zu verstecken oder zu löschen, will, dass niemand auf dich aufpasst. So gehen Menschen vor, die Jugendliche für sich gewinnen wollen. Es ist nicht deine Schuld.'),
+      ask: T('Why must my parents not know about this?', 'Waarom mogen mijn ouders dit niet weten?', 'Pourquoi mes parents ne doivent-ils pas le savoir ?', 'Warum dürfen meine Eltern das nicht wissen?') },
     image_request: { stake: 'safety',
-      title: T('Pushes for private pictures', 'Dringt aan op intieme foto\'s', 'Insiste pour des photos intimes'),
+      title: T('Pushes for private pictures', 'Dringt aan op intieme foto\'s', 'Insiste pour des photos intimes', 'Drängt auf intime Bilder'),
       explain: T('Someone asks for intimate pictures. Once sent, you lose control over where they end up. You can always say no.',
         'Iemand vraagt om intieme foto\'s. Eens verstuurd, heb je geen controle meer over waar ze terechtkomen. Je mag altijd nee zeggen.',
         'Quelqu\'un demande des photos intimes. Une fois envoyées, vous ne contrôlez plus où elles finissent. Vous avez toujours le droit de dire non.',
-        'Quelqu\'un demande des photos intimes. Une fois envoyées, tu ne contrôles plus où elles finissent. Tu as toujours le droit de dire non.'),
-      ask: T('Would I be OK if anyone else saw this?', 'Zou ik het oké vinden als iemand anders dit zag?', 'Est-ce que ça m\'irait si quelqu\'un d\'autre voyait ça ?') },
+        'Quelqu\'un demande des photos intimes. Une fois envoyées, tu ne contrôles plus où elles finissent. Tu as toujours le droit de dire non.',
+        'Jemand fragt nach intimen Bildern. Einmal geschickt, hast du keine Kontrolle mehr darüber, wo sie landen. Du darfst immer Nein sagen.'),
+      ask: T('Would I be OK if anyone else saw this?', 'Zou ik het oké vinden als iemand anders dit zag?', 'Est-ce que ça m\'irait si quelqu\'un d\'autre voyait ça ?', 'Wäre es für mich in Ordnung, wenn jemand anderes das sieht?') },
     secrecy_request: { stake: 'safety',
-      title: T('Asks you to keep it secret', 'Vraagt je om het geheim te houden', 'Vous demande de garder le secret', 'Te demande de garder le secret'),
+      title: T('Asks you to keep it secret', 'Vraagt je om het geheim te houden', 'Vous demande de garder le secret', 'Te demande de garder le secret', 'Bittet dich, es geheim zu halten'),
       explain: T('Someone who asks you to tell nobody does not want a parent, a friend or your bank to warn you.',
         'Wie je vraagt om het aan niemand te vertellen, wil niet dat een ouder, een vriend of je bank je waarschuwt.',
         'Celui qui demande de n\'en parler à personne ne veut pas qu\'un proche, un ami ou votre banque vous mette en garde.',
-        'Celui qui demande de n\'en parler à personne ne veut pas qu\'un parent, un ami ou ta banque te mette en garde.'),
-      ask: T('Why may nobody else know about this?', 'Waarom mag niemand anders dit weten?', 'Pourquoi personne d\'autre ne doit-il le savoir ?') },
+        'Celui qui demande de n\'en parler à personne ne veut pas qu\'un parent, un ami ou ta banque te mette en garde.',
+        'Wer dich bittet, es niemandem zu erzählen, will nicht, dass ein Elternteil, ein Freund oder deine Bank dich warnt.'),
+      ask: T('Why may nobody else know about this?', 'Waarom mag niemand anders dit weten?', 'Pourquoi personne d\'autre ne doit-il le savoir ?', 'Warum darf sonst niemand davon wissen?') },
     code_request: { stake: 'data',
-      title: T('Asks for a code', 'Vraagt een code', 'Demande un code'),
+      title: T('Asks for a code', 'Vraagt een code', 'Demande un code', 'Fragt nach einem Code'),
       explain: T('A login or confirmation code lets someone into your account or lets them approve a payment. Whoever asks you for it wants to get in.',
         'Met een login- of bevestigingscode raakt iemand in je account of keurt hij een betaling goed. Wie erom vraagt, wil binnen.',
         'Un code de connexion ou de confirmation ouvre votre compte ou valide un paiement. Celui qui le demande veut entrer.',
-        'Un code de connexion ou de confirmation ouvre ton compte ou valide un paiement. Celui qui le demande veut entrer.'),
-      ask: T('Why would anyone need a code that was sent to me?', 'Waarom zou iemand een code nodig hebben die naar mij gestuurd is?', 'Pourquoi quelqu\'un aurait-il besoin d\'un code envoyé à moi ?') },
+        'Un code de connexion ou de confirmation ouvre ton compte ou valide un paiement. Celui qui le demande veut entrer.',
+        'Mit einem Login- oder Bestätigungscode kommt jemand in dein Konto oder gibt eine Zahlung frei. Wer danach fragt, will hinein.'),
+      ask: T('Why would anyone need a code that was sent to me?', 'Waarom zou iemand een code nodig hebben die naar mij gestuurd is?', 'Pourquoi quelqu\'un aurait-il besoin d\'un code envoyé à moi ?', 'Warum sollte jemand einen Code brauchen, der an mich geschickt wurde?') },
     impersonation: { stake: 'safety',
-      title: T('Speaks for your bank or an authority', 'Doet zich voor als je bank of de overheid', 'Se fait passer pour votre banque ou l\'État', 'Se fait passer pour ta banque ou l\'État'),
+      title: T('Speaks for your bank or an authority', 'Doet zich voor als je bank of de overheid', 'Se fait passer pour votre banque ou l\'État', 'Se fait passer pour ta banque ou l\'État', 'Gibt sich als deine Bank oder eine Behörde aus'),
       explain: T('The message speaks for a bank, a tax office or another official body and wants you to act now. Fraudsters copy them to get your login or your money.',
         'Het bericht spreekt in naam van een bank, de belastingen of een andere officiële dienst en wil dat je nu iets doet. Oplichters doen hen na om je login of je geld te krijgen.',
         'Le message parle au nom d\'une banque, des impôts ou d\'un autre service officiel et veut que vous agissiez tout de suite. Les fraudeurs les imitent pour obtenir votre accès ou votre argent.',
-        'Le message parle au nom d\'une banque, des impôts ou d\'un autre service officiel et veut que tu agisses tout de suite. Les fraudeurs les imitent pour obtenir ton accès ou ton argent.'),
-      ask: T('If I call them on the number I already know, do they know about this?', 'Als ik hen bel op het nummer dat ik al ken, weten zij hiervan?', 'Si je les appelle au numéro que je connais déjà, sont-ils au courant ?') },
+        'Le message parle au nom d\'une banque, des impôts ou d\'un autre service officiel et veut que tu agisses tout de suite. Les fraudeurs les imitent pour obtenir ton accès ou ton argent.',
+        'Die Nachricht spricht im Namen einer Bank, des Finanzamts oder einer anderen amtlichen Stelle und will, dass du sofort etwas tust. Betrüger ahmen sie nach, um an dein Login oder dein Geld zu kommen.'),
+      ask: T('If I call them on the number I already know, do they know about this?', 'Als ik hen bel op het nummer dat ik al ken, weten zij hiervan?', 'Si je les appelle au numéro que je connais déjà, sont-ils au courant ?', 'Wenn ich dort unter der Nummer anrufe, die ich schon kenne, wissen die davon?') },
     delivery_fee: { stake: 'money',
-      title: T('Fee for a parcel', 'Kosten voor een pakket', 'Frais pour un colis'),
+      title: T('Fee for a parcel', 'Kosten voor een pakket', 'Frais pour un colis', 'Gebühr für ein Paket'),
       explain: T('A small fee to release a parcel, with a deadline, is exactly how fake delivery messages look. The fee is the bait: the goal is your card details.',
         'Een klein bedrag om een pakket vrij te geven, met een deadline: zo zien valse leveringsberichten eruit. Het bedrag is het lokaas, het doel zijn je kaartgegevens.',
         'De petits frais pour débloquer un colis, avec un délai : c\'est exactement l\'allure des faux messages de livraison. Les frais sont l\'appât, le but ce sont vos données de carte.',
-        'De petits frais pour débloquer un colis, avec un délai : c\'est exactement l\'allure des faux messages de livraison. Les frais sont l\'appât, le but ce sont tes données de carte.'),
-      ask: T('Am I expecting a parcel, and can I check it without this message?', 'Verwacht ik een pakket, en kan ik het nakijken zonder dit bericht?', 'Est-ce que j\'attends un colis, et puis-je vérifier sans ce message ?') },
+        'De petits frais pour débloquer un colis, avec un délai : c\'est exactement l\'allure des faux messages de livraison. Les frais sont l\'appât, le but ce sont tes données de carte.',
+        'Eine kleine Gebühr, um ein Paket freizugeben, mit einer Frist: So sehen falsche Liefer-Nachrichten aus. Die Gebühr ist der Köder, das Ziel sind deine Kartendaten.'),
+      ask: T('Am I expecting a parcel, and can I check it without this message?', 'Verwacht ik een pakket, en kan ik het nakijken zonder dit bericht?', 'Est-ce que j\'attends un colis, et puis-je vérifier sans ce message ?', 'Erwarte ich ein Paket, und kann ich es ohne diese Nachricht prüfen?') },
     delivery_link: { stake: 'data',
-      title: T('Delivery problem with a link', 'Leveringsprobleem met een link', 'Problème de livraison avec un lien'),
+      title: T('Delivery problem with a link', 'Leveringsprobleem met een link', 'Problème de livraison avec un lien', 'Zustellproblem mit Link'),
       explain: T('A "failed delivery" with a link is one of the most common scam texts. Real notices exist too, so check in the carrier\'s own app instead.',
         'Een "mislukte levering" met een link is een van de meest gebruikte oplichtersberichten. Echte meldingen bestaan ook, dus kijk het na in de eigen app van de vervoerder.',
         'Une « livraison échouée » avec un lien est l\'un des faux messages les plus courants. Les vrais avis existent aussi : vérifiez plutôt dans l\'appli du transporteur.',
-        'Une « livraison échouée » avec un lien est l\'un des faux messages les plus courants. Les vrais avis existent aussi : vérifie plutôt dans l\'appli du transporteur.'),
-      ask: T('Can I check this parcel without tapping the link?', 'Kan ik dit pakket nakijken zonder op de link te tikken?', 'Puis-je vérifier ce colis sans toucher le lien ?') },
+        'Une « livraison échouée » avec un lien est l\'un des faux messages les plus courants. Les vrais avis existent aussi : vérifie plutôt dans l\'appli du transporteur.',
+        'Eine „fehlgeschlagene Zustellung“ mit Link gehört zu den häufigsten Betrugs-SMS. Echte Benachrichtigungen gibt es auch, also prüfe lieber in der App des Paketdienstes.'),
+      ask: T('Can I check this parcel without tapping the link?', 'Kan ik dit pakket nakijken zonder op de link te tikken?', 'Puis-je vérifier ce colis sans toucher le lien ?', 'Kann ich dieses Paket prüfen, ohne auf den Link zu tippen?') },
     family_impersonation: { stake: 'money',
-      title: T('"New number" from family', '"Nieuw nummer" van familie', '« Nouveau numéro » d\'un proche'),
+      title: T('"New number" from family', '"Nieuw nummer" van familie', '« Nouveau numéro » d\'un proche', '„Neue Nummer“ von der Familie'),
       explain: T('Scammers pose as a child or relative with a new number, then ask for money for an urgent bill.',
         'Oplichters doen zich voor als je kind of een familielid met een nieuw nummer en vragen dan geld voor een dringende rekening.',
-        'Les escrocs se font passer pour un enfant ou un proche avec un nouveau numéro, puis demandent de l\'argent pour une facture urgente.'),
-      ask: T('Have I checked on the old number that it is really them?', 'Heb ik op het oude nummer nagevraagd of zij het echt zijn?', 'Ai-je vérifié sur l\'ancien numéro que c\'est bien la personne ?') },
+        'Les escrocs se font passer pour un enfant ou un proche avec un nouveau numéro, puis demandent de l\'argent pour une facture urgente.',
+        'Betrüger geben sich als Kind oder Verwandte mit neuer Nummer aus und bitten dann um Geld für eine dringende Rechnung.'),
+      ask: T('Have I checked on the old number that it is really them?', 'Heb ik op het oude nummer nagevraagd of zij het echt zijn?', 'Ai-je vérifié sur l\'ancien numéro que c\'est bien la personne ?', 'Habe ich auf der alten Nummer nachgefragt, ob sie es wirklich sind?') },
     investment_bait: { stake: 'money',
-      title: T('Promises sure profit', 'Belooft zekere winst', 'Promet un gain assuré'),
+      title: T('Promises sure profit', 'Belooft zekere winst', 'Promet un gain assuré', 'Verspricht sicheren Gewinn'),
       explain: T('No real investment guarantees a profit. Fixed daily returns and "double your money" are how crypto and trading scams pull people in.',
         'Geen enkele echte belegging garandeert winst. Vaste dagelijkse opbrengsten en "verdubbel je geld" zijn hoe crypto- en tradingfraude mensen binnenhaalt.',
         'Aucun vrai placement ne garantit un gain. Les rendements fixes par jour et « doublez votre argent » sont la méthode des arnaques crypto et trading.',
-        'Aucun vrai placement ne garantit un gain. Les rendements fixes par jour et « double ton argent » sont la méthode des arnaques crypto et trading.'),
-      ask: T('If this worked, why would a stranger share it with me?', 'Als dit werkte, waarom zou een onbekende het dan met mij delen?', 'Si ça marchait, pourquoi un inconnu me le proposerait-il ?') },
+        'Aucun vrai placement ne garantit un gain. Les rendements fixes par jour et « double ton argent » sont la méthode des arnaques crypto et trading.',
+        'Keine echte Geldanlage garantiert einen Gewinn. Feste Tagesrenditen und „verdopple dein Geld“ sind die Masche von Krypto- und Trading-Betrug.'),
+      ask: T('If this worked, why would a stranger share it with me?', 'Als dit werkte, waarom zou een onbekende het dan met mij delen?', 'Si ça marchait, pourquoi un inconnu me le proposerait-il ?', 'Wenn das funktionieren würde, warum sollte ein Fremder es mit mir teilen?') },
     romance_money: { stake: 'money',
-      title: T('Love and a money request', 'Liefde en een vraag om geld', 'Amour et demande d\'argent'),
+      title: T('Love and a money request', 'Liefde en een vraag om geld', 'Amour et demande d\'argent', 'Liebe und eine Bitte um Geld'),
       explain: T('Someone close to you online, often never met, suddenly needs money for an emergency. That is the pattern of romance scams.',
         'Iemand met wie je online een band hebt, vaak nooit ontmoet, heeft plots geld nodig voor een noodgeval. Dat is het patroon van liefdesfraude.',
         'Une personne proche de vous en ligne, souvent jamais rencontrée, a soudain besoin d\'argent pour une urgence. C\'est le schéma des arnaques sentimentales.',
-        'Une personne proche de toi en ligne, souvent jamais rencontrée, a soudain besoin d\'argent pour une urgence. C\'est le schéma des arnaques sentimentales.'),
-      ask: T('Have I ever met this person face to face?', 'Heb ik deze persoon ooit in het echt ontmoet?', 'Ai-je déjà rencontré cette personne en vrai ?') },
+        'Une personne proche de toi en ligne, souvent jamais rencontrée, a soudain besoin d\'argent pour une urgence. C\'est le schéma des arnaques sentimentales.',
+        'Jemand, dem du online nahestehst, oft ohne dass ihr euch je getroffen habt, braucht plötzlich Geld für einen Notfall. Das ist das Muster von Liebesbetrug.'),
+      ask: T('Have I ever met this person face to face?', 'Heb ik deze persoon ooit in het echt ontmoet?', 'Ai-je déjà rencontré cette personne en vrai ?', 'Habe ich diese Person je persönlich getroffen?') },
     prize_bait: { stake: 'money',
-      title: T('A prize you did not enter for', 'Een prijs waar je niet voor meedeed', 'Un prix sans avoir participé'),
+      title: T('A prize you did not enter for', 'Een prijs waar je niet voor meedeed', 'Un prix sans avoir participé', 'Ein Gewinn, bei dem du nicht mitgemacht hast'),
       explain: T('Prize messages ask for a small fee or your details to "claim" something that does not exist.',
         'Prijsberichten vragen een klein bedrag of je gegevens om iets "op te halen" dat niet bestaat.',
         'Les messages de gain demandent de petits frais ou vos données pour « réclamer » quelque chose qui n\'existe pas.',
-        'Les messages de gain demandent de petits frais ou tes données pour « réclamer » quelque chose qui n\'existe pas.'),
-      ask: T('Did I actually take part in this?', 'Heb ik hier eigenlijk aan meegedaan?', 'Ai-je vraiment participé à ça ?') },
+        'Les messages de gain demandent de petits frais ou tes données pour « réclamer » quelque chose qui n\'existe pas.',
+        'Gewinn-Nachrichten verlangen eine kleine Gebühr oder deine Daten, um etwas „abzuholen“, das es nicht gibt.'),
+      ask: T('Did I actually take part in this?', 'Heb ik hier eigenlijk aan meegedaan?', 'Ai-je vraiment participé à ça ?', 'Habe ich da überhaupt mitgemacht?') },
     job_bait: { stake: 'money',
-      title: T('Too-easy job offer', 'Te makkelijke job', 'Offre d\'emploi trop facile'),
+      title: T('Too-easy job offer', 'Te makkelijke job', 'Offre d\'emploi trop facile', 'Zu leichtes Jobangebot'),
       explain: T('Paid for likes or reviews, or a fee to start: these jobs pay a little at first, then ask for more and more money.',
         'Betaald voor likes of reviews, of eerst zelf betalen om te starten: zulke jobs betalen eerst wat uit en vragen daarna steeds meer geld.',
-        'Payé pour des likes ou des avis, ou des frais pour commencer : ces jobs versent un peu au début, puis demandent toujours plus d\'argent.'),
-      ask: T('Why would a real employer ask me to pay?', 'Waarom zou een echte werkgever mij laten betalen?', 'Pourquoi un vrai employeur me ferait-il payer ?') },
+        'Payé pour des likes ou des avis, ou des frais pour commencer : ces jobs versent un peu au début, puis demandent toujours plus d\'argent.',
+        'Bezahlt für Likes oder Bewertungen, oder erst selbst zahlen, um anzufangen: Solche Jobs zahlen zuerst etwas und verlangen dann immer mehr Geld.'),
+      ask: T('Why would a real employer ask me to pay?', 'Waarom zou een echte werkgever mij laten betalen?', 'Pourquoi un vrai employeur me ferait-il payer ?', 'Warum sollte ein echter Arbeitgeber mich zahlen lassen?') },
     money_mule: { stake: 'safety',
-      title: T('Wants to use your bank account', 'Wil je bankrekening gebruiken', 'Veut utiliser votre compte bancaire', 'Veut utiliser ton compte bancaire'),
+      title: T('Wants to use your bank account', 'Wil je bankrekening gebruiken', 'Veut utiliser votre compte bancaire', 'Veut utiliser ton compte bancaire', 'Will dein Bankkonto nutzen'),
       explain: T('Passing money through your account for someone else makes you part of a crime, and you can be held responsible.',
         'Geld via jouw rekening laten passeren voor iemand anders maakt je deel van een misdrijf, en je kunt er zelf voor opdraaien.',
         'Faire passer de l\'argent par votre compte pour quelqu\'un d\'autre vous rend complice d\'un délit, et vous pouvez en être tenu responsable.',
-        'Faire passer de l\'argent par ton compte pour quelqu\'un d\'autre te rend complice d\'un délit, et tu peux en être tenu responsable.'),
-      ask: T('Whose money is this, and why can it not go to them directly?', 'Van wie is dit geld, en waarom kan het niet rechtstreeks naar hen?', 'À qui est cet argent, et pourquoi ne peut-il pas aller directement chez eux ?') },
+        'Faire passer de l\'argent par ton compte pour quelqu\'un d\'autre te rend complice d\'un délit, et tu peux en être tenu responsable.',
+        'Geld für jemand anderen über dein Konto laufen zu lassen, macht dich zum Teil einer Straftat, und du kannst dafür haftbar gemacht werden.'),
+      ask: T('Whose money is this, and why can it not go to them directly?', 'Van wie is dit geld, en waarom kan het niet rechtstreeks naar hen?', 'À qui est cet argent, et pourquoi ne peut-il pas aller directement chez eux ?', 'Wessen Geld ist das, und warum kann es nicht direkt an die Person gehen?') },
     odd_payment: { stake: 'money',
-      title: T('Gift cards, crypto or a "safe account"', 'Cadeaukaarten, crypto of een "veilige rekening"', 'Cartes cadeaux, crypto ou « compte sécurisé »'),
+      title: T('Gift cards, crypto or a "safe account"', 'Cadeaukaarten, crypto of een "veilige rekening"', 'Cartes cadeaux, crypto ou « compte sécurisé »', 'Geschenkkarten, Krypto oder ein „sicheres Konto“'),
       explain: T('Payment in gift card codes, crypto or to a "safe account" is hard to trace and almost never comes back. Banks and real companies do not ask for it.',
         'Betalen met cadeaukaartcodes, crypto of naar een "veilige rekening" is moeilijk te volgen en komt bijna nooit terug. Banken en echte bedrijven vragen dat niet.',
-        'Payer en codes de cartes cadeaux, en crypto ou sur un « compte sécurisé » est difficile à tracer et presque jamais remboursé. Les banques et les vraies entreprises ne le demandent pas.'),
-      ask: T('Why must it be paid in a way I cannot get back?', 'Waarom moet het betaald worden op een manier die ik niet terugkrijg?', 'Pourquoi faut-il payer d\'une façon qu\'on ne peut pas récupérer ?') },
+        'Payer en codes de cartes cadeaux, en crypto ou sur un « compte sécurisé » est difficile à tracer et presque jamais remboursé. Les banques et les vraies entreprises ne le demandent pas.',
+        'Zahlung mit Geschenkkarten-Codes, Krypto oder auf ein „sicheres Konto“ lässt sich kaum zurückverfolgen und kommt fast nie zurück. Banken und echte Unternehmen verlangen das nicht.'),
+      ask: T('Why must it be paid in a way I cannot get back?', 'Waarom moet het betaald worden op een manier die ik niet terugkrijg?', 'Pourquoi faut-il payer d\'une façon qu\'on ne peut pas récupérer ?', 'Warum muss auf eine Art gezahlt werden, die ich nicht zurückholen kann?') },
     data_request: { stake: 'data',
-      title: T('Asks for card, ID or password', 'Vraagt kaart, identiteitskaart of wachtwoord', 'Demande carte, identité ou mot de passe'),
+      title: T('Asks for card, ID or password', 'Vraagt kaart, identiteitskaart of wachtwoord', 'Demande carte, identité ou mot de passe', 'Fragt nach Karte, Ausweis oder Passwort'),
       explain: T('Card numbers, PINs, passwords and ID photos are enough to take money or open accounts in your name.',
         'Kaartnummers, pincodes, wachtwoorden en foto\'s van je identiteitskaart volstaan om geld af te nemen of accounts op jouw naam te openen.',
         'Numéros de carte, codes PIN, mots de passe et photos d\'identité suffisent pour prendre de l\'argent ou ouvrir des comptes à votre nom.',
-        'Numéros de carte, codes PIN, mots de passe et photos d\'identité suffisent pour prendre de l\'argent ou ouvrir des comptes à ton nom.'),
-      ask: T('Did I start this conversation myself?', 'Ben ik zelf dit gesprek begonnen?', 'Est-ce moi qui ai commencé cette conversation ?') },
+        'Numéros de carte, codes PIN, mots de passe et photos d\'identité suffisent pour prendre de l\'argent ou ouvrir des comptes à ton nom.',
+        'Kartennummern, PINs, Passwörter und Ausweisfotos reichen, um Geld abzubuchen oder Konten in deinem Namen zu eröffnen.'),
+      ask: T('Did I start this conversation myself?', 'Ben ik zelf dit gesprek begonnen?', 'Est-ce moi qui ai commencé cette conversation ?', 'Habe ich dieses Gespräch selbst angefangen?') },
     link_risk: { stake: 'data',
-      title: T('Link that hides where it goes', 'Link die verbergt waar hij heen gaat', 'Lien qui cache sa destination'),
+      title: T('Link that hides where it goes', 'Link die verbergt waar hij heen gaat', 'Lien qui cache sa destination', 'Link, der versteckt, wohin er führt'),
       explain: T('The web address in this message is built to look like a real one, or hides where it really leads.',
         'Het webadres in dit bericht is gemaakt om op een echt adres te lijken, of verbergt waar het echt naartoe gaat.',
-        'L\'adresse web de ce message imite une vraie adresse, ou cache sa vraie destination.'),
-      ask: T('Can I reach this service without this link?', 'Kan ik deze dienst bereiken zonder deze link?', 'Puis-je joindre ce service sans ce lien ?') },
+        'L\'adresse web de ce message imite une vraie adresse, ou cache sa vraie destination.',
+        'Die Webadresse in dieser Nachricht ist so gebaut, dass sie wie eine echte aussieht, oder sie versteckt, wohin sie wirklich führt.'),
+      ask: T('Can I reach this service without this link?', 'Kan ik deze dienst bereiken zonder deze link?', 'Puis-je joindre ce service sans ce lien ?', 'Kann ich diesen Dienst auch ohne diesen Link erreichen?') },
     urgency: { stake: 'attention',
-      title: T('Rush and threats', 'Haast en dreigementen', 'Urgence et menaces'),
+      title: T('Rush and threats', 'Haast en dreigementen', 'Urgence et menaces', 'Eile und Drohungen'),
       explain: T('A deadline or a threat leaves you no time to check. Real organisations give you time.',
         'Een deadline of een dreigement laat je geen tijd om iets na te kijken. Echte organisaties geven je tijd.',
-        'Un délai ou une menace ne laisse pas le temps de vérifier. Les vraies organisations laissent du temps.'),
-      ask: T('What happens if I take an hour to check?', 'Wat gebeurt er als ik een uur neem om het na te kijken?', 'Que se passe-t-il si je prends une heure pour vérifier ?') }
+        'Un délai ou une menace ne laisse pas le temps de vérifier. Les vraies organisations laissent du temps.',
+        'Eine Frist oder Drohung lässt dir keine Zeit zum Prüfen. Echte Organisationen geben dir Zeit.'),
+      ask: T('What happens if I take an hour to check?', 'Wat gebeurt er als ik een uur neem om het na te kijken?', 'Que se passe-t-il si je prends une heure pour vérifier ?', 'Was passiert, wenn ich mir eine Stunde zum Prüfen nehme?') }
   };
 
   const CHECK = {
     delivery_fee: T('Check your parcel in the carrier\'s own app, or type their web address yourself.',
       'Kijk je pakket na in de eigen app van de vervoerder, of typ zelf hun webadres.',
       'Vérifiez votre colis dans l\'appli du transporteur, ou tapez vous-même son adresse web.',
-      'Vérifie ton colis dans l\'appli du transporteur, ou tape toi-même son adresse web.'),
+      'Vérifie ton colis dans l\'appli du transporteur, ou tape toi-même son adresse web.',
+      'Prüfe dein Paket in der App des Paketdienstes oder tipp dessen Webadresse selbst ein.'),
     delivery_link: T('Check your parcel in the carrier\'s own app, or type their web address yourself.',
       'Kijk je pakket na in de eigen app van de vervoerder, of typ zelf hun webadres.',
       'Vérifiez votre colis dans l\'appli du transporteur, ou tapez vous-même son adresse web.',
-      'Vérifie ton colis dans l\'appli du transporteur, ou tape toi-même son adresse web.'),
+      'Vérifie ton colis dans l\'appli du transporteur, ou tape toi-même son adresse web.',
+      'Prüfe dein Paket in der App des Paketdienstes oder tipp dessen Webadresse selbst ein.'),
     impersonation: T('Call your bank or the office on the number on your card or their official site, not one from this message.',
       'Bel je bank of de dienst op het nummer op je kaart of hun officiële site, niet op een nummer uit dit bericht.',
       'Appelez votre banque ou le service au numéro de votre carte ou de leur site officiel, pas à celui du message.',
-      'Appelle ta banque ou le service au numéro de ta carte ou de leur site officiel, pas à celui du message.'),
+      'Appelle ta banque ou le service au numéro de ta carte ou de leur site officiel, pas à celui du message.',
+      'Ruf deine Bank oder die Behörde unter der Nummer auf deiner Karte oder ihrer offiziellen Seite an, nicht unter einer Nummer aus dieser Nachricht.'),
     code_request: T('Never pass on a code you receive. Your bank, your apps and your friends never need it.',
       'Geef nooit een code door die je krijgt. Je bank, je apps en je vrienden hebben die nooit nodig.',
       'Ne transmettez jamais un code reçu. Votre banque, vos applis et vos amis n\'en ont jamais besoin.',
-      'Ne transmets jamais un code reçu. Ta banque, tes applis et tes amis n\'en ont jamais besoin.'),
+      'Ne transmets jamais un code reçu. Ta banque, tes applis et tes amis n\'en ont jamais besoin.',
+      'Gib einen Code, den du bekommst, nie weiter. Deine Bank, deine Apps und deine Freunde brauchen ihn nie.'),
     family_impersonation: T('Call them on the number you already have, or ask something only they would know.',
       'Bel hen op het nummer dat je al hebt, of vraag iets wat alleen zij kunnen weten.',
       'Appelez la personne au numéro que vous avez déjà, ou posez une question qu\'elle seule connaît.',
-      'Appelle la personne au numéro que tu as déjà, ou pose une question qu\'elle seule connaît.'),
+      'Appelle la personne au numéro que tu as déjà, ou pose une question qu\'elle seule connaît.',
+      'Ruf sie unter der Nummer an, die du schon hast, oder frag etwas, das nur sie wissen können.'),
     investment_bait: T('Guaranteed profit does not exist. Do not deposit anything, and talk to someone you trust first.',
       'Gegarandeerde winst bestaat niet. Stort niets, en praat eerst met iemand die je vertrouwt.',
       'Le gain garanti n\'existe pas. Ne versez rien, et parlez d\'abord à quelqu\'un de confiance.',
-      'Le gain garanti n\'existe pas. Ne verse rien, et parle d\'abord à quelqu\'un de confiance.'),
+      'Le gain garanti n\'existe pas. Ne verse rien, et parle d\'abord à quelqu\'un de confiance.',
+      'Garantierten Gewinn gibt es nicht. Zahl nichts ein und sprich zuerst mit jemandem, dem du vertraust.'),
     romance_money: T('Talk to a friend or relative before you send anything to someone you have not met.',
       'Praat met een vriend of familielid voor je iets stuurt naar iemand die je nooit ontmoette.',
       'Parlez à un ami ou un proche avant d\'envoyer quoi que ce soit à quelqu\'un jamais rencontré.',
-      'Parle à un ami ou un proche avant d\'envoyer quoi que ce soit à quelqu\'un jamais rencontré.'),
+      'Parle à un ami ou un proche avant d\'envoyer quoi que ce soit à quelqu\'un jamais rencontré.',
+      'Sprich mit einem Freund oder Verwandten, bevor du jemandem etwas schickst, den du nie getroffen hast.'),
     prize_bait: T('You cannot win something you never entered. A real prize never costs a fee.',
       'Je kunt niets winnen waar je nooit aan meedeed. Een echte prijs kost nooit geld.',
-      'On ne gagne pas un concours auquel on n\'a pas participé. Un vrai prix ne coûte jamais de frais.'),
+      'On ne gagne pas un concours auquel on n\'a pas participé. Un vrai prix ne coûte jamais de frais.',
+      'Du kannst nichts gewinnen, wobei du nie mitgemacht hast. Ein echter Gewinn kostet nie eine Gebühr.'),
     job_bait: T('A real job never makes you pay to start, and nobody pays you just for likes.',
       'Een echte job laat je nooit betalen om te starten, en niemand betaalt je gewoon voor likes.',
-      'Un vrai emploi ne fait jamais payer pour commencer, et personne ne paie juste pour des likes.'),
+      'Un vrai emploi ne fait jamais payer pour commencer, et personne ne paie juste pour des likes.',
+      'Ein echter Job verlangt nie, dass du zum Start zahlst, und niemand bezahlt dich nur für Likes.'),
     money_mule: T('Never let anyone use your bank account or card, even for a fee and even "just once".',
       'Laat nooit iemand je bankrekening of kaart gebruiken, ook niet tegen betaling en ook niet "maar één keer".',
       'Ne laissez jamais personne utiliser votre compte ou votre carte, même contre de l\'argent, même « une seule fois ».',
-      'Ne laisse jamais personne utiliser ton compte ou ta carte, même contre de l\'argent, même « une seule fois ».'),
+      'Ne laisse jamais personne utiliser ton compte ou ta carte, même contre de l\'argent, même « une seule fois ».',
+      'Lass nie jemanden dein Bankkonto oder deine Karte nutzen, auch nicht gegen Geld und auch nicht „nur einmal“.'),
     odd_payment: T('Do not buy gift cards or send crypto for anyone, and never move money to a "safe account".',
       'Koop geen cadeaukaarten en stuur geen crypto voor iemand, en zet nooit geld op een "veilige rekening".',
       'N\'achetez pas de cartes cadeaux et n\'envoyez pas de crypto pour quelqu\'un, et ne versez jamais d\'argent sur un « compte sécurisé ».',
-      'N\'achète pas de cartes cadeaux et n\'envoie pas de crypto pour quelqu\'un, et ne verse jamais d\'argent sur un « compte sécurisé ».'),
+      'N\'achète pas de cartes cadeaux et n\'envoie pas de crypto pour quelqu\'un, et ne verse jamais d\'argent sur un « compte sécurisé ».',
+      'Kauf keine Geschenkkarten und schick kein Krypto für andere, und überweise nie Geld auf ein „sicheres Konto“.'),
     data_request: T('Do not give card details, codes or passwords by message. Contact the company through its own app or site.',
       'Geef geen kaartgegevens, codes of wachtwoorden via een bericht. Neem contact op via hun eigen app of site.',
       'Ne donnez ni carte, ni code, ni mot de passe par message. Contactez l\'entreprise via sa propre appli ou son site.',
-      'Ne donne ni carte, ni code, ni mot de passe par message. Contacte l\'entreprise via sa propre appli ou son site.'),
+      'Ne donne ni carte, ni code, ni mot de passe par message. Contacte l\'entreprise via sa propre appli ou son site.',
+      'Gib Kartendaten, Codes oder Passwörter nie per Nachricht weiter. Melde dich beim Unternehmen über seine eigene App oder Website.'),
     link_risk: T('Do not open the link. If you need the service, type its address yourself.',
       'Open de link niet. Heb je de dienst nodig, typ dan zelf het adres.',
       'N\'ouvrez pas le lien. Si vous avez besoin du service, tapez vous-même l\'adresse.',
-      'N\'ouvre pas le lien. Si tu as besoin du service, tape toi-même l\'adresse.'),
+      'N\'ouvre pas le lien. Si tu as besoin du service, tape toi-même l\'adresse.',
+      'Öffne den Link nicht. Wenn du den Dienst brauchst, tipp die Adresse selbst ein.'),
     secrecy_request: T('Tell someone you trust, exactly because you were asked not to.',
       'Vertel het aan iemand die je vertrouwt, juist omdat je gevraagd werd het niet te doen.',
       'Parlez-en à quelqu\'un de confiance, justement parce qu\'on vous a demandé de ne pas le faire.',
-      'Parles-en à quelqu\'un de confiance, justement parce qu\'on t\'a demandé de ne pas le faire.'),
+      'Parles-en à quelqu\'un de confiance, justement parce qu\'on t\'a demandé de ne pas le faire.',
+      'Sag es jemandem, dem du vertraust, gerade weil man dich gebeten hat, es nicht zu tun.'),
     image_request: T('You can say no, and you can block this person. Never send pictures to someone who pushes you.',
       'Je mag nee zeggen en deze persoon blokkeren. Stuur nooit foto\'s naar iemand die aandringt.',
       'Vous pouvez dire non et bloquer cette personne. N\'envoyez jamais de photos à quelqu\'un qui insiste.',
-      'Tu peux dire non et bloquer cette personne. N\'envoie jamais de photos à quelqu\'un qui insiste.'),
+      'Tu peux dire non et bloquer cette personne. N\'envoie jamais de photos à quelqu\'un qui insiste.',
+      'Du darfst Nein sagen und diese Person blockieren. Schick nie Bilder an jemanden, der dich bedrängt.'),
     urgency: T('Take your time: a real deadline survives one phone call to check.',
       'Neem je tijd: een echte deadline overleeft één telefoontje om het na te kijken.',
       'Prenez le temps : un vrai délai survit à un coup de fil pour vérifier.',
-      'Prends le temps : un vrai délai survit à un coup de fil pour vérifier.')
+      'Prends le temps : un vrai délai survit à un coup de fil pour vérifier.',
+      'Nimm dir Zeit: Eine echte Frist übersteht einen Anruf zum Prüfen.')
   };
   const CHECK_GENERIC = T('Check with the sender through a number or app you already know, not the one in this message.',
     'Vraag het na bij de afzender via een nummer of app die je al kent, niet via dit bericht.',
     'Vérifiez auprès de l\'expéditeur via un numéro ou une appli que vous connaissez déjà, pas via ce message.',
-    'Vérifie auprès de l\'expéditeur via un numéro ou une appli que tu connais déjà, pas via ce message.');
+    'Vérifie auprès de l\'expéditeur via un numéro ou une appli que tu connais déjà, pas via ce message.',
+    'Frag beim Absender über eine Nummer oder App nach, die du schon kennst, nicht über die in dieser Nachricht.');
 
   // Steps per verdict; null is filled in checkMessage. Danger steps depend on the kind of danger.
   const KEEP_BLOCK = T('Stop replying, but keep the messages: take screenshots, then block and report the account.', 'Stop met antwoorden, maar bewaar de berichten: maak screenshots, blokkeer en meld dan het account.',
-    'Arrêtez de répondre, mais gardez les messages : faites des captures d\'écran, puis bloquez et signalez le compte.', 'Arrête de répondre, mais garde les messages : fais des captures d\'écran, puis bloque et signale le compte.');
+    'Arrêtez de répondre, mais gardez les messages : faites des captures d\'écran, puis bloquez et signalez le compte.', 'Arrête de répondre, mais garde les messages : fais des captures d\'écran, puis bloque et signale le compte.', 'Hör auf zu antworten, aber behalte die Nachrichten: Mach Screenshots, dann blockiere und melde das Konto.');
   const STEPS = {
     safe: [
       T('Veto found no known warning signs. That is not a guarantee: Veto reads the words and cannot see who really sent this.',
         'Veto vond geen bekende waarschuwingstekens. Dat is geen garantie: Veto leest de woorden en kan niet zien wie dit echt stuurde.',
-        'Veto n\'a trouvé aucun signal d\'alerte connu. Ce n\'est pas une garantie : Veto lit les mots et ne voit pas qui a vraiment envoyé ceci.'),
+        'Veto n\'a trouvé aucun signal d\'alerte connu. Ce n\'est pas une garantie : Veto lit les mots et ne voit pas qui a vraiment envoyé ceci.',
+        'Veto hat keine bekannten Warnzeichen gefunden. Das ist keine Garantie: Veto liest die Worte und kann nicht sehen, wer das wirklich geschickt hat.'),
       T('Not sure who sent it? Contact them through a number or app you already know.', 'Twijfel je wie het stuurde? Neem contact op via een nummer of app die je al kent.',
-        'Un doute sur l\'expéditeur ? Contactez-le via un numéro ou une appli que vous connaissez déjà.', 'Un doute sur l\'expéditeur ? Contacte-le via un numéro ou une appli que tu connais déjà.'),
+        'Un doute sur l\'expéditeur ? Contactez-le via un numéro ou une appli que vous connaissez déjà.', 'Un doute sur l\'expéditeur ? Contacte-le via un numéro ou une appli que tu connais déjà.', 'Unsicher, wer es geschickt hat? Melde dich bei der Person über eine Nummer oder App, die du schon kennst.'),
       T('Veto looks for scams, threats, pressure for pictures and secrets. It does not check whether a message is true, or every kind of bullying. If something still feels off, talk to someone you trust.',
         'Veto zoekt naar oplichting, dreigementen, druk om foto\'s en geheimen. Het kijkt niet na of een bericht waar is, en herkent niet elke vorm van pesten. Voelt iets toch niet juist, praat dan met iemand die je vertrouwt.',
         'Veto cherche les arnaques, les menaces, la pression pour des photos et les secrets. Il ne vérifie pas si un message dit vrai, ni toutes les formes de harcèlement. Si quelque chose vous semble encore bizarre, parlez-en à quelqu\'un de confiance.',
-        'Veto cherche les arnaques, les menaces, la pression pour des photos et les secrets. Il ne vérifie pas si un message dit vrai, ni toutes les formes de harcèlement. Si quelque chose te semble encore bizarre, parles-en à quelqu\'un de confiance.')
+        'Veto cherche les arnaques, les menaces, la pression pour des photos et les secrets. Il ne vérifie pas si un message dit vrai, ni toutes les formes de harcèlement. Si quelque chose te semble encore bizarre, parles-en à quelqu\'un de confiance.',
+        'Veto sucht nach Betrug, Drohungen, Druck auf Bilder und Geheimnisse. Es prüft nicht, ob eine Nachricht stimmt, und auch nicht jede Art von Mobbing. Wenn sich etwas trotzdem falsch anfühlt, sprich mit jemandem, dem du vertraust.')
     ],
     safeMoney: T('This message mentions money or a payment. Pay only people you know, in a way you chose yourself, and check the amount first.',
       'Dit bericht gaat over geld of een betaling. Betaal alleen mensen die je kent, op een manier die je zelf koos, en kijk het bedrag eerst na.',
       'Ce message parle d\'argent ou d\'un paiement. Ne payez que des personnes que vous connaissez, par un moyen choisi par vous, et vérifiez d\'abord le montant.',
-      'Ce message parle d\'argent ou d\'un paiement. Ne paie que des personnes que tu connais, par un moyen choisi par toi, et vérifie d\'abord le montant.'),
+      'Ce message parle d\'argent ou d\'un paiement. Ne paie que des personnes que tu connais, par un moyen choisi par toi, et vérifie d\'abord le montant.',
+      'Diese Nachricht erwähnt Geld oder eine Zahlung. Zahl nur Menschen, die du kennst, auf einem Weg, den du selbst gewählt hast, und prüfe zuerst den Betrag.'),
     suspicious: [
       null,
       T('Do not tap links, pay or send a code until you have checked.', 'Tik niet op links, betaal niet en stuur geen code tot je het hebt nagekeken.',
-        'Ne touchez pas aux liens, ne payez pas et n\'envoyez aucun code avant d\'avoir vérifié.', 'Ne touche pas aux liens, ne paie pas et n\'envoie aucun code avant d\'avoir vérifié.'),
-      T('Unsure? Forward the message to suspicious@safeonweb.be.', 'Twijfel je? Stuur het bericht door naar suspicious@safeonweb.be.', 'Un doute ? Transférez le message à suspicious@safeonweb.be.', 'Un doute ? Transfère le message à suspicious@safeonweb.be.')
+        'Ne touchez pas aux liens, ne payez pas et n\'envoyez aucun code avant d\'avoir vérifié.', 'Ne touche pas aux liens, ne paie pas et n\'envoie aucun code avant d\'avoir vérifié.', 'Tipp nicht auf Links, zahl nicht und schick keinen Code, bevor du es geprüft hast.'),
+      T('Unsure? Forward the message to suspicious@safeonweb.be.', 'Twijfel je? Stuur het bericht door naar suspicious@safeonweb.be.', 'Un doute ? Transférez le message à suspicious@safeonweb.be.', 'Un doute ? Transfère le message à suspicious@safeonweb.be.', 'Unsicher? Leite die Nachricht an suspicious@safeonweb.be weiter.')
     ],
     scam: [
       T('Do not pay, tap the link or send any code. Do not reply.', 'Betaal niet, tik niet op de link en stuur geen code. Antwoord niet.',
-        'Ne payez pas, ne touchez pas le lien, n\'envoyez aucun code. Ne répondez pas.', 'Ne paie pas, ne touche pas le lien, n\'envoie aucun code. Ne réponds pas.'),
+        'Ne payez pas, ne touchez pas le lien, n\'envoyez aucun code. Ne répondez pas.', 'Ne paie pas, ne touche pas le lien, n\'envoie aucun code. Ne réponds pas.', 'Zahl nicht, tipp nicht auf den Link und schick keinen Code. Antworte nicht.'),
       null,
       null
     ],
     scamBank: T('Forward it to suspicious@safeonweb.be, then delete it. Already paid or shared a code? Call your bank now.', 'Stuur het door naar suspicious@safeonweb.be en wis het dan. Al betaald of een code gedeeld? Bel nu je bank.',
-      'Transférez-le à suspicious@safeonweb.be, puis supprimez-le. Déjà payé ou donné un code ? Appelez votre banque maintenant.', 'Transfère-le à suspicious@safeonweb.be, puis supprime-le. Déjà payé ou donné un code ? Appelle ta banque maintenant.'),
+      'Transférez-le à suspicious@safeonweb.be, puis supprimez-le. Déjà payé ou donné un code ? Appelez votre banque maintenant.', 'Transfère-le à suspicious@safeonweb.be, puis supprime-le. Déjà payé ou donné un code ? Appelle ta banque maintenant.', 'Leite sie an suspicious@safeonweb.be weiter und lösche sie dann. Schon bezahlt oder einen Code weitergegeben? Ruf jetzt deine Bank an.'),
     scamCard: T('Forward it to suspicious@safeonweb.be, then delete it. Already gave your card details or paid by card? Call Card Stop on 078 170 170 to block the card, then tell your bank.',
       'Stuur het door naar suspicious@safeonweb.be en wis het dan. Al je kaartgegevens gegeven of met je kaart betaald? Bel Card Stop op 078 170 170 om de kaart te blokkeren, en verwittig dan je bank.',
       'Transférez-le à suspicious@safeonweb.be, puis supprimez-le. Déjà donné vos données de carte ou payé par carte ? Appelez Card Stop au 078 170 170 pour bloquer la carte, puis prévenez votre banque.',
-      'Transfère-le à suspicious@safeonweb.be, puis supprime-le. Déjà donné tes données de carte ou payé par carte ? Appelle Card Stop au 078 170 170 pour bloquer la carte, puis préviens ta banque.'),
+      'Transfère-le à suspicious@safeonweb.be, puis supprime-le. Déjà donné tes données de carte ou payé par carte ? Appelle Card Stop au 078 170 170 pour bloquer la carte, puis préviens ta banque.',
+      'Leite sie an suspicious@safeonweb.be weiter und lösche sie dann. Schon Kartendaten angegeben oder mit Karte bezahlt? Ruf Card Stop unter 078 170 170 an, um die Karte zu sperren, und sag dann deiner Bank Bescheid.'),
     scamAccount: T('Forward it to suspicious@safeonweb.be. Already shared the code? Change your password now, turn on two-step login, and contact the game\'s or app\'s own support from inside the app.',
       'Stuur het door naar suspicious@safeonweb.be. Al een code gedeeld? Verander nu je wachtwoord, zet tweestapsverificatie aan, en neem contact op met de eigen support van de game of app, vanuit de app zelf.',
       'Transférez-le à suspicious@safeonweb.be. Déjà donné le code ? Changez votre mot de passe maintenant, activez la double authentification, et contactez le support du jeu ou de l\'appli depuis l\'appli elle-même.',
-      'Transfère-le à suspicious@safeonweb.be. Déjà donné le code ? Change ton mot de passe maintenant, active la double authentification, et contacte le support du jeu ou de l\'appli depuis l\'appli elle-même.'),
+      'Transfère-le à suspicious@safeonweb.be. Déjà donné le code ? Change ton mot de passe maintenant, active la double authentification, et contacte le support du jeu ou de l\'appli depuis l\'appli elle-même.',
+      'Leite sie an suspicious@safeonweb.be weiter. Schon den Code weitergegeben? Ändere jetzt dein Passwort, schalte die Zwei-Faktor-Anmeldung ein und wende dich an den Support des Spiels oder der App, direkt aus der App heraus.'),
     sexual: [
-      T('Do not pay and do not send anything more.', 'Betaal niet en stuur niets meer.', 'Ne payez pas et n\'envoyez plus rien.', 'Ne paie pas et n\'envoie plus rien.'),
+      T('Do not pay and do not send anything more.', 'Betaal niet en stuur niets meer.', 'Ne payez pas et n\'envoyez plus rien.', 'Ne paie pas et n\'envoie plus rien.', 'Zahl nicht und schick nichts mehr.'),
       KEEP_BLOCK,
       T('Talk to someone you trust today. Child Focus: 116 000, free, day and night. Police: 101, or 112 if you are in danger now.', 'Praat vandaag nog met iemand die je vertrouwt. Child Focus: 116 000, gratis, dag en nacht. Politie: 101, of 112 als je nu in gevaar bent.',
         'Parlez-en aujourd\'hui à quelqu\'un de confiance. Child Focus : 116 000, gratuit, jour et nuit. Police : 101, ou 112 si vous êtes en danger maintenant.',
-        'Parles-en aujourd\'hui à quelqu\'un de confiance. Child Focus : 116 000, gratuit, jour et nuit. Police : 101, ou 112 si tu es en danger maintenant.')
+        'Parles-en aujourd\'hui à quelqu\'un de confiance. Child Focus : 116 000, gratuit, jour et nuit. Police : 101, ou 112 si tu es en danger maintenant.',
+        'Sprich heute mit jemandem, dem du vertraust. Child Focus: 116 000, kostenlos, Tag und Nacht. Polizei: 101, oder 112, wenn du jetzt in Gefahr bist.')
     ],
     grooming: [
       T('Do not send pictures, codes or money, and do not meet this person alone.', 'Stuur geen foto\'s, codes of geld, en spreek niet alleen met deze persoon af.',
-        'N\'envoyez ni photos, ni codes, ni argent, et ne rencontrez pas cette personne seul.', 'N\'envoie ni photos, ni codes, ni argent, et ne rencontre pas cette personne seul.'),
+        'N\'envoyez ni photos, ni codes, ni argent, et ne rencontrez pas cette personne seul.', 'N\'envoie ni photos, ni codes, ni argent, et ne rencontre pas cette personne seul.', 'Schick keine Bilder, Codes oder Geld, und triff diese Person nicht allein.'),
       T('Do not delete the chat, even if you were asked to: take screenshots, then block and report the account.', 'Wis de chat niet, ook al werd het je gevraagd: maak screenshots, blokkeer en meld dan het account.',
-        'N\'effacez pas la conversation, même si on vous l\'a demandé : faites des captures d\'écran, puis bloquez et signalez le compte.', 'N\'efface pas la conversation, même si on te l\'a demandé : fais des captures d\'écran, puis bloque et signale le compte.'),
+        'N\'effacez pas la conversation, même si on vous l\'a demandé : faites des captures d\'écran, puis bloquez et signalez le compte.', 'N\'efface pas la conversation, même si on te l\'a demandé : fais des captures d\'écran, puis bloque et signale le compte.', 'Lösche den Chat nicht, auch wenn man dich darum bittet: Mach Screenshots, dann blockiere und melde das Konto.'),
       T('Tell a parent or someone you trust today. Child Focus: 116 000, free, day and night. Police: 101, or 112 if you are in danger now.', 'Vertel het vandaag nog aan een ouder of iemand die je vertrouwt. Child Focus: 116 000, gratis, dag en nacht. Politie: 101, of 112 als je nu in gevaar bent.',
         'Parlez-en aujourd\'hui à quelqu\'un de confiance. Child Focus : 116 000, gratuit, jour et nuit. Police : 101, ou 112 si vous êtes en danger maintenant.',
-        'Parles-en aujourd\'hui à un parent ou à quelqu\'un de confiance. Child Focus : 116 000, gratuit, jour et nuit. Police : 101, ou 112 si tu es en danger maintenant.')
+        'Parles-en aujourd\'hui à un parent ou à quelqu\'un de confiance. Child Focus : 116 000, gratuit, jour et nuit. Police : 101, ou 112 si tu es en danger maintenant.',
+        'Sag heute einem Elternteil oder jemandem, dem du vertraust, Bescheid. Child Focus: 116 000, kostenlos, Tag und Nacht. Polizei: 101, oder 112, wenn du jetzt in Gefahr bist.')
     ],
     bully: [
-      T('Do not answer back, and do not do what they ask.', 'Antwoord niet terug, en doe niet wat ze vragen.', 'Ne répondez pas, et ne faites pas ce qu\'on vous demande.', 'Ne réponds pas, et ne fais pas ce qu\'on te demande.'),
+      T('Do not answer back, and do not do what they ask.', 'Antwoord niet terug, en doe niet wat ze vragen.', 'Ne répondez pas, et ne faites pas ce qu\'on vous demande.', 'Ne réponds pas, et ne fais pas ce qu\'on te demande.', 'Antworte nicht und tu nicht, was verlangt wird.'),
       KEEP_BLOCK,
       null
     ],
     selfharm: [
       T('Do not answer back. Keep the messages: take screenshots, then block and report the account.', 'Antwoord niet terug. Bewaar de berichten: maak screenshots, blokkeer en meld dan het account.',
-        'Ne répondez pas. Gardez les messages : faites des captures d\'écran, puis bloquez et signalez le compte.', 'Ne réponds pas. Garde les messages : fais des captures d\'écran, puis bloque et signale le compte.'),
+        'Ne répondez pas. Gardez les messages : faites des captures d\'écran, puis bloquez et signalez le compte.', 'Ne réponds pas. Garde les messages : fais des captures d\'écran, puis bloque et signale le compte.', 'Antworte nicht. Behalte die Nachrichten: Mach Screenshots, dann blockiere und melde das Konto.'),
       null,
       T('If you think about hurting yourself, call now: 1813 (in Dutch, day and night) or 0800 32 123 (in French), both free. In danger now: 112.',
         'Denk je eraan jezelf iets aan te doen? Bel nu 1813, gratis en anoniem, dag en nacht. Nu in gevaar: 112.',
         'Si vous pensez à vous faire du mal, appelez maintenant le 0800 32 123, gratuit. En danger maintenant : 112.',
-        'Si tu penses à te faire du mal, appelle maintenant le 0800 32 123, gratuit. En danger maintenant : 112.')
+        'Si tu penses à te faire du mal, appelle maintenant le 0800 32 123, gratuit. En danger maintenant : 112.',
+        'Wenn du daran denkst, dir etwas anzutun, ruf jetzt an: 1813 (auf Niederländisch, Tag und Nacht) oder 0800 32 123 (auf Französisch), beide kostenlos. Jetzt in Gefahr: 112.')
     ],
     // the "talk to someone" line for bullying, threats and self-harm; under-16 also gets the youth line of their language
     talk: T('Talk to someone you trust today.', 'Praat vandaag nog met iemand die je vertrouwt.',
-      'Parlez-en aujourd\'hui à quelqu\'un de confiance.', 'Parles-en aujourd\'hui à quelqu\'un de confiance : un parent, un ami, un prof.'),
-    youth: T('Awel: 102 (in Dutch) or Écoute-Enfants: 103 (in French), both free.', 'Awel: 102, gratis.', 'Écoute-Enfants : 103, gratuit.'),
-    police: T('Police: 101, or 112 if you are in danger now.', 'Politie: 101, of 112 als je nu in gevaar bent.', 'Police : 101, ou 112 si vous êtes en danger maintenant.', 'Police : 101, ou 112 si tu es en danger maintenant.')
+      'Parlez-en aujourd\'hui à quelqu\'un de confiance.', 'Parles-en aujourd\'hui à quelqu\'un de confiance : un parent, un ami, un prof.', 'Sprich heute mit jemandem, dem du vertraust.'),
+    youth: T('Awel: 102 (in Dutch) or Écoute-Enfants: 103 (in French), both free.', 'Awel: 102, gratis.', 'Écoute-Enfants : 103, gratuit.', 'Awel: 102 (auf Niederländisch) oder Écoute-Enfants: 103 (auf Französisch), beide kostenlos.'),
+    police: T('Police: 101, or 112 if you are in danger now.', 'Politie: 101, of 112 als je nu in gevaar bent.', 'Police : 101, ou 112 si vous êtes en danger maintenant.', 'Police : 101, ou 112 si tu es en danger maintenant.', 'Polizei: 101, oder 112, wenn du jetzt in Gefahr bist.')
   };
-  const LEAD_DANGER = T('It is not your fault.', 'Het is niet jouw schuld.', 'Ce n\'est pas votre faute.', 'Ce n\'est pas ta faute.');
-  const ASK_SAFE = T('Do I know who sent this, and was I expecting it?', 'Weet ik wie dit stuurde, en verwachtte ik het?', 'Est-ce que je sais qui a envoyé ceci, et est-ce que je l\'attendais ?');
+  const LEAD_DANGER = T('It is not your fault.', 'Het is niet jouw schuld.', 'Ce n\'est pas votre faute.', 'Ce n\'est pas ta faute.', 'Es ist nicht deine Schuld.');
+  const ASK_SAFE = T('Do I know who sent this, and was I expecting it?', 'Weet ik wie dit stuurde, en verwachtte ik het?', 'Est-ce que je sais qui a envoyé ceci, et est-ce que je l\'attendais ?', 'Weiß ich, wer das geschickt hat, und habe ich es erwartet?');
   // one honest sentence per verdict, for views that show Veto's own words next to the verdict
   const SUMMARY = {
     safe: STEPS.safe[0],
     suspicious: T('Some lines here are used in scams. Check with the sender another way before you do anything.',
       'Sommige zinnen hier komen voor in oplichting. Vraag het op een andere manier na bij de afzender voor je iets doet.',
       'Certaines phrases ici servent dans des arnaques. Vérifiez auprès de l\'expéditeur par un autre moyen avant d\'agir.',
-      'Certaines phrases ici servent dans des arnaques. Vérifie auprès de l\'expéditeur par un autre moyen avant d\'agir.'),
+      'Certaines phrases ici servent dans des arnaques. Vérifie auprès de l\'expéditeur par un autre moyen avant d\'agir.',
+      'Einige Sätze hier werden bei Betrug benutzt. Frag beim Absender auf einem anderen Weg nach, bevor du etwas tust.'),
     scam: T('This matches the way scams are written. Do not pay, tap the link or send a code.',
       'Dit is geschreven zoals oplichting geschreven wordt. Betaal niet, tik niet op de link en stuur geen code.',
       'Ce message est écrit comme les arnaques. Ne payez pas, ne touchez pas le lien, n\'envoyez aucun code.',
-      'Ce message est écrit comme les arnaques. Ne paie pas, ne touche pas le lien, n\'envoie aucun code.'),
-    danger: T('This is a threat. You can get help today.', 'Dit is een dreigement. Je kunt vandaag hulp krijgen.', 'C\'est une menace. Vous pouvez être aidé dès aujourd\'hui.', 'C\'est une menace. Tu peux être aidé dès aujourd\'hui.')
+      'Ce message est écrit comme les arnaques. Ne paie pas, ne touche pas le lien, n\'envoie aucun code.',
+      'Das passt zur Schreibweise von Betrug. Zahl nicht, tipp nicht auf den Link und schick keinen Code.'),
+    danger: T('This is a threat. You can get help today.', 'Dit is een dreigement. Je kunt vandaag hulp krijgen.', 'C\'est une menace. Vous pouvez être aidé dès aujourd\'hui.', 'C\'est une menace. Tu peux être aidé dès aujourd\'hui.', 'Das ist eine Drohung. Du kannst heute Hilfe bekommen.')
   };
 
   // Belgian help. Numbers and chats checked on the services' own sites on 11 December 2026.
@@ -571,92 +631,119 @@
       note: T('Free, day and night, for young people and parents. Call about sexual threats, pictures, or someone who wants a secret with you.',
         'Gratis, dag en nacht, voor jongeren en ouders. Bel over seksuele dreigementen, foto\'s, of iemand die een geheim met je wil.',
         'Gratuit, jour et nuit, pour les jeunes et les parents. Appelez pour des menaces sexuelles, des photos, ou quelqu\'un qui veut un secret avec vous.',
-        'Gratuit, jour et nuit, pour les jeunes et les parents. Appelle pour des menaces sexuelles, des photos, ou quelqu\'un qui veut un secret avec toi.') },
+        'Gratuit, jour et nuit, pour les jeunes et les parents. Appelle pour des menaces sexuelles, des photos, ou quelqu\'un qui veut un secret avec toi.',
+        'Kostenlos, Tag und Nacht, für Jugendliche und Eltern. Ruf an bei sexuellen Drohungen, Bildern oder wenn jemand ein Geheimnis mit dir will.') },
     cybersquad: { id: 'cybersquad', name: 'Cybersquad', contact: 'cybersquad.be', url: 'https://cybersquad.be',
       note: T('The Child Focus site for young people. You can chat there with a coach about a problem online.',
         'De site van Child Focus voor jongeren. Je kunt er chatten met een coach over een probleem online.',
         'Le site de Child Focus pour les jeunes. Vous pouvez y discuter avec un coach d\'un problème en ligne.',
-        'Le site de Child Focus pour les jeunes. Tu peux y discuter avec un coach d\'un problème en ligne.') },
+        'Le site de Child Focus pour les jeunes. Tu peux y discuter avec un coach d\'un problème en ligne.',
+        'Die Seite von Child Focus für Jugendliche. Dort kannst du mit einem Coach über ein Problem im Netz chatten.') },
     takeitdown: { id: 'takeitdown', name: 'Take It Down', contact: 'takeitdown.ncmec.org', url: 'https://takeitdown.ncmec.org',
       note: T('Free. For nude pictures or videos taken before you were 18: helps remove them or stop them being shared online. The picture stays on your phone.',
         'Gratis. Voor naaktbeelden van toen je jonger was dan 18: helpt ze te verwijderen of verspreiding online te stoppen. Het beeld blijft op je gsm.',
         'Gratuit. Pour des images nues prises avant vos 18 ans : aide à les retirer ou à empêcher leur diffusion en ligne. L\'image reste sur votre téléphone.',
-        'Gratuit. Pour des images nues prises avant tes 18 ans : aide à les retirer ou à empêcher leur diffusion en ligne. L\'image reste sur ton téléphone.') },
+        'Gratuit. Pour des images nues prises avant tes 18 ans : aide à les retirer ou à empêcher leur diffusion en ligne. L\'image reste sur ton téléphone.',
+        'Kostenlos. Für Nacktbilder oder -videos aus der Zeit vor deinem 18. Geburtstag: hilft, sie zu entfernen oder ihre Verbreitung im Netz zu stoppen. Das Bild bleibt auf deinem Handy.') },
     awel: { id: 'awel', name: 'Awel', contact: '102', url: 'https://www.awel.be',
       note: T('Free line for young people, in Dutch. Call 102 or chat on awel.be. You do not have to say who you are.',
         'Gratis lijn voor jongeren. Bel 102 of chat op awel.be. Je hoeft niet te zeggen wie je bent.',
         'Ligne gratuite pour les jeunes, en néerlandais. Appelez le 102 ou utilisez le chat sur awel.be. Inutile de dire qui vous êtes.',
-        'Ligne gratuite pour les jeunes, en néerlandais. Appelle le 102 ou utilise le chat sur awel.be. Pas besoin de dire qui tu es.') },
+        'Ligne gratuite pour les jeunes, en néerlandais. Appelle le 102 ou utilise le chat sur awel.be. Pas besoin de dire qui tu es.',
+        'Kostenlose Leitung für Jugendliche, auf Niederländisch. Ruf 102 an oder chatte auf awel.be. Du musst nicht sagen, wer du bist.') },
     ecoute: { id: 'ecoute', name: 'Écoute-Enfants', contact: '103', url: 'https://www.103ecoute.be',
       note: T('Free line for young people, in French, every day from 10:00 to midnight. Call 103 or use the chat on 103ecoute.be.',
         'Gratis lijn voor jongeren, in het Frans, elke dag van 10 tot 24 uur. Bel 103 of chat via 103ecoute.be.',
         'Ligne gratuite pour les jeunes, tous les jours de 10h à minuit. Appelez le 103 ou utilisez le chat sur 103ecoute.be.',
-        'Ligne gratuite pour les jeunes, tous les jours de 10h à minuit. Appelle le 103 ou utilise le chat sur 103ecoute.be.') },
+        'Ligne gratuite pour les jeunes, tous les jours de 10h à minuit. Appelle le 103 ou utilise le chat sur 103ecoute.be.',
+        'Kostenlose Leitung für Jugendliche, auf Französisch, täglich von 10:00 bis Mitternacht. Ruf 103 an oder nutze den Chat auf 103ecoute.be.') },
     zelfmoordlijn: { id: 'zelfmoordlijn', name: 'Zelfmoordlijn', contact: '1813', url: 'https://www.zelfmoord1813.be',
       note: T('Free and anonymous, day and night, in Dutch. There is also a chat on zelfmoord1813.be.',
         'Gratis en anoniem, dag en nacht. Er is ook een chat op zelfmoord1813.be.',
-        'Gratuit et anonyme, jour et nuit, en néerlandais. Il y a aussi un chat sur zelfmoord1813.be.') },
+        'Gratuit et anonyme, jour et nuit, en néerlandais. Il y a aussi un chat sur zelfmoord1813.be.',
+        'Kostenlos und anonym, Tag und Nacht, auf Niederländisch. Es gibt auch einen Chat auf zelfmoord1813.be.') },
     cps: { id: 'cps', name: 'Centre de Prévention du Suicide', contact: '0800 32 123', url: 'https://www.preventionsuicide.be',
-      note: T('Free listening line, in French.', 'Gratis luisterlijn, in het Frans.', 'Ligne d\'écoute gratuite.') },
-    police: { id: 'police', name: 'Police', label: T('Police', 'Politie', 'Police'), contact: '101', url: 'https://www.police.be',
+      note: T('Free listening line, in French.', 'Gratis luisterlijn, in het Frans.', 'Ligne d\'écoute gratuite.', 'Kostenlose Zuhörleitung, auf Französisch.') },
+    police: { id: 'police', name: 'Police', label: T('Police', 'Politie', 'Police', 'Polizei'), contact: '101', url: 'https://www.police.be',
       note: T('Report threats and extortion to the police: call 101. In danger right now: 112.',
         'Meld dreigementen en afpersing bij de politie: bel 101. Nu in gevaar: 112.',
         'Signalez les menaces et l\'extorsion à la police : appelez le 101. En danger maintenant : 112.',
-        'Signale les menaces et l\'extorsion à la police : appelle le 101. En danger maintenant : 112.') },
+        'Signale les menaces et l\'extorsion à la police : appelle le 101. En danger maintenant : 112.',
+        'Melde Drohungen und Erpressung bei der Polizei: Ruf die 101 an. Jetzt in Gefahr: 112.') },
     safeonweb: { id: 'safeonweb', name: 'Safeonweb', contact: 'suspicious@safeonweb.be', url: 'https://safeonweb.be',
       note: T('Forward suspicious messages to this address. Belgian service against phishing and online fraud.',
         'Stuur verdachte berichten door naar dit adres. Belgische dienst tegen phishing en onlinefraude.',
         'Transférez les messages suspects à cette adresse. Service belge contre le phishing et la fraude en ligne.',
-        'Transfère les messages suspects à cette adresse. Service belge contre le phishing et la fraude en ligne.') },
+        'Transfère les messages suspects à cette adresse. Service belge contre le phishing et la fraude en ligne.',
+        'Leite verdächtige Nachrichten an diese Adresse weiter. Belgischer Dienst gegen Phishing und Online-Betrug.') },
+    telefonhilfe: { id: 'telefonhilfe', name: 'Telefonhilfe Ostbelgien', contact: '108', url: 'https://www.telefonhilfe.be',
+      note: T('Free listening line in German, day and night, for anyone in Belgium\'s German-speaking community.',
+        'Gratis luisterlijn in het Duits, dag en nacht, voor iedereen in de Duitstalige Gemeenschap van België.',
+        'Ligne d\'écoute gratuite en allemand, jour et nuit, pour tous dans la Communauté germanophone de Belgique.',
+        'Kostenlose Zuhörleitung auf Deutsch, Tag und Nacht, für alle in der Deutschsprachigen Gemeinschaft Belgiens. Ruf die 108 an.') },
     cardstop: { id: 'cardstop', name: 'Card Stop', contact: '078 170 170', url: 'https://www.cardstop.be',
       note: T('Already gave your card details or paid by card? Call to block the card, then tell your bank.',
         'Al je kaartgegevens gegeven of met je kaart betaald? Bel om de kaart te blokkeren, en verwittig dan je bank.',
         'Déjà donné vos données de carte ou payé par carte ? Appelez pour bloquer la carte, puis prévenez votre banque.',
-        'Déjà donné tes données de carte ou payé par carte ? Appelle pour bloquer la carte, puis préviens ta banque.') }
+        'Déjà donné tes données de carte ou payé par carte ? Appelle pour bloquer la carte, puis préviens ta banque.',
+        'Schon Kartendaten angegeben oder mit Karte bezahlt? Ruf an, um die Karte zu sperren, und sag dann deiner Bank Bescheid.') }
   };
 
   // Outside Belgium: Europe-wide lines (116 111, 112, Take It Down) and the country's scam-report service, which
   // comes from the page engine's table (core/veto-core.js SCAM_DESK, checked on official pages 13 Dec 2026).
   const EU = {
-    child: { id: 'child116111', name: T('Child helpline', 'Kinder- en jongerentelefoon', 'Ligne d\'écoute pour les jeunes'), contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines',
+    child: { id: 'child116111', name: T('Child helpline', 'Kinder- en jongerentelefoon', 'Ligne d\'écoute pour les jeunes', 'Kinder- und Jugendtelefon'), contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines',
       note: T('Free and anonymous for children and young people, in most European countries.', 'Gratis en anoniem voor kinderen en jongeren, in de meeste Europese landen.',
-        'Gratuit et anonyme pour les enfants et les jeunes, dans la plupart des pays européens.') },
-    emergency: { id: 'emergency', name: T('Police and emergency', 'Politie en noodhulp', 'Police et urgences'), contact: '112', url: 'https://digital-strategy.ec.europa.eu/en/policies/112',
+        'Gratuit et anonyme pour les enfants et les jeunes, dans la plupart des pays européens.',
+        'Kostenlos und anonym für Kinder und Jugendliche, in den meisten europäischen Ländern.') },
+    emergency: { id: 'emergency', name: T('Police and emergency', 'Politie en noodhulp', 'Police et urgences', 'Polizei und Notruf'), contact: '112', url: 'https://digital-strategy.ec.europa.eu/en/policies/112',
       note: T('Free everywhere in the EU. In danger right now, or threatened? Call 112. You can also report threats and extortion at a police station.',
         'Gratis overal in de EU. Nu in gevaar, of bedreigd? Bel 112. Je kunt dreigementen en afpersing ook melden bij de politie.',
         'Gratuit partout dans l\'UE. En danger maintenant, ou menacé ? Appelez le 112. Vous pouvez aussi signaler les menaces et l\'extorsion à la police.',
-        'Gratuit partout dans l\'UE. En danger maintenant, ou menacé ? Appelle le 112. Tu peux aussi signaler les menaces et l\'extorsion à la police.') },
-    lifeline: { id: 'findahelpline', name: T('Find a helpline', 'Zoek een hulplijn', 'Trouver une ligne d\'écoute'), contact: 'findahelpline.com', url: 'https://findahelpline.com/',
+        'Gratuit partout dans l\'UE. En danger maintenant, ou menacé ? Appelle le 112. Tu peux aussi signaler les menaces et l\'extorsion à la police.',
+        'Überall in der EU kostenlos. Jetzt in Gefahr oder bedroht? Ruf die 112 an. Drohungen und Erpressung kannst du auch bei der Polizei anzeigen.') },
+    lifeline: { id: 'findahelpline', name: T('Find a helpline', 'Zoek een hulplijn', 'Trouver une ligne d\'écoute', 'Hilfetelefon finden'), contact: 'findahelpline.com', url: 'https://findahelpline.com/',
       note: T('Free, confidential crisis lines in your country, by phone or chat.', 'Gratis, vertrouwelijke crisislijnen in jouw land, via telefoon of chat.',
-        'Lignes de crise gratuites et confidentielles dans votre pays, par téléphone ou chat.', 'Lignes de crise gratuites et confidentielles dans ton pays, par téléphone ou chat.') },
-    csirt: { id: 'csirt', name: T('Your national cybersecurity centre', 'Het nationale cyberveiligheidscentrum', 'Votre centre national de cybersécurité'), contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/',
+        'Lignes de crise gratuites et confidentielles dans votre pays, par téléphone ou chat.', 'Lignes de crise gratuites et confidentielles dans ton pays, par téléphone ou chat.', 'Kostenlose, vertrauliche Krisenlinien in deinem Land, per Telefon oder Chat.') },
+    csirt: { id: 'csirt', name: T('Your national cybersecurity centre', 'Het nationale cyberveiligheidscentrum', 'Votre centre national de cybersécurité', 'Das nationale Cybersicherheitszentrum deines Landes'), contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/',
       note: T('Find your country\'s team on this EU list and report the message there.', 'Zoek het team van je land op deze EU-lijst en meld het bericht daar.',
-        'Trouvez l\'équipe de votre pays sur cette liste de l\'UE et signalez-y le message.', 'Trouve l\'équipe de ton pays sur cette liste de l\'UE et signales-y le message.') }
+        'Trouvez l\'équipe de votre pays sur cette liste de l\'UE et signalez-y le message.', 'Trouve l\'équipe de ton pays sur cette liste de l\'UE et signales-y le message.', 'Such das Team deines Landes auf dieser EU-Liste und melde die Nachricht dort.') }
   };
   const EU_STEPS = {
     report: function (d) {
       const n = deskName(d);
-      return T('Report it to ' + n.en + ', then delete it.', 'Meld het bij ' + n.nl + ' en wis het dan.', 'Signalez-le à ' + n.fr + ', puis supprimez-le.', 'Signale-le à ' + n.fr + ', puis supprime-le.');
+      return T('Report it to ' + n.en + ', then delete it.', 'Meld het bij ' + n.nl + ' en wis het dan.', 'Signalez-le à ' + n.fr + ', puis supprimez-le.', 'Signale-le à ' + n.fr + ', puis supprime-le.', 'Melde es bei ' + n.de + ' und lösche es dann.');
     },
-    bank: T('Already paid or shared a code? Call your bank now.', 'Al betaald of een code gedeeld? Bel nu je bank.', 'Déjà payé ou donné un code ? Appelez votre banque maintenant.', 'Déjà payé ou donné un code ? Appelle ta banque maintenant.'),
+    bank: T('Already paid or shared a code? Call your bank now.', 'Al betaald of een code gedeeld? Bel nu je bank.', 'Déjà payé ou donné un code ? Appelez votre banque maintenant.', 'Déjà payé ou donné un code ? Appelle ta banque maintenant.', 'Schon bezahlt oder einen Code weitergegeben? Ruf jetzt deine Bank an.'),
     card: T('Already gave your card details or paid by card? Call your bank now to block the card.', 'Al je kaartgegevens gegeven of met je kaart betaald? Bel nu je bank om de kaart te blokkeren.',
-      'Déjà donné vos données de carte ou payé par carte ? Appelez votre banque maintenant pour bloquer la carte.', 'Déjà donné tes données de carte ou payé par carte ? Appelle ta banque maintenant pour bloquer la carte.'),
+      'Déjà donné vos données de carte ou payé par carte ? Appelez votre banque maintenant pour bloquer la carte.', 'Déjà donné tes données de carte ou payé par carte ? Appelle ta banque maintenant pour bloquer la carte.', 'Schon Kartendaten angegeben oder mit Karte bezahlt? Ruf jetzt deine Bank an, um die Karte zu sperren.'),
     account: T('Already shared the code? Change your password now, turn on two-step login, and contact the app\'s own support from inside the app.',
       'Al een code gedeeld? Verander nu je wachtwoord, zet tweestapsverificatie aan, en neem contact op met de support van de app, vanuit de app zelf.',
       'Déjà donné le code ? Changez votre mot de passe, activez la double authentification, et contactez le support depuis l\'appli elle-même.',
-      'Déjà donné le code ? Change ton mot de passe, active la double authentification, et contacte le support depuis l\'appli elle-même.'),
+      'Déjà donné le code ? Change ton mot de passe, active la double authentification, et contacte le support depuis l\'appli elle-même.',
+      'Schon den Code weitergegeben? Ändere jetzt dein Passwort, schalte die Zwei-Faktor-Anmeldung ein und wende dich an den Support der App, direkt aus der App heraus.'),
     unsure: function (d) {
       const n = deskName(d);
-      return T('Unsure? Report it to ' + n.en + '.', 'Twijfel je? Meld het bij ' + n.nl + '.', 'Un doute ? Signalez-le à ' + n.fr + '.', 'Un doute ? Signale-le à ' + n.fr + '.');
+      return T('Unsure? Report it to ' + n.en + '.', 'Twijfel je? Meld het bij ' + n.nl + '.', 'Un doute ? Signalez-le à ' + n.fr + '.', 'Un doute ? Signale-le à ' + n.fr + '.', 'Unsicher? Melde es bei ' + n.de + '.');
     },
     childLine: T('Talk to someone you trust today. Child helpline: 116 111, free. In danger now: 112.', 'Praat vandaag nog met iemand die je vertrouwt. Kinder- en jongerentelefoon: 116 111, gratis. Nu in gevaar: 112.',
-      'Parlez-en aujourd\'hui à quelqu\'un de confiance. Ligne pour les jeunes : 116 111, gratuit. En danger maintenant : 112.', 'Parles-en aujourd\'hui à quelqu\'un de confiance. Ligne pour les jeunes : 116 111, gratuit. En danger maintenant : 112.'),
+      'Parlez-en aujourd\'hui à quelqu\'un de confiance. Ligne pour les jeunes : 116 111, gratuit. En danger maintenant : 112.', 'Parles-en aujourd\'hui à quelqu\'un de confiance. Ligne pour les jeunes : 116 111, gratuit. En danger maintenant : 112.', 'Sprich heute mit jemandem, dem du vertraust. Kinder- und Jugendtelefon: 116 111, kostenlos. Jetzt in Gefahr: 112.'),
     selfharm: T('If you think about hurting yourself, call a crisis line now (findahelpline.com lists the free ones in your country). In danger now: 112.',
       'Denk je eraan jezelf iets aan te doen? Bel nu een crisislijn (findahelpline.com toont de gratis lijnen in jouw land). Nu in gevaar: 112.',
       'Si vous pensez à vous faire du mal, appelez maintenant une ligne de crise (findahelpline.com liste celles de votre pays). En danger maintenant : 112.',
-      'Si tu penses à te faire du mal, appelle maintenant une ligne de crise (findahelpline.com liste celles de ton pays). En danger maintenant : 112.'),
-    youth: T('Child helpline: 116 111, free.', 'Kinder- en jongerentelefoon: 116 111, gratis.', 'Ligne pour les jeunes : 116 111, gratuit.'),
-    police: T('In danger now, or threatened: 112.', 'Nu in gevaar, of bedreigd: 112.', 'En danger maintenant, ou menacé : 112.', 'En danger maintenant, ou menacé : 112.')
+      'Si tu penses à te faire du mal, appelle maintenant une ligne de crise (findahelpline.com liste celles de ton pays). En danger maintenant : 112.',
+      'Wenn du daran denkst, dir etwas anzutun, ruf jetzt eine Krisenlinie an (findahelpline.com listet die kostenlosen in deinem Land). Jetzt in Gefahr: 112.'),
+    youth: T('Child helpline: 116 111, free.', 'Kinder- en jongerentelefoon: 116 111, gratis.', 'Ligne pour les jeunes : 116 111, gratuit.', 'Kinder- und Jugendtelefon: 116 111, kostenlos.'),
+    police: T('In danger now, or threatened: 112.', 'Nu in gevaar, of bedreigd: 112.', 'En danger maintenant, ou menacé : 112.', 'En danger maintenant, ou menacé : 112.', 'Jetzt in Gefahr oder bedroht: 112.')
+  };
+  // Austria and Switzerland answer their youth line on 147; Germany and Luxembourg use the EU 116 111 line.
+  const EU_YOUTH = {
+    AT: { id: 'ratauf-draht', name: 'Rat auf Draht', contact: '147', url: 'https://www.rataufdraht.at',
+      note: T('Free and anonymous for children and young people in Austria, day and night.', 'Gratis en anoniem voor kinderen en jongeren in Oostenrijk, dag en nacht.',
+        'Gratuit et anonyme pour les enfants et les jeunes en Autriche, jour et nuit.', 'Kostenlos und anonym für Kinder und Jugendliche in Österreich, Tag und Nacht. Ruf die 147 an.') },
+    CH: { id: 'pro-juventute-147', name: '147 Pro Juventute', contact: '147', url: 'https://www.147.ch',
+      note: T('Free and anonymous for children and young people in Switzerland, day and night, by phone, chat or text.', 'Gratis en anoniem voor kinderen en jongeren in Zwitserland, dag en nacht, per telefoon, chat of sms.',
+        'Gratuit et anonyme pour les enfants et les jeunes en Suisse, jour et nuit, par téléphone, chat ou SMS.', 'Kostenlos und anonym für Kinder und Jugendliche in der Schweiz, Tag und Nacht, per Telefon, Chat oder SMS. Ruf die 147 an.') }
   };
   // "CERT Polska (incydent.cert.pl)": the name plus how to reach it, unless the contact only repeats the name
   function deskName(d) {
@@ -665,7 +752,7 @@
       if (d.id === 'csirt') n = n.charAt(0).toLowerCase() + n.slice(1);   // "report it to your national cybersecurity centre"
       return d.contact && n.toLowerCase().indexOf(String(d.contact).toLowerCase()) < 0 ? n + ' (' + d.contact + ')' : n;
     };
-    return { en: one('en'), nl: one('nl'), fr: one('fr') };
+    return { en: one('en'), nl: one('nl'), fr: one('fr'), de: one('de') };
   }
   // Whose help: opts.country, else what a host set (setCountry), else this device (browser only; via the page engine).
   let hostCountry = '';
@@ -684,18 +771,18 @@
   }
 
   const WHY = {
-    ip: T('A bare number (IP address) instead of a name', 'Een kaal nummer (IP-adres) in plaats van een naam', 'Un simple numéro (adresse IP) au lieu d\'un nom'),
-    puny: T('Uses look-alike letters from other alphabets (xn--)', 'Gebruikt letters uit andere alfabetten die op gewone letters lijken (xn--)', 'Utilise des lettres d\'autres alphabets qui imitent les nôtres (xn--)'),
-    short: T('A shortened link hides where it really goes', 'Een verkorte link verbergt waar hij echt naartoe gaat', 'Un lien raccourci cache sa vraie destination'),
-    digits: T('A digit stands in for a letter', 'Een cijfer vervangt een letter', 'Un chiffre remplace une lettre'),
-    bait: T('Words like "secure", "verify" or "fee" in the address', 'Woorden als "secure", "verify" of "kosten" in het adres', 'Des mots comme « secure », « verif » ou « frais » dans l\'adresse'),
-    hyphens: T('Many hyphens glue words into a fake name', 'Veel streepjes plakken woorden aan elkaar tot een nepnaam', 'Plusieurs tirets collent des mots en un faux nom'),
-    deep: T('Extra parts in front of the real domain', 'Extra stukken voor het echte domein', 'Des parties en trop devant le vrai domaine'),
-    brandSub: T('The brand name sits in front of someone else\'s domain', 'De merknaam staat vóór het domein van iemand anders', 'Le nom de la marque est placé devant le domaine de quelqu\'un d\'autre'),
-    sender: T('The address does not carry the name of the sender in the message', 'Het adres bevat de naam van de afzender uit het bericht niet', 'L\'adresse ne contient pas le nom de l\'expéditeur du message'),
-    tld: T('An ending often used for throwaway sites', 'Een extensie die vaak gebruikt wordt voor wegwerpsites', 'Une extension souvent utilisée pour des sites jetables'),
-    userinfo: T('The real address is hidden after an @', 'Het echte adres staat verstopt na een @', 'La vraie adresse est cachée après un @'),
-    none: T('Nothing unusual in the address itself. Veto did not open it.', 'Niets ongewoons aan het adres zelf. Veto opende het niet.', 'Rien d\'inhabituel dans l\'adresse elle-même. Veto ne l\'a pas ouverte.')
+    ip: T('A bare number (IP address) instead of a name', 'Een kaal nummer (IP-adres) in plaats van een naam', 'Un simple numéro (adresse IP) au lieu d\'un nom', 'Eine nackte Nummer (IP-Adresse) statt eines Namens'),
+    puny: T('Uses look-alike letters from other alphabets (xn--)', 'Gebruikt letters uit andere alfabetten die op gewone letters lijken (xn--)', 'Utilise des lettres d\'autres alphabets qui imitent les nôtres (xn--)', 'Benutzt ähnlich aussehende Buchstaben aus anderen Alphabeten (xn--)'),
+    short: T('A shortened link hides where it really goes', 'Een verkorte link verbergt waar hij echt naartoe gaat', 'Un lien raccourci cache sa vraie destination', 'Ein gekürzter Link versteckt, wohin er wirklich führt'),
+    digits: T('A digit stands in for a letter', 'Een cijfer vervangt een letter', 'Un chiffre remplace une lettre', 'Eine Ziffer steht für einen Buchstaben'),
+    bait: T('Words like "secure", "verify" or "fee" in the address', 'Woorden als "secure", "verify" of "kosten" in het adres', 'Des mots comme « secure », « verif » ou « frais » dans l\'adresse', 'Wörter wie „secure“, „verify“ oder „Gebühr“ in der Adresse'),
+    hyphens: T('Many hyphens glue words into a fake name', 'Veel streepjes plakken woorden aan elkaar tot een nepnaam', 'Plusieurs tirets collent des mots en un faux nom', 'Viele Bindestriche kleben Wörter zu einem falschen Namen zusammen'),
+    deep: T('Extra parts in front of the real domain', 'Extra stukken voor het echte domein', 'Des parties en trop devant le vrai domaine', 'Zusätzliche Teile vor der echten Domain'),
+    brandSub: T('The brand name sits in front of someone else\'s domain', 'De merknaam staat vóór het domein van iemand anders', 'Le nom de la marque est placé devant le domaine de quelqu\'un d\'autre', 'Der Markenname steht vor der Domain von jemand anderem'),
+    sender: T('The address does not carry the name of the sender in the message', 'Het adres bevat de naam van de afzender uit het bericht niet', 'L\'adresse ne contient pas le nom de l\'expéditeur du message', 'Die Adresse enthält nicht den Namen des Absenders aus der Nachricht'),
+    tld: T('An ending often used for throwaway sites', 'Een extensie die vaak gebruikt wordt voor wegwerpsites', 'Une extension souvent utilisée pour des sites jetables', 'Eine Endung, die oft für Wegwerfseiten benutzt wird'),
+    userinfo: T('The real address is hidden after an @', 'Het echte adres staat verstopt na een @', 'La vraie adresse est cachée après un @', 'Die echte Adresse ist hinter einem @ versteckt'),
+    none: T('Nothing unusual in the address itself. Veto did not open it.', 'Niets ongewoons aan het adres zelf. Veto opende het niet.', 'Rien d\'inhabituel dans l\'adresse elle-même. Veto ne l\'a pas ouverte.', 'Nichts Ungewöhnliches an der Adresse selbst. Veto hat sie nicht geöffnet.')
   };
 
   // ------------------------------------------------------------------------------------------------------------
@@ -755,7 +842,7 @@
       en: count(/\b(?:the|you|your|is|are|to|and|this|it|my|me|please|have|will|we|for|of)\b/g),
       nl: count(/\b(?:de|het|een|je|jij|uw|van|en|niet|dit|mijn|ik|wat|ook|maar|nog|is|op|met|voor|zijn|wordt|hebt|heeft|kan|we)\b/g),
       fr: count(/\b(?:le|la|les|vous|tu|est|et|des|pas|ce|mon|je|un|une|pour|votre|ton|sur|avec|du|au|que|qui|nous)\b/g),
-      de: count(/\b(?:der|die|das|und|ist|nicht|du|sie|ich|mein|dein|ihr|mit|zu|den|dem|ein|eine|bitte|wir|sind)\b/g)
+      de: count(/\b(?:der|die|das|und|ist|nicht|du|sie|ich|mein|dein|ihr|mit|zu|den|dem|ein|eine|bitte|wir|sind|dich|doch|mir|mich|dir|wurde|hast|bist|habe|auch|aber|wenn|jetzt|nur|sehr|heute|morgen|kannst|geh|niemand|gerade|hallo|ihre|ihren|ihrem|haben|werden|wird|konto|uber|fur)\b/g)
     };
     let best = 'en', bv = 0;
     Object.keys(sc).forEach(function (k) { if (sc[k] > bv) { bv = sc[k]; best = k; } });
@@ -837,7 +924,8 @@
         for (let k = why.length - 1; k >= 0; k--) if (why[k] === WHY.bait || why[k] === WHY.deep) why.splice(k, 1);
         why.unshift(T('"' + brand + '" sits in front of ' + reg + ', which is someone else\'s address',
           '"' + brand + '" staat vóór ' + reg + ', het adres van iemand anders',
-          '« ' + brand + ' » est placé devant ' + reg + ', l\'adresse de quelqu\'un d\'autre'));
+          '« ' + brand + ' » est placé devant ' + reg + ', l\'adresse de quelqu\'un d\'autre',
+          '„' + brand + '“ steht vor ' + reg + ', der Adresse von jemand anderem'));
       } else if (senders.length) {
         const inReg = senders.some(function (w) { return regFlat.indexOf(w) >= 0; });
         if (!inReg && !senders.some(function (w) { return subFlat.indexOf(w) >= 0; })) add(1, 'sender');
@@ -847,7 +935,8 @@
           for (let k = why.length - 1; k >= 0; k--) if (why[k] === WHY.bait || why[k] === WHY.hyphens) why.splice(k, 1);
           why.unshift(T('"' + glued + '" is glued to other words in ' + reg + '. Anyone can register a name like that',
             '"' + glued + '" is aan andere woorden geplakt in ' + reg + '. Zo\'n naam kan iedereen registreren',
-            '« ' + glued + ' » est collé à d\'autres mots dans ' + reg + '. N\'importe qui peut enregistrer un tel nom'));
+            '« ' + glued + ' » est collé à d\'autres mots dans ' + reg + '. N\'importe qui peut enregistrer un tel nom',
+            '„' + glued + '“ ist in ' + reg + ' an andere Wörter geklebt. Einen solchen Namen kann jeder registrieren'));
         }
       }
     }
@@ -1151,7 +1240,8 @@
       const t = STEPS.talk, y = be ? STEPS.youth : EU_STEPS.youth, p = be ? STEPS.police : EU_STEPS.police;
       const join = function (a, b, c) { return [a, b, c].filter(Boolean).join(' '); };
       return T(join(t.en, minor ? y.en : '', kind === 'selfharm' ? '' : p.en), join(t.nl, minor ? y.nl : '', kind === 'selfharm' ? '' : p.nl),
-        join(t.fr, minor ? y.fr : '', kind === 'selfharm' ? '' : p.fr), join(t.frTu, minor ? y.fr : '', kind === 'selfharm' ? '' : p.frTu));
+        join(t.fr, minor ? y.fr : '', kind === 'selfharm' ? '' : p.fr), join(t.frTu, minor ? y.fr : '', kind === 'selfharm' ? '' : p.frTu),
+        join(t.de, minor ? y.de : '', kind === 'selfharm' ? '' : p.de));
     };
     let plan;
     if (verdict === 'danger') {
@@ -1174,26 +1264,28 @@
       plan = [STEPS.safe[0], money ? STEPS.safeMoney : STEPS.safe[1], STEPS.safe[2]];
     }
     const check = top && CHECK[top.code] ? CHECK[top.code] : CHECK_GENERIC;
-    const steps = { en: [], nl: [], fr: [] };
+    const steps = { en: [], nl: [], fr: [], de: [] };
     plan.forEach(function (s) {
       const x = L(s || check);
-      steps.en.push(x.en); steps.nl.push(x.nl); steps.fr.push(x.fr);
+      steps.en.push(x.en); steps.nl.push(x.nl); steps.fr.push(x.fr); steps.de.push(x.de);
     });
 
     // ---- who can help, by what is at stake ----
-    const uiLang = ['en', 'nl', 'fr'].indexOf(opts.lang) >= 0 ? opts.lang : detectLang(f);
-    const youth = uiLang === 'fr' ? [HELP.ecoute, HELP.awel] : [HELP.awel, HELP.ecoute];
-    const suicideLines = uiLang === 'fr' ? [HELP.cps, HELP.zelfmoordlijn] : [HELP.zelfmoordlijn, HELP.cps];
+    const uiLang = ['en', 'nl', 'fr', 'de'].indexOf(opts.lang) >= 0 ? opts.lang : detectLang(f);
+    // German in Belgium (Ostbelgien): its own line first, then the two community lines
+    const youth = uiLang === 'fr' ? [HELP.ecoute, HELP.awel] : uiLang === 'de' ? [HELP.telefonhilfe, HELP.awel, HELP.ecoute] : [HELP.awel, HELP.ecoute];
+    const suicideLines = uiLang === 'fr' ? [HELP.cps, HELP.zelfmoordlijn] : uiLang === 'de' ? [HELP.telefonhilfe, HELP.zelfmoordlijn, HELP.cps] : [HELP.zelfmoordlijn, HELP.cps];
     let help = [];
+    const EUC = EU_YOUTH[country] || EU.child;
     if (!be) {
       // outside Belgium: Europe-wide lines and the country's scam-report service
       if (verdict === 'danger') {
-        if (kind === 'sexual') help = minor ? [EU.child, HELP.takeitdown, EU.emergency] : [EU.emergency, HELP.takeitdown];
-        else if (kind === 'grooming') help = minor ? [EU.child, EU.emergency] : [EU.emergency, EU.child];
-        else if (kind === 'selfharm') help = [EU.lifeline, EU.emergency].concat(minor ? [EU.child] : []);
-        else help = minor ? [EU.child, EU.emergency] : [EU.emergency];
+        if (kind === 'sexual') help = minor ? [EUC, HELP.takeitdown, EU.emergency] : [EU.emergency, HELP.takeitdown];
+        else if (kind === 'grooming') help = minor ? [EUC, EU.emergency] : [EU.emergency, EUC];
+        else if (kind === 'selfharm') help = [EU.lifeline, EU.emergency].concat(minor ? [EUC] : []);
+        else help = minor ? [EUC, EU.emergency] : [EU.emergency];
       } else if (verdict === 'scam' || verdict === 'suspicious') {
-        help = [desk].concat(minor ? [EU.child] : []);
+        help = [desk].concat(minor ? [EUC] : []);
       }
     } else if (verdict === 'danger') {
       if (kind === 'sexual') help = minor ? [HELP.childfocus, HELP.cybersquad, HELP.takeitdown, HELP.police] : [HELP.police, HELP.childfocus];
@@ -1206,11 +1298,15 @@
       // young people: a youth line for money and account trouble; Child Focus where someone wants a secret or pictures
       if (minor) help = help.concat((findings.image_request || parentSecret.length) ? [HELP.childfocus] : [], youth);
     }
+    // the same line once, even where a language and a youth list both name it
+    help = help.filter(function (h, k) { return help.findIndex(function (o) { return o.id === h.id; }) === k; });
     help = help.map(function (h) {
       const o = { id: h.id, name: typeof h.name === 'object' ? (h.name[uiLang] || h.name.en) : h.name, contact: h.contact, url: h.url, note: L(h.note) };
       if (h.label) o.label = h.label;
       return o;
     });
+    // the youth line of Austria and Switzerland is 147, not 116 111
+    if (!be && EU_YOUTH[country]) ['en', 'nl', 'fr', 'de'].forEach(function (l) { steps[l] = steps[l].map(function (s) { return s.replace(/116 111/g, '147'); }); });
     const lead = verdict === 'danger' ? L(LEAD_DANGER) : null;
 
     const stakes = [];
@@ -1263,16 +1359,16 @@
   }
 
   const VERDICT_WORD = {
-    safe: T('no known warning signs', 'geen bekende waarschuwingstekens', 'aucun signal d\'alerte connu'),
-    suspicious: T('suspicious', 'verdacht', 'suspect'),
-    scam: T('looks like a scam', 'lijkt oplichting', 'ressemble à une arnaque'),
-    danger: T('a threat', 'een dreigement', 'une menace')
+    safe: T('no known warning signs', 'geen bekende waarschuwingstekens', 'aucun signal d\'alerte connu', 'keine bekannten Warnzeichen'),
+    suspicious: T('suspicious', 'verdacht', 'suspect', 'verdächtig'),
+    scam: T('looks like a scam', 'lijkt oplichting', 'ressemble à une arnaque', 'sieht nach Betrug aus'),
+    danger: T('a threat', 'een dreigement', 'une menace', 'eine Drohung')
   };
 
   // A message the person can send to someone they trust, in their language. For a threat, the original is left out:
   // it may contain private things, and the helper does not need it to help.
   function trustMessage(result, text, lang, opts) {
-    lang = ['en', 'nl', 'fr'].indexOf(lang) >= 0 ? lang : 'en';
+    lang = ['en', 'nl', 'fr', 'de'].indexOf(lang) >= 0 ? lang : 'en';
     opts = opts || {};
     const pick = function (o) { return o ? (o[lang] || o.en) : ''; };
     const v = result ? result.verdict : 'safe';
@@ -1281,20 +1377,23 @@
       if (k === 'grooming') return {
         en: 'Hi, I need your help. Someone online asks me to keep our chats secret or to delete them. I kept the messages. Can we talk today?',
         nl: 'Hoi, ik heb je hulp nodig. Iemand online vraagt me om onze chats geheim te houden of te wissen. Ik heb de berichten bewaard. Kunnen we vandaag praten?',
-        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un en ligne me demande de garder nos conversations secrètes ou de les effacer. J\'ai gardé les messages. On peut en parler aujourd\'hui ?'
+        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un en ligne me demande de garder nos conversations secrètes ou de les effacer. J\'ai gardé les messages. On peut en parler aujourd\'hui ?',
+        de: 'Hallo, ich brauche deine Hilfe. Jemand im Netz bittet mich, unsere Chats geheim zu halten oder zu löschen. Ich habe die Nachrichten aufgehoben. Können wir heute reden?'
       }[lang];
       if (k === 'bully' || k === 'selfharm' || k === 'coercion') return {
         en: 'Hi, I need your help. Someone is sending me messages that threaten or hurt me. I kept the messages. Can we talk today?',
         nl: 'Hoi, ik heb je hulp nodig. Iemand stuurt me berichten die me bedreigen of pijn doen. Ik heb de berichten bewaard. Kunnen we vandaag praten?',
-        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un m\'envoie des messages qui me menacent ou me font du mal. J\'ai gardé les messages. On peut en parler aujourd\'hui ?'
+        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un m\'envoie des messages qui me menacent ou me font du mal. J\'ai gardé les messages. On peut en parler aujourd\'hui ?',
+        de: 'Hallo, ich brauche deine Hilfe. Jemand schickt mir Nachrichten, die mich bedrohen oder verletzen. Ich habe die Nachrichten aufgehoben. Können wir heute reden?'
       }[lang];
       return {
         en: 'Hi, I need your help. Someone is sending me messages that threaten me and asks me for money or pictures. I have not paid. I kept the messages. Can we talk today?',
         nl: 'Hoi, ik heb je hulp nodig. Iemand stuurt me berichten die me bedreigen en vraagt geld of foto\'s. Ik heb niet betaald. Ik heb de berichten bewaard. Kunnen we vandaag praten?',
-        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un m\'envoie des messages qui me menacent et me demande de l\'argent ou des photos. Je n\'ai pas payé. J\'ai gardé les messages. On peut en parler aujourd\'hui ?'
+        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un m\'envoie des messages qui me menacent et me demande de l\'argent ou des photos. Je n\'ai pas payé. J\'ai gardé les messages. On peut en parler aujourd\'hui ?',
+        de: 'Hallo, ich brauche deine Hilfe. Jemand schickt mir Nachrichten, die mich bedrohen und Geld oder Bilder verlangen. Ich habe nicht bezahlt. Ich habe die Nachrichten aufgehoben. Können wir heute reden?'
       }[lang];
     }
-    const titles = (result && result.findings || []).slice(0, 3).map(function (fd) { return pick(fd.title).toLowerCase(); });
+    const titles = (result && result.findings || []).slice(0, 3).map(function (fd) { return lang === 'de' ? pick(fd.title) : pick(fd.title).toLowerCase(); });
     const body = defang(String(text || '').trim().slice(0, 600));
     const what = pick(VERDICT_WORD[v]);
     const lines = {
@@ -1309,7 +1408,11 @@
       fr: [v === 'safe'
         ? 'Salut, j\'ai reçu ce message. Veto n\'a trouvé aucun signal d\'alerte connu, mais tu peux y jeter un œil avec moi ?'
         : 'Salut, j\'ai reçu ce message et je ne suis pas sûr qu\'il soit vrai. Veto dit : ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. Je n\'ai pas cliqué, payé ni répondu. Tu peux le regarder avec moi ?',
-        'Les liens ont été rendus non cliquables exprès.']
+        'Les liens ont été rendus non cliquables exprès.'],
+      de: [v === 'safe'
+        ? 'Hallo, ich habe diese Nachricht bekommen. Veto hat keine bekannten Warnzeichen gefunden, aber kannst du mit mir draufschauen?'
+        : 'Hallo, ich habe diese Nachricht bekommen und bin nicht sicher, ob sie echt ist. Veto sagt: ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. Ich habe nicht geklickt, bezahlt oder geantwortet. Kannst du mit mir draufschauen?',
+        'Die Links sind mit Absicht nicht anklickbar gemacht.']
     }[lang];
     return lines[0] + (body ? '\n\n---\n' + body + '\n---\n' + (links(text) ? lines[1] : '') : '');
     function links(t) { return extractLinks(t).length > 0; }

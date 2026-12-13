@@ -30,7 +30,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // Stacking is a page-level summary (report.stacked), not a finding. Fixtures name it as the code 'stacked_pressure',
 // so it is added here when the report says the tricks are stacked.
 const codesOf = (r) => r.findings.map((f) => f.code).concat(r.stacked ? ['stacked_pressure'] : []);
-const LANGS = ['en', 'nl', 'fr'];
+const LANGS = ['en', 'nl', 'fr', 'de'];
 
 function median(fn, n = 41) {
   const t = [];
@@ -38,7 +38,7 @@ function median(fn, n = 41) {
   return t.sort((x, y) => x - y)[n >> 1];
 }
 
-test('fixture set: at least 14 pages, tricks and controls, in EN, NL and FR', () => {
+test('fixture set: at least 14 pages, tricks and controls, in EN, NL, FR and DE', () => {
   assert.ok(fixtures.length >= 14, `only ${fixtures.length} fixtures`);
   for (const lang of LANGS) {
     assert.ok(fixtures.some((f) => f.lang === lang && f.kind === 'trick'), `no trick fixture in ${lang}`);

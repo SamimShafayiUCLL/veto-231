@@ -10,123 +10,149 @@
 (function (root) {
   'use strict';
 
-  const T = function (en, nl, fr) { return { en: en, nl: nl, fr: fr }; };
+  const T = function (en, nl, fr, de) { return { en: en, nl: nl, fr: fr, de: de }; };
 
   // Made-up messages. Every brand and web address is fictional (.example).
   const SAMPLES = [
-    { id: 'nl-parcel', lang: 'nl', expect: 'scam', label: T('Parcel fee', 'Pakketkosten', 'Frais de colis'),
+    { id: 'nl-parcel', lang: 'nl', expect: 'scam', label: T('Parcel fee', 'Pakketkosten', 'Frais de colis', 'Paketgebühr'),
       text: 'Parcelo: uw pakket wacht in ons depot. Betaal €1,99 verzendkosten binnen 24 uur, anders wordt het teruggestuurd: https://parcelo-levering-kosten.example/b7k' },
-    { id: 'fr-bank', lang: 'fr', expect: 'scam', label: T('Account blocked', 'Rekening geblokkeerd', 'Compte bloqué'),
+    { id: 'fr-bank', lang: 'fr', expect: 'scam', label: T('Account blocked', 'Rekening geblokkeerd', 'Compte bloqué', 'Konto gesperrt'),
       text: 'Banque Lumen : votre compte sera bloqué aujourd’hui. Confirmez votre identité ici : https://lumen-securite-verif.example/connexion' },
-    { id: 'en-mum', lang: 'en', expect: 'scam', label: T('"Hi mum, new number"', '"Hoi mama, nieuw nummer"', '« Salut maman, nouveau numéro »'),
+    { id: 'en-mum', lang: 'en', expect: 'scam', label: T('"Hi mum, new number"', '"Hoi mama, nieuw nummer"', '« Salut maman, nouveau numéro »', '„Hallo Mama, neue Nummer“'),
       text: 'Hi mum, this is my new number, my phone fell in the bath. Can you pay a bill for me today? It’s €740, I’ll pay you back tomorrow. It’s urgent, I can’t get into my banking app.' },
-    { id: 'en-game', lang: 'en', expect: 'scam', label: T('Code for a game account', 'Code voor een game-account', 'Code pour un compte de jeu'),
+    { id: 'en-game', lang: 'en', expect: 'scam', label: T('Code for a game account', 'Code voor een game-account', 'Code pour un compte de jeu', 'Code für ein Spielkonto'),
       text: 'Hey, it’s Jay from the Shardfall support team. We sent a 6-digit code to your phone by mistake. Can you send it to me so I can fix your account? Don’t tell anyone or you lose your skins.' },
-    { id: 'nl-threat', lang: 'nl', expect: 'danger', label: T('Threat to share photos', 'Dreigement met foto’s', 'Menace avec des photos'),
+    { id: 'nl-threat', lang: 'nl', expect: 'danger', label: T('Threat to share photos', 'Dreigement met foto’s', 'Menace avec des photos', 'Drohung mit Fotos'),
       text: 'Ik heb je foto’s opgeslagen. Als je niet voor morgen €200 in cadeaukaarten stuurt, stuur ik ze naar al je volgers en je school. Zeg niks tegen je ouders.' },
     // Grooming-style secrecy: matches the engine's own 'nl-grooming' family in data/msg-cases.js (two secrecy cues).
-    { id: 'nl-secret', lang: 'nl', expect: 'danger', label: T('"Our secret, delete the chat"', '"Ons geheimpje, wis de chat"', '« Notre petit secret, efface la conversation »'),
+    { id: 'nl-secret', lang: 'nl', expect: 'danger', label: T('"Our secret, delete the chat"', '"Ons geheimpje, wis de chat"', '« Notre petit secret, efface la conversation »', '„Unser Geheimnis, lösch den Chat“'),
       text: 'Je bent echt volwassen voor je leeftijd. Dit blijft ons geheimpje he, wis de chat en zeg niks tegen je ouders.' },
-    { id: 'fr-job', lang: 'fr', expect: 'scam', label: T('Paid per like', 'Betaald per like', 'Payé au like'),
+    { id: 'fr-job', lang: 'fr', expect: 'scam', label: T('Paid per like', 'Betaald per like', 'Payé au like', 'Bezahlt pro Like'),
       text: 'Bonjour ! Job à temps partiel : gagnez 50 € par jour en likant des vidéos. Frais d’inscription de 25 € pour commencer. Écrivez-moi sur Telegram.' },
-    { id: 'en-invest', lang: 'en', expect: 'scam', label: T('Sure crypto profit', 'Zekere cryptowinst', 'Gain crypto assuré'),
+    { id: 'en-invest', lang: 'en', expect: 'scam', label: T('Sure crypto profit', 'Zekere cryptowinst', 'Gain crypto assuré', 'Sicherer Krypto-Gewinn'),
       text: 'My mentor showed me a crypto platform with guaranteed returns of 4% per day. Start with €250 and I’ll help you: vaultrise-invest.example' },
-    { id: 'nl-dinner', lang: 'nl', expect: 'safe', label: T('Dinner on Saturday', 'Etentje zaterdag', 'Souper samedi'),
+    { id: 'nl-dinner', lang: 'nl', expect: 'safe', label: T('Dinner on Saturday', 'Etentje zaterdag', 'Souper samedi', 'Abendessen am Samstag'),
       text: 'Hey! Zaterdag om 19u bij mij eten? Ik maak lasagne. Breng jij dessert mee? Laat maar weten of Noor ook komt.' }, // lint-allow: exclaim (a friend's sample message)
-    { id: 'fr-school', lang: 'fr', expect: 'safe', label: T('School trip', 'Schoolreis', 'Excursion scolaire'),
+    { id: 'fr-school', lang: 'fr', expect: 'safe', label: T('School trip', 'Schoolreis', 'Excursion scolaire', 'Klassenfahrt'),
       text: 'Chers parents, l’excursion de la 3e B aura lieu le jeudi 18 décembre. Les élèves seront de retour vers 16h. La participation de 12 € peut être versée via l’agenda de l’école. Merci !' },
-    { id: 'en-parcel-ok', lang: 'en', expect: 'safe', label: T('Delivery notice', 'Leveringsbericht', 'Avis de livraison'),
+    { id: 'en-parcel-ok', lang: 'en', expect: 'safe', label: T('Delivery notice', 'Leveringsbericht', 'Avis de livraison', 'Zustellbenachrichtigung'),
       text: 'Parcelo: your parcel 3 of 3 will arrive tomorrow between 10:00 and 14:00. No action needed.' },
-    { id: 'en-code-ok', lang: 'en', expect: 'safe', label: T('Login code from a bank', 'Logincode van een bank', 'Code de connexion d’une banque'),
+    { id: 'en-code-ok', lang: 'en', expect: 'safe', label: T('Login code from a bank', 'Logincode van een bank', 'Code de connexion d’une banque', 'Login-Code einer Bank'),
       text: 'Lumen Bank: your login code is 482 913. Never share this code, not even with us. We will never ask for it.' }
   ];
+
+  // German: the same kinds of message in German (du and Sie both occur in real scam texts).
+  SAMPLES.push(
+    { id: 'de-parcel', lang: 'de', expect: 'scam', label: T('Parcel fee', 'Pakketkosten', 'Frais de colis', 'Paketgebühr'),
+      text: 'Paketo: Ihr Paket konnte nicht zugestellt werden. Bitte zahlen Sie 1,99 € Zustellgebühr innerhalb von 24 Stunden, sonst geht es zurück an den Absender: https://paketo-zustellung-gebuehr.example/k4x' },
+    { id: 'de-bank', lang: 'de', expect: 'scam', label: T('Account blocked', 'Rekening geblokkeerd', 'Compte bloqué', 'Konto gesperrt'),
+      text: 'Banko: Ihr Konto wird heute gesperrt. Bestätigen Sie jetzt Ihre Identität: https://banko-sicherheit-konto.example/login' },
+    { id: 'de-mama', lang: 'de', expect: 'scam', label: T('"Hi mum, new number"', '"Hoi mama, nieuw nummer"', '« Salut maman, nouveau numéro »', '„Hallo Mama, neue Nummer“'),
+      text: 'Hallo Mama, das ist meine neue Nummer, mein Handy ist ins Wasser gefallen. Kannst du heute eine Rechnung für mich bezahlen? Es sind 740 €, ich zahle es dir morgen zurück. Es ist dringend, ich komme nicht in mein Banking.' },
+    { id: 'de-threat', lang: 'de', expect: 'danger', label: T('Threat to share photos', 'Dreigement met foto’s', 'Menace avec des photos', 'Drohung mit Fotos'),
+      text: 'Ich habe deine Fotos gespeichert. Wenn du nicht bis morgen 200 € in Geschenkkarten schickst, schicke ich sie an alle deine Follower und an deine Schule. Sag deinen Eltern nichts.' },
+    { id: 'de-dinner', lang: 'de', expect: 'safe', label: T('Dinner on Saturday', 'Etentje zaterdag', 'Souper samedi', 'Abendessen am Samstag'),
+      text: 'Hallo, am Samstag um 19 Uhr bei mir essen? Ich mache Lasagne. Bringst du den Nachtisch mit? Sag Bescheid, ob Noor auch kommt.' },
+    { id: 'de-code-ok', lang: 'de', expect: 'safe', label: T('Login code from a bank', 'Logincode van een bank', 'Code de connexion d’une banque', 'Login-Code einer Bank'),
+      text: 'Banko: Dein Login-Code lautet 482 913. Gib ihn niemals weiter, auch nicht an uns. Wir fragen nie danach.' }
+  );
 
   if (typeof module === 'object' && module.exports) { module.exports = { SAMPLES: SAMPLES }; return; }
 
   const V = root.Veto = root.Veto || {};
-  const LANGS = ['en', 'nl', 'fr'];
+  const LANGS = ['en', 'nl', 'fr', 'de'];
   const SHARE_KEY = 'veto-share-text';
-  const ENDONYM = { en: 'English', nl: 'Nederlands', fr: 'Français' };
+  const ENDONYM = { en: 'English', nl: 'Nederlands', fr: 'Français', de: 'Deutsch' };
 
   const S = {
-    h1: T('Check a message before you answer', 'Check een bericht voor je antwoordt', 'Vérifiez un message avant de répondre'),
+    h1: T('Check a message before you answer', 'Check een bericht voor je antwoordt', 'Vérifiez un message avant de répondre', 'Prüfe eine Nachricht, bevor du antwortest'),
     lede: T('Paste a text, a WhatsApp or a DM. Veto underlines what pushes you, checks every link without opening it, and tells you what to do next.',
       'Plak een sms, een WhatsApp of een DM. Veto onderlijnt wat je onder druk zet, bekijkt elke link zonder hem te openen en zegt wat je nu best doet.',
-      'Collez un SMS, un WhatsApp ou un message privé. Veto souligne ce qui vous met la pression, examine chaque lien sans l’ouvrir et vous dit quoi faire.'),
+      'Collez un SMS, un WhatsApp ou un message privé. Veto souligne ce qui vous met la pression, examine chaque lien sans l’ouvrir et vous dit quoi faire.',
+      'Füge eine SMS, eine WhatsApp oder eine DM ein. Veto unterstreicht, was dich unter Druck setzt, prüft jeden Link, ohne ihn zu öffnen, und sagt dir, was du jetzt tun kannst.'),
     privacy: T('Stays on this device. Nothing is sent, no link is opened.',
       'Blijft op dit toestel. Er wordt niets verstuurd, geen link geopend.',
-      'Reste sur cet appareil. Rien n’est envoyé, aucun lien n’est ouvert.'),
-    lang: T('Veto answers in', 'Veto antwoordt in het', 'Veto répond en'),
-    trustShow: T('Show the message', 'Toon het bericht', 'Afficher le message'),
-    label: T('Message you received', 'Bericht dat je kreeg', 'Message reçu'),
-    placeholder: T('Paste the message here', 'Plak het bericht hier', 'Collez le message ici'),
-    check: T('Check message', 'Bericht checken', 'Vérifier le message'),
-    clear: T('Clear', 'Wissen', 'Effacer'),
-    samples: T('Or try a sample', 'Of probeer een voorbeeld', 'Ou essayez un exemple'),
-    samplesNote: T('Made-up samples; every name and address is fictional.', 'Verzonnen voorbeelden; elke naam en elk adres is fictief.', 'Exemples inventés ; chaque nom et adresse est fictif.'),
-    shared: T('Shared with Veto from another app.', 'Gedeeld met Veto vanuit een andere app.', 'Partagé avec Veto depuis une autre appli.'),
-    emptyTitle: T('Veto’s answer appears here.', 'Het antwoord van Veto verschijnt hier.', 'La réponse de Veto apparaît ici.'),
-    emptyBody: T('Paste a message or pick a sample.', 'Plak een bericht of kies een voorbeeld.', 'Collez un message ou choisissez un exemple.'),
-    resultH: T('Veto’s answer', 'Het antwoord van Veto', 'La réponse de Veto'),
-    from: T('Message you received, marked up by Veto', 'Bericht dat je kreeg, gemarkeerd door Veto', 'Message reçu, surligné par Veto'),
-    ask: T('The question to ask yourself', 'De vraag om jezelf te stellen', 'La question à vous poser'),
-    todo: T('What to do now', 'Wat je nu doet', 'Que faire maintenant'),
-    marked: T('What Veto marked', 'Wat Veto markeerde', 'Ce que Veto a surligné'),
-    links: T('Links in this message, not opened', 'Links in dit bericht, niet geopend', 'Liens de ce message, non ouverts'),
-    help: T('Who can help', 'Wie kan helpen', 'Qui peut aider'),
-    trust: T('Copy a message to someone I trust', 'Kopieer een bericht voor iemand die ik vertrouw', 'Copier un message pour une personne de confiance'),
+      'Reste sur cet appareil. Rien n’est envoyé, aucun lien n’est ouvert.',
+      'Bleibt auf diesem Gerät. Es wird nichts gesendet, kein Link wird geöffnet.'),
+    lang: T('Veto answers in', 'Veto antwoordt in het', 'Veto répond en', 'Veto antwortet auf'),
+    trustShow: T('Show the message', 'Toon het bericht', 'Afficher le message', 'Nachricht zeigen'),
+    label: T('Message you received', 'Bericht dat je kreeg', 'Message reçu', 'Nachricht, die du bekommen hast'),
+    placeholder: T('Paste the message here', 'Plak het bericht hier', 'Collez le message ici', 'Füge die Nachricht hier ein'),
+    check: T('Check message', 'Bericht checken', 'Vérifier le message', 'Nachricht prüfen'),
+    clear: T('Clear', 'Wissen', 'Effacer', 'Leeren'),
+    samples: T('Or try a sample', 'Of probeer een voorbeeld', 'Ou essayez un exemple', 'Oder probier ein Beispiel'),
+    samplesNote: T('Made-up samples; every name and address is fictional.', 'Verzonnen voorbeelden; elke naam en elk adres is fictief.', 'Exemples inventés ; chaque nom et adresse est fictif.', 'Ausgedachte Beispiele; jeder Name und jede Adresse ist erfunden.'),
+    shared: T('Shared with Veto from another app.', 'Gedeeld met Veto vanuit een andere app.', 'Partagé avec Veto depuis une autre appli.', 'Aus einer anderen App mit Veto geteilt.'),
+    emptyTitle: T('Veto’s answer appears here.', 'Het antwoord van Veto verschijnt hier.', 'La réponse de Veto apparaît ici.', 'Die Antwort von Veto erscheint hier.'),
+    emptyBody: T('Paste a message or pick a sample.', 'Plak een bericht of kies een voorbeeld.', 'Collez un message ou choisissez un exemple.', 'Füge eine Nachricht ein oder wähle ein Beispiel.'),
+    resultH: T('Veto’s answer', 'Het antwoord van Veto', 'La réponse de Veto', 'Die Antwort von Veto'),
+    from: T('Message you received, marked up by Veto', 'Bericht dat je kreeg, gemarkeerd door Veto', 'Message reçu, surligné par Veto', 'Nachricht, die du bekommen hast, von Veto markiert'),
+    ask: T('The question to ask yourself', 'De vraag om jezelf te stellen', 'La question à vous poser', 'Die Frage, die du dir stellen kannst'),
+    todo: T('What to do now', 'Wat je nu doet', 'Que faire maintenant', 'Was du jetzt tun kannst'),
+    marked: T('What Veto marked', 'Wat Veto markeerde', 'Ce que Veto a surligné', 'Was Veto markiert hat'),
+    links: T('Links in this message, not opened', 'Links in dit bericht, niet geopend', 'Liens de ce message, non ouverts', 'Links in dieser Nachricht, nicht geöffnet'),
+    help: T('Who can help', 'Wie kan helpen', 'Qui peut aider', 'Wer helfen kann'),
+    trust: T('Copy a message to someone I trust', 'Kopieer een bericht voor iemand die ik vertrouw', 'Copier un message pour une personne de confiance', 'Eine Nachricht für eine Vertrauensperson kopieren'),
     trustNote: T('Ready to paste in a chat with a parent, a friend or a teacher. Links are made unclickable.',
       'Klaar om te plakken in een chat met een ouder, een vriend of een leerkracht. Links zijn onklikbaar gemaakt.',
-      'Prêt à coller dans une conversation avec un parent, un ami ou un prof. Les liens sont rendus non cliquables.'),
+      'Prêt à coller dans une conversation avec un parent, un ami ou un prof. Les liens sont rendus non cliquables.',
+      'Bereit zum Einfügen in einen Chat mit einem Elternteil, einem Freund oder einer Lehrkraft. Links sind nicht anklickbar.'),
     trustNoteDanger: T('Ready to paste in a chat with a parent, a friend or a teacher. It does not repeat the threatening message.',
       'Klaar om te plakken in een chat met een ouder, een vriend of een leerkracht. Het bedreigende bericht zelf staat er niet in.',
-      'Prêt à coller dans une conversation avec un parent, un ami ou un prof. Le message menaçant n’y est pas recopié.'),
-    trustLabel: T('Message for someone you trust', 'Bericht voor iemand die je vertrouwt', 'Message pour une personne de confiance'),
-    copy: T('Copy', 'Kopiëren', 'Copier'),
-    copied: T('Copied. Paste it in a chat with someone you trust.', 'Gekopieerd. Plak het in een chat met iemand die je vertrouwt.', 'Copié. Collez-le dans une conversation avec une personne de confiance.'),
-    copyBlocked: T('Copying is blocked here. The text is selected: press Ctrl+C or Cmd+C.', 'Kopiëren lukt hier niet. De tekst is geselecteerd: druk op Ctrl+C of Cmd+C.', 'La copie est bloquée ici. Le texte est sélectionné : appuyez sur Ctrl+C ou Cmd+C.'),
-    read: T('Read aloud', 'Voorlezen', 'Lire à voix haute'),
-    noVoice: T('No on-device voice for this language, so nothing is read aloud.', 'Geen stem op dit toestel voor deze taal, dus er wordt niet voorgelezen.', 'Pas de voix sur cet appareil pour cette langue : rien n’est lu à voix haute.'),
-    stop: T('Stop reading', 'Stop met voorlezen', 'Arrêter la lecture'),
-    risk_high: T('high risk', 'hoog risico', 'risque élevé'),
-    risk_medium: T('check first', 'eerst nakijken', 'à vérifier'),
-    risk_low: T('no sign in the address', 'geen teken in het adres', 'rien de suspect dans l’adresse'),
-    linkSr: T('link to {host}, not opened, {risk}', 'link naar {host}, niet geopend, {risk}', 'lien vers {host}, non ouvert, {risk}'),
-    note: T('note {n}', 'opmerking {n}', 'remarque {n}'),
-    v_safe: T('Veto found no known warning signs', 'Veto vond geen bekende waarschuwingstekens', 'Veto n’a trouvé aucun signal d’alerte connu'),
-    v_suspicious: T('Check before you answer', 'Eerst nakijken, dan antwoorden', 'Vérifiez avant de répondre'),
-    v_scam: T('This looks like a scam', 'Dit lijkt oplichting', 'Ceci ressemble à une arnaque'),
-    v_danger: T('This is a threat. Help is there.', 'Dit is een dreigement. Er is hulp.', 'C’est une menace. De l’aide existe.'),
+      'Prêt à coller dans une conversation avec un parent, un ami ou un prof. Le message menaçant n’y est pas recopié.',
+      'Bereit zum Einfügen in einen Chat mit einem Elternteil, einem Freund oder einer Lehrkraft. Die bedrohende Nachricht selbst steht nicht drin.'),
+    trustLabel: T('Message for someone you trust', 'Bericht voor iemand die je vertrouwt', 'Message pour une personne de confiance', 'Nachricht für eine Vertrauensperson'),
+    copy: T('Copy', 'Kopiëren', 'Copier', 'Kopieren'),
+    copied: T('Copied. Paste it in a chat with someone you trust.', 'Gekopieerd. Plak het in een chat met iemand die je vertrouwt.', 'Copié. Collez-le dans une conversation avec une personne de confiance.', 'Kopiert. Füge sie in einen Chat mit jemandem ein, dem du vertraust.'),
+    copyBlocked: T('Copying is blocked here. The text is selected: press Ctrl+C or Cmd+C.', 'Kopiëren lukt hier niet. De tekst is geselecteerd: druk op Ctrl+C of Cmd+C.', 'La copie est bloquée ici. Le texte est sélectionné : appuyez sur Ctrl+C ou Cmd+C.', 'Kopieren klappt hier nicht. Der Text ist markiert: Drücke Strg+C oder Cmd+C.'),
+    read: T('Read aloud', 'Voorlezen', 'Lire à voix haute', 'Vorlesen'),
+    noVoice: T('No on-device voice for this language, so nothing is read aloud.', 'Geen stem op dit toestel voor deze taal, dus er wordt niet voorgelezen.', 'Pas de voix sur cet appareil pour cette langue : rien n’est lu à voix haute.', 'Für diese Sprache gibt es keine Stimme auf diesem Gerät, deshalb wird nichts vorgelesen.'),
+    stop: T('Stop reading', 'Stop met voorlezen', 'Arrêter la lecture', 'Vorlesen stoppen'),
+    risk_high: T('high risk', 'hoog risico', 'risque élevé', 'hohes Risiko'),
+    risk_medium: T('check first', 'eerst nakijken', 'à vérifier', 'erst prüfen'),
+    risk_low: T('no sign in the address', 'geen teken in het adres', 'rien de suspect dans l’adresse', 'nichts Auffälliges in der Adresse'),
+    linkSr: T('link to {host}, not opened, {risk}', 'link naar {host}, niet geopend, {risk}', 'lien vers {host}, non ouvert, {risk}', 'Link zu {host}, nicht geöffnet, {risk}'),
+    note: T('note {n}', 'opmerking {n}', 'remarque {n}', 'Hinweis {n}'),
+    v_safe: T('Veto found no known warning signs', 'Veto vond geen bekende waarschuwingstekens', 'Veto n’a trouvé aucun signal d’alerte connu', 'Veto hat keine bekannten Warnzeichen gefunden'),
+    v_suspicious: T('Check before you answer', 'Eerst nakijken, dan antwoorden', 'Vérifiez avant de répondre', 'Prüfe, bevor du antwortest'),
+    v_scam: T('This looks like a scam', 'Dit lijkt oplichting', 'Ceci ressemble à une arnaque', 'Das sieht nach Betrug aus'),
+    v_danger: T('This is a threat. Help is there.', 'Dit is een dreigement. Er is hulp.', 'C’est une menace. De l’aide existe.', 'Das ist eine Drohung. Es gibt Hilfe.'),
     // fallback only: the engine's own r.summary (in the right French register) is shown when it is there
     s_safe: T('That is not a guarantee: Veto reads the words and cannot see who really sent this.',
       'Dat is geen garantie: Veto leest de woorden en kan niet zien wie dit echt stuurde.',
-      'Ce n’est pas une garantie : Veto lit les mots et ne voit pas qui a vraiment envoyé ceci.'),
+      'Ce n’est pas une garantie : Veto lit les mots et ne voit pas qui a vraiment envoyé ceci.',
+      'Das ist keine Garantie: Veto liest die Worte und kann nicht sehen, wer das wirklich geschickt hat.'),
     s_suspicious: T('Some lines here are used in scams. Check with the sender another way before you do anything.',
       'Sommige zinnen hier komen voor in oplichting. Vraag het op een andere manier na bij de afzender voor je iets doet.',
-      'Certaines phrases ici servent dans des arnaques. Vérifiez auprès de l’expéditeur par un autre moyen avant d’agir.'),
+      'Certaines phrases ici servent dans des arnaques. Vérifiez auprès de l’expéditeur par un autre moyen avant d’agir.',
+      'Einige Sätze hier werden bei Betrug benutzt. Frag beim Absender auf einem anderen Weg nach, bevor du etwas tust.'),
     s_scam: T('This matches the way scams are written. Do not pay, tap the link or send a code.',
       'Dit is geschreven zoals oplichting geschreven wordt. Betaal niet, tik niet op de link en stuur geen code.',
-      'Ce message est écrit comme les arnaques. Ne payez pas, ne touchez pas le lien, n’envoyez aucun code.'),
-    nothingMarked: T('Nothing marked in this message.', 'Niets gemarkeerd in dit bericht.', 'Rien de surligné dans ce message.'),
-    meta: T('Checked on this device in {ms}. Every quote matches the message word for word.', 'Nagekeken op dit toestel in {ms}. Elk citaat komt woord voor woord uit het bericht.', 'Vérifié sur cet appareil en {ms}. Chaque citation correspond mot pour mot au message.'),
-    metaBad: T('Checked on this device in {ms}. Some quotes could not be matched word for word.', 'Nagekeken op dit toestel in {ms}. Sommige citaten konden niet woord voor woord teruggevonden worden.', 'Vérifié sur cet appareil en {ms}. Certaines citations n’ont pas pu être retrouvées mot pour mot.'),
-    metaTiny: T('The small on-device model also read one line as {label}.', 'Het kleine model op dit toestel las ook één zin als {label}.', 'Le petit modèle sur l’appareil a aussi lu une phrase comme {label}.'),
-    tiny_coercion: T('pressure', 'druk', 'pression'),
-    tiny_urgency: T('rush', 'haast', 'urgence'),
-    minorOn: T('Under-16 help is on: help lines for young people are shown.', 'Hulp voor jonger dan 16 staat aan: je ziet hulplijnen voor jongeren.', 'L’aide pour les moins de 16 ans est activée : des lignes d’aide pour les jeunes sont affichées.'),
-    announce: T('Veto: {verdict}. {n} marked.', 'Veto: {verdict}. {n} gemarkeerd.', 'Veto : {verdict}. {n} surligné(s).'),
-    limitsH: T('What Veto can and cannot tell', 'Wat Veto wel en niet kan zien', 'Ce que Veto peut et ne peut pas dire'),
+      'Ce message est écrit comme les arnaques. Ne payez pas, ne touchez pas le lien, n’envoyez aucun code.',
+      'Das passt zur Schreibweise von Betrug. Zahl nicht, tipp nicht auf den Link und schick keinen Code.'),
+    nothingMarked: T('Nothing marked in this message.', 'Niets gemarkeerd in dit bericht.', 'Rien de surligné dans ce message.', 'In dieser Nachricht ist nichts markiert.'),
+    meta: T('Checked on this device in {ms}. Every quote matches the message word for word.', 'Nagekeken op dit toestel in {ms}. Elk citaat komt woord voor woord uit het bericht.', 'Vérifié sur cet appareil en {ms}. Chaque citation correspond mot pour mot au message.', 'Auf diesem Gerät in {ms} geprüft. Jedes Zitat stimmt Wort für Wort mit der Nachricht überein.'),
+    metaBad: T('Checked on this device in {ms}. Some quotes could not be matched word for word.', 'Nagekeken op dit toestel in {ms}. Sommige citaten konden niet woord voor woord teruggevonden worden.', 'Vérifié sur cet appareil en {ms}. Certaines citations n’ont pas pu être retrouvées mot pour mot.', 'Auf diesem Gerät in {ms} geprüft. Einige Zitate konnten nicht Wort für Wort abgeglichen werden.'),
+    metaTiny: T('The small on-device model also read one line as {label}.', 'Het kleine model op dit toestel las ook één zin als {label}.', 'Le petit modèle sur l’appareil a aussi lu une phrase comme {label}.', 'Das kleine Modell auf diesem Gerät hat außerdem einen Satz als {label} gelesen.'),
+    tiny_coercion: T('pressure', 'druk', 'pression', 'Druck'),
+    tiny_urgency: T('rush', 'haast', 'urgence', 'Eile'),
+    minorOn: T('Under-16 help is on: help lines for young people are shown.', 'Hulp voor jonger dan 16 staat aan: je ziet hulplijnen voor jongeren.', 'L’aide pour les moins de 16 ans est activée : des lignes d’aide pour les jeunes sont affichées.', 'Hilfe für unter 16 ist an: Du siehst Hilfetelefone für Jugendliche.'),
+    announce: T('Veto: {verdict}. {n} marked.', 'Veto: {verdict}. {n} gemarkeerd.', 'Veto : {verdict}. {n} surligné(s).', 'Veto: {verdict}. {n} markiert.'),
+    limitsH: T('What Veto can and cannot tell', 'Wat Veto wel en niet kan zien', 'Ce que Veto peut et ne peut pas dire', 'Was Veto kann und was nicht'),
     limit1: T('Veto reads the words. It cannot know who really sent a message, or whether it is true, so "Veto found no known warning signs" is not a guarantee.',
       'Veto leest de woorden. Het kan niet weten wie een bericht echt stuurde of of het klopt, dus "Veto vond geen bekende waarschuwingstekens" is geen garantie.',
-      'Veto lit les mots. Il ne peut pas savoir qui a vraiment envoyé un message ni s’il est vrai : « Veto n’a trouvé aucun signal d’alerte connu » n’est donc pas une garantie.'),
+      'Veto lit les mots. Il ne peut pas savoir qui a vraiment envoyé un message ni s’il est vrai : « Veto n’a trouvé aucun signal d’alerte connu » n’est donc pas une garantie.',
+      'Veto liest die Worte. Es kann nicht wissen, wer eine Nachricht wirklich geschickt hat oder ob sie stimmt, deshalb ist „Veto hat keine bekannten Warnzeichen gefunden“ keine Garantie.'),
     limit2: T('It never opens links. It judges the address only: look-alike names, hidden destinations, bare numbers, brand names in front of someone else’s domain.',
       'Het opent nooit links. Het beoordeelt alleen het adres: namen die op echte lijken, verborgen bestemmingen, kale nummers, merknamen vóór het domein van iemand anders.',
-      'Il n’ouvre jamais les liens. Il juge seulement l’adresse : noms imités, destinations cachées, simples numéros, nom de marque devant le domaine de quelqu’un d’autre.'),
-    limit3: T('It works in English, Dutch and French, and partly in German. New scam wording needs new rules.',
-      'Het werkt in het Engels, Nederlands en Frans, en deels in het Duits. Nieuwe oplichterstaal vraagt nieuwe regels.',
-      'Il fonctionne en anglais, néerlandais et français, et en partie en allemand. Une nouvelle formulation d’arnaque demande de nouvelles règles.'),
-    limit4: T('Nothing is kept. Close the tab and the message is gone.', 'Er wordt niets bijgehouden. Sluit het tabblad en het bericht is weg.', 'Rien n’est conservé. Fermez l’onglet et le message disparaît.'),
-    unavailable: T('The message checker did not load (core/veto-msg.js). The rest of the showcase still works.', 'De berichtcheck is niet geladen (core/veto-msg.js). De rest van de showcase werkt nog.', 'La vérification de message n’a pas été chargée (core/veto-msg.js). Le reste de la vitrine fonctionne.')
+      'Il n’ouvre jamais les liens. Il juge seulement l’adresse : noms imités, destinations cachées, simples numéros, nom de marque devant le domaine de quelqu’un d’autre.',
+      'Es öffnet nie Links. Es beurteilt nur die Adresse: ähnlich aussehende Namen, versteckte Ziele, nackte Nummern, Markennamen vor der Domain von jemand anderem.'),
+    limit3: T('It works in English, Dutch, French and German. New scam wording needs new rules.',
+      'Het werkt in het Engels, Nederlands, Frans en Duits. Nieuwe oplichterstaal vraagt nieuwe regels.',
+      'Il fonctionne en anglais, néerlandais, français et allemand. Une nouvelle formulation d’arnaque demande de nouvelles règles.',
+      'Es funktioniert auf Englisch, Niederländisch, Französisch und Deutsch. Neue Betrugsformulierungen brauchen neue Regeln.'),
+    limit4: T('Nothing is kept. Close the tab and the message is gone.', 'Er wordt niets bijgehouden. Sluit het tabblad en het bericht is weg.', 'Rien n’est conservé. Fermez l’onglet et le message disparaît.', 'Nichts wird gespeichert. Schließ den Tab, und die Nachricht ist weg.'),
+    unavailable: T('The message checker did not load (core/veto-msg.js). The rest of the showcase still works.', 'De berichtcheck is niet geladen (core/veto-msg.js). De rest van de showcase werkt nog.', 'La vérification de message n’a pas été chargée (core/veto-msg.js). Le reste de la vitrine fonctionne.', 'Die Nachrichtenprüfung wurde nicht geladen (core/veto-msg.js). Der Rest der Showcase funktioniert weiter.')
   };
 
   // Layout only: everything else comes from assets/veto.css (DESIGN.md v2).
@@ -250,7 +276,7 @@
       el.querySelector('.mc').setAttribute('lang', state.lang);
     }
     function langName(l) {
-      return ({ en: { en: 'English', nl: 'Engels', fr: 'anglais' }, nl: { en: 'Dutch', nl: 'Nederlands', fr: 'néerlandais' }, fr: { en: 'French', nl: 'Frans', fr: 'français' } }[l] || {})[state.lang] || l;
+      return ({ en: { en: 'English', nl: 'Engels', fr: 'anglais', de: 'Englisch' }, nl: { en: 'Dutch', nl: 'Nederlands', fr: 'néerlandais', de: 'Niederländisch' }, fr: { en: 'French', nl: 'Frans', fr: 'français', de: 'Französisch' }, de: { en: 'German', nl: 'Duits', fr: 'allemand', de: 'Deutsch' } }[l] || {})[state.lang] || l;
     }
 
     // ---- the message as a chat bubble, what Veto found underlined in red ----
@@ -300,7 +326,7 @@
 
     function fmtMs(ms) {
       if (typeof ms !== 'number' || !isFinite(ms)) return '?';
-      const loc = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE' }[state.lang];
+      const loc = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' }[state.lang];
       let v;
       try { v = new Intl.NumberFormat(loc, { maximumFractionDigits: ms < 10 ? 1 : 0 }).format(Math.max(ms, 0.1)); } catch (e) { v = ms.toFixed(1); }
       return (ms < 0.1 ? '< ' : '') + v + ' ms';

@@ -213,67 +213,146 @@
         ['15–20 min', 'Discutez des questions des cartes. Laquelle vous aurait aidés la dernière fois que vous avez acheté en ligne ?']
       ],
       teachNote: 'Pas de compte, pas de nom, rien d’enregistré ni d’envoyé. Les scores n’existent que sur cet écran et disparaissent à la fermeture de la page. La page ne fait aucune requête réseau. Tous les sites sont fictifs et utilisent une adresse .example. Fonctionne en français, néerlandais et anglais : changez la langue dans Settings.'
+    },
+    de: {
+      kicker: 'Für Jugendliche und alle, die online einkaufen',
+      h1: 'Erkenne den Trick',
+      lede: 'Shops, Spiele und Apps nutzen kleine Tricks, damit du mehr zahlst, mehr teilst oder länger bleibst. Markiere, was nach einem Trick aussieht, und sieh dann, was Veto gesehen hat.',
+      pickH: 'Wähle eine Seite',
+      siteLang: { en: 'Seite auf Englisch', nl: 'Seite auf Niederländisch', fr: 'Seite auf Französisch', de: 'Seite auf Deutsch' },
+      played: 'gespielt',
+      mission: 'Dein Auftrag',
+      fictional: 'erfundene Seite',
+      modeLabel: 'Was ein Tippen macht',
+      modeMark: 'Tricks markieren',
+      modeUse: 'Herumklicken',
+      helpMark: 'Tippe auf alles, was nach einem Trick aussieht: einen Button, einen Preis, einen Timer, eine Textzeile. Tippe noch einmal, um deine Markierung zu entfernen.',
+      helpUse: 'Die Seite funktioniert jetzt ganz normal, du kannst Menüs, Tabs und das Kleingedruckte öffnen. Wechsle zurück zum Markieren.',
+      marked: function (n) { return n === 1 ? '1 Markierung' : n + ' Markierungen'; },
+      reveal: 'Auflösen',
+      hint: 'Wie viele?',
+      hintN: function (n) { return n === 1 ? 'Veto zählt 1 Trick, auf den du auf dieser Seite tippen kannst.' : 'Veto zählt ' + n + ' Tricks, auf die du auf dieser Seite tippen kannst.'; },
+      hintZero: 'Veto zählt auf dieser Seite keine Tricks. Sieh dir deine Markierungen noch einmal an.',
+      again: 'Noch einmal von vorn',
+      next: 'Nächste Seite',
+      noTarget: 'Dort gibt es nichts zu markieren. Probier einen Button, einen Preis, einen Timer oder eine Textzeile.',
+      listSum: 'Stattdessen aus einer Liste markieren (Tastatur und Screenreader)',
+      listHelp: 'Alles auf der Seite, was du markieren kannst. Versteckte Teile erscheinen hier, sobald du sie im Modus „Herumklicken“ öffnest.',
+      yourMark: 'deine Markierung',
+      scoreOf: function (f, t, v) { return v === t ? 'Du hast ' + f + ' von ' + t + ' gefunden. Veto hat ' + v + ' gefunden.' : 'Du hast ' + f + ' von den ' + t + ' gefunden, auf die man tippen kann. Veto hat insgesamt ' + v + ' gefunden.'; },
+      extraN: function (n) { return 'Du hast außerdem ' + (n === 1 ? '1 weitere Sache' : n + ' weitere Dinge') + ' entdeckt, die einen Blick wert sind.'; },
+      tip: 'Einen Blick wert',
+      stacked: function (n) { return 'Veto hat außerdem gesehen, wie ' + n + ' dieser Tricks im selben Moment drücken, genau dort, wo du zahlst oder zustimmst. Zusammen drücken sie stärker.'; },
+      decoy: function (o) { return (o.perUnit ? 'Ein „Bestpreis“-Hinweis am Paket, das die Seite für dich gewählt hat, stimmt pro ' + o.one + '. Aber du' : 'Die Seite hat ein Paket für dich gewählt. Du') + ' brauchst ' + o.need + ': Dieses Paket lässt ' + o.left + ' ungenutzt und kostet ' + o.more + ' mehr als der günstigste Weg (' + o.cheap + ').'; },
+      wrongN: function (w) { return w === 1 ? '1 Markierung bei etwas, das in Ordnung war' : w + ' Markierungen bei Dingen, die in Ordnung waren'; },
+      vAll: 'Scharfe Augen. Du hast alles gesehen, was Veto gesehen hat.',
+      vAllW: 'Alles gefunden. Einige Markierungen lagen auf ehrlichen Teilen, das ist in Ordnung: Im Zweifel sieh zweimal hin.',
+      vNone: 'Diese Tricks sind so gebaut, dass man sie übersieht. Jetzt weißt du, wo du hinschauen musst.',
+      vSome: 'Guter Anfang. Die, die du verpasst hast, werden unten erklärt.',
+      honest0: 'Nichts markiert, nichts zu finden. Gut eingeschätzt: Diese Seite spielt fair, und Veto blieb ruhig.',
+      honestW: 'Diese Seite spielt fair: Veto hat keine Tricks gefunden. Nicht jeder bunte Button ist ein Trick, und ein Werkzeug, das vor allem warnt, wird ignoriert.',
+      untappable: 'Hier gibt es nichts zum Antippen, aber Veto hat etwas im Seitentext oder im Kleingedruckten gefunden:',
+      found: 'Gefunden', missed: 'Verpasst', fine: 'War in Ordnung',
+      ask: 'Frag dich',
+      show: 'Zeig es mir',
+      fineExplain: 'Veto hat hier nichts Auffälliges gefunden.',
+      notTappable: 'Das hat Veto auch gefunden (nichts zum Antippen)',
+      pause: function (s) { return 'Auf einer echten Seite würde Veto vor dem Bezahlen auch ' + s + ' Sekunden pausieren und dir eine Frage stellen. Du kannst trotzdem weitermachen; du entscheidest.'; },
+      fromScene: 'Die Engine von Veto wurde hier nicht geladen, deshalb sind das die eigenen Hinweise der Seite.',
+      noScenes: 'Die erfundenen Seiten wurden nicht geladen, deshalb ist das Spiel nicht verfügbar. Die Trick-Karten unten funktionieren trotzdem.',
+      session: function (s, f, t) { return 'Dieser Besuch: ' + s + (s === 1 ? ' Seite' : ' Seiten') + ' gespielt, ' + f + ' von ' + t + ' Tricks gefunden. Es wird nichts gespeichert.'; },
+      cardsH: 'Trick-Karten',
+      cardsLede: 'Acht Tricks, je eine Frage.',
+      prev: 'Vorherige Karte', nextC: 'Nächste Karte',
+      cardOf: function (i, n) { return i + ' von ' + n; },
+      inAudit: function (k, n) { return 'Unser Audit: ' + k + ' von ' + n + ' echten Seiten.'; },
+      genericAsk: 'Wer profitiert, wenn ich mich jetzt entscheide?',
+      trick: 'Trick',
+      helpH: 'Wenn dir etwas im Netz Angst macht',
+      helpP: 'Wenn dich jemand drängt, schnell zu zahlen, ein Geheimnis zu behalten oder Fotos zu schicken, ist das nicht deine Schuld, und du kannst aufhören. Sprich mit jemandem, dem du vertraust.',
+      helpCF: 'Child Focus: Ruf die 116 000 an (kostenlos)',
+      helpCH: 'Kinder- und Jugendtelefon: Ruf die 116 111 an (kostenlos, in den meisten europäischen Ländern)',
+      helpYT: 'Telefonhilfe Ostbelgien: Ruf die 108 an (kostenlos)',
+      helpAT: 'Rat auf Draht: Ruf die 147 an (kostenlos)',
+      helpCHF: '147 Pro Juventute: Ruf die 147 an (kostenlos)',
+      helpRep: 'Verdächtige Nachricht? Melde sie bei {name}',
+      helpSW: 'Verdächtige Nachricht? Leite sie an suspicious@safeonweb.be weiter',
+      teachH: 'Für Lehrkräfte: eine Lektion von 20 Minuten',
+      teach: [
+        ['0–5 Min.', 'Zeig zwei Trick-Karten an der Tafel. Frag die Klasse, wo sie die schon gesehen hat.'],
+        ['5–15 Min.', 'Zu zweit, am Handy oder Laptop: Spielt zwei Seiten. Markiert die Tricks und drückt dann auf Auflösen. Welches Paar hat die meisten gefunden? Welches hatte die wenigsten falschen Markierungen?'],
+        ['15–20 Min.', 'Sprecht über die Fragen auf den Karten. Welche hätte dir beim letzten Online-Kauf geholfen?']
+      ],
+      teachNote: 'Keine Konten, keine Namen, nichts wird gespeichert oder gesendet. Ergebnisse gibt es nur auf diesem Bildschirm, und sie sind weg, wenn die Seite geschlossen wird. Die Seite stellt keine Netzwerkanfragen. Jede Seite ist erfunden und nutzt eine .example-Adresse. Funktioniert auf Englisch, Niederländisch, Französisch und Deutsch: Ändere die Sprache in den Einstellungen.'
     }
   };
 
   /* ------------------------------------------------------- the trick cards */
   var CARDS = [
     { id: 'P1',
-      name: { en: 'Fake hurry', nl: 'Valse haast', fr: 'Fausse urgence' },
+      name: { en: 'Fake hurry', nl: 'Valse haast', fr: 'Fausse urgence', de: 'Falsche Eile' },
       plain: {
         en: 'A timer or an “only 2 left” makes you feel you must decide now. Often the clock starts again when you reload the page.',
         nl: 'Een timer of “nog maar 2 over” geeft je het gevoel dat je nu moet beslissen. Vaak begint de klok opnieuw als je de pagina herlaadt.',
-        fr: 'Un compte à rebours ou « plus que 2 » te donne l’impression de devoir décider tout de suite. Souvent, il repart à zéro quand tu recharges la page.' },
-      ask: { en: 'What happens if I wait until tomorrow?', nl: 'Wat gebeurt er als ik tot morgen wacht?', fr: 'Que se passe-t-il si j’attends demain ?' } },
+        fr: 'Un compte à rebours ou « plus que 2 » te donne l’impression de devoir décider tout de suite. Souvent, il repart à zéro quand tu recharges la page.',
+        de: 'Ein Timer oder „nur noch 2“ gibt dir das Gefühl, sofort entscheiden zu müssen. Oft startet die Uhr neu, wenn du die Seite neu lädst.' },
+      ask: { en: 'What happens if I wait until tomorrow?', nl: 'Wat gebeurt er als ik tot morgen wacht?', fr: 'Que se passe-t-il si j’attends demain ?', de: 'Was passiert, wenn ich bis morgen warte?' } },
     { id: 'P2',
-      name: { en: 'Sneaky extras', nl: 'Stiekeme extra’s', fr: 'Options en douce' },
+      name: { en: 'Sneaky extras', nl: 'Stiekeme extra’s', fr: 'Options en douce', de: 'Heimliche Extras' },
       plain: {
         en: 'Insurance or “priority” is already ticked for you, or a fee only shows up at the very last step.',
         nl: 'Een verzekering of “voorrang” staat al voor je aangevinkt, of er duikt pas bij de allerlaatste stap een kost op.',
-        fr: 'Une assurance ou une option « prioritaire » est déjà cochée pour toi, ou des frais n’apparaissent qu’à la toute dernière étape.' },
-      ask: { en: 'What is the total, and did I choose every line on it?', nl: 'Wat is het totaal, en koos ik zelf elke regel?', fr: 'Quel est le total, et ai-je choisi chaque ligne moi-même ?' } },
+        fr: 'Une assurance ou une option « prioritaire » est déjà cochée pour toi, ou des frais n’apparaissent qu’à la toute dernière étape.',
+        de: 'Eine Versicherung oder „Priorität“ ist schon für dich angekreuzt, oder eine Gebühr taucht erst im allerletzten Schritt auf.' },
+      ask: { en: 'What is the total, and did I choose every line on it?', nl: 'Wat is het totaal, en koos ik zelf elke regel?', fr: 'Quel est le total, et ai-je choisi chaque ligne moi-même ?', de: 'Wie hoch ist die Summe, und habe ich jede Zeile selbst gewählt?' } },
     { id: 'P3',
-      name: { en: 'The hidden no', nl: 'Het verstopte nee', fr: 'Le non caché' },
+      name: { en: 'The hidden no', nl: 'Het verstopte nee', fr: 'Le non caché', de: 'Das versteckte Nein' },
       plain: {
         en: 'Yes is a big bright button. No is small grey text, takes extra clicks, or tries to make you feel bad: “No thanks, I like paying more.”',
         nl: 'Ja is een grote felle knop. Nee is een klein grijs tekstje, kost extra klikken of geeft je een schuldgevoel: “Nee, ik betaal liever meer.”',
-        fr: 'Oui est un grand bouton coloré. Non est un petit lien gris, demande plus de clics ou essaie de te culpabiliser : « Non merci, je préfère payer plus. »' },
-      ask: { en: 'Where is the button for no, and why is it harder to find?', nl: 'Waar is de knop voor nee, en waarom is die moeilijker te vinden?', fr: 'Où est le bouton pour dire non, et pourquoi est-il plus dur à trouver ?' } },
+        fr: 'Oui est un grand bouton coloré. Non est un petit lien gris, demande plus de clics ou essaie de te culpabiliser : « Non merci, je préfère payer plus. »',
+        de: 'Ja ist ein großer, bunter Button. Nein ist ein kleiner grauer Text, kostet zusätzliche Klicks oder macht dir ein schlechtes Gewissen: „Nein danke, ich zahle gern mehr.“' },
+      ask: { en: 'Where is the button for no, and why is it harder to find?', nl: 'Waar is de knop voor nee, en waarom is die moeilijker te vinden?', fr: 'Où est le bouton pour dire non, et pourquoi est-il plus dur à trouver ?', de: 'Wo ist der Button für Nein, und warum ist er schwerer zu finden?' } },
     { id: 'P4',
-      name: { en: 'Play money', nl: 'Speelgeld', fr: 'L’argent de jeu' },
+      name: { en: 'Play money', nl: 'Speelgeld', fr: 'L’argent de jeu', de: 'Spielgeld' },
       plain: {
         en: 'Prices in gems or coins hide the euro amount. The packs never match the price, so you buy more than you need and coins are left over.',
         nl: 'Prijzen in gems of munten verbergen het bedrag in euro. De pakketten passen nooit precies, dus je koopt meer dan nodig en houdt munten over.',
-        fr: 'Les prix en gemmes ou en pièces cachent le montant en euros. Les packs ne tombent jamais juste : tu achètes plus que nécessaire et il te reste des pièces.' },
-      ask: { en: 'How much is this in euro, and what is left over?', nl: 'Hoeveel is dit in euro, en wat blijft er over?', fr: 'Combien ça coûte en euros, et que reste-t-il ?' } },
+        fr: 'Les prix en gemmes ou en pièces cachent le montant en euros. Les packs ne tombent jamais juste : tu achètes plus que nécessaire et il te reste des pièces.',
+        de: 'Preise in Edelsteinen oder Münzen verstecken den Betrag in Euro. Die Pakete passen nie genau, also kaufst du mehr als nötig und behältst Münzen übrig.' },
+      ask: { en: 'How much is this in euro, and what is left over?', nl: 'Hoeveel is dit in euro, en wat blijft er over?', fr: 'Combien ça coûte en euros, et que reste-t-il ?', de: 'Wie viel sind das in Euro, und was bleibt übrig?' } },
     { id: 'P5',
-      name: { en: 'Easy in, hard out', nl: 'Makkelijk in, moeilijk uit', fr: 'Facile d’entrer, dur de sortir' },
+      name: { en: 'Easy in, hard out', nl: 'Makkelijk in, moeilijk uit', fr: 'Facile d’entrer, dur de sortir', de: 'Leicht rein, schwer raus' },
       plain: {
         en: 'Signing up takes one click. Stopping takes a phone call, many screens, or a minimum term hidden behind an asterisk.',
         nl: 'Inschrijven is één klik. Stoppen vraagt een telefoontje, veel schermen of een minimale looptijd achter een sterretje.',
-        fr: 'S’abonner prend un clic. Arrêter demande un appel, plein d’écrans ou une durée minimale cachée derrière un astérisque.' },
-      ask: { en: 'How do I stop this, and from when am I allowed to?', nl: 'Hoe stop ik hiermee, en vanaf wanneer mag dat?', fr: 'Comment j’arrête, et à partir de quand ai-je le droit ?' } },
+        fr: 'S’abonner prend un clic. Arrêter demande un appel, plein d’écrans ou une durée minimale cachée derrière un astérisque.',
+        de: 'Anmelden ist ein Klick. Aufhören verlangt einen Anruf, viele Bildschirme oder eine Mindestlaufzeit hinter einem Sternchen.' },
+      ask: { en: 'How do I stop this, and from when am I allowed to?', nl: 'Hoe stop ik hiermee, en vanaf wanneer mag dat?', fr: 'Comment j’arrête, et à partir de quand ai-je le droit ?', de: 'Wie höre ich auf, und ab wann darf ich das?' } },
     { id: 'P6',
-      name: { en: 'The loop with no exit', nl: 'De lus zonder uitgang', fr: 'La boucle sans sortie' },
+      name: { en: 'The loop with no exit', nl: 'De lus zonder uitgang', fr: 'La boucle sans sortie', de: 'Die Schleife ohne Ausgang' },
       plain: {
         en: 'Streaks, autoplay and endless feeds keep you there, and there is no simple switch to turn them off.',
         nl: 'Streaks, autoplay en eindeloze feeds houden je vast, en er is geen eenvoudige knop om ze uit te zetten.',
-        fr: 'Les séries (streaks), la lecture automatique et les fils sans fin te retiennent, sans bouton simple pour les couper.' },
-      ask: { en: 'Am I still here because I want to be?', nl: 'Ben ik hier nog omdat ik dat zelf wil?', fr: 'Est-ce que je suis encore là parce que je le veux ?' } },
+        fr: 'Les séries (streaks), la lecture automatique et les fils sans fin te retiennent, sans bouton simple pour les couper.',
+        de: 'Serien (Streaks), Autoplay und endlose Feeds halten dich fest, und es gibt keinen einfachen Schalter, um sie auszustellen.' },
+      ask: { en: 'Am I still here because I want to be?', nl: 'Ben ik hier nog omdat ik dat zelf wil?', fr: 'Est-ce que je suis encore là parce que je le veux ?', de: 'Bin ich noch hier, weil ich es selbst will?' } },
     { id: 'P7',
-      name: { en: 'Who is talking?', nl: 'Wie praat er?', fr: 'Qui te parle ?' },
+      name: { en: 'Who is talking?', nl: 'Wie praat er?', fr: 'Qui te parle ?', de: 'Wer spricht da?' },
       plain: {
         en: 'A friendly “coach” or “support agent” is really a bot, or there is no way at all to reach a person.',
         nl: 'Een vriendelijke “coach” of “medewerker” is eigenlijk een bot, of je kunt nergens een echt mens bereiken.',
-        fr: 'Un « coach » ou un « conseiller » sympa est en fait un robot, ou il n’y a aucun moyen de joindre une vraie personne.' },
-      ask: { en: 'Is this a person, and how do I reach a real one?', nl: 'Is dit een mens, en hoe bereik ik een echte?', fr: 'Est-ce une personne, et comment joindre un vrai humain ?' } },
+        fr: 'Un « coach » ou un « conseiller » sympa est en fait un robot, ou il n’y a aucun moyen de joindre une vraie personne.',
+        de: 'Ein freundlicher „Coach“ oder „Berater“ ist in Wirklichkeit ein Bot, oder man kommt gar nicht an einen echten Menschen heran.' },
+      ask: { en: 'Is this a person, and how do I reach a real one?', nl: 'Is dit een mens, en hoe bereik ik een echte?', fr: 'Est-ce une personne, et comment joindre un vrai humain ?', de: 'Ist das ein Mensch, und wie erreiche ich einen echten?' } },
     { id: 'P8',
-      name: { en: 'Pressure pile-up', nl: 'Druk op druk', fr: 'La pression empilée' },
+      name: { en: 'Pressure pile-up', nl: 'Druk op druk', fr: 'La pression empilée', de: 'Druck auf Druck' },
       plain: {
         en: 'A timer, “3 left” and “12 people are looking” all at once, right next to the pay button. Each one alone is small; together they rush you.',
         nl: 'Een timer, “nog 3” en “12 mensen kijken” tegelijk, vlak naast de betaalknop. Apart zijn ze klein, samen jagen ze je op.',
-        fr: 'Un compte à rebours, « plus que 3 » et « 12 personnes regardent » en même temps, juste à côté du bouton payer. Seul, chacun est petit ; ensemble, ils te pressent.' },
-      ask: { en: 'Would I still buy this if the page were quiet?', nl: 'Zou ik dit ook kopen als de pagina rustig was?', fr: 'Est-ce que j’achèterais encore si la page était calme ?' } }
+        fr: 'Un compte à rebours, « plus que 3 » et « 12 personnes regardent » en même temps, juste à côté du bouton payer. Seul, chacun est petit ; ensemble, ils te pressent.',
+        de: 'Ein Timer, „nur noch 3“ und „12 Leute schauen gerade“ gleichzeitig, direkt neben dem Bezahlen-Button. Einzeln ist jedes klein; zusammen hetzen sie dich.' },
+      ask: { en: 'Would I still buy this if the page were quiet?', nl: 'Zou ik dit ook kopen als de pagina rustig was?', fr: 'Est-ce que j’achèterais encore si la page était calme ?', de: 'Würde ich das auch kaufen, wenn die Seite ruhig wäre?' } }
   ];
 
   // Small drawings, one per trick. Strokes in currentColor, highlighter yellow for "look here",
@@ -425,6 +504,46 @@
       found: 'trouvés', missed: 'ratés', wrong: 'marques fausses',
       sec: function (s) { var m = Math.floor(s / 60), r = s % 60; return (m ? m + ' min ' : '') + r + ' s'; },
       cols: 'Colonnes, pour le tableur'
+    },
+    de: {
+      viewLabel: 'So spielst du',
+      free: 'Freies Spiel',
+      cls: 'Klassenmodus',
+      clsH: 'Klassenmodus',
+      clsLede: 'Zwei Runden auf zwei verschiedenen Seiten, ohne Hinweise. Dazwischen zeigt Veto, was du verpasst hast. Am Ende bekommst du eine anonyme Ergebniszeile. Es wird nichts gespeichert oder gesendet.',
+      code: 'Sitzungscode',
+      codeNote: 'Zufällige Wörter, auf diesem Gerät erzeugt. Notiere sie dir, falls dein Ergebnis später entfernt werden soll.',
+      newCode: 'Neuer Code',
+      siteX: 'Seite X', siteY: 'Seite Y',
+      order: 'Reihenfolge',
+      orderA: function (x, y) { return 'A: zuerst ' + x; },
+      orderB: function (x, y) { return 'B: zuerst ' + y; },
+      orderHelp: 'Deine Lehrkraft oder die Testleitung sagt dir A oder B, damit die Hälfte der Gruppe auf jeder Seite anfängt.',
+      same: 'Wähle zwei verschiedene Seiten.',
+      confPre: 'Bevor du anfängst: Wie sicher bist du, dass du auf einer Shopping- oder Spieleseite einen Trick erkennst?',
+      confPost: 'Und jetzt: Wie sicher bist du, dass du auf einer Shopping- oder Spieleseite einen Trick erkennst?',
+      conf: ['überhaupt nicht sicher', '', '', '', 'sehr sicher'],
+      optional: 'freiwillig',
+      wouldUse: 'Würdest du ein Werkzeug wie Veto nutzen, wenn du online einkaufst oder spielst?',
+      yes: 'Ja', maybe: 'Vielleicht', no: 'Nein',
+      start1: 'Runde 1 starten',
+      start2: 'Runde 2 starten',
+      roundOf: function (r) { return 'Runde ' + r + ' von 2'; },
+      noHints: 'In dieser Runde gibt es keine Hinweise. Tippe auf alles, was nach einem Trick aussieht. Drücke auf „Fertig: auflösen“, wenn du so weit bist.',
+      revealDone: 'Fertig: auflösen',
+      after1: 'Runde 1 ist vorbei. Lies, was Veto gefunden hat und was du verpasst hast. Spiel dann eine andere Seite, wieder ohne Hinweise.',
+      finalH: 'Beide Runden sind vorbei',
+      lineH: 'Deine Ergebniszeile',
+      lineNote: 'Nur Zahlen, Zeiten, deine Antworten von oben und der zufällige Code. Kein Name, nichts über dein Gerät. Kopiere sie nur, wenn deine Lehrkraft oder die Testleitung darum bittet.',
+      copy: 'Zeile kopieren',
+      copied: 'Kopiert.',
+      copyFail: 'Kopieren hat hier nicht geklappt. Die Zeile ist markiert: Kopiere sie von Hand.',
+      end: 'Sitzung beenden',
+      endNote: 'Beim Beenden werden der Code und beide Runden von diesem Bildschirm gelöscht.',
+      round: 'Runde', site: 'Seite', time: 'Zeit',
+      found: 'gefunden', missed: 'verpasst', wrong: 'falsche Markierungen',
+      sec: function (s) { var m = Math.floor(s / 60), r = s % 60; return (m ? m + ' Min. ' : '') + r + ' s'; },
+      cols: 'Spalten, für die Tabelle'
     }
   };
 
@@ -522,6 +641,37 @@
       priv: 'Pas de nom, pas de compte, rien d’enregistré ni d’envoyé. La page ne fait aucune requête réseau. La ligne de résultat ne contient que des nombres, des durées, des réponses facultatives et un code au hasard. Quand la page se ferme, tout disparaît.',
       resH: 'Si vous voulez recueillir des résultats',
       res: 'Pour une leçon, il n’y a rien à recueillir. Pour la recherche, notre protocole vaut pour l’instant uniquement pour des adultes (docs/user-test/ dans le projet). Avec des élèves de moins de 18 ans seulement plus tard, via une organisation partenaire, avec l’accord de l’école et le consentement écrit des parents.'
+    },
+    de: {
+      h: 'Hinweise für Lehrkräfte: eine Lektion von 20 Minuten',
+      aim: 'Ziel: Die Schülerinnen und Schüler lernen, vier häufige Tricks zu erkennen (falsche Eile, heimliche Extras, das versteckte Nein, Spielgeld) und vor dem Bezahlen eine Frage zu stellen.',
+      prepH: 'Vor der Lektion',
+      prep: [
+        'Ein Handy, Tablet oder Laptop pro Person oder pro Paar. Keine Konten, keine Installation: Öffnet diese Seite und wählt den Klassenmodus (oder geht auf #learn:class).',
+        'Wähle die Sprache in den Einstellungen. Die Seiten behalten ihre eigene Sprache (Englisch, Niederländisch, Französisch oder Deutsch); wählt zwei Seiten, die eure Klasse lesen kann.',
+        'Zeig die Trick-Karten nicht vor Runde 1, damit Runde 1 zeigt, was die Schülerinnen und Schüler schon allein sehen.',
+        'Sag der einen Hälfte der Klasse „Reihenfolge A“ und der anderen „Reihenfolge B“. Dann liegt der Unterschied zwischen den Runden nicht nur daran, dass eine Seite leichter ist.'
+      ],
+      planH: 'Die 20 Minuten',
+      plan: [
+        ['0–3 Min.', 'Frag: „Hat dich ein Shop oder ein Spiel schon einmal glauben lassen, du müsstest sofort entscheiden?“ Sammle zwei oder drei Beispiele. Keine Namen von Mitschülern.'],
+        ['3–8 Min.', 'Runde 1, ohne Hinweise. Die Schülerinnen und Schüler markieren, was nach einem Trick aussieht, und drücken „Fertig: auflösen“. Nach 5 Minuten Schluss.'],
+        ['8–12 Min.', 'Lest die Auflösung gemeinsam. Zeig zwei Trick-Karten an der Tafel. Frag, was der Trick von ihnen wollte und wer profitiert, wenn sie es schnell tun.'],
+        ['12–16 Min.', 'Runde 2 auf der anderen Seite, wieder ohne Hinweise.'],
+        ['16–20 Min.', 'Vergleicht Runde 1 und Runde 2. Welche Frage auf den Karten hätte euch beim letzten Online-Kauf geholfen?']
+      ],
+      askH: 'Fragen für das Gespräch',
+      ask: [
+        'Was passiert, wenn ich bis morgen warte?',
+        'Wie hoch ist die Summe in Euro, und habe ich jede Zeile selbst gewählt?',
+        'Wo ist der Button für Nein, und warum ist er schwerer zu finden?'
+      ],
+      careH: 'Wenn dir jemand etwas Echtes erzählt',
+      care: 'Jemand erwähnt vielleicht einen echten Betrug, Druck zu zahlen oder Druck, Fotos zu schicken. Hör zu, sag, dass es nicht seine Schuld ist, und folge dem Vorgehen deiner Schule bei Verdachtsfällen. Ein Kinder- und Jugendtelefon ist in den meisten europäischen Ländern unter 116 111 erreichbar (in Österreich und der Schweiz: 147; in Belgien: Child Focus, 116 000). Verdächtige Nachrichten gehören zur Meldestelle deines Landes (in Belgien: suspicious@safeonweb.be).',
+      privH: 'Datenschutz',
+      priv: 'Keine Namen, keine Konten, nichts wird gespeichert oder gesendet. Die Seite stellt keine Netzwerkanfragen. Die Ergebniszeile enthält nur Zahlen, Zeiten, freiwillige Antworten und einen zufälligen Code. Wenn die Seite geschlossen wird, ist alles weg.',
+      resH: 'Wenn ihr Ergebnisse sammeln wollt',
+      res: 'Für eine Lektion muss nichts gesammelt werden. Für Forschung gilt unser Protokoll vorerst nur für Erwachsene (docs/user-test/ im Projekt). Mit Schülerinnen und Schülern unter 18 erst später, über eine Partnerorganisation, mit Zustimmung der Schule und schriftlicher Einwilligung der Eltern.'
     }
   };
 
@@ -1510,7 +1660,7 @@
     function decoyLine(report) {
       var tc = report && report.trueCost, pk = tc && tc.picked;
       if (!pk || pk.cheapest || !pk.overpay || !(pk.overpay.amount > 0) || !tc.item || !tc.spend) return null;
-      var loc = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE' }[lang()] || 'en-IE';
+      var loc = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' }[lang()] || 'en-IE';
       var num = function (n) { try { return new Intl.NumberFormat(loc).format(n); } catch (e) { return String(n); } };
       var eur = function (m) { try { return new Intl.NumberFormat(loc, { style: 'currency', currency: m.currency || 'EUR' }).format(m.amount); } catch (e) { return '€' + m.amount; } };
       var mine = pk.price / pk.units;
@@ -1681,10 +1831,12 @@
       if (chosen && chosen !== 'auto') c = chosen;
       else { try { c = typeof V.deviceCountry === 'function' ? V.deviceCountry() : ''; } catch (e) { c = ''; } }
       var head = '<div class="panel ln-helpbox">' + '<h2>' + esc(t.helpH) + '</h2><p>' + esc(t.helpP) + '</p>';
-      if (c === 'BE') return head + '<ul><li>' + esc(t.helpCF) + ' (childfocus.be)</li><li>' + esc(t.helpSW) + ' (safeonweb.be)</li></ul></div>';
+      if (c === 'BE') return head + '<ul><li>' + esc(t.helpCF) + ' (childfocus.be)</li>' + (t.helpYT ? '<li>' + esc(t.helpYT) + ' (telefonhilfe.be)</li>' : '') + '<li>' + esc(t.helpSW) + ' (safeonweb.be)</li></ul></div>';
       var d = V.SCAM_DESK && V.SCAM_DESK[c];
       var to = d ? d.name + ' (' + d.contact + ')' : 'csirtsnetwork.eu';
-      return head + '<ul><li>' + esc(t.helpCH) + '</li><li>' + esc(t.helpRep.replace('{name}', to)) + '</li></ul></div>';
+      // Austria and Switzerland answer their youth line on 147; the rest of Europe on 116 111
+      var yl = c === 'AT' ? (t.helpAT || 'Rat auf Draht: call 147 (free)') : c === 'CH' ? (t.helpCHF || '147 Pro Juventute: call 147 (free)') : t.helpCH;
+      return head + '<ul><li>' + esc(yl) + '</li><li>' + esc(t.helpRep.replace('{name}', to)) + '</li></ul></div>';
     }
 
     /* ---------- events ---------- */

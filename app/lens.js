@@ -19,10 +19,11 @@
   function at(rel) { try { return new URL(rel, BASE).href; } catch (e) { return rel; } }
 
   var STYLE_ID = 'veto-ln-style';
-  var LANGS = ['en', 'nl', 'fr'];
+  var LANGS = ['en', 'nl', 'fr', 'de'];
+  // No German language data is bundled (nothing may be fetched at run time), so German text is read with the English reader.
   var TESS = { en: 'eng', nl: 'nld', fr: 'fra' };
-  var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French' };
-  var LANG_OWN = { en: 'English', nl: 'Nederlands', fr: 'Français' };
+  var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French', de: 'German' };
+  var LANG_OWN = { en: 'English', nl: 'Nederlands', fr: 'Français', de: 'Deutsch' };
   var MAX_PIXELS = 6e6;
 
   /* Fictional screenshots shipped with the showcase (samples/). */
@@ -39,34 +40,34 @@
 
   /* What a Veto user reads here, in EN / NL / FR. */
   var T = {
-    local: ['The image never leaves this device.', 'De afbeelding verlaat dit toestel nooit.', 'L’image ne quitte jamais cet appareil.'],
-    reading: ['Reading the text in the image', 'De tekst in de afbeelding lezen', 'Lecture du texte de l’image'],
-    'st.core': ['Loading the text reader', 'De tekstlezer laden', 'Chargement du lecteur de texte'],
-    'st.init': ['Starting the text reader', 'De tekstlezer starten', 'Démarrage du lecteur de texte'],
-    'st.lang': ['Loading language data', 'Taalgegevens laden', 'Chargement des données de langue'],
-    'st.api': ['Preparing', 'Voorbereiden', 'Préparation'],
-    'st.rec': ['Reading the text', 'De tekst lezen', 'Lecture du texte'],
-    'st.rec2': ['Reading the small print', 'De kleine lettertjes lezen', 'Lecture des petits caractères'],
-    'st.veto': ['Veto is checking what it read', 'Veto controleert wat het las', 'Veto vérifie ce qu’il a lu'],
-    found: ['What Veto found', 'Wat Veto vond', 'Ce que Veto a trouvé'],
-    gaps: ['Claim vs fine print', 'Belofte tegenover kleine lettertjes', 'Promesse contre petits caractères'],
-    claim: ['The screen says', 'Het scherm zegt', 'L’écran dit'],
-    fine: ['The fine print says', 'De kleine lettertjes zeggen', 'Les petits caractères disent'],
-    ask: ['Ask yourself:', 'Vraag jezelf af:', 'Demandez-vous :'],
-    todo: ['What to do:', 'Wat je kunt doen:', 'Que faire :'],
-    read: ['As read from the image:', 'Zoals gelezen uit de afbeelding:', 'Tel que lu dans l’image :'],
-    show: ['Show on the image', 'Toon op de afbeelding', 'Voir sur l’image'],
-    nobox: ['Veto could not place this on the image.', 'Veto kon dit niet aanduiden op de afbeelding.', 'Veto n’a pas pu le situer sur l’image.'],
-    pause: ['Veto would pause here for {s} seconds before you pay. You decide.', 'Veto zou hier {s} seconden pauzeren voor je betaalt. Jij beslist.', 'Veto ferait ici une pause de {s} secondes avant que vous payiez. C’est vous qui décidez.'],
-    ocrWarn: ['Text recognition can misread small or styled text. Check each quote against the image.', 'Tekstherkenning kan kleine of opvallende letters verkeerd lezen. Vergelijk elk citaat met de afbeelding.', 'La reconnaissance de texte peut mal lire les petits caractères ou les polices décorées. Comparez chaque citation avec l’image.'],
-    noText: ['Veto found almost no text in this image.', 'Veto vond bijna geen tekst in deze afbeelding.', 'Veto n’a presque pas trouvé de texte dans cette image.'],
-    trueCost: ['True cost', 'Echte kostprijs', 'Coût réel'],
-    youPay: ['You pay', 'Je betaalt', 'Vous payez'],
-    leftover: ['left over', 'over', 'restants'],
+    local: ['The image never leaves this device.', 'De afbeelding verlaat dit toestel nooit.', 'L’image ne quitte jamais cet appareil.', 'Das Bild verlässt dieses Gerät nie.'],
+    reading: ['Reading the text in the image', 'De tekst in de afbeelding lezen', 'Lecture du texte de l’image', 'Den Text im Bild lesen'],
+    'st.core': ['Loading the text reader', 'De tekstlezer laden', 'Chargement du lecteur de texte', 'Den Textleser laden'],
+    'st.init': ['Starting the text reader', 'De tekstlezer starten', 'Démarrage du lecteur de texte', 'Den Textleser starten'],
+    'st.lang': ['Loading language data', 'Taalgegevens laden', 'Chargement des données de langue', 'Sprachdaten laden'],
+    'st.api': ['Preparing', 'Voorbereiden', 'Préparation', 'Vorbereiten'],
+    'st.rec': ['Reading the text', 'De tekst lezen', 'Lecture du texte', 'Den Text lesen'],
+    'st.rec2': ['Reading the small print', 'De kleine lettertjes lezen', 'Lecture des petits caractères', 'Das Kleingedruckte lesen'],
+    'st.veto': ['Veto is checking what it read', 'Veto controleert wat het las', 'Veto vérifie ce qu’il a lu', 'Veto prüft, was es gelesen hat'],
+    found: ['What Veto found', 'Wat Veto vond', 'Ce que Veto a trouvé', 'Was Veto gefunden hat'],
+    gaps: ['Claim vs fine print', 'Belofte tegenover kleine lettertjes', 'Promesse contre petits caractères', 'Versprechen gegen Kleingedrucktes'],
+    claim: ['The screen says', 'Het scherm zegt', 'L’écran dit', 'Der Bildschirm sagt'],
+    fine: ['The fine print says', 'De kleine lettertjes zeggen', 'Les petits caractères disent', 'Das Kleingedruckte sagt'],
+    ask: ['Ask yourself:', 'Vraag jezelf af:', 'Demandez-vous :', 'Frag dich:'],
+    todo: ['What to do:', 'Wat je kunt doen:', 'Que faire :', 'Was du tun kannst:'],
+    read: ['As read from the image:', 'Zoals gelezen uit de afbeelding:', 'Tel que lu dans l’image :', 'So aus dem Bild gelesen:'],
+    show: ['Show on the image', 'Toon op de afbeelding', 'Voir sur l’image', 'Im Bild zeigen'],
+    nobox: ['Veto could not place this on the image.', 'Veto kon dit niet aanduiden op de afbeelding.', 'Veto n’a pas pu le situer sur l’image.', 'Veto konnte das im Bild nicht verorten.'],
+    pause: ['Veto would pause here for {s} seconds before you pay. You decide.', 'Veto zou hier {s} seconden pauzeren voor je betaalt. Jij beslist.', 'Veto ferait ici une pause de {s} secondes avant que vous payiez. C’est vous qui décidez.', 'Veto würde hier {s} Sekunden pausieren, bevor du zahlst. Du entscheidest.'],
+    ocrWarn: ['Text recognition can misread small or styled text. Check each quote against the image.', 'Tekstherkenning kan kleine of opvallende letters verkeerd lezen. Vergelijk elk citaat met de afbeelding.', 'La reconnaissance de texte peut mal lire les petits caractères ou les polices décorées. Comparez chaque citation avec l’image.', 'Texterkennung kann kleine oder gestaltete Schrift falsch lesen. Vergleiche jedes Zitat mit dem Bild.'],
+    noText: ['Veto found almost no text in this image.', 'Veto vond bijna geen tekst in deze afbeelding.', 'Veto n’a presque pas trouvé de texte dans cette image.', 'Veto hat in diesem Bild fast keinen Text gefunden.'],
+    trueCost: ['True cost', 'Echte kostprijs', 'Coût réel', 'Echte Kosten'],
+    youPay: ['You pay', 'Je betaalt', 'Vous payez', 'Du zahlst'],
+    leftover: ['left over', 'over', 'restants', 'übrig'],
     sev: ['', 'low', 'medium', 'high'],
-    found1: ['Veto found {n} trick.', 'Veto vond {n} truc.', 'Veto a trouvé {n} piège.'],
-    foundN: ['Veto found {n} tricks.', 'Veto vond {n} trucs.', 'Veto a trouvé {n} pièges.'],
-    none: ['Veto found no tricks in the text it could read.', 'Veto vond geen trucs in de tekst die het kon lezen.', 'Veto n’a trouvé aucun piège dans le texte qu’il a pu lire.']
+    found1: ['Veto found {n} trick.', 'Veto vond {n} truc.', 'Veto a trouvé {n} piège.', 'Veto hat {n} Trick gefunden.'],
+    foundN: ['Veto found {n} tricks.', 'Veto vond {n} trucs.', 'Veto a trouvé {n} pièges.', 'Veto hat {n} Tricks gefunden.'],
+    none: ['Veto found no tricks in the text it could read.', 'Veto vond geen trucs in de tekst die het kon lezen.', 'Veto n’a trouvé aucun piège dans le texte qu’il a pu lire.', 'Veto hat im lesbaren Text keine Tricks gefunden.']
   };
   function tr(key, lang, vars) {
     var row = T[key];
@@ -97,7 +98,7 @@
   }
   function fmtMoney(m, lang) {
     if (!m || typeof m.amount !== 'number') return '';
-    try { return new Intl.NumberFormat({ en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE' }[lang] || 'en-IE', { style: 'currency', currency: m.currency || 'EUR' }).format(m.amount); }
+    try { return new Intl.NumberFormat({ en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' }[lang] || 'en-IE', { style: 'currency', currency: m.currency || 'EUR' }).format(m.amount); }
     catch (e) { return (m.currency || 'EUR') + ' ' + m.amount.toFixed(2); }
   }
 
@@ -545,7 +546,8 @@
         b.setAttribute('aria-pressed', String(b.getAttribute('data-sample') === state.sampleId));
       });
       var names = langsFor().split('+').map(function (c) { return { eng: 'English', nld: 'Dutch', fra: 'French' }[c]; });
-      langNote.textContent = 'Reads ' + names.join(' and ') + (state.textLang === 'auto' ? ' (your Veto language, or the sample’s, plus English).' : '.');
+      langNote.textContent = 'Reads ' + names.join(' and ') + (state.textLang === 'auto' ? ' (your Veto language, or the sample’s, plus English).' : '.') +
+        ((state.textLang === 'de' || (state.textLang === 'auto' && lang === 'de' && !state.sampleId)) ? ' No German language data is bundled, so German text is read with the English reader: check umlauts against the image.' : '');
     }
 
     /* ----- worker ----- */

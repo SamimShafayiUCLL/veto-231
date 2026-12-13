@@ -194,7 +194,7 @@ test('every commitment quote is a verbatim sentence of its own version', () => {
       for (const c of r.commitmentChanges) {
         if (c.quotes.old) assert.ok(vs[i].text.includes(c.quotes.old), doc.id + ' old ' + c.field);
         if (c.quotes.new) assert.ok(vs[j].text.includes(c.quotes.new), doc.id + ' new ' + c.field);
-        for (const l of ['en', 'nl', 'fr']) { assert.ok(c.say[l] && c.label[l] && c.fromText[l] && c.toText[l]); }
+        for (const l of ['en', 'nl', 'fr', 'de']) { assert.ok(c.say[l] && c.label[l] && c.fromText[l] && c.toText[l]); }
       }
     }
   }

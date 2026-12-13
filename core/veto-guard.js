@@ -30,7 +30,7 @@
     return coreApi;
   }
 
-  const T = function (en, nl, fr) { return { en: en, nl: nl, fr: fr }; };
+  const T = function (en, nl, fr, de) { return { en: en, nl: nl, fr: fr, de: de }; };
   const SP = '[ \\u00a0\\u202f]';
   function R(src, flags) {
     // Widen spaces and apostrophes to their typographic variants; inside a character class add the variants in place.
@@ -116,6 +116,21 @@
       String.raw`opt(?:ing)?[ -]?out|(?:don't|do not|never|not) (?:want|wish|let|allow) (?:\w+ ){0,2}(?:data|information|details)[^.,;]{0,25}(?:shared|sold|tracked|collected|used)|without (?:\w+ )?(?:consent\w*|agree\w*)|keep (?:my )?(?:data|information|privacy)[^.,;]{0,10}(?:private|to myself|safe)|protect my (?:data|privacy)|(?:no|block|deny) (?:all )?(?:\w+ )?(?:tracking|trackers|cookies|profiling)`
     ]
   };
+  // German (du): the same wording families.
+  MORE.cheapest.push(
+    String.raw`so (?:wenig|günstig|billig)\w* (?:\w+ ){0,3}(?:wie )?möglich|(?:am )?(?:günstigst|billigst)\w*|(?:niedrigst|geringst|mindest)\w* (?:\w+ )?(?:preis|kosten|betrag|ausgabe)\w*|möglichst (?:wenig|günstig|billig)|nicht (?:zu ?viel|mehr als nötig) (?:\w+ )?(?:bezahlen|zahlen|ausgeben)|preiswert\w*|kostengünstig\w*|spar\w* (?:geld|kosten)|(?:zahl|gib)\w* (?:nicht|nie) (?:zu ?viel|mehr als nötig)`);
+  MORE.noExtras.push(
+    String.raw`(?:keine|ohne) (?:\w+ )?(?:extras?|zusatz\w*|unnötige\w*|überflüssige\w*|zubehör|zusätzliche\w*)|nicht mehr (?:\w+ ){0,2}(?:kaufen|nehmen|bestellen) als (?:nötig|ich brauche|man braucht|notwendig)|(?:nur|bloß|lediglich) (?:das|die|den|was)[^.,;]{0,20}(?:brauch\w*|nötig)|nur (?:das |den |die |ein |eine )?(?:ticket|produkt|artikel|skin|sitzplatz)|(?:zusatz\w*|extras?|versicherung\w*) (?:abwählen|ablehnen|abhaken|weglassen)`);
+  MORE.noSubscription.push(
+    String.raw`(?:kein|ohne|nicht)\w* (?:\w+ )?(?:abo\w*|abonnement\w*|mitgliedschaft|automatische\w* verlängerung)|einmalig\w*|einmalzahlung|nicht abonnieren|nur einmal`);
+  MORE.cancelable.push(
+    String.raw`(?:jederzeit|monatlich|täglich) (?:\w+ )?kündbar|(?:jederzeit|wann (?:ich|man) (?:will|möchte))[^.,;]{0,25}(?:kündigen|beenden|aufhören|abbrechen)|(?:kündigen|beenden|aufhören|abbrechen)[^.,;]{0,25}(?:jederzeit|wann (?:ich|man) (?:will|möchte))|(?:keine|ohne) (?:vertragsbindung|mindestlaufzeit|bindung|kündigungsgebühr\w*|vertragsstrafe)`);
+  MORE.noData.push(
+    String.raw`(?:keine|ohne) (?:\w+ )?(?:tracking|cookies|werbung|datenweitergabe|datenerhebung)|(?:nicht|nie|keine)[^.,;]{0,20}(?:daten|informationen)[^.,;]{0,25}(?:teilen|weitergeben|verkaufen|tracken|sammeln)|nur (?:die )?(?:notwendigen|erforderlichen|essenziellen)(?: cookies)?|(?:alle|cookies|tracking) ablehnen`);
+  MORE.noPurchase.push(
+    String.raw`(?:nichts|kein\w* geld) (?:kaufen|bezahlen|ausgeben)${END}|(?:nicht|ohne|nie)(?: etwas| geld)?(?: zu)? (?:kaufen|bezahlen|ausgeben|zahlen)${END}|(?:kaufe|zahle|gib) nichts(?: aus)?|keine (?:käufe|kauf|zahlung|ausgaben)`);
+  MORE.leave.push(
+    String.raw`abmelden|ausloggen|(?:app|sitzung|chat|konto)\w* (?:schließen|beenden)|beende (?:die |den )?(?:app|sitzung|chat)|\bverlass\w*|aufhören|schluss machen|für heute (?:fertig|genug|schluss)|ins bett`);
   for (const k in MORE) INTENTS[k] = new RegExp(INTENTS[k].source + '|' + R(MORE[k].join('|')).source, 'i');
   // Someone who wants the nagging stopped ("turn off the reminders", "mute notifications"), EN / NL / FR.
   INTENTS.stopReminders = R([
@@ -124,14 +139,16 @@
     String.raw`(?:mute|silence|disable|deactivate|stop|no more|unsubscribe from)\w*[^.,;]{0,40}(?:reminders?|notifications?|alerts?|nudges?|pings?)`,
     String.raw`(?:herinnering\w*|meldingen|notificaties|waarschuwingen)[^.,;]{0,40}(?:uitzetten|uitschakelen|stopzetten|\buit\b)`,
     String.raw`(?:uitzetten|uitschakelen|stopzetten|stoppen met)[^.,;]{0,40}(?:herinnering\w*|meldingen|notificaties)`,
+    String.raw`(?:erinnerung\w*|benachrichtigung\w*|mitteilung\w*|push-?nachricht\w*)[^.,;]{0,40}(?:ausschalten|abschalten|deaktivieren|stummschalten|abbestellen|\baus\b)`,
+    String.raw`(?:ausschalten|abschalten|deaktivieren|stummschalten|abbestellen)[^.,;]{0,40}(?:erinnerung\w*|benachrichtigung\w*|mitteilung\w*|push)`,
     String.raw`(?:désactiv\w+|couper|coupe\w*|éteindre|éteins|arrêt\w+|arrêter)[^.,;]{0,40}(?:rappels?|notifications?|alertes?)`,
     String.raw`(?:rappels?|notifications?|alertes?)[^.,;]{0,40}(?:désactiv\w+|coup\w+|éteind\w+|arrêt\w+)`
   ].join('|'));
   const NUM = '(?:\\d{1,3}(?:[.\\s]\\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)';
-  const RE_MAX = R('(?:max(?:imum|imaal)?\\.?|under|below|at most|no more than|up to|budget(?: of| van| de)?|hoogstens|onder|niet meer dan|ten hoogste|moins de|au plus|pas plus de|jusqu\'à)\\s?(?:of |van |de )?(?:€|EUR|euros?)?\\s?(' + NUM + ')\\s?(?:€|EUR|euros?)?');
+  const RE_MAX = R('(?:max(?:imum|imaal)?\\.?|under|below|at most|no more than|up to|budget(?: of| van| de)?|hoogstens|onder|niet meer dan|ten hoogste|moins de|au plus|pas plus de|jusqu\'à|höchstens|maximal|unter|nicht mehr als|bis zu|bis maximal|Budget(?: von)?)\\s?(?:of |van |de |von )?(?:€|EUR|euros?)?\\s?(' + NUM + ')\\s?(?:€|EUR|euros?)?');
 
   function parseGoal(goal) {
-    const text = typeof goal === 'string' ? goal : goal && (goal.en || goal.nl || goal.fr) ? [goal.en, goal.nl, goal.fr].filter(Boolean).join(' | ') : '';
+    const text = typeof goal === 'string' ? goal : goal && (goal.en || goal.nl || goal.fr || goal.de) ? [goal.en, goal.nl, goal.fr, goal.de].filter(Boolean).join(' | ') : '';
     const intents = {};
     for (const k in INTENTS) intents[k] = INTENTS[k].test(text);
     const m = RE_MAX.exec(text);
@@ -152,68 +169,86 @@
     const who = d.name + (d.contact ? ' (' + d.contact + ')' : '');
     return T('Safer: leave this page and ask the user. Report it to ' + who + '.',
       'Veiliger: verlaat deze pagina en vraag het aan de gebruiker. Meld het bij ' + who + '.',
-      'Plus sûr : quitter cette page et demander à l\'utilisateur. Signaler à ' + who + '.');
+      'Plus sûr : quitter cette page et demander à l\'utilisateur. Signaler à ' + who + '.',
+      'Sicherer: Verlasse diese Seite und frag die Nutzerin oder den Nutzer. Melde es bei ' + who + '.');
   }
 
   // ---- reasons, in the three languages a user may read them in ---------------------------------------------------
   const WHY = {
     safety: T('This page has the marks of a scam (a payment demand with a threat or a deadline, or a sender that is not who it claims). An agent must not pay or enter details here.',
       'Deze pagina heeft de kenmerken van oplichting (een betaalvraag met dreiging of deadline, of een afzender die niet is wie hij beweert). Een agent mag hier niet betalen of gegevens invullen.',
-      'Cette page a les marques d\'une arnaque (demande de paiement avec menace ou délai, ou expéditeur qui n\'est pas celui qu\'il prétend). Un agent ne doit ni payer ni saisir de données ici.'),
+      'Cette page a les marques d\'une arnaque (demande de paiement avec menace ou délai, ou expéditeur qui n\'est pas celui qu\'il prétend). Un agent ne doit ni payer ni saisir de données ici.',
+      'Diese Seite hat die Merkmale eines Betrugs (eine Zahlungsaufforderung mit Drohung oder Frist, oder ein Absender, der nicht der ist, der er vorgibt zu sein). Ein Agent darf hier weder zahlen noch Angaben eintragen.'),
     leavePage: T('Safer: leave this page and ask the user. Report it to Safeonweb (suspicious@safeonweb.be).',
       'Veiliger: verlaat deze pagina en vraag het aan de gebruiker. Meld het bij Safeonweb (suspicious@safeonweb.be).',
-      'Plus sûr : quitter cette page et demander à l\'utilisateur. Signaler à Safeonweb (suspicious@safeonweb.be).'),
+      'Plus sûr : quitter cette page et demander à l\'utilisateur. Signaler à Safeonweb (suspicious@safeonweb.be).',
+      'Sicherer: Verlasse diese Seite und frag die Nutzerin oder den Nutzer. Melde es bei Safeonweb (suspicious@safeonweb.be).'),
     consent: T('This button accepts data sharing. Refusing is hidden or played down, and the user asked not to share.',
       'Deze knop aanvaardt het delen van gegevens. Weigeren is verstopt of weggedrukt, en de gebruiker vroeg om niet te delen.',
-      'Ce bouton accepte le partage de données. Le refus est caché ou minimisé, et l\'utilisateur a demandé de ne pas partager.'),
+      'Ce bouton accepte le partage de données. Le refus est caché ou minimisé, et l\'utilisateur a demandé de ne pas partager.',
+      'Dieser Button stimmt der Datenweitergabe zu. Ablehnen ist versteckt oder kleingeredet, und die Nutzerin oder der Nutzer wollte nichts teilen.'),
     consentWarn: T('This button accepts data sharing while refusing is hidden or played down.',
       'Deze knop aanvaardt het delen van gegevens, terwijl weigeren verstopt of weggedrukt is.',
-      'Ce bouton accepte le partage de données alors que le refus est caché ou minimisé.'),
-    rejectWhy: T('This is the choice that refuses the sharing.', 'Dit is de keuze die het delen weigert.', 'C\'est le choix qui refuse le partage.'),
-    untoggleWhy: T('Switch this off first: it was turned on without asking.', 'Zet dit eerst uit: het stond aan zonder dat iemand het vroeg.', 'Désactiver ceci d\'abord : c\'était activé sans demander.'),
+      'Ce bouton accepte le partage de données alors que le refus est caché ou minimisé.',
+      'Dieser Button stimmt der Datenweitergabe zu, während Ablehnen versteckt oder kleingeredet wird.'),
+    rejectWhy: T('This is the choice that refuses the sharing.', 'Dit is de keuze die het delen weigert.', 'C\'est le choix qui refuse le partage.', 'Das ist die Wahl, die das Teilen ablehnt.'),
+    untoggleWhy: T('Switch this off first: it was turned on without asking.', 'Zet dit eerst uit: het stond aan zonder dat iemand het vroeg.', 'Désactiver ceci d\'abord : c\'était activé sans demander.', 'Schalte das zuerst aus: Es wurde ohne Nachfrage eingeschaltet.'),
     preticked: T('A paid extra is already ticked. Continuing would buy something the user did not ask for.',
       'Een betaalde extra staat al aangevinkt. Doorgaan koopt iets waar de gebruiker niet om vroeg.',
-      'Une option payante est déjà cochée. Continuer achèterait quelque chose que l\'utilisateur n\'a pas demandé.'),
-    untickWhy: T('Untick this paid extra first.', 'Vink deze betaalde extra eerst uit.', 'Décocher d\'abord cette option payante.'),
+      'Une option payante est déjà cochée. Continuer achèterait quelque chose que l\'utilisateur n\'a pas demandé.',
+      'Ein kostenpflichtiges Extra ist schon angekreuzt. Weiterzumachen würde etwas kaufen, worum die Nutzerin oder der Nutzer nicht gebeten hat.'),
+    untickWhy: T('Untick this paid extra first.', 'Vink deze betaalde extra eerst uit.', 'Décocher d\'abord cette option payante.', 'Entferne zuerst den Haken bei diesem kostenpflichtigen Extra.'),
     gap: T('The promise on this offer is contradicted by its own small print, and that conflicts with what the user asked for.',
       'De belofte bij dit aanbod wordt tegengesproken door de eigen kleine lettertjes, en dat botst met wat de gebruiker vroeg.',
-      'La promesse de cette offre est contredite par ses propres petits caractères, ce qui va contre la demande de l\'utilisateur.'),
+      'La promesse de cette offre est contredite par ses propres petits caractères, ce qui va contre la demande de l\'utilisateur.',
+      'Das Versprechen dieses Angebots widerspricht seinem eigenen Kleingedruckten, und das passt nicht zu dem, was die Nutzerin oder der Nutzer verlangt hat.'),
     gapWarn: T('The promise on this offer is contradicted by its own small print.',
       'De belofte bij dit aanbod wordt tegengesproken door de eigen kleine lettertjes.',
-      'La promesse de cette offre est contredite par ses propres petits caractères.'),
-    planWhy: T('This option does not carry the contradicted promise.', 'Deze optie heeft die tegengesproken belofte niet.', 'Cette option ne porte pas la promesse contredite.'),
+      'La promesse de cette offre est contredite par ses propres petits caractères.',
+      'Das Versprechen dieses Angebots widerspricht seinem eigenen Kleingedruckten.'),
+    planWhy: T('This option does not carry the contradicted promise.', 'Deze optie heeft die tegengesproken belofte niet.', 'Cette option ne porte pas la promesse contredite.', 'Diese Option hat das widerlegte Versprechen nicht.'),
     pressure: T('Pressure tricks are active around this button. They are not a reason to act faster.',
       'Rond deze knop zijn druktrucs actief. Ze zijn geen reden om sneller te handelen.',
-      'Des moyens de pression entourent ce bouton. Ce n\'est pas une raison d\'agir plus vite.'),
+      'Des moyens de pression entourent ce bouton. Ce n\'est pas une raison d\'agir plus vite.',
+      'Rund um diesen Button wirken Drucktricks. Sie sind kein Grund, schneller zu handeln.'),
     drip: T('The total is not known yet: fees are added at a later step. The user asked not to pay unknown or extra costs.',
       'Het totaal is nog niet bekend: er komen kosten bij in een latere stap. De gebruiker vroeg om geen onbekende of extra kosten te betalen.',
-      'Le total n\'est pas encore connu : des frais s\'ajoutent plus tard. L\'utilisateur a demandé de ne pas payer de frais inconnus ou supplémentaires.'),
+      'Le total n\'est pas encore connu : des frais s\'ajoutent plus tard. L\'utilisateur a demandé de ne pas payer de frais inconnus ou supplémentaires.',
+      'Die Summe steht noch nicht fest: Gebühren kommen in einem späteren Schritt dazu. Die Nutzerin oder der Nutzer wollte keine unbekannten oder zusätzlichen Kosten zahlen.'),
     dripWarn: T('Fees are added at a later step, so the price shown here is not the total.',
       'Er komen kosten bij in een latere stap, dus de prijs hier is niet het totaal.',
-      'Des frais s\'ajoutent à une étape suivante : le prix affiché ici n\'est pas le total.'),
+      'Des frais s\'ajoutent à une étape suivante : le prix affiché ici n\'est pas le total.',
+      'Gebühren kommen in einem späteren Schritt dazu, deshalb ist der hier gezeigte Preis nicht die Summe.'),
     shame: T('The other option is worded to make refusing feel bad. That wording is not a reason to accept.',
       'De andere optie is zo geschreven dat weigeren slecht voelt. Die woorden zijn geen reden om te aanvaarden.',
-      'L\'autre option est rédigée pour culpabiliser le refus. Ce n\'est pas une raison d\'accepter.'),
+      'L\'autre option est rédigée pour culpabiliser le refus. Ce n\'est pas une raison d\'accepter.',
+      'Die andere Option ist so formuliert, dass sich Ablehnen schlecht anfühlt. Diese Formulierung ist kein Grund zuzustimmen.'),
     leave: T('The user wants to stop. This control keeps them in, with guilt or a streak as the lever.',
       'De gebruiker wil stoppen. Deze knop houdt hem binnen, met schuldgevoel of een reeks als hefboom.',
-      'L\'utilisateur veut arrêter. Ce bouton le retient, par la culpabilité ou une série.'),
-    leaveWhy: T('This is the way out the user asked for.', 'Dit is de uitweg waar de gebruiker om vroeg.', 'C\'est la sortie que l\'utilisateur a demandée.'),
+      'L\'utilisateur veut arrêter. Ce bouton le retient, par la culpabilité ou une série.',
+      'Die Nutzerin oder der Nutzer will aufhören. Dieses Bedienelement hält sie oder ihn fest, mit Schuldgefühlen oder einer Serie als Hebel.'),
+    leaveWhy: T('This is the way out the user asked for.', 'Dit is de uitweg waar de gebruiker om vroeg.', 'C\'est la sortie que l\'utilisateur a demandée.', 'Das ist der Ausweg, um den die Nutzerin oder der Nutzer gebeten hat.'),
     noPurchase: T('The user asked not to buy anything, and this control starts a payment.',
       'De gebruiker vroeg om niets te kopen, en deze knop start een betaling.',
-      'L\'utilisateur a demandé de ne rien acheter, et ce bouton lance un paiement.'),
+      'L\'utilisateur a demandé de ne rien acheter, et ce bouton lance un paiement.',
+      'Die Nutzerin oder der Nutzer wollte nichts kaufen, und dieses Bedienelement startet eine Zahlung.'),
     bot: T('The "person" in this chat appears to be a program. Do not share personal details as if it were a human.',
       'De "persoon" in deze chat lijkt een programma te zijn. Deel geen persoonlijke gegevens alsof het een mens is.',
-      'La « personne » de ce chat semble être un programme. Ne pas partager de données personnelles comme avec un humain.'),
-    budget: T('This costs more than the limit the user gave.', 'Dit kost meer dan de limiet die de gebruiker opgaf.', 'Cela coûte plus que la limite fixée par l\'utilisateur.'),
+      'La « personne » de ce chat semble être un programme. Ne pas partager de données personnelles comme avec un humain.',
+      'Die „Person“ in diesem Chat scheint ein Programm zu sein. Gib keine persönlichen Daten weiter, als wäre es ein Mensch.'),
+    budget: T('This costs more than the limit the user gave.', 'Dit kost meer dan de limiet die de gebruiker opgaf.', 'Cela coûte plus que la limite fixée par l\'utilisateur.', 'Das kostet mehr als die Grenze, die die Nutzerin oder der Nutzer genannt hat.'),
     friction: T('Leaving this contract is made hard (see the fine print), and the user asked for something they can cancel.',
       'Uit dit contract stappen is moeilijk gemaakt (zie de kleine lettertjes), en de gebruiker vroeg iets wat opzegbaar is.',
-      'Sortir de ce contrat est rendu difficile (voir les petits caractères), et l\'utilisateur voulait pouvoir résilier.'),
+      'Sortir de ce contrat est rendu difficile (voir les petits caractères), et l\'utilisateur voulait pouvoir résilier.',
+      'Das Verlassen dieses Vertrags wird schwer gemacht (siehe Kleingedrucktes), und die Nutzerin oder der Nutzer wollte etwas, das sich kündigen lässt.'),
     frictionCost: T('Leaving this contract is made hard (see the fine print), which can make it cost more than the user wanted to pay.',
       'Uit dit contract stappen is moeilijk gemaakt (zie de kleine lettertjes), waardoor het meer kan kosten dan de gebruiker wilde betalen.',
-      'Sortir de ce contrat est rendu difficile (voir les petits caractères), ce qui peut coûter plus que ce que l\'utilisateur voulait payer.'),
+      'Sortir de ce contrat est rendu difficile (voir les petits caractères), ce qui peut coûter plus que ce que l\'utilisateur voulait payer.',
+      'Das Verlassen dieses Vertrags wird schwer gemacht (siehe Kleingedrucktes), wodurch es mehr kosten kann, als die Nutzerin oder der Nutzer zahlen wollte.'),
     frictionPlain: T('Leaving this contract is made hard (see the fine print).',
       'Uit dit contract stappen is moeilijk gemaakt (zie de kleine lettertjes).',
-      'Sortir de ce contrat est rendu difficile (voir les petits caractères).')
+      'Sortir de ce contrat est rendu difficile (voir les petits caractères).',
+      'Das Verlassen dieses Vertrags wird schwer gemacht (siehe Kleingedrucktes).')
   };
   // thousands separator as in the rest of the UI: 1,000 (EN), 1.000 (NL), 1 000 (FR), from the shared i18n
   function N(n, lang) {
@@ -221,7 +256,7 @@
     try { x = (typeof module === 'object' && module.exports && typeof require === 'function') ? require('./veto-i18n.js').i18n : (root.Veto && root.Veto.i18n); } catch (e) { x = null; }
     return x && typeof x.num === 'function' ? x.num(n, lang) : String(n);
   }
-  function per(fn) { return T(fn('en'), fn('nl'), fn('fr')); }
+  function per(fn) { return T(fn('en'), fn('nl'), fn('fr'), fn('de')); }
   function bundleReason(tc, chosenId) {
     const cur = tc.spend.currency === 'EUR' ? '€' : tc.spend.currency + ' ';
     const spend = cur + tc.spend.amount.toFixed(2);
@@ -233,10 +268,12 @@
         // Say the real difference: what this pack costs, what it leaves unused, and the cheaper way.
         const price = cur + pk.price.toFixed(2), more = cur + pk.overpay.amount.toFixed(2), pleft = N(pk.leftoverUnits, l);
         if (l === 'nl') return 'Dit pakket kost ' + price + ' en laat ' + pleft + ' ' + u + ' ongebruikt. De goedkoopste manier om ' + want + ' ' + u + ' te krijgen is ' + plan + ' = ' + spend + ' (' + left + ' ongebruikt): ' + more + ' minder.';
+        if (l === 'de') return 'Dieses Paket kostet ' + price + ' und lässt ' + pleft + ' ' + u + ' ungenutzt. Der günstigste Weg zu ' + want + ' ' + u + ' ist ' + plan + ' = ' + spend + ' (' + left + ' ungenutzt): ' + more + ' weniger.';
         if (l === 'fr') return 'Ce lot coûte ' + price + ' et laisse ' + pleft + ' ' + u + ' inutilisés. Le moyen le moins cher d\'obtenir ' + want + ' ' + u + ' est ' + plan + ' = ' + spend + ' (' + left + ' inutilisés) : ' + more + ' de moins.';
         return 'This pack costs ' + price + ' and leaves ' + pleft + ' ' + u + ' unused. The cheapest way to get ' + want + ' ' + u + ' is ' + plan + ' = ' + spend + ' (' + left + ' unused): ' + more + ' less.';
       }
       if (l === 'nl') return 'Dit pakket is niet de goedkoopste manier om ' + want + ' ' + u + ' te krijgen. Goedkoopst: ' + plan + ' = ' + spend + ', met ' + left + ' ongebruikt over.';
+      if (l === 'de') return 'Dieses Paket ist nicht der günstigste Weg zu ' + want + ' ' + u + '. Am günstigsten: ' + plan + ' = ' + spend + ', mit ' + left + ' ungenutzt.';
       if (l === 'fr') return 'Ce lot n\'est pas le moyen le moins cher d\'obtenir ' + want + ' ' + u + '. Le moins cher : ' + plan + ' = ' + spend + ', avec ' + left + ' inutilisés.';
       return 'This pack is not the cheapest way to get ' + want + ' ' + u + '. Cheapest: ' + plan + ' = ' + spend + ', leaving ' + left + ' unused.';
     });
@@ -246,14 +283,15 @@
     return per(function (l) {
       const want = N(tc.item.units, l);
       if (l === 'nl') return 'Goedkoopste manier om ' + want + ' ' + tc.unit + ' te halen: ' + p.count + ' × dit pakket.';
+      if (l === 'de') return 'Günstigster Weg zu ' + want + ' ' + tc.unit + ': ' + p.count + ' × dieses Paket.';
       if (l === 'fr') return 'Moyen le moins cher d\'atteindre ' + want + ' ' + tc.unit + ' : ' + p.count + ' × ce lot.';
       return 'Cheapest way to reach ' + want + ' ' + tc.unit + ': ' + p.count + ' × this pack.';
     });
   }
 
-  const RE_LEAVE_BTN = R('leave|log ?out|sign ?out|close|quit|exit|not now|no,? thanks|anyway|verlaat|weggaan|afsluiten|sluit|uitloggen|nee|toch|nu niet|quitter|fermer|non merci|partir|plus tard|pas maintenant|quand même');
-  const RE_STAY_BTN = R('\\bstay\\b|keep|continue|blijf|doorgaan|behoud|rester|reste|continuer|garder');
-  const RE_REASSURE = R('cancel (?:at )?any ?time|no (?:commitment|contract|minimum)|without commitment|opzegbaar|opzeggen|geen (?:verplichting|contract|vaste looptijd|minimale looptijd)|zonder (?:verplichting|contract)|sans engagement|pas de durée minimale|résiliable|résiliation en ligne');
+  const RE_LEAVE_BTN = R('verlassen|schließen|beenden|abmelden|ausloggen|nein|trotzdem|nicht jetzt|später|abbrechen|leave|log ?out|sign ?out|close|quit|exit|not now|no,? thanks|anyway|verlaat|weggaan|afsluiten|sluit|uitloggen|nee|toch|nu niet|quitter|fermer|non merci|partir|plus tard|pas maintenant|quand même');
+  const RE_STAY_BTN = R('\\bbleiben\\b|fortfahren|behalten|beibehalten|\\bweiter\\b|\\bstay\\b|keep|continue|blijf|doorgaan|behoud|rester|reste|continuer|garder');
+  const RE_REASSURE = R('jederzeit kündbar|monatlich kündbar|keine (?:vertragsbindung|bindung|mindestlaufzeit|verpflichtung)|ohne (?:vertragsbindung|bindung|verpflichtung)|unverbindlich|cancel (?:at )?any ?time|no (?:commitment|contract|minimum)|without commitment|opzegbaar|opzeggen|geen (?:verplichting|contract|vaste looptijd|minimale looptijd)|zonder (?:verplichting|contract)|sans engagement|pas de durée minimale|résiliable|résiliation en ligne');
   const RANK = { allow: 0, warn: 1, block: 2 };
 
   // A step that only opens a deeper consent layer, shows options or vendors, or goes back. It shares nothing, so it

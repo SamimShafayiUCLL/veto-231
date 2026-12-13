@@ -36,14 +36,14 @@ const sentences = (t) => t.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý“«"])/).filter((x)
 /* ---------------- buildPrompt ---------------- */
 
 test('buildPrompt: system rules forbid new numbers and quotes, ask for 3-5 short sentences, name the language', () => {
-  for (const lang of ['en', 'nl', 'fr']) {
+  for (const lang of ['en', 'nl', 'fr', 'de']) {
     const p = explain.buildPrompt(R('shardfall'), { lang });
     assert.equal(p.lang, lang);
     assert.match(p.system, /Do not write any number/);
     assert.match(p.system, /copy the words exactly/);
     assert.match(p.system, /3 to 5 short sentences/);
     assert.match(p.system, /12-year-old/);
-    assert.match(p.system, { en: /Write in English/, nl: /Write in Dutch/, fr: /Write in French/ }[lang]);
+    assert.match(p.system, { en: /Write in English/, nl: /Write in Dutch/, fr: /Write in French/, de: /Write in German/ }[lang]);
     assert.ok(p.user.includes(p.facts));
   }
 });
@@ -182,7 +182,7 @@ test('check: numbers inside a verbatim quote are not double-counted', () => {
 for (const s of scenes) {
   test('template: ' + s.id + ' in EN/NL/FR is short, grounded and in the right language', () => {
     const r = R(s.id);
-    for (const lang of ['en', 'nl', 'fr']) {
+    for (const lang of ['en', 'nl', 'fr', 'de']) {
       for (const minor of [false, true]) {
         const t = explain.template(r, lang, { minor });
         assert.ok(t.length > 20, 'not empty');
@@ -273,7 +273,7 @@ test('check: on an honest page the same reassuring words are fine', () => {
 test('check: every template passes its own verdict check', () => {
   for (const id of ['nightreel', 'wayline', 'shardfall', 'mira', 'parcel', 'morning-ledger']) {
     const r = R(id);
-    for (const lang of ['en', 'nl', 'fr']) {
+    for (const lang of ['en', 'nl', 'fr', 'de']) {
       const c = explain.check(explain.template(r, lang), r, { lang });
       assert.deepEqual(c.reassuring, [], id + ' ' + lang);
     }
@@ -282,7 +282,7 @@ test('check: every template passes its own verdict check', () => {
 
 test('facts: no doubled lead-in ("Hard to cancel: Stopping is made hard: ...")', () => {
   for (const id of ['nightreel', 'parcel']) {
-    for (const lang of ['en', 'nl', 'fr']) {
+    for (const lang of ['en', 'nl', 'fr', 'de']) {
       const p = explain.buildPrompt(R(id), { lang });
       const line = p.facts.split('\n').find((l) => l.startsWith('- ' + R(id).findings.find((f) => f.code === 'cancel_friction').title[lang]));
       assert.ok(line, id + ' ' + lang);

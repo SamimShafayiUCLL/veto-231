@@ -10,40 +10,41 @@
   'use strict';
   var V = root.Veto = root.Veto || {};
 
-  var LANGS = ['en', 'nl', 'fr'];
-  var LOCALE = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE' };
-  var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French' };
+  var LANGS = ['en', 'nl', 'fr', 'de'];
+  var LOCALE = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' };
+  var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French', de: 'German' };
 
   // What a Veto user reads: EN / NL (Flemish) / FR (Belgian)
   var T = {
-    what: ['What', 'Wat', 'Quoi'],
-    before: ['Before', 'Vroeger', 'Avant'],
-    now: ['Now', 'Nu', 'Maintenant'],
-    forYou: ['For you', 'Voor jou', 'Pour vous'],
-    worse: ['Worse for you', 'Slechter voor jou', 'Moins favorable'],
-    better: ['Better for you', 'Beter voor jou', 'Plus favorable'],
-    changed: ['Changed', 'Gewijzigd', 'Modifié'],
-    unclear: ['No longer stated', 'Niet meer vermeld', 'Plus mentionné'],
-    showQuotes: ['Show the two clauses', 'Toon de twee clausules', 'Voir les deux clauses'],
-    oldClause: ['Old text', 'Oude tekst', 'Ancien texte'],
-    newClause: ['New text', 'Nieuwe tekst', 'Nouveau texte'],
-    notInText: ['Not in this version.', 'Niet in deze versie.', 'Absent de cette version.'],
-    added: ['Added', 'Toegevoegd', 'Ajouté'],
-    removed: ['Removed', 'Geschrapt', 'Supprimé'],
-    changedClause: ['Changed', 'Gewijzigd', 'Modifié'],
-    sumHead: ['Between {a} and {b}', 'Tussen {a} en {b}', 'Entre le {a} et le {b}'],
-    sumCommit0: ['none of the commitments Veto reads changed.', 'veranderde geen enkele verbintenis die Veto leest.', 'aucun des engagements lus par Veto n’a changé.'],
-    sumCommit: ['{n} of your commitments changed, {w} of them worse for you.', '{n} van je verbintenissen veranderden, waarvan {w} slechter voor jou.', '{n} de vos engagements ont changé, dont {w} en votre défaveur.'],
-    sumCommit1: ['1 of your commitments changed, {w} of them worse for you.', '1 van je verbintenissen veranderde, waarvan {w} slechter voor jou.', '1 de vos engagements a changé, dont {w} en votre défaveur.'],
-    sumClauses: ['Clauses: {c} changed, {a} added, {r} removed.', 'Clausules: {c} gewijzigd, {a} toegevoegd, {r} geschrapt.', 'Clauses modifiées : {c}, ajoutées : {a}, supprimées : {r}.'],
-    same: ['The two versions are the same, word for word.', 'De twee versies zijn woord voor woord dezelfde.', 'Les deux versions sont identiques, mot pour mot.'],
+    what: ['What', 'Wat', 'Quoi', 'Was'],
+    before: ['Before', 'Vroeger', 'Avant', 'Vorher'],
+    now: ['Now', 'Nu', 'Maintenant', 'Jetzt'],
+    forYou: ['For you', 'Voor jou', 'Pour vous', 'Für dich'],
+    worse: ['Worse for you', 'Slechter voor jou', 'Moins favorable', 'Schlechter für dich'],
+    better: ['Better for you', 'Beter voor jou', 'Plus favorable', 'Besser für dich'],
+    changed: ['Changed', 'Gewijzigd', 'Modifié', 'Geändert'],
+    unclear: ['No longer stated', 'Niet meer vermeld', 'Plus mentionné', 'Nicht mehr angegeben'],
+    showQuotes: ['Show the two clauses', 'Toon de twee clausules', 'Voir les deux clauses', 'Die beiden Klauseln zeigen'],
+    oldClause: ['Old text', 'Oude tekst', 'Ancien texte', 'Alter Text'],
+    newClause: ['New text', 'Nieuwe tekst', 'Nouveau texte', 'Neuer Text'],
+    notInText: ['Not in this version.', 'Niet in deze versie.', 'Absent de cette version.', 'In dieser Version nicht enthalten.'],
+    added: ['Added', 'Toegevoegd', 'Ajouté', 'Hinzugefügt'],
+    removed: ['Removed', 'Geschrapt', 'Supprimé', 'Entfernt'],
+    changedClause: ['Changed', 'Gewijzigd', 'Modifié', 'Geändert'],
+    sumHead: ['Between {a} and {b}', 'Tussen {a} en {b}', 'Entre le {a} et le {b}', 'Zwischen {a} und {b}'],
+    sumCommit0: ['none of the commitments Veto reads changed.', 'veranderde geen enkele verbintenis die Veto leest.', 'aucun des engagements lus par Veto n’a changé.', 'keine der Verpflichtungen, die Veto liest, hat sich geändert.'],
+    sumCommit: ['{n} of your commitments changed, {w} of them worse for you.', '{n} van je verbintenissen veranderden, waarvan {w} slechter voor jou.', '{n} de vos engagements ont changé, dont {w} en votre défaveur.', '{n} deiner Verpflichtungen haben sich geändert, {w} davon zu deinem Nachteil.'],
+    sumCommit1: ['1 of your commitments changed, {w} of them worse for you.', '1 van je verbintenissen veranderde, waarvan {w} slechter voor jou.', '1 de vos engagements a changé, dont {w} en votre défaveur.', '1 deiner Verpflichtungen hat sich geändert, {w} davon zu deinem Nachteil.'],
+    sumClauses: ['Clauses: {c} changed, {a} added, {r} removed.', 'Clausules: {c} gewijzigd, {a} toegevoegd, {r} geschrapt.', 'Clauses modifiées : {c}, ajoutées : {a}, supprimées : {r}.', 'Klauseln: {c} geändert, {a} hinzugefügt, {r} entfernt.'],
+    same: ['The two versions are the same, word for word.', 'De twee versies zijn woord voor woord dezelfde.', 'Les deux versions sont identiques, mot pour mot.', 'Die beiden Versionen sind Wort für Wort gleich.'],
     noCommitTable: ['The clauses changed, but none of the seven commitments Veto reads moved. Read the clause changes below.',
       'De clausules veranderden, maar geen van de zeven verbintenissen die Veto leest. Lees de wijzigingen hieronder.',
-      'Les clauses ont changé, mais aucun des sept engagements lus par Veto. Lisez les changements ci-dessous.'],
-    unchangedN: ['{n} unchanged clauses', '{n} ongewijzigde clausules', '{n} clauses inchangées'],
-    unchanged1: ['1 unchanged clause', '1 ongewijzigde clausule', '1 clause inchangée']
+      'Les clauses ont changé, mais aucun des sept engagements lus par Veto. Lisez les changements ci-dessous.',
+      'Die Klauseln haben sich geändert, aber keine der sieben Verpflichtungen, die Veto liest. Lies die Änderungen unten.'],
+    unchangedN: ['{n} unchanged clauses', '{n} ongewijzigde clausules', '{n} clauses inchangées', '{n} unveränderte Klauseln'],
+    unchanged1: ['1 unchanged clause', '1 ongewijzigde clausule', '1 clause inchangée', '1 unveränderte Klausel']
   };
-  var IDX = { en: 0, nl: 1, fr: 2 };
+  var IDX = { en: 0, nl: 1, fr: 2, de: 3 };
   function tr(key, lang, vars) {
     var row = T[key];
     var s = row ? (row[IDX[lang]] || row[0]) : key;
@@ -229,7 +230,7 @@
       if (!d) {
         srcEl.innerHTML =
           '<h3 id="wt-src-h">Paste two versions</h3>' +
-          '<p class="small">Any terms, in English, Dutch or French: the old text on the left, the new one on the right. Nothing leaves this device.</p>' +
+          '<p class="small">Any terms, in English, Dutch, French or German: the old text on the left, the new one on the right. Nothing leaves this device.</p>' +
           '<div class="cols2 wt-paste">' +
             '<div class="field"><label class="lbl" for="wt-a">Older version</label><textarea id="wt-a" spellcheck="false" maxlength="200000" placeholder="Paste the terms you agreed to">' + esc(state.pasteA) + '</textarea></div>' +
             '<div class="field"><label class="lbl" for="wt-b">Newer version</label><textarea id="wt-b" spellcheck="false" maxlength="200000" placeholder="Paste the terms as they read now">' + esc(state.pasteB) + '</textarea></div>' +
@@ -467,7 +468,7 @@
       scaleEl.innerHTML =
         '<h2 id="wt-scale-h">From one person’s check to a public record</h2>' +
         '<ul class="wt-steps2">' +
-          '<li><span class="status built">Built</span> This diff engine: clauses aligned, the seven commitments read, quotes checked, fingerprints. EN, NL and FR, on this device.</li>' +
+          '<li><span class="status built">Built</span> This diff engine: clauses aligned, the seven commitments read, quotes checked, fingerprints. EN, NL, FR and DE, on this device.</li>' +
           '<li><span class="status research">Roadmap</span> A crawler for public terms pages only (no login, robots.txt respected, once a day) that stores each new version with its fingerprint.</li>' +
           '<li><span class="status research">Roadmap</span> Public commitment cards for Belgian sites and a change feed for consumer bodies and regulators.</li>' +
           '<li><span class="status research">Roadmap</span> For people: “tell me when the terms of a service I pay for change”.</li>' +

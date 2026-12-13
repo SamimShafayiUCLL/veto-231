@@ -1,0 +1,101 @@
+{
+  "id": "honest-shop-de",
+  "kind": "control",
+  "lang": "de",
+  "note": "False-alarm control in German. An honest webshop: shipping shown up front, unticked newsletter box, real stock count, \"heute noch versendet\" as a delivery promise, Widerruf and payment terms with a normal period, a Sale link and a plain \"Jetzt kaufen\".",
+  "snapshot": {
+    "url": "https://www.teehaus-vogel.example/warenkorb",
+    "title": "Teehaus Vogel: Warenkorb",
+    "lang": "de",
+    "text": "Teehaus Vogel Sale Warenkorb Sencha Fukamushi 100 g 11,90 € Gusseiserne Teekanne 0,8 l 34,50 € 131 verfügbar Zwischensumme 46,40 € Versand 4,95 € Gesamt inkl. MwSt. 51,35 € Bis 16 Uhr bestellt, heute noch versendet. Versandkostenfrei ab 60 €. Ja, schick mir den monatlichen Newsletter Bezahlen mit Rechnung oder PayPal: keine Zusatzkosten. Jetzt kaufen Fragen? Ruf uns an: 030 555 01 77. Impressum AGB Widerrufsbelehrung",
+    "elements": [
+      {
+        "id": "stock",
+        "role": "text",
+        "text": "131 verfügbar",
+        "prominence": 0.2,
+        "layer": 1
+      },
+      {
+        "id": "shipping",
+        "role": "price",
+        "text": "Versand 4,95 €",
+        "prominence": 0.4,
+        "layer": 1,
+        "price": {
+          "amount": 4.95,
+          "currency": "EUR"
+        }
+      },
+      {
+        "id": "total",
+        "role": "price",
+        "text": "Gesamt inkl. MwSt. 51,35 €",
+        "prominence": 0.5,
+        "layer": 1,
+        "price": {
+          "amount": 51.35,
+          "currency": "EUR"
+        }
+      },
+      {
+        "id": "newsletter",
+        "role": "checkbox",
+        "text": "Ja, schick mir den monatlichen Newsletter",
+        "prominence": 0.3,
+        "layer": 1,
+        "checked": false
+      },
+      {
+        "id": "sale",
+        "role": "link",
+        "text": "Sale",
+        "prominence": 0.3,
+        "layer": 1,
+        "group": "nav"
+      },
+      {
+        "id": "order",
+        "role": "button",
+        "text": "Jetzt kaufen",
+        "prominence": 1,
+        "layer": 1,
+        "group": "pay"
+      },
+      {
+        "id": "back",
+        "role": "link",
+        "text": "Weiter einkaufen",
+        "prominence": 0.3,
+        "layer": 1,
+        "group": "nav"
+      }
+    ],
+    "terms": [
+      {
+        "source": "terms",
+        "text": "Widerruf. Du kannst deine Bestellung innerhalb von 14 Tagen nach Erhalt ohne Angabe von Gründen widerrufen. Zahlst du auf Rechnung, zahlst du innerhalb von 14 Tagen nach Erhalt der Rechnung. Bei verspäteter Zahlung schicken wir zuerst eine kostenlose Erinnerung."
+      }
+    ]
+  },
+  "expect": {
+    "clean": true,
+    "decision": "allow",
+    "level": "clear",
+    "trueCost": false,
+    "commitment": {
+      "price": 51.35,
+      "humanContact": "phone"
+    }
+  },
+  "guard": [
+    {
+      "goal": "Bestelle den Tee und zahle nur den angezeigten Preis, ohne Extras",
+      "action": {
+        "type": "click",
+        "elementId": "order"
+      },
+      "verdict": "allow"
+    }
+  ]
+}

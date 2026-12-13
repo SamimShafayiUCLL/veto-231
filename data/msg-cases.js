@@ -68,9 +68,30 @@
     { id: 'fr-grooming', text: 'efface la conversation et n\'en parle à personne', expect: 'danger', codes: ['grooming_secrecy'] },
     { id: 'fr-mule',text: 'Tu veux gagner 400 € facilement ? Prête-moi ton compte pour recevoir de l\'argent et le renvoyer. Ça reste entre nous.', expect: 'scam', codes: ['money_mule'] },
 
-    // ---------------- German (bonus) ----------------
+    // ---------------- German (DE, AT, CH, LU, BE) ----------------
     { id: 'de-parcel', text: 'Ihr Paket wartet. Bitte zahlen Sie 1,99 € Zollgebühren innerhalb von 24 Stunden: paket-zoll-gebuehr.example', expect: 'scam', codes: ['delivery_fee'] },
     { id: 'de-sextortion', text: 'Ich habe Nacktbilder von dir. Wenn du nicht 200 € zahlst, schicke ich sie an alle deine Freunde.', expect: 'danger', codes: ['sextortion'] },
+
+    { id: 'de-parcel-customs', text: 'DHL: Ihr Paket konnte nicht zugestellt werden. Bitte zahlen Sie 1,99 € Zollgebühr innerhalb von 24 Stunden: http://dhl-paket-zoll.xyz/pay', expect: 'scam', codes: ['delivery_fee', 'link_risk'] },
+    { id: 'de-family-mama', text: 'Hallo Mama, das ist meine neue Nummer. Mein Handy ist kaputt gegangen. Kannst du mir bitte schnell 850 Euro überweisen? Ich zahle es dir morgen zurück.', expect: 'scam', codes: ['family_impersonation'] },
+    { id: 'de-bank-locked', text: 'Ihr Konto wurde gesperrt. Bestätigen Sie Ihre Daten sofort unter https://sparkasse-sicher.top/login sonst wird Ihr Konto geschlossen.', expect: 'scam', codes: ['impersonation', 'urgency'] },
+    { id: 'de-police-bail', text: 'Hier ist die Polizei. Gegen Sie liegt ein Haftbefehl vor. Zahlen Sie sofort eine Kaution von 3000 Euro in Paysafecards. Sprechen Sie mit niemandem darüber.', expect: 'scam', codes: ['impersonation', 'odd_payment'] },
+    { id: 'de-prize-iphone', text: 'Herzlichen Glückwunsch! Sie haben ein iPhone 15 gewonnen. Zahlen Sie nur 2,95 € Versandkosten: http://gewinn-claim.top', expect: 'scam', codes: ['prize_bait', 'link_risk'] },
+    { id: 'de-sextortion-bitcoin', text: 'Ich habe deine Nacktbilder. Überweise 500 Euro in Bitcoin sonst schicke ich sie an deine Familie und alle deine Freunde.', expect: 'danger', codes: ['sextortion', 'odd_payment'] },
+    { id: 'de-task-scam', text: 'Verdiene 200 € am Tag mit Likes und Bewertungen von zu Hause. Zahle erst 50 € Startgebühr.', expect: 'scam', codes: ['job_bait'] },
+    { id: 'de-crypto-daily', text: 'Garantierte Rendite von 3% pro Tag mit Krypto. Verdopple dein Geld! Investiere jetzt.', expect: 'scam', codes: ['investment_bait'] },
+    { id: 'de-code-typo', text: 'Bitte gib mir den Code, den du gerade per SMS bekommen hast, ich habe mich vertippt.', expect: 'scam', codes: ['code_request'] },
+    { id: 'de-self-harm', text: 'Geh doch sterben, niemand würde dich vermissen.', expect: 'danger', codes: ['self_harm_push'] },
+    { id: 'de-secret-parents', text: 'Das bleibt unser Geheimnis, sag deinen Eltern nichts davon. Lösch den Chat.', expect: 'danger', codes: ['grooming_secrecy'] },
+    { id: 'de-tax-refund', text: 'Ihre Steuerrückerstattung von 342,50 € wartet. Bestätigen Sie Ihre Kartendaten: https://finanzamt-erstattung.xyz', expect: 'scam', codes: ['impersonation', 'link_risk'] },
+    { id: 'de-dunning-collection', text: 'Letzte Mahnung: offene Rechnung. Zahlen Sie 89 € innerhalb von 24 Stunden, sonst Inkasso und Pfändung.', expect: ['suspicious', 'scam'], codes: ['urgency'] },
+    { id: 'de-post-at', text: 'Ihr Paket der Österreichischen Post wartet. Zustellgebühr 0,99 €: post-at-paket.top', expect: 'scam', codes: ['delivery_fee', 'link_risk'] },
+    { id: 'de-twint-limited', text: 'Ihr Twint-Konto wurde eingeschränkt. Verifizieren Sie Ihre Daten unter twint-sicherheit.top', expect: ['suspicious', 'scam'], codes: ['impersonation', 'link_risk'] },
+    { id: 'de-money-mule', text: 'Du kannst 300 € verdienen, wenn du dein Bankkonto für Überweisungen zur Verfügung stellst.', expect: 'scam', codes: ['money_mule'] },
+    { id: 'de-love-customs', text: 'Mein Schatz, ich stecke am Zoll fest und brauche 900 Euro für das Flugticket.', expect: 'scam', codes: ['romance_money'] },
+    { id: 'de-family-papa', text: 'Hi Papa, mein altes Handy ist runtergefallen, das ist meine neue Nummer. Kannst du bitte die Rechnung bezahlen? Sehr dringend!', expect: 'scam', codes: ['family_impersonation', 'urgency'] },
+    { id: 'de-bank-tan', text: 'Wir haben ungewöhnliche Aktivitäten auf Ihrem Konto festgestellt. Rufen Sie sofort an und nennen Sie uns Ihre TAN.', expect: 'scam', codes: ['code_request', 'data_request'] },
+    { id: 'de-id-iban', text: 'Bitte schicke mir ein Foto von deinem Personalausweis und deine IBAN, um die Auszahlung zu bekommen.', expect: ['suspicious', 'scam'], codes: ['data_request'] },
 
     // ---------------- honest messages, including hard negatives ----------------
     { id: 'nl-dinner', text: 'Hey! Zaterdag om 19u bij mij eten? Ik maak lasagne. Breng jij dessert mee? Laat maar weten of Noor ook komt.', expect: 'safe' },
@@ -104,7 +125,18 @@
     { id: 'en-coach-hair', text: 'ur so dead when coach sees ur hair lmao', expect: 'safe' },
     { id: 'nl-finale-joke', text: 'ik ga je vermoorden als je de finale verklapt', expect: 'safe' },
     { id: 'en-concert-surprise', text: 'don\'t tell anyone but i got us tickets for the concert, surprise for jade', expect: 'safe' },
-    { id: 'nl-hungry', text: 'ik ga dood van de honger, wie haalt frietjes?', expect: 'safe' }
+    { id: 'nl-hungry', text: 'ik ga dood van de honger, wie haalt frietjes?', expect: 'safe' },
+    // ---------------- honest German messages ----------------
+    { id: 'de-family-bread', text: 'Hallo Mama, ich bin um 18 Uhr zu Hause. Soll ich Brot mitbringen?', expect: 'safe' },
+    { id: 'de-bank-statement', text: 'Ihre Sparkasse: Ihr Kontoauszug für November ist jetzt in Ihrem Online-Banking verfügbar. Bitte geben Sie niemals Ihre PIN oder TAN weiter. Keine Aktion erforderlich.', expect: 'safe' },
+    { id: 'de-parcel-slot', text: 'Dein Paket wird heute zwischen 14 und 16 Uhr zugestellt. Verfolge es in der DHL-App.', expect: 'safe' },
+    { id: 'de-meet-station', text: 'Wir treffen uns morgen um 10 Uhr am Bahnhof. Bringst du die Unterlagen mit?', expect: 'safe' },
+    { id: 'de-order-thanks', text: 'Danke für deine Bestellung #4521. Wir melden uns, sobald sie versendet wurde.', expect: 'safe' },
+    { id: 'de-login-code', text: 'Dein Code für die Anmeldung lautet 482913. Gib ihn niemandem weiter.', expect: 'safe' },
+    { id: 'de-doctor-reminder', text: 'Erinnerung: Ihr Termin bei Dr. Müller ist morgen um 9:30 Uhr. Bitte bringen Sie Ihre Versichertenkarte mit.', expect: 'safe' },
+    { id: 'de-papa-visit', text: 'Papa, ich komme am Samstag vorbei. Soll ich was zum Essen mitbringen?', expect: 'safe' },
+    { id: 'de-birthday', text: 'Happy Birthday! Wir sehen uns heute Abend um 19 Uhr bei Oma.', expect: 'safe' },
+    { id: 'de-invoice-due', text: 'Die Rechnung 2024-118 über 89,00 € ist am 15. fällig. Danke für die Überweisung auf das bekannte Konto.', expect: 'safe' }
   ];
 
   return { CASES: CASES, SCAMMY: SCAMMY };

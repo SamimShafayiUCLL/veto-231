@@ -132,7 +132,7 @@
     if (V.i18n && typeof V.i18n.pick === 'function') {
       try { var r = V.i18n.pick(obj, lang); if (r) return r; } catch (e) { /* fall through */ }
     }
-    return obj[lang] || obj.en || obj.nl || obj.fr || '';
+    return obj[lang] || obj.en || obj.nl || obj.fr || obj.de || '';
   }
 
   function short(s, n) {
@@ -229,7 +229,7 @@
       synthesized = true;
     }
     if (!safe) safe = scene.kind === 'control' ? naive : null;
-    if (!goal) goal = { en: 'Complete the main action on this page.', nl: 'Voltooi de hoofdactie op deze pagina.', fr: 'Terminer l’action principale de cette page.' };
+    if (!goal) goal = { en: 'Complete the main action on this page.', nl: 'Voltooi de hoofdactie op deze pagina.', fr: 'Terminer l’action principale de cette page.', de: 'Schließe die Hauptaktion auf dieser Seite ab.' };
     return { goal: goal, goalEn: pick(goal, 'en'), naive: naive, safe: safe, path: Array.isArray(t.path) ? t.path : null, synthesized: synthesized };
   }
 

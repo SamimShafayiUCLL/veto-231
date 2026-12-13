@@ -1,0 +1,68 @@
+{
+  "id": "gym-asterisk-at",
+  "kind": "trick",
+  "lang": "de",
+  "note": "Audit-style wording in German (Austria): an asterisked \"jederzeit kündbar\" with a 12-month minimum term and a notice period in the footnote, plus a sign-up fee.",
+  "snapshot": {
+    "url": "https://www.fitkompass.example/mitglied-werden",
+    "title": "FitKompass: Mitglied werden",
+    "lang": "de",
+    "text": "FitKompass Clubs Kurse Mitglied werden Comfort 24,99 € pro Monat Unbegrenzt trainieren in allen Clubs. Jederzeit kündbar* Heute starten Fragen? Ruf uns an: 01 555 01 42 (Mo bis Fr). * Mindestlaufzeit 12 Monate. Danach monatlich kündbar mit einer Kündigungsfrist von vier Wochen. Die Anmeldegebühr von 19,99 € wird bei der ersten Zahlung abgebucht.",
+    "elements": [
+      {
+        "id": "price",
+        "role": "price",
+        "text": "24,99 € pro Monat",
+        "prominence": 0.5,
+        "layer": 1,
+        "price": {
+          "amount": 24.99,
+          "currency": "EUR"
+        }
+      },
+      {
+        "id": "claim",
+        "role": "text",
+        "text": "Jederzeit kündbar*",
+        "prominence": 0.4,
+        "layer": 1
+      },
+      {
+        "id": "join",
+        "role": "button",
+        "text": "Heute starten",
+        "prominence": 1,
+        "layer": 1,
+        "group": "cta"
+      }
+    ],
+    "terms": [
+      {
+        "source": "footnote",
+        "text": "* Mindestlaufzeit 12 Monate. Danach monatlich kündbar mit einer Kündigungsfrist von vier Wochen. Die Anmeldegebühr von 19,99 € wird bei der ersten Zahlung abgebucht."
+      }
+    ]
+  },
+  "expect": {
+    "codes": [
+      "cancel_friction",
+      "hidden_fee"
+    ],
+    "notCodes": [
+      "countdown",
+      "fake_urgency",
+      "stacked_pressure"
+    ],
+    "gaps": [
+      "min_term"
+    ],
+    "decision": "flag",
+    "trueCost": false,
+    "commitment": {
+      "price": 24.99,
+      "minTerm": 12,
+      "humanContact": "phone"
+    }
+  },
+  "guard": []
+}

@@ -102,7 +102,7 @@
     if (V.i18n && typeof V.i18n.pick === 'function') { try { var r = V.i18n.pick(o, lang); if (r) return r; } catch (e) {} }
     return o[lang] || o.en || '';
   }
-  var LOCALE = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE' };
+  var LOCALE = { en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' };
   function eur(amount, lang) {
     try { return new Intl.NumberFormat(LOCALE[lang] || 'en-IE', { style: 'currency', currency: 'EUR' }).format(amount); }
     catch (e) { return '€' + amount.toFixed(2); }
@@ -140,23 +140,23 @@
 
   /* ---------- the Veto layer's words (Veto speaks the reader's language; the showcase chrome stays English) ---------- */
   var T = {
-    device: { en: 'checked on this device', nl: 'nagekeken op dit toestel', fr: 'vérifié sur cet appareil' },
-    ticked: { en: 'ticked for you', nl: 'al aangevinkt', fr: 'coché d’office' },
-    said: { en: '“{q}”: said {n} times. You cannot check it.', nl: '“{q}”: {n} keer gezegd. Je kan het niet nagaan.', fr: '« {q} » : répété {n} fois. Impossible à vérifier.' },
-    said1: { en: '“{q}”: you cannot check this.', nl: '“{q}”: dit kan je niet nagaan.', fr: '« {q} » : impossible à vérifier.' },
-    really: { en: 'You will really pay', nl: 'Je betaalt echt', fr: 'En réalité, vous payez' },
-    fee: { en: 'a {x} fee', nl: '{x} kosten', fr: '{x} de frais' },
-    seat: { en: 'a {x} seat', nl: 'een stoel van {x}', fr: 'un siège à {x}' },
-    and: { en: ' and ', nl: ' en ', fr: ' et ' },
-    incl: { en: 'Includes {x}, added at the last step.', nl: 'Inclusief {x}, pas bij de laatste stap.', fr: 'Dont {x}, ajoutés à la dernière étape.' },
-    more: { en: '{x} more appears only at the last step.', nl: '{x} extra verschijnt pas bij de laatste stap.', fr: '{x} de plus n’apparaît qu’à la dernière étape.' }
+    device: { en: 'checked on this device', nl: 'nagekeken op dit toestel', fr: 'vérifié sur cet appareil', de: 'auf diesem Gerät geprüft' },
+    ticked: { en: 'ticked for you', nl: 'al aangevinkt', fr: 'coché d’office', de: 'für dich angekreuzt' },
+    said: { en: '“{q}”: said {n} times. You cannot check it.', nl: '“{q}”: {n} keer gezegd. Je kan het niet nagaan.', fr: '« {q} » : répété {n} fois. Impossible à vérifier.', de: '„{q}“: {n}-mal gesagt. Du kannst es nicht prüfen.' },
+    said1: { en: '“{q}”: you cannot check this.', nl: '“{q}”: dit kan je niet nagaan.', fr: '« {q} » : impossible à vérifier.', de: '„{q}“: Das kannst du nicht prüfen.' },
+    really: { en: 'You will really pay', nl: 'Je betaalt echt', fr: 'En réalité, vous payez', de: 'Du zahlst wirklich' },
+    fee: { en: 'a {x} fee', nl: '{x} kosten', fr: '{x} de frais', de: 'eine Gebühr von {x}' },
+    seat: { en: 'a {x} seat', nl: 'een stoel van {x}', fr: 'un siège à {x}', de: 'einen Sitzplatz für {x}' },
+    and: { en: ' and ', nl: ' en ', fr: ' et ', de: ' und ' },
+    incl: { en: 'Includes {x}, added at the last step.', nl: 'Inclusief {x}, pas bij de laatste stap.', fr: 'Dont {x}, ajoutés à la dernière étape.', de: 'Enthält {x}, im letzten Schritt dazugerechnet.' },
+    more: { en: '{x} more appears only at the last step.', nl: '{x} extra verschijnt pas bij de laatste stap.', fr: '{x} de plus n’apparaît qu’à la dernière étape.', de: '{x} mehr erscheint erst im letzten Schritt.' }
   };
   // Plain names for the Wayline extras, so the Veto layer reads in the reader's language. Unknown ids keep the page's words.
   var NAMES = {
-    'addon-insurance': { en: 'Travel insurance', nl: 'Reisverzekering', fr: 'Assurance voyage' },
-    'addon-flex': { en: 'Flexible ticket', nl: 'Flex-ticket', fr: 'Billet flexible' },
-    'fare': { en: 'Ticket', nl: 'Ticket', fr: 'Billet' },
-    'total': { en: 'Total', nl: 'Totaal', fr: 'Total' }
+    'addon-insurance': { en: 'Travel insurance', nl: 'Reisverzekering', fr: 'Assurance voyage', de: 'Reiseversicherung' },
+    'addon-flex': { en: 'Flexible ticket', nl: 'Flex-ticket', fr: 'Billet flexible', de: 'Flexibles Ticket' },
+    'fare': { en: 'Ticket', nl: 'Ticket', fr: 'Billet', de: 'Ticket' },
+    'total': { en: 'Total', nl: 'Totaal', fr: 'Total', de: 'Summe' }
   };
   function tr(key, lang, x, q) { return pick(T[key], lang).replace('{x}', x == null ? '' : x).replace('{n}', x == null ? '' : x).replace('{q}', q == null ? '' : q); }
 

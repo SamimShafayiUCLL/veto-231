@@ -58,7 +58,7 @@
   const RE_COUNT_WORD = /\b(?:ends?|ending|expires?|closes?|left|remaining|offer|deal|sale|hurry|eindigt|verloopt|loopt af|nog|resterend|over|binnen|aanbieding|actie|korting|se termine|expire|prend fin|reste|restant|plus que|dans|offre|promo|vente)\b/i;
   const RE_STATUS_TIME = /^(?:\d{1,2}[:.]\d{2})(?:\s?(?:AM|PM))?(?:\s.{0,12})?$/i;
   const RE_HOST = /\b((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:example|[a-z]{2,12}))(?:\/\S*)?\b/i;
-  const RE_COOKIE_CTX = /cookie|consent|partners?\b|privacy|privé|toestemming|vie privée|consentement|traceurs|legitimate interest|gerechtvaardigd belang|intérêt légitime/i;
+  const RE_COOKIE_CTX = /cookie|consent|partners?\b|privacy|privé|toestemming|vie privée|consentement|traceurs|legitimate interest|gerechtvaardigd belang|intérêt légitime|einwilligung|zustimmung|datenschutz|berechtigtes interesse/i;
   const RE_CARD = /card ?number|kaartnummer|numéro de (?:la )?carte|\bcvv\b|\bcvc\b|expiry|vervaldatum|date d.expiration|\biban\b|security code|beveiligingscode|cryptogramme/i;
 
   const ACTION_START = new RegExp('^(?:' + [

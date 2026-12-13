@@ -3,7 +3,7 @@
    node verify.mjs   ->  exit code 0 when every check passes.
    Checks: manifest (MV3, only storage + activeTab, strict CSP, no background, files exist), syntax of every
    script, no network or HTML-injection APIs anywhere, no inline scripts or handlers, valid PNG icons,
-   complete EN/NL/FR strings, settings and commit-moment unit tests, vendor copies identical to ../core,
+   complete EN/NL/FR/DE strings, settings and commit-moment unit tests, vendor copies identical to ../core,
    and (when the core is built) the real engine run end to end on a fictional checkout and on every scene. */
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -53,7 +53,7 @@ ok(cs.js[cs.js.length - 1] === 'content.js', 'content.js runs last');
 for (const p of [m.action.default_popup, m.options_ui.page]) ok(existsSync(join(HERE, p)), 'page exists: ' + p);
 for (const [size, p] of Object.entries(m.icons)) ok(existsSync(join(HERE, p)), `icon ${size} exists`);
 const msgKeys = JSON.stringify(m).match(/__MSG_(\w+)__/g).map((s) => s.slice(6, -2));
-for (const loc of ['en', 'nl', 'fr']) {
+for (const loc of ['en', 'nl', 'fr', 'de']) {
   const p = `_locales/${loc}/messages.json`;
   if (!ok(existsSync(join(HERE, p)), p + ' exists')) continue;
   const msgs = JSON.parse(read(p));
@@ -119,7 +119,7 @@ for (const [size, p] of Object.entries(m.icons)) {
 }
 
 // ---------- strings ----------
-section('strings EN/NL/FR');
+section('strings EN/NL/FR/DE');
 const ctx = vm.createContext({ console, URL, Intl, navigator: { language: 'nl-BE' } });
 for (const f of ['lib/strings.js', 'lib/settings.js', 'lib/commit.js']) vm.runInContext(read(f), ctx, { filename: f });
 const X = ctx.Veto.ext;
@@ -128,8 +128,8 @@ const S_MODES = X.settings.MODES;
 for (const k of keys) {
   const e = X.strings[k];
   const ph = (s) => (s.match(/\{\w+\}/g) || []).sort().join();
-  ok(['en', 'nl', 'fr'].every((l) => typeof e[l] === 'string' && e[l].trim()), 'string ' + k + ' has en, nl, fr');
-  ok(ph(e.en) === ph(e.nl) && ph(e.en) === ph(e.fr), 'string ' + k + ' uses the same placeholders in every language');
+  ok(['en', 'nl', 'fr', 'de'].every((l) => typeof e[l] === 'string' && e[l].trim()), 'string ' + k + ' has en, nl, fr, de');
+  ok(ph(e.en) === ph(e.nl) && ph(e.en) === ph(e.fr) && ph(e.en) === ph(e.de), 'string ' + k + ' uses the same placeholders in every language');
 }
 const used = new Set();
 for (const f of ['popup.js', 'options.js', 'content.js']) {
@@ -143,6 +143,7 @@ const FAMILIES = {
   'decision.': ['allow', 'flag', 'pause'], 'x.': ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'], 'mode.': S_MODES
 };
 for (const [pre, list] of Object.entries(FAMILIES)) for (const k of list) ok(keys.includes(pre + k), 'string family member exists: ' + pre + k);
+ok(X.t('beforePay', 'de').length > 0 && X.uiLang() === 'nl', 'German strings load');
 ok(X.t('beforePay', 'fr').includes('\u00a0:'), 'French gets a no-break space before the colon');
 ok(X.tn('tricks', 1, 'nl') === '1 truc gevonden' && X.tn('tricks', 3, 'en') === '3 tricks found', 'plurals');
 ok(X.t('nothingFound', 'xx') === X.t('nothingFound', 'en'), 'unknown language falls back to English');
@@ -153,7 +154,7 @@ const S = X.settings;
 const d = S.normalize(undefined);
 ok(d.enabled === true && d.pauseScreen === true && d.minor === false && d.mode === 'auto' && d.pausedHosts.length === 0, 'defaults');
 ok(d.lang === 'nl', 'language follows the browser (nl-BE -> nl)');
-ok(S.normalize({ lang: 'de' }).lang === 'nl' && S.normalize({ lang: 'fr' }).lang === 'fr', 'unsupported language falls back');
+ok(S.normalize({ lang: 'it' }).lang === 'nl' && S.normalize({ lang: 'fr' }).lang === 'fr' && S.normalize({ lang: 'de' }).lang === 'de', 'unsupported language falls back, German is kept');
 ok(S.normalize({ mode: 'loud' }).mode === 'auto', 'unknown mode falls back to auto');
 ok(S.hostKey('https://www.Shop.Example/checkout?x=1') === 'shop.example', 'hostKey strips scheme, www and path');
 ok(S.hostKey('javascript:alert(1)') === '' && S.hostKey('<b>x</b>') === '', 'hostKey rejects junk');

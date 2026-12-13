@@ -2,7 +2,7 @@
 // veto-scan: scan built HTML pages for dark patterns with the Veto core engine.
 // No dependencies, no network. Node 18+ (tested on Node 24).
 //
-//   node cli/veto-scan.mjs <file-or-dir...> [--format text|json|md] [--fail-on flag|pause|high] [--lang en|nl|fr] [--minor] [--no-color]
+//   node cli/veto-scan.mjs <file-or-dir...> [--format text|json|md] [--fail-on flag|pause|high] [--lang en|nl|fr|de] [--minor] [--no-color]
 //                          [--label [--business <name>]] [--verify-label <label.json>]
 //
 // Exit codes: 0 = scanned, threshold not reached; 1 = threshold reached or a published label does not match the page;
@@ -24,7 +24,7 @@ const LABEL_SUFFIX = '.veto-label';
 const SKIP_DIRS = new Set(['node_modules', '.git', '.hg', '.svn', '.next', '.cache', 'coverage']);
 const FORMATS = ['text', 'json', 'md'];
 const FAIL_ON = ['flag', 'pause', 'high'];
-const LANGS = ['en', 'nl', 'fr'];
+const LANGS = ['en', 'nl', 'fr', 'de'];
 
 const HELP = `veto-scan ${TOOL_VERSION}: find dark patterns in HTML pages before your customers do.
 
@@ -43,7 +43,7 @@ Options
                                   pause  a person would get a pause before paying
                                   high   the pressure level is high
                                 (default: never fail, report only)
-  -l, --lang <en|nl|fr>         language of finding titles and explanations (default: en)
+  -l, --lang <en|nl|fr|de>      language of finding titles and explanations (default: en)
       --minor                   the audience includes children (adds UCPD Annex I point 28)
       --no-color                plain text output (also honours NO_COLOR)
       --label                   write a Commitment Label next to each page:

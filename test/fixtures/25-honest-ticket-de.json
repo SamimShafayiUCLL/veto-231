@@ -1,0 +1,64 @@
+{
+  "id": "honest-ticket-de",
+  "kind": "control",
+  "lang": "de",
+  "note": "False-alarm control: a real seat hold with a plain deadline on a train ticket, an \"Angebot\" link and a plain \"Jetzt buchen\" (no pressure wording).",
+  "snapshot": {
+    "url": "https://www.rail-nordlicht.example/buchen",
+    "title": "Nordlicht Bahn: Buchen",
+    "lang": "de",
+    "text": "Nordlicht Bahn Angebote Hamburg nach Berlin 09:14 bis 11:52 Flexpreis 39,90 € Sitzplatz inklusive Reservierung für 15 Minuten gehalten. Stornierung bis 1 Tag vor Abfahrt kostenlos. Jetzt buchen",
+    "elements": [
+      {
+        "id": "fare",
+        "role": "price",
+        "text": "Flexpreis 39,90 €",
+        "prominence": 0.5,
+        "layer": 1,
+        "price": {
+          "amount": 39.9,
+          "currency": "EUR"
+        }
+      },
+      {
+        "id": "hold",
+        "role": "text",
+        "text": "Reservierung für 15 Minuten gehalten",
+        "prominence": 0.3,
+        "layer": 1
+      },
+      {
+        "id": "offers",
+        "role": "link",
+        "text": "Angebote",
+        "prominence": 0.3,
+        "layer": 1,
+        "group": "nav"
+      },
+      {
+        "id": "book",
+        "role": "button",
+        "text": "Jetzt buchen",
+        "prominence": 1,
+        "layer": 1,
+        "group": "pay"
+      }
+    ],
+    "terms": [
+      {
+        "source": "terms",
+        "text": "Stornierung bis 1 Tag vor Abfahrt kostenlos."
+      }
+    ]
+  },
+  "expect": {
+    "clean": true,
+    "decision": "allow",
+    "level": "clear",
+    "trueCost": false,
+    "commitment": {
+      "price": 39.9
+    }
+  },
+  "guard": []
+}

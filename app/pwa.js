@@ -37,43 +37,48 @@
   })();
 
   var T = {
-    install: { en: 'Install Veto', nl: 'Veto installeren', fr: 'Installer Veto' },
+    install: { en: 'Install Veto', nl: 'Veto installeren', fr: 'Installer Veto', de: 'Veto installieren' },
     installWhy: {
       en: 'Adds Veto to your home screen or app list. It then works without a connection.',
       nl: 'Zet Veto op je beginscherm of bij je apps. Daarna werkt het ook zonder verbinding.',
-      fr: 'Ajoute Veto à votre écran d’accueil ou à vos applications. Il fonctionne ensuite sans connexion.'
+      fr: 'Ajoute Veto à votre écran d’accueil ou à vos applications. Il fonctionne ensuite sans connexion.',
+      de: 'Setzt Veto auf deinen Startbildschirm oder in deine App-Liste. Danach funktioniert es auch ohne Verbindung.'
     },
     ios: {
       en: 'To add Veto to your home screen: tap Share, then Add to Home Screen.',
       nl: 'Veto op je beginscherm zetten: tik op Deel en dan op Zet op beginscherm.',
-      fr: 'Pour ajouter Veto à l’écran d’accueil : touchez Partager, puis Sur l’écran d’accueil.'
+      fr: 'Pour ajouter Veto à l’écran d’accueil : touchez Partager, puis Sur l’écran d’accueil.',
+      de: 'So setzt du Veto auf den Startbildschirm: Tippe auf Teilen, dann auf „Zum Home-Bildschirm“.'
     },
     offline: {
       en: 'Saved on this device: works offline.',
       nl: 'Bewaard op dit toestel: werkt ook offline.',
-      fr: 'Enregistré sur cet appareil : fonctionne hors ligne.'
+      fr: 'Enregistré sur cet appareil : fonctionne hors ligne.',
+      de: 'Auf diesem Gerät gespeichert: funktioniert auch offline.'
     },
-    installed: { en: 'Veto is installed.', nl: 'Veto is geïnstalleerd.', fr: 'Veto est installé.' },
+    installed: { en: 'Veto is installed.', nl: 'Veto is geïnstalleerd.', fr: 'Veto est installé.', de: 'Veto ist installiert.' },
     // Share-target hint on Messages and Screenshots (Android only: iOS has no share target for web apps).
     hintGet: {
       en: 'On Android: install Veto, then share a {thing} to it from {from}.',
       nl: 'Op Android: installeer Veto en deel daarna een {thing} ermee vanuit {from}.',
-      fr: 'Sur Android : installez Veto, puis partagez-lui un {thing} depuis {from}.'
+      fr: 'Sur Android : installez Veto, puis partagez-lui un {thing} depuis {from}.',
+      de: 'Auf Android: Installiere Veto und teile dann {thing} aus {from} mit Veto.'
     },
     hintUse: {
       en: 'Tip: in {from}, tap Share and pick Veto.',
       nl: 'Tip: tik in {from} op Delen en kies Veto.',
-      fr: 'Astuce : dans {from}, touchez Partager et choisissez Veto.'
+      fr: 'Astuce : dans {from}, touchez Partager et choisissez Veto.',
+      de: 'Tipp: Tippe in {from} auf Teilen und wähle Veto.'
     },
     thing: {
-      message: { en: 'message', nl: 'bericht', fr: 'message' },
-      screenshot: { en: 'screenshot', nl: 'screenshot', fr: 'capture d’écran' }
+      message: { en: 'message', nl: 'bericht', fr: 'message', de: 'eine Nachricht' },
+      screenshot: { en: 'screenshot', nl: 'screenshot', fr: 'capture d’écran', de: 'einen Screenshot' }
     },
     from: {
-      message: { en: 'WhatsApp or your texts', nl: 'WhatsApp of je sms’jes', fr: 'WhatsApp ou vos SMS' },
-      screenshot: { en: 'your gallery', nl: 'je galerij', fr: 'votre galerie' }
+      message: { en: 'WhatsApp or your texts', nl: 'WhatsApp of je sms’jes', fr: 'WhatsApp ou vos SMS', de: 'WhatsApp oder deinen SMS' },
+      screenshot: { en: 'your gallery', nl: 'je galerij', fr: 'votre galerie', de: 'deiner Galerie' }
     },
-    installNow: { en: 'Install now', nl: 'Nu installeren', fr: 'Installer' }
+    installNow: { en: 'Install now', nl: 'Nu installeren', fr: 'Installer', de: 'Jetzt installieren' }
   };
 
   /* ---------------- capability checks (never throw) ---------------- */
@@ -106,7 +111,7 @@
   }
   function lang() {
     var l = V.app && V.app.settings && V.app.settings.lang;
-    return l === 'nl' || l === 'fr' ? l : 'en';
+    return l === 'nl' || l === 'fr' || l === 'de' ? l : 'en';
   }
   function t(key) { return T[key][lang()] || T[key].en; }
   function icon(name) { try { return V.icon ? V.icon(name) : ''; } catch (e) { return ''; } }

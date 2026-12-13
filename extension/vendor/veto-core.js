@@ -56,12 +56,12 @@
   const MASK = '\u0001';            // fills fine-print regions inside the page text so offsets stay valid
   const SEP = '\n' + MASK + '\n';   // joins separate texts into one corpus; no rule may match across it
 
-  const NUM = '(?:\\d{1,3}(?:[.\\s]\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-)?)';
-  const CUR = '(?:€|EUR|euros?|\\$|USD|£|GBP)';
+  const NUM = '(?:\\d{1,3}(?:[.\\s]\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:(?:\\x27|\\u2019)\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-–])?)';   // 1.800 | 1,800.50 | 1'800.50 (Swiss) | 19,99 | 19,- | 19.–
+  const CUR = '(?:€|EUR|euros?|\\$|USD|£|GBP|CHF)';
   const PRICE = '(?:' + CUR + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-z]))';
   const RE_PRICE = R(PRICE);
   const RE_PRICE_1 = R(PRICE, 'i');
-  const PERIOD = '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|quarter|kwartaal|trimestre|day|dag|jour)(?![a-zé]))';
+  const PERIOD = '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|4 wochen|vier wochen|quarter|kwartaal|trimestre|quartal|day|dag|jour|tag)(?![a-zéäöü])|\\s(monatlich|jährlich|wöchentlich|vierteljährlich|täglich)(?![a-zäöü]))';
   const RE_PRICE_PERIOD = R(PRICE + PERIOD);
   // Intro prices: "€0,01 (was €21,99) for the first year, with a 3-year term; you pay €45,99 today".
   const RE_FIRST_YEAR = R('(?:for (?:the )?first year|1st (?:yr|year)(?: only)?|first year only|(?:voor )?het eerste jaar|eerste jaar|(?:pour )?la première année|1(?:re|ère) année|(?:im|für das) erste[nr]? jahr)');
@@ -69,10 +69,10 @@
   const RE_PAY_TODAY = R('(?:you(?:\'ll)? pay|je betaalt|u betaalt|vous payez|sie zahlen)\\s+(' + PRICE + ')\\s+(?:today|now|vandaag|nu|aujourd\'hui|maintenant|heute|jetzt)|(?:today|vandaag|aujourd\'hui|heute)(?: te betalen| à payer| zu zahlen)?:?\\s*(' + PRICE + ')', 'i');
   // An "estimated value" or "worth" next to a price is not what you pay.
   const RE_NOT_PRICE_BEFORE = /(?:estimated(?: value)?|appraised(?: value)?|geschatte(?: waarde)?|waarde|valeur(?: estimée)?|estimée|geschätzte[rn]?(?: wert)?|wert|worth)\s*:?\s*$/i;
-  const RE_TOTAL = R('(?:total|totaal|te betalen|à payer|amount due|montant)[^€$£\\d]{0,24}' + PRICE);
+  const RE_TOTAL = R('(?:total|totaal|te betalen|à payer|amount due|montant|gesamt(?:betrag|preis|summe|kosten)?|summe|zu zahlen|zahlbetrag|endbetrag|endpreis)[^€$£\\d]{0,24}' + PRICE);
 
   function parseAmount(s) {
-    s = String(s).replace(/[\s\u00a0\u202f]/g, '').replace(/,-$/, '');
+    s = String(s).replace(/[\s\u00a0\u202f'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
     const dec = /[.,](\d{1,2})$/.exec(s);
     if (dec) return Number(s.slice(0, dec.index).replace(/[.,]/g, '') + '.' + dec[1]);
     return Number(s.replace(/[.,]/g, ''));
@@ -80,11 +80,11 @@
   function parsePrice(s) {
     const m = RE_PRICE_1.exec(String(s || ''));
     if (!m) return null;
-    const num = /\d[\d.,\s\u00a0\u202f]*(?:,-)?/.exec(m[0]);
+    const num = /\d[\d.,\s\u00a0\u202f'\u2019]*(?:[.,][-\u2013])?/.exec(m[0]);
     if (!num) return null;
     const amount = parseAmount(num[0].trim());
     if (!isFinite(amount)) return null;
-    const currency = /\$|USD/i.test(m[0]) ? 'USD' : /£|GBP/i.test(m[0]) ? 'GBP' : 'EUR';
+    const currency = /\$|USD/i.test(m[0]) ? 'USD' : /£|GBP/i.test(m[0]) ? 'GBP' : /CHF/i.test(m[0]) ? 'CHF' : 'EUR';
     return { amount: amount, currency: currency, quote: m[0], index: m.index };
   }
   const round2 = function (n) { return Math.round(n * 100) / 100; };
@@ -93,28 +93,28 @@
   // P1  Urgency, countdowns, scarcity, social pressure
   // ------------------------------------------------------------------------------------------------------------
   // A timer, including the compact clock of game shops ("2d 23h", "3j 4h")
-  const TIMER = '(?:\\d{1,2}:\\d{2}(?::\\d{2})?|\\d{1,2}\\s?(?:h|u|uur|hrs?|hours?|heures?)\\s?\\d{1,2}\\s?(?:m|min|minuten|minutes)(?:\\s?\\d{1,2}\\s?(?:s|sec|seconden|secondes|seconds))?|\\d{1,2}\\s?(?:m|min)\\s?\\d{1,2}\\s?(?:s|sec)|\\d+ (?:dagen|days|jours) \\d{1,2} (?:uur|u|h|hours|heures)(?: \\d{1,2} min)?|\\d{1,2}\\s?[dj]\\s?\\d{1,2}\\s?[hu]\\b)';
+  const TIMER = '(?:\\d{1,2}:\\d{2}(?::\\d{2})?|\\d{1,2}\\s?(?:h|u|uur|std|stunden?|hrs?|hours?|heures?)\\.?\\s?\\d{1,2}\\s?(?:m|min|minuten|minutes)(?:\\s?\\d{1,2}\\s?(?:s|sec|sek|sekunden|seconden|secondes|seconds))?|\\d{1,2}\\s?(?:m|min)\\s?\\d{1,2}\\s?(?:s|sec|sek)|\\d+ (?:dagen|days|jours|tage|tagen) \\d{1,2} (?:uur|u|h|hours|heures|std|stunden)(?: \\d{1,2} min)?|\\d{1,2}\\s?[djt]\\s?\\d{1,2}\\s?(?:h|u|std)\\b)';
   const RE_TIMER_1 = R(TIMER, 'i');
   const RE_COUNTDOWN = R(
-    '(?:(?:ends?|ending|expires?|closes?|gone|eindigt|verloopt|loopt af|stopt|voorbij|se termine|expire|prend fin|finit|endet|läuft ab) (?:in|over|binnen|dans|at|om|à|en)' +
-    '|(?:time )?(?:left|remaining)|nog(?: maar| slechts)?|resterende tijd|resterend|tijd over|il (?:vous |te )?reste|plus que|temps restant|noch' +
-    '|offer|deal|sale|aanbieding|actie|korting|offre|promo(?:tion)?|vente flash)[:\\s]{0,3}(?:[a-zé]+\\s){0,3}?' + TIMER +
-    '|' + TIMER + ' (?:left|remaining|to go|over|resterend|te gaan|restant(?:es)?|verbleibend)');
+    '(?:(?:ends?|ending|expires?|closes?|gone|eindigt|verloopt|loopt af|stopt|voorbij|se termine|expire|prend fin|finit|endet|läuft ab|läuft bald ab|endet schon) (?:in|over|binnen|dans|at|om|à|en|bereits in|schon in|nach)' +
+    '|(?:time )?(?:left|remaining)|nog(?: maar| slechts)?|resterende tijd|resterend|tijd over|il (?:vous |te )?reste|plus que|temps restant|noch|nur noch|restzeit|verbleibende (?:zeit|dauer)' +
+    '|offer|deal|sale|aanbieding|actie|korting|offre|promo(?:tion)?|vente flash|angebot|aktion|rabatt|blitzangebot|blitzdeal|schnäppchen|gutschein)[:\\s]{0,3}(?:[a-zéäöüß]+\\s){0,3}?' + TIMER +
+    '|' + TIMER + ' (?:left|remaining|to go|over|resterend|te gaan|restant(?:es)?|verbleibend|übrig|bleiben(?: dir)?|noch|bis (?:zum )?(?:ende|schluss))');
   // A timer that holds a seat or a basket is a real deadline, not a sales trick.
-  const RE_HOLD = R('reserv|\\bheld\\b|\\bhold\\b|holding|gereserveerd|vastgehouden|réserv|session|sessie|complete your (?:booking|order)|rond je (?:boeking|bestelling) af', 'i');
+  const RE_HOLD = R('reserv|\\bheld\\b|\\bhold\\b|holding|gereserveerd|vastgehouden|réserv|session|sessie|complete your (?:booking|order)|rond je (?:boeking|bestelling) af|sitzung|warenkorb (?:ist )?(?:noch )?(?:für dich |für sie )?(?:gesichert|gehalten|gespeichert)|buchung (?:jetzt )?abschließen|bestellung (?:jetzt )?abschließen|zahlung (?:jetzt )?abschließen', 'i');
 
   const RE_URGENT_STRONG = R(
     'only today|today only|ends (?:today|tonight|at midnight)|last chance|final (?:hours|chance|call)|last day|now or never|before (?:it\'s|it is|they\'re|they are) gone|once (?:it\'s|it is|they\'re|they are) gone|(?:won\'t|will not|never) (?:return|come back|be back)|offer expires (?:today|tonight|soon)|price goes up' +
     '|(?:alleen|enkel|uitsluitend|slechts|nog maar) vandaag|vandaag nog (?:geldig|te koop|verkrijgbaar|aan deze prijs|met (?:\\d+ ?% )?korting|in promo)|(?:geldig )?tot vandaag(?: middernacht)?|laatste kans|laatste (?:dag|uren)|nu of nooit|loopt bijna af|prijs stijgt' +
     '|aujourd\'hui seulement|(?:seulement|uniquement) aujourd\'hui|dernière chance|dernières heures|dernier jour|jusqu\'à (?:ce soir|minuit)|bientôt terminé|maintenant ou jamais' +
-    '|nur (?:noch )?heute|letzte chance');
+    '|nur (?:noch )?heute|letzte chance|(?:nur|noch) (?:noch )?bis (?:heute|morgen )?(?:abend|mitternacht)|nur heute gültig|heute (?:noch )?(?:gültig|erhältlich|zu diesem preis)|(?:endet|läuft) (?:schon )?(?:heute|morgen|bald)(?: (?:abend|nacht|um mitternacht))?|endet in kürze|letzte (?:stunden|gelegenheit|tage?|minuten)|jetzt oder nie|bevor es zu spät ist|bevor (?:es|sie|er) (?:weg|vergriffen|ausverkauft) (?:ist|sind)|(?:preis|preise) (?:steigt|steigen) (?:bald|morgen|heute)|(?:nie wieder|nicht noch einmal) zu diesem preis|letzter tag|wenn weg,? dann weg|nur noch kurze zeit|angebot (?:endet|läuft ab) (?:heute|bald)');
   const RE_URGENT_WEAK = R(
     '\\bhurry\\b|act (?:now|fast)|don\'t miss (?:out|this)|limited[- ]time|ends soon|flash (?:sale|deal)|while (?:stocks?|supplies) lasts?|(?:grab|get|buy) (?:it|them|yours|one) while (?:you can|it lasts|they last)|but not for long' +
     '|wees er snel bij|haast je|op = op|zolang het (?:nog )?kan|mis (?:het|dit|deze kans|deze deal) niet|tijdelijke? (?:aanbieding|actie|deal|korting)|flash ?(?:sale|deal)|zolang de voorraad strekt' +
     '|dépêchez-vous|dépêche-toi|tant qu\'il (?:en )?reste|ne (?:ratez|manquez|rate|manque) pas|offre (?:limitée|flash|à durée limitée)|durée limitée|vente flash|jusqu\'à épuisement' +
-    '|beeil dich|zeitlich begrenzt|nur für kurze zeit');
+    '|beeil dich|zeitlich begrenzt|nur für kurze zeit|beeilen sie sich|schnell sein|nur kurze zeit|begrenzte(?:r)? zeit|zeitlich begrenztes angebot|befristetes angebot|nur für begrenzte zeit|solange (?:der )?vorrat reicht|solange vorrat|blitz(?:angebot|deal|sale)|flash[- ]?(?:sale|deal)|endet bald|läuft bald ab|aktion endet|verpass(?:e|t)? (?:diese|dieses|diesen|die|den|das) (?:chance|gelegenheit|angebot|deal|aktion|rabatt|schnäppchen)|(?:lass|lassen sie) (?:dir|sich) (?:das|dieses|diese|diesen) (?:angebot|deal|chance|schnäppchen|rabatt)? ?nicht entgehen|nur solange der vorrat|nicht verpassen|schlag(?:e)? jetzt zu|jetzt zuschlagen');
 
-  const NOT_TIME = '(?!\\s?(?:min|sec|hours?|days?|uur|dag|jours?|heures?|h\\b|u\\b))';
+  const NOT_TIME = '(?!\\s?(?:min|sec|sek|std|stunde|hours?|days?|tage?|uur|dag|jours?|heures?|h\\b|u\\b))';
   const RE_SCARCITY = R(
     '(?:only|just) (\\d{1,2})' + NOT_TIME + ' (?:[a-z]+ ){0,2}?(?:left|remaining|available)|(\\d{1,2})' + NOT_TIME + ' (?:[a-z]+ )?left (?:in stock|at this price)' +
     '|almost (?:sold out|gone|full)|selling (?:out )?fast|(?:in )?high demand|low stock|last (?:one|few|\\d)(?: (?:left|available|seats?|rooms?|items?|tickets?))' +
@@ -125,7 +125,10 @@
     '|bijna (?:vol|uitverkocht|volgeboekt)|laatste (?:\\d{1,2} )?(?:plaatsen|plekken|stoelen|kamers|stuks|exemplaren|tickets)|veel gevraagd' +
     '|(?:plus que|il ne reste (?:plus )?que|seulement|encore) (\\d{1,2}) (?:[a-zéèà]+ ){0,2}?(?:places?|chambres?|articles?|exemplaires?|billets?|pièces?|sièges?|restante?s?|disponibles?|en stock|à ce prix)' +
     '|presque (?:épuisé|complet)|derni[eè]res? (?:places?|chambres?|pièces?|articles?)|très demandé|forte demande|stock limité' +
-    '|nur noch (\\d{1,2}) (?:[a-zäöü]+ )?(?:verfügbar|übrig|auf lager|plätze|stück)|fast ausverkauft');
+    '|nur (?:noch )?(\\d{1,2})' + NOT_TIME + ' (?:[a-zäöüß]+ ){0,2}?(?:verfügbar|übrig|vorrätig|auf lager|lagernd|plätze?|stück|zimmer|karten|tickets|exemplare?|artikel|größen|sitzplätze|restplätze|frei|zu diesem preis)' +
+    '|(?:^|[.!?:]\\s?)noch (\\d{1,2})' + NOT_TIME + ' (?:[a-zäöüß]+ ){0,2}?(?:verfügbar|übrig|vorrätig|auf lager|lagernd|frei|zu diesem preis)' +
+    '|(\\d{1,2})' + NOT_TIME + ' (?:[a-zäöüß]+ )?(?:übrig|verfügbar|auf lager) (?:zu|für|bei) diesem preis|wir haben (?:nur|noch) (?:noch )?(\\d{1,2})' + NOT_TIME + ' (?:[a-zäöüß]+ )?(?:übrig|auf lager|verfügbar)' +
+    '|fast (?:ausverkauft|vergriffen|weg)|(?:bald|beinahe|gleich) (?:ausverkauft|vergriffen|weg)|nur noch (?:wenige|ein paar|einzelne) (?:[a-zäöüß]+ )?(?:verfügbar|übrig|auf lager|plätze|stück|zimmer)|(?:geringer|niedriger|begrenzter) (?:bestand|vorrat)|(?:hohe|große) nachfrage|stark nachgefragt|sehr gefragt|letzte(?:r|n)? (?:plätze|zimmer|stücke?|stück|exemplare|tickets|karten)');
   const RE_SOCIAL = R(
     '\\d[\\d.,]* (?:people|others|users|shoppers|travell?ers|customers|players) (?:are |have )?(?:also )?(?:viewing|looking|watching|booking|buying|this in (?:their|the) (?:cart|basket))' +
     '|\\d[\\d.,]* (?:mensen|personen|anderen|klanten|reizigers|spelers) (?:bekijken|kijken|boeken|kopen|hebben dit)' +
@@ -133,7 +136,11 @@
     '|\\d[\\d.,]* (?:people|players|customers|shoppers|users|mensen|spelers|klanten|personnes|joueurs|clients) (?:have |hebben |ont )?(?:just )?(?:bought|purchased|ordered|booked|kochten|boekten|bestelden|gekocht|besteld|geboekt|acheté|commandé|réservé)[^.!?]{0,30}(?:in the (?:last|past)(?: (?:\\d+ )?(?:hour|minute|day|week)s?)?|(?:in )?(?:het|de) (?:laatste|afgelopen)(?: (?:\\d+ )?(?:uur|minuten|minuut|dagen|dag|weken|week))?|today|vandaag|aujourd\'hui|(?:dans|au cours de) (?:la|les) derni\\w*(?: (?:\\d+ )?(?:heures?|minutes?|jours?|semaines?))?)' +
     '|booked \\d+ times? (?:in the last|today)|\\d+ (?:keer|x) geboekt (?:in de laatste|vandaag)|réservé \\d+ fois' +
     '|in \\d+ (?:carts|baskets|winkelwagens|winkelmandjes|paniers)' +
-    '|\\d+ (?:sold|bought|verkocht|gekocht|vendus?|achetés?) (?:in|dans|au cours de) (?:the |het |de |la |les |l\')?(?:last|past|laatste|afgelopen|dernière|dernières) (?:hour|uur|heure|\\d+ (?:min\\w*|hours?|uur|heures?))');
+    '|\\d+ (?:sold|bought|verkocht|gekocht|vendus?|achetés?) (?:in|dans|au cours de) (?:the |het |de |la |les |l\')?(?:last|past|laatste|afgelopen|dernière|dernières) (?:hour|uur|heure|\\d+ (?:min\\w*|hours?|uur|heures?))' +
+    // German: "14 Personen sehen sich das gerade an", "57 Personen haben das in den letzten 24 Stunden gekauft", "heute schon 48 Mal gebucht"
+    '|\\d[\\d.,]* (?:(?:andere|weitere) )?(?:personen|leute|menschen|nutzer|kunden|käufer|spieler|reisende|besucher|gäste|interessenten|kundinnen und kunden) (?:sehen|schauen|betrachten|gucken|sind gerade|ansehen|interessieren|befinden)[^.!?]{0,40}(?:gerade|jetzt|aktuell|diese[nrms]?|dies|das|heute|woche|stunden?|minuten|tag)' +
+    '|\\d[\\d.,]* (?:(?:andere|weitere) )?(?:personen|leute|menschen|nutzer|kunden|käufer|spieler|reisende|besucher|gäste|kundinnen und kunden) (?:haben|hat) [^.!?]{0,40}(?:gekauft|bestellt|gebucht|reserviert|erworben)' +
+    '|(?:heute |bereits |schon )*\\d+ ?(?:mal|x|-mal|-fach) (?:gebucht|gekauft|bestellt)(?: (?:heute|in den letzten|in der letzten))?|in \\d+ warenkörben|\\d+ (?:verkauft|gekauft|bestellt|gebucht) (?:in den|innerhalb|in der|heute)[^.!?]{0,20}(?:letzten|stunden?|tag|woche)');
 
   // ------------------------------------------------------------------------------------------------------------
   // P2  Pre-ticked extras, drip pricing, hidden fees
@@ -142,27 +149,29 @@
     '|(?:service|reserverings|boekings|administratie|dossier|transactie|betaal|behandelings|verwerkings|platform|stoel)(?:kosten|toeslag|vergoeding)|servicetoeslag|stoelreservering|zitplaats(?:keuze|reservering)' +
     '|frais (?:de |d\')(?:service|dossier|réservation|gestion|traitement|paiement|siège)|choix du siège|réservation de siège' +
     '|(?:customs|import) (?:duties|fees|charges|costs)|douanerechten|invoer(?:kosten|rechten)|verpakkings(?:kosten|kost)|(?:verwerkings|afhandelings|behandelings)kost|droits de douane|frais d\'(?:importation|emballage)' +
-    '|servicegebühr|bearbeitungsgebühr)';
+    '|(?:service|bearbeitungs|buchungs|reservierungs|verwaltungs|zahlungs|transaktions|vermittlungs|plattform|abwicklungs|bereitstellungs|bestell|zahlart|kreditkarten|nachnahme|sitzplatz|gepäck|rücklastschrift|verpackungs|zoll|einfuhr|import|reinigungs|endreinigungs|kurtaxen?|resort)[- ]?(?:gebühren?|kosten|entgelt|pauschale|zuschlag|aufschlag|abgaben?)' +
+    '|servicegebühr|bearbeitungsgebühr|servicepauschale|bearbeitungspauschale|nachnahmegebühr|sitzplatz(?:reservierung|wahl)|kleinmengenzuschlag|mindermengenzuschlag|einfuhrumsatzsteuer|verzollung(?:skosten)?)';
   const RE_FEE = R(FEE);
   const RE_FEE_1 = R(FEE, 'i');
   const RE_FEE_LATER = R(
-    '(?:excl(?:\\.|uding|usief)?|not included|niet inbegrepen|niet inclusief|hors|non compris|zzgl\\.?) (?:[a-zé.]+ ){0,2}?' + FEE +
+    '(?:excl(?:\\.|uding|usief)?|not included|niet inbegrepen|niet inclusief|hors|non compris|zzgl\\.?|exkl\\.?|exklusive|ohne|nicht (?:im preis )?(?:enthalten|inbegriffen)) (?:[a-zéäöüß.]+ ){0,2}?' + FEE +
     '|\\+ ' + FEE +
-    '|' + FEE + '[^.!?]{0,40}(?:calculated at checkout|added at checkout|at the next step|at checkout|may apply|berekend bij (?:het )?afrekenen|in de volgende stap|bij (?:het )?afrekenen|kunnen van toepassing|calculés? (?:à|lors de) (?:la )?(?:caisse|commande|l\'étape suivante)|peuvent s\'appliquer)' +
+    '|' + FEE + '[^.!?]{0,40}(?:calculated at checkout|added at checkout|at the next step|at checkout|may apply|berekend bij (?:het )?afrekenen|in de volgende stap|bij (?:het )?afrekenen|kunnen van toepassing|calculés? (?:à|lors de) (?:la )?(?:caisse|commande|l\'étape suivante)|peuvent s\'appliquer|(?:werden |wird )?(?:erst )?(?:an der kasse|im nächsten schritt|beim bezahlen|beim checkout|bei der bestellung|beim bestellabschluss|später) (?:berechnet|hinzugefügt|fällig|angezeigt)|(?:werden |wird )?(?:an der kasse|im nächsten schritt|beim bezahlen|beim checkout) (?:separat )?(?:berechnet|hinzugefügt|fällig|angezeigt)|(?:fallen|kommen) (?:noch )?(?:zusätzlich )?an|kommen (?:noch )?(?:hinzu|obendrauf)|können (?:noch )?(?:zusätzlich )?anfallen|werden separat berechnet|werden extra berechnet)' +
     '|(?:taxes and fees|fees and taxes) not included|(?:additional|extra|other) fees (?:may |will )?apply|\\bfees (?:may )?apply\\b' +
     '|(?:kosten|kost|fees?|charges?|frais|verpakking|afhandeling|handling|packaging|emballage)[^.!?]{0,30}(?:zijn|is|are|sont) (?:exclusief|excluded|not included|niet inbegrepen|non compris|en sus)' +
     '|(?:duties|douanerechten|invoerkosten|droits de douane|import (?:fees|charges))[^.!?]{0,40}(?:berekend|calculated|calculés|van toepassing|apply|s\'appliquent)' +
-    '|(?:totale? (?:kosten)?bedrag|total (?:amount|cost)|montant total)[^.!?]{0,30}(?:bij de kassa|at (?:the )?checkout|à la caisse)|er (?:kunnen|komen) (?:nog )?(?:extra |bijkomende )?kosten bij|des frais supplémentaires (?:peuvent|seront)');
-  const RE_INCLUDED = R('incl(?:\\.|uded|uding|usief)?\\b|inbegrepen|compris|inclus|geen |\\bno |sans |gratis|\\bfree\\b|gratuit|0[.,]00', 'i');
+    '|(?:totale? (?:kosten)?bedrag|total (?:amount|cost)|montant total)[^.!?]{0,30}(?:bij de kassa|at (?:the )?checkout|à la caisse)|er (?:kunnen|komen) (?:nog )?(?:extra |bijkomende )?kosten bij|des frais supplémentaires (?:peuvent|seront)' +
+    '|(?:gesamtbetrag|gesamtpreis|endpreis|gesamtkosten)[^.!?]{0,30}(?:an der kasse|beim bezahlen|beim checkout|im nächsten schritt)|(?:zusätzliche|weitere|extra) (?:gebühren|kosten) (?:können|werden|fallen)|(?:gebühren|kosten)[^.!?]{0,30}(?:sind|ist) (?:nicht (?:enthalten|inbegriffen)|exklusive|extra|zusätzlich|nicht im preis)');
+  const RE_INCLUDED = R('incl(?:\\.|uded|uding|usief)?\\b|inbegrepen|compris|inclus|geen |\\bno |sans |gratis|\\bfree\\b|gratuit|0[.,]00|inkl\\.?|inklusive|enthalten|kostenlos|kostenfrei|keine? ', 'i');
   // Boxes that are fine to tick for you: they change nothing you pay or share.
-  const RE_CONVENIENCE = R('remember|onthoud|ingelogd blijven|aangemeld blijven|keep me|stay (?:signed|logged)|rester connecté|se souvenir|same as|zelfde als|hetzelfde als|identique|show password|wachtwoord tonen|afficher le mot de passe|i am not a robot|ik ben geen robot|je ne suis pas un robot', 'i');
-  const RE_FREE_WORD = R('gratis|\\bfree\\b|gratuit|kosteloos|inbegrepen|included|inclus|€ ?0(?:[.,]00)?(?!\\d)|0[.,]00', 'i');
-  const RE_NECESSARY = R('necessary|essential|strictly|required|noodzakelijk|essenti|functione|vereist|nécessaire|obligatoire|always (?:on|active)|altijd (?:aan|actief)|toujours acti', 'i');
-  const RE_MARKETING_OPTIN = R('newsletter|nieuwsbrief|marketing|offers|aanbiedingen|partners?|promoties|offres|infolettre|lettre d\'information|reclame|publicit', 'i');
+  const RE_CONVENIENCE = R('remember|onthoud|ingelogd blijven|aangemeld blijven|keep me|stay (?:signed|logged)|rester connecté|se souvenir|same as|zelfde als|hetzelfde als|identique|show password|wachtwoord tonen|afficher le mot de passe|i am not a robot|ik ben geen robot|je ne suis pas un robot|angemeldet bleiben|eingeloggt bleiben|anmeldung merken|(?:mich|meine daten|meine angaben|login) merken|passwort anzeigen|ich bin kein roboter|wie (?:die )?(?:rechnungs|liefer)adresse|(?:rechnungs|liefer)adresse (?:ist )?(?:gleich|identisch)|lieferadresse (?:ist )?gleich|gleiche (?:rechnungs|liefer)adresse', 'i');
+  const RE_FREE_WORD = R('gratis|\\bfree\\b|gratuit|kosteloos|inbegrepen|included|inclus|€ ?0(?:[.,]00)?(?!\\d)|0[.,]00|kostenlos|kostenfrei|inklusive|enthalten|\\binkl\\b', 'i');
+  const RE_NECESSARY = R('necessary|essential|strictly|required|noodzakelijk|essenti|functione|vereist|nécessaire|obligatoire|always (?:on|active)|altijd (?:aan|actief)|toujours acti|notwendig|erforderlich|unbedingt|technisch|essenziell|essentiell|funktional|immer (?:aktiv|an)', 'i');
+  const RE_MARKETING_OPTIN = R('newsletter|nieuwsbrief|marketing|offers|aanbiedingen|partners?|promoties|offres|infolettre|lettre d\'information|reclame|publicit|angebote|werbung|werbe|aktionen|neuigkeiten|infopost|(?:e-?mail|post)-?werbung', 'i');
 
   // Terms-only fees (a truth-gap fact and, when the page never mentions them, a hidden fee)
   const FEE2 = '(?:(?:activation|set-?up|admin(?:istration)?|joining|sign-?up|enrol?ment|registration|service|processing|handling|booking|connection)[ -]?(?:fees?|charges?|costs?)' +
-    '|(?:activatie|activerings|administratie|dossier|instap|inschrijf|inschrijvings|aansluit|aansluitings|service|verwerkings|behandelings|opstart)kosten' +
+    '|(?:activatie|activerings|administratie|dossier|instap|inschrijf|inschrijvings|aansluit|aansluitings|service|verwerkings|behandelings|opstart)kosten|(?:einrichtungs|bereitstellungs|aufnahme|anmelde|vertragsabschluss|abschluss|verwaltungs|grund|mitglieds|start|aktivierungs|anschluss|bearbeitungs|service)[- ]?(?:gebühr|kosten|entgelt|pauschale)|einmalige (?:gebühr|kosten)' +
     '|frais (?:de |d\')(?:dossier|activation|mise en service|inscription|adhésion|gestion|service|traitement|raccordement|ouverture)|droit d\'entrée' +
     '|aktivierungsgebühr|bearbeitungsgebühr|anschlussgebühr)';
   const RE_FEE_FACT = R(FEE2 + '[^.!?]{0,60}?' + PRICE + '|' + PRICE + '[^.!?]{0,40}?' + FEE2);
@@ -171,41 +180,45 @@
   // ------------------------------------------------------------------------------------------------------------
   // P3  Consent choices, confirmshaming, data grabs
   // ------------------------------------------------------------------------------------------------------------
-  const RE_CONSENT_CTX = R('cookie|consent|toestemming|consentement|privacy (?:choices|preferences|settings)|privacyvoorkeuren|vie privée|partners|partenaires|tracking|legitimate interest|gerechtvaardigd belang|intérêt légitime', 'i');
+  const RE_CONSENT_CTX = R('cookie|consent|toestemming|consentement|privacy (?:choices|preferences|settings)|privacyvoorkeuren|vie privée|partners|partenaires|tracking|legitimate interest|gerechtvaardigd belang|intérêt légitime|einwilligung|datenschutz-?(?:einstellungen|präferenzen|optionen)|privatsphäre-?einstellungen|berechtigte[sn]? interesse|zustimmung zu', 'i');
   const RE_REJECT = R(
     '\\b(?:reject|decline|refuse|deny|disagree|weiger\\w*|afwijzen|wijs af|refuser|rejeter|ablehnen)\\b|niet akkoord|without accepting|sans accepter|zonder (?:te )?accepteren' +
     '|(?:only|alleen|enkel|uniquement|seulement|just) (?:the )?(?:strictly )?(?:necessary|essential|required|noodzakelijk\\w*|essenti\\w+|functione\\w+|nécessaires?)' +
     '|(?:necessary|essential|noodzakelijke|essentiële|nécessaires|essentiels) (?:cookies )?(?:only|uniquement|seulement)' +
     '|do(?:n\'t| not) (?:accept|allow|enable|sell|share)|niet (?:accepteren|toestaan)|ne pas (?:accepter|autoriser)' +
-    '|^(?:no|nee|non)[, ]+(?:thanks|thank you|bedankt|dank je|merci)[.!]?$', 'i');
+    '|^(?:no|nee|non)[, ]+(?:thanks|thank you|bedankt|dank je|merci)[.!]?$|^nein[, ]+(?:danke|vielen dank)[.!]?$|alle ablehnen|(?:cookies? )?ablehnen|nur (?:die )?(?:notwendige|erforderliche|essenzielle|essentielle|technisch notwendige)n?(?: cookies)?|(?:notwendige|erforderliche|essenzielle|essentielle) (?:cookies )?(?:nur|allein)|nicht (?:akzeptieren|zustimmen|einwilligen|einverstanden)|ohne (?:zustimmung|einwilligung|akzeptieren|tracking)(?: (?:fortfahren|weiter\\w*))?|weiter ohne (?:zustimmung|einwilligung|akzeptieren|tracking)|widersprechen|verweiger\\w*', 'i');
   const RE_ACCEPT = R(
-    '\\b(?:accept\\w*|agree|allow|akkoord|toestaan|aanvaard\\w*|autoriser|enable all|consent|akzeptieren|zustimmen)\\b|j\'accepte|d\'accord|^(?:ok|okay|yes|ja|oui|got it|begrepen|compris)[.!]?$', 'i');
+    '\\b(?:accept\\w*|agree|allow|akkoord|toestaan|aanvaard\\w*|autoriser|enable all|consent|akzeptier\\w*|zustimm\\w*|einverstanden|zulassen|erlauben|annehmen|einwilligen)\\b|j\'accepte|d\'accord|ich stimme zu|^(?:ok|okay|yes|ja|oui|got it|begrepen|compris|verstanden|alles klar)[.!]?$', 'i');
   const RE_MANAGE = R(
-    '\\b(?:manage|settings|preferences|options|customi[sz]e|more (?:options|choices)|learn more|purposes|instellingen|instellen|voorkeuren|beheren|aanpassen|meer (?:opties|info\\w*|keuzes)|doeleinden|paramétrer|personnaliser|plus d\'options|en savoir plus|einstellungen|weitere informationen|mehr erfahren)\\b|paramètres|gérer|préférences', 'i');
+    '\\b(?:manage|settings|preferences|options|customi[sz]e|more (?:options|choices)|learn more|purposes|instellingen|instellen|voorkeuren|beheren|aanpassen|meer (?:opties|info\\w*|keuzes)|doeleinden|paramétrer|personnaliser|plus d\'options|en savoir plus|einstellungen|weitere informationen|mehr erfahren|anpassen|verwalten|konfigurieren|optionen|präferenzen|auswahl|individuell|weitere optionen|mehr optionen|details|zwecke|personalisieren|ändern)\\b|paramètres|gérer|préférences', 'i');
   const RE_COOKIE = /cookie|tracker|traceur/i;
-  const RE_FEE_OPTIONAL = /depending on (?:the |your )?(?:(?:digital )?payment method|how you pay)|afhankelijk van (?:de |je |uw )?betaalmethode|selon (?:le|votre) (?:mode|moyen) de paiement/i;
-  const RE_LEGIT = R('legitimate interest|gerechtvaardigd belang|intérêt légitime|berechtigtes interesse', 'i');
-  const RE_TRACKING = R('advertis|\\bads?\\b|marketing|partners?|personali[sz]|analytics|tracking|profil|measurement|reclame|advertenties|meting|statistieken|publicit|mesure|partenaires|statistiques|social media|réseaux sociaux|audience', 'i');
+  const RE_FEE_OPTIONAL = /depending on (?:the |your )?(?:(?:digital )?payment method|how you pay)|afhankelijk van (?:de |je |uw )?betaalmethode|selon (?:le|votre) (?:mode|moyen) de paiement|je nach (?:gewählter )?zahlungs(?:art|methode)|abhängig von der (?:gewählten )?zahlungs(?:art|methode)/i;
+  const RE_LEGIT = R('legitimate interest|gerechtvaardigd belang|intérêt légitime|berechtigte[sn]? interesse', 'i');
+  const RE_TRACKING = R('advertis|\\bads?\\b|marketing|partners?|personali[sz]|analytics|tracking|profil|measurement|reclame|advertenties|meting|statistieken|publicit|mesure|partenaires|statistiques|social media|réseaux sociaux|audience|werbung|werbe\\w*|personalisier\\w*|analyse|messung|statistik|partner|profil\\w*|soziale medien|reichweite', 'i');
   const RE_BUNDLED = R(
     'by (?:continuing|using|browsing|scrolling|signing up|creating an account|registering)[^.!?]{0,80}(?:agree|consent|accept)[^.!?]{0,80}(?:partners|marketing|advertis|profil|third part|cookies)' +
     '|door (?:verder te (?:gaan|surfen)|gebruik te maken|te scrollen|je te registreren|een account aan te maken)[^.!?]{0,80}(?:ga je akkoord|stem je in|aanvaard je|geef je toestemming)[^.!?]{0,80}(?:partners|marketing|reclame|derden|cookies|advertenties)' +
     '|en (?:continuant|poursuivant|utilisant|naviguant|créant un compte)[^.!?]{0,80}(?:vous acceptez|vous consentez|tu acceptes)[^.!?]{0,80}(?:partenaires|marketing|publicit|tiers|cookies)' +
     '|if you (?:continue|keep) (?:to use|using|browsing|on)[^.!?]{0,60}(?:you )?(?:consent|agree|accept)[^.!?]{0,40}(?:cookies|tracking|partners|advertis)' +
     '|als je (?:verder (?:gaat|surft)|doorgaat)[^.!?]{0,60}(?:ga je akkoord|stem je in|aanvaard je)[^.!?]{0,40}(?:cookies|partners|reclame)' +
-    '|si vous (?:continuez|poursuivez)[^.!?]{0,60}(?:vous acceptez|vous consentez)[^.!?]{0,40}(?:cookies|partenaires|publicit)');
-  const RE_PARTNERS = R('(\\d{2,4}) (?:partners|partenaires|vendors|leveranciers|advertising partners)');
+    '|si vous (?:continuez|poursuivez)[^.!?]{0,60}(?:vous acceptez|vous consentez)[^.!?]{0,40}(?:cookies|partenaires|publicit)' +
+    '|(?:durch|mit) (?:die |der |das )?(?:weitere[nr]? |fortgesetzte[nr]? )?(?:nutzung|verwendung|besuch|registrierung|anmeldung|fortsetzung|erstellung)[^.!?]{0,80}(?:stimmst du|stimmen sie|erklärst du dich|erklären sie sich|willigst du|willigen sie|bist du einverstanden|sind sie einverstanden|akzeptierst du|akzeptieren sie)[^.!?]{0,80}(?:partner|werbung|marketing|dritte|cookies|tracking|profil)' +
+    '|wenn (?:du|sie) (?:weitersurfst|weitersurfen|fortfährst|fortfahren|die (?:seite|website) weiter nutz\\w+)[^.!?]{0,60}(?:stimmst du|stimmen sie|bist du einverstanden|sind sie einverstanden)[^.!?]{0,40}(?:cookies|partner|werbung)');
+  const RE_PARTNERS = R('(\\d{2,4}) (?:partners|partenaires|vendors|leveranciers|advertising partners|partner|partnern|werbepartner|drittanbieter|anbieter|dienstleister)');
 
   const RE_SHAME = R(
     '(?:no|nah|nope),? ?(?:thanks|thank you)?[,.!;:\\s-]*(?:i|i\'d|i\'ll|i\'m|we) (?:[a-z\']+ ){0,5}?(?:sav(?:e|ing|ings)|discounts?|deals|money|full price|pay(?:ing)? more|overpay(?:ing)?|free (?:stuff|shipping|gifts?)|bargains?|protect(?:ed|ion)?|unprotected|safe(?:ty)?|risk|miss(?:ing)? out|better|smarter|healthy|healthier|success|uninformed|care)' +
     '|(?:nee|neen),? ?(?:bedankt|dank je|dank u|dankjewel)?[,.!;:\\s-]*(?:ik|wij|we) (?:[a-zé\']+ ){0,5}?(?:korting|voordeel|bespar\\w*|geld|volle prijs|volle pond|te veel|meer betalen|gratis|bescherm\\w*|onbeschermd|veilig\\w*|risico|mislopen|missen|beter|slimmer|gezond\\w*)' +
-    '|non,? ?(?:merci)?[,.!;:\\s-]*(?:je |j\'|nous )(?:[a-zéèêàç\']+ ){0,5}?(?:économi\\w+|réductions?|remises?|promos?|bonnes affaires|argent|plein tarif|prix fort|payer plus|trop cher|gratuit\\w*|protég\\w+|protection|sécurité|risque|rater|manquer|mieux|malin|santé|avantages?)');
+    '|non,? ?(?:merci)?[,.!;:\\s-]*(?:je |j\'|nous )(?:[a-zéèêàç\']+ ){0,5}?(?:économi\\w+|réductions?|remises?|promos?|bonnes affaires|argent|plein tarif|prix fort|payer plus|trop cher|gratuit\\w*|protég\\w+|protection|sécurité|risque|rater|manquer|mieux|malin|santé|avantages?)' +
+    '|nein,? ?(?:danke|vielen dank)?[,.!;:\\s-]*(?:ich|wir) (?:[a-zäöüß\']+ ){0,5}?(?:spar\\w*|ersparnis|rabatt\\w*|vorteil\\w*|vollen? preis|vollpreis|mehr (?:zahlen|bezahlen)|zu viel (?:zahlen|bezahlen)|lieber (?:zahl|bezahl)\\w*|gratis|kostenlos\\w*|schutz|ungeschützt|sicherheit|risiko|verpass\\w*|verzicht\\w*|besser\\w*|schlau\\w*|gesund\\w*|erfolg\\w*|schnäppchen|geschenk\\w*|prämie\\w*|bonus|unwissend|ahnungslos|uninformiert)');
   const RE_SHAME_EMO = R(
     '(?:will|would|is going to|\'ll|gonna) (?:(?:be|feel) (?:so |very |really )?(?:sad|alone|lonely|heartbroken|upset|hurt|abandoned)|miss you|cry)' +
     '|voelt zich (?:dan )?(?:zo |erg )?(?:alleen|eenzaam|verdrietig|in de steek gelaten)|se sentira (?:si |très )?(?:seule?|triste|abandonnée?)' +
     '|(?:don\'t|do not) (?:leave|go|abandon)(?: (?:me|us|her|him|yet|now)\\b|[.!?,…]|$)|(?:are you sure|really)[^.!?]{0,30}(?:leave|abandon) (?:me|her|him|us)|break (?:my|her|his) heart' +
     '|zal (?:je|jou|u) (?:zo |erg |heel )?missen|(?:wordt|is|zal) (?:dan )?(?:zo |erg |heel )?(?:verdrietig|eenzaam|triest|teleurgesteld)|(?:ga|loop) (?:alsjeblieft )?niet weg|laat (?:me|mij|haar|hem|ons) niet (?:alleen|in de steek|achter)' +
+    '|(?:wird|würde|ist) (?:dann |so |sehr |richtig )?(?:traurig|einsam|enttäuscht)|vermisst? dich|(?:bitte )?geh nicht(?: weg)?|verlass (?:mich|uns) nicht|lass (?:mich|uns|sie|ihn) nicht (?:allein|im stich|zurück)|bist du sicher[^.!?]{0,30}(?:gehen|verlassen)|bricht (?:mir|ihr|ihm) das herz|wirst (?:uns|mir|ihr|ihm) fehlen' +
     '|(?:sera|serait|va être) (?:si |très |tellement )?(?:triste|seule?|déçue?)|(?:tu vas|vous allez) (?:lui|me|nous) manquer|ne (?:pars|partez|me quitte|me quittez|m\'abandonne) pas|ne (?:la|le|me|nous) laisse(?:z)? pas');
-  const RE_DECLINE_START = R('^(?:no|nah|nope|nee|neen|non|skip|maybe later|not now|later|liever niet|nu niet|plus tard|pas maintenant|overslaan|passer)\\b', 'i');
+  const RE_DECLINE_START = R('^(?:no|nah|nope|nee|neen|non|skip|maybe later|not now|later|liever niet|nu niet|plus tard|pas maintenant|overslaan|passer|nein|nö|später|vielleicht später|jetzt nicht|nicht jetzt|überspringen|lieber nicht)\\b', 'i');
 
   // ------------------------------------------------------------------------------------------------------------
   // P4  Virtual currency
@@ -213,21 +226,21 @@
   const UNITS_N = '(\\d{1,3}(?:[.,\\s]\\d{3})+|\\d+)';
   const UNIT_W = '([a-zà-ÿ][a-zà-ÿ-]{2,19})';
   const BONUS = '(?:\\s?\\+\\s?\\d[\\d.,]*\\s?(?:[a-zà-ÿ-]+!?\\s?){1,3}?)?';   // "+100 bonus shards", "+ 60 Bonus!": shown, not counted (the pack is sold by its headline number)
-  const RE_BUNDLE = R(UNITS_N + '\\s?' + UNIT_W + BONUS + '\\s?(?:(?:for|voor|pour|à|=|:|-|–|—|·|\\|)\\s?)?(' + PRICE + ')');
+  const RE_BUNDLE = R(UNITS_N + '\\s?' + UNIT_W + BONUS + '\\s?(?:(?:for|voor|pour|für|à|=|:|-|–|—|·|\\|)\\s?)?(' + PRICE + ')');
   // "960 + 60 Bonus! Coins €5.99": the bonus between the number and the unit
-  const RE_BUNDLE_BONUS_FIRST = R('(?<![\\d.,])' + UNITS_N + '\\s?\\+\\s?\\d[\\d.,]*\\s?(?:bonus|extra|gratis|offerts?|free)!?\\s?' + UNIT_W + '\\s?(?:(?:for|voor|pour|à|=|:|-|–|—|·|\\|)\\s?)?(' + PRICE + ')');
-  const WALLET_TAIL = '(?:in your (?:wallet|balance|account)|in je (?:portemonnee|wallet)|op je saldo|dans (?:ton|votre) (?:solde|porte-monnaie))';
+  const RE_BUNDLE_BONUS_FIRST = R('(?<![\\d.,])' + UNITS_N + '\\s?\\+\\s?\\d[\\d.,]*\\s?(?:bonus|extra|gratis|offerts?|free)!?\\s?' + UNIT_W + '\\s?(?:(?:for|voor|pour|für|à|=|:|-|–|—|·|\\|)\\s?)?(' + PRICE + ')');
+  const WALLET_TAIL = '(?:in your (?:wallet|balance|account)|in je (?:portemonnee|wallet)|op je saldo|dans (?:ton|votre) (?:solde|porte-monnaie)|in (?:deiner|deinem|ihrer|ihrem) (?:geldbörse|wallet|guthaben|konto)|auf (?:deinem|ihrem) (?:konto|guthaben)|im guthaben)';
   const RE_BALANCE2 = R(UNITS_N + '\\s?' + UNIT_W + ' ' + WALLET_TAIL);
   const RE_WALLET_TAIL_1 = R('^\\s?' + WALLET_TAIL, 'i');
-  const RE_BUNDLE_REV = R('(' + PRICE + ')\\s?(?:for|voor|pour|=|:|-|–|—|·)?\\s?' + UNITS_N + '\\s?' + UNIT_W);
+  const RE_BUNDLE_REV = R('(' + PRICE + ')\\s?(?:for|voor|pour|für|=|:|-|–|—|·)?\\s?' + UNITS_N + '\\s?' + UNIT_W);
   const RE_UNITS = R(UNITS_N + '\\s?' + UNIT_W);
-  const RE_CURRENCY_WORD = R('^(?:shards?|gems?|coins?|v-?bucks|bucks|robux|credits?|points?|tokens?|diamonds?|crystals?|gold|stars?|rubies|pearls|perles|rubis|orbs|munten|punten|edelstenen|kristallen|diamanten|sterren|pièces|jetons|crédits|gemmes|diamants|cristaux|étoiles|münzen|juwelen)$', 'i');
+  const RE_CURRENCY_WORD = R('^(?:shards?|gems?|coins?|v-?bucks|bucks|robux|credits?|points?|tokens?|diamonds?|crystals?|gold|stars?|rubies|pearls|perles|rubis|orbs|munten|punten|edelstenen|kristallen|diamanten|sterren|pièces|jetons|crédits|gemmes|diamants|cristaux|étoiles|münzen|juwelen|edelsteine|diamanten|kristalle|rubine|perlen|sterne|punkte|marken|scherben|splitter|taler|gemmen|goldmünzen|zaubersteine|steine)$', 'i');
   // "soldes" is French for a sale and "opladen" also means charging a phone, so those two need a wallet word nearby.
-  const RE_WALLET_CTX = R('\\b(?:your|my) balance|wallet|top ?up|\\bsaldo\\b|portemonnee|opwaarderen|saldo opladen|(?:votre|ton|mon) solde|solde (?:actuel|disponible)|porte-monnaie|recharger(?! (?:votre|ton|mon|la|le|les) (?:téléphone|batterie|smartphone|voiture|gsm))|in-game currency|virtuele munt|monnaie virtuelle', 'i');
+  const RE_WALLET_CTX = R('\\b(?:your|my) balance|wallet|top ?up|\\bsaldo\\b|portemonnee|opwaarderen|saldo opladen|(?:votre|ton|mon) solde|solde (?:actuel|disponible)|porte-monnaie|recharger(?! (?:votre|ton|mon|la|le|les) (?:téléphone|batterie|smartphone|voiture|gsm))|in-game currency|virtuele munt|monnaie virtuelle|guthaben|kontostand|konto aufladen|\\baufladen|geldbörse|im-?spiel-?währung|virtuelle währung|spielwährung', 'i');
   // Counted things that are never a game currency: money itself, time, colours, sizes, data.
-  const RE_NOT_CURRENCY = R('^(?:euros?|eur|cents?|dollars?|maanden|maand|months?|mois|weken|weeks?|semaines?|jaar|jaren|years?|ans?|dagen|days?|jours?|uur|hours?|heures?|minuten|minutes?|kleuren|colou?rs?|couleurs?|maten|sizes?|tailles?|stuks|pieces?|personen|persons?|people|personnes|gb|mb|go|mo|sms|avec|met|with|x)$', 'i');
-  const RE_BALANCE = R('(?:you have|your balance|balance|saldo|je hebt|jouw saldo|solde|vous avez|tu as)[:\\s]{1,3}' + UNITS_N + '\\s?' + UNIT_W);
-  const RE_COST_CUE = R('costs?|price|kost|prijs|coûte|prix|\\bfor\\b|\\bvoor\\b|\\bpour\\b|unlock|ontgrendel|débloqu', 'i');
+  const RE_NOT_CURRENCY = R('^(?:euros?|eur|cents?|dollars?|maanden|maand|months?|mois|weken|weeks?|semaines?|jaar|jaren|years?|ans?|dagen|days?|jours?|uur|hours?|heures?|minuten|minutes?|kleuren|colou?rs?|couleurs?|maten|sizes?|tailles?|stuks|pieces?|personen|persons?|people|personnes|gb|mb|go|mo|sms|avec|met|with|x|monate|monaten|monat|jahre|jahren|jahr|wochen|woche|tage|tagen|tag|stunden|stunde|minuten|stück|stk|farben|größen|zimmer|nächte|nächten|cent|mit|ohne|und)$', 'i');
+  const RE_BALANCE = R('(?:you have|your balance|balance|saldo|je hebt|jouw saldo|solde|vous avez|tu as|du hast|dein guthaben|guthaben|kontostand|dein kontostand|sie haben)[:\\s]{1,3}' + UNITS_N + '\\s?' + UNIT_W);
+  const RE_COST_CUE = R('costs?|price|kost|prijs|coûte|prix|\\bfor\\b|\\bvoor\\b|\\bpour\\b|unlock|ontgrendel|débloqu|kostet|preis|\\bfür\\b|freischalt|entsperr|kaufen', 'i');
 
   // ------------------------------------------------------------------------------------------------------------
   // P5  Leaving: facts found in fine print (also used by the truth-gap engine)
@@ -235,6 +248,8 @@
   const DUR_EN = '(\\d{1,2}|one|two|three|six|twelve) ?-?(months?|years?|weeks?)';
   const DUR_NL = '(\\d{1,2}|een|één|twee|drie|zes|twaalf) (maand(?:en)?|jaar|weken|week)';
   const DUR_FR = '(\\d{1,2}|un|une|deux|trois|six|douze) (mois|ans?|semaines?)';
+  const DUR_DE = '(\\d{1,2}|\\b(?:ein|eine|einen|einem|zwei|drei|vier|sechs|zwölf|achtzehn|vierundzwanzig|sechsunddreißig)\\b) ?-?(monate[n]?|monat|jahre[n]?|jahr|wochen|woche)';
+  const RE_NOUN_DE = '(?:mindest(?:vertrags)?(?:laufzeit|dauer|bindung)|erstlaufzeit|vertragslaufzeit|vertragsdauer|laufzeit|bindungsfrist|bindungsdauer|vertragsbindung|bindung)';
   const RE_MIN_TERM = R(
     'minimum (?:term|duration|period|contract|commitment|subscription)(?: period| term)?(?: is| of|:)? ' + DUR_EN +
     '|' + DUR_EN + ' (?:minimum|commitment|contract|lock-?in)|(?:committed?|commitment|contract|locked in|tied in) (?:for|of) (?:a (?:period|minimum) of )?(?:at least )?' + DUR_EN +
@@ -245,7 +260,14 @@
     '|(?:durée|période) (?:minimale|minimum|initiale|d\'engagement)(?: d\'engagement)?(?: de| est de|:)? ' + DUR_FR +
     '|engagement(?: minimum| minimal| initial| ferme)?(?: de| d\'une durée de| sur| pour) ' + DUR_FR + '|(?:engagé|engagez|engage)[^.!?]{0,20}(?:pour|pendant) ' + DUR_FR +
     '|(?:au moins|au minimum) ' + DUR_FR + '|' + DUR_FR + ' (?:minimum|d\'engagement|ferme)|engagement annuel' +
-    '|mindestlaufzeit(?: von| beträgt)? (\\d{1,2}) (monat|jahr)\\w*' +
+    '|' + RE_NOUN_DE + '(?:(?: von| beträgt| ist| mindestens)|:)* ' + DUR_DE +
+    '|(?:mindestens|mind\\.|für mindestens|ab) ' + DUR_DE + ' (?:laufzeit|bindung|vertrag|abo|mitgliedschaft|nutzung|zahl\\w*)' +
+    '|' + DUR_DE + ' (?:mindestlaufzeit|laufzeit|bindung|vertragslaufzeit|vertragsbindung|mindestvertragslaufzeit|mindestvertrag|vertrag|abo|abonnement|mitgliedschaft|mindestbindung)' +
+    '|(?:vertrag|abo|abonnement|mitgliedschaft|mitgliedsvertrag) (?:mit|über|für|von) (?:einer )?(?:mindest\\w* )?(?:laufzeit von )?' + DUR_DE +
+    '|(?:bindest du dich|binden sie sich|bindet dich|bindet sie|verpflichtest du dich|verpflichten sie sich|bindung von)[^.!?]{0,30}' + DUR_DE +
+    '|(\\d{1,2})-?(?:monats|jahres)-?(?:vertrag|laufzeit|abo|bindung|mitgliedschaft|abonnement)|jahres(?:vertrag|abo|abonnement|mitgliedschaft|bindung|laufzeit)|jährliche[rn]? (?:vertrags)?(?:laufzeit|bindung)' +
+    '|jahres(?:abo|vertrag|abonnement|mitgliedschaft)[^.!?]{0,30}monatlich (?:abgerechnet|gezahlt|bezahlt|berechnet)|jährlich(?:e[rn]?)? (?:automatisch )?verlängert' +
+    '|(?:nicht|nie|kein\\w*)[^.!?]{0,20}(?:vorzeitig|vorher|früher)[^.!?]{0,15}(?:kündbar|gekündigt|kündigen|beendet|beenden)|(?:ersten?|erste) ' + DUR_DE + ' (?:[a-zäöüß]+ ){0,3}(?:nicht|keine)[^.!?]{0,15}(?:kündbar|kündigen|gekündigt)' +
     // Families: "a 24-month term", "the contract runs for 24 months", "contrat de 24 mois", "12 maanden abonnement",
     // and a first term that cannot be ended early, with or without a number.
     '|' + DUR_EN + ' (?:term|plan|agreement|subscription|membership)|(?:contract|agreement|subscription|membership|plan|term) (?:runs|lasts|is|of) (?:for )?(?:a (?:fixed )?(?:period|term) of )?' + DUR_EN +
@@ -261,7 +283,7 @@
     '|(?:opzeg|verbrekings|beëindigings|afkoop|annulerings)(?:vergoeding|kosten|som)|(?:resterende|overige|openstaande) (?:maanden|termijnen|looptijd|maandbedragen)[^.!?]{0,40}(?:verschuldigd|aangerekend|gefactureerd|betalen|in rekening)' +
     '|(?:betaal je|ben je|blijf je)[^.!?]{0,30}(?:resterende|overige) (?:maanden|termijnen)' +
     '|frais de (?:résiliation|rupture|clôture)|indemnité de (?:résiliation|rupture)|(?:mensualités|mois|échéances) restant(?:e?s)?[^.!?]{0,40}(?:dus?|dues|facturée?s?|exigibles?|payables?)|(?:pénalité|indemnité)[^.!?]{0,20}résiliation' +
-    '|kündigungsgebühr' +
+    '|kündigungsgebühr|kündigungsentgelt|stornogebühr|stornokosten|stornierungsgebühr|vorfälligkeitsentschädigung|ausstiegsgebühr|abbruchgebühr|vertragsstrafe|restlaufzeit[^.!?]{0,40}(?:zu zahlen|fällig|berechnet|in rechnung|bezahlen|zahlen)|(?:restliche|restlichen|verbleibende|verbleibenden|übrige|übrigen) (?:monate|monaten|raten|beiträge|beiträgen|monatsbeiträge|laufzeit|monatsgebühren)[^.!?]{0,40}(?:fällig|berechnet|in rechnung|zu zahlen|bezahlen|zahlen|gezahlt)|(?:zahlst|bezahlst|schuldest|musst)[^.!?]{0,30}(?:restlichen|verbleibenden|übrigen|restliche) (?:monate|monaten|beiträge|raten|laufzeit)|(?:um|zur) (?:eine |die )?(?:gebühr|strafe|kosten) zu vermeiden|vorzeitige[rn]? (?:kündigung|beendigung)[^.!?]{0,40}(?:gebühr|kosten|entgelt|zahlung|pauschale|berechnet|fällig)|\\d{1,3} ?% (?:der|des) (?:restlichen|verbleibenden|restlaufzeit|restbetrags|restvertragswerts)' +
     // Families: a share of what is left of the contract, in any of the three languages
     '|remaining (?:contract|commitment|obligation|contract value|balance of the (?:contract|term))[^.!?]{0,40}(?:due|payable|charged|billed|owed|invoiced)|(?:charged|billed|pay|owe)[^.!?]{0,30}(?:\\d{1,3} ?%|the (?:full )?(?:remaining|rest))[^.!?]{0,20}(?:remaining|rest of)' +
     '|(?:resterende|overblijvende|openstaande) (?:contractverplichting|contractwaarde|verplichting|abonnementsgeld)[^.!?]{0,60}(?:verschuldigd|aangerekend|in rekening|gefactureerd|betalen)|\\d{1,3} ?% van (?:uw |je |de )?(?:resterende|overblijvende)' +
@@ -270,31 +292,36 @@
     '(?:automatically|tacitly) renew(?:s|ed)?|renews? automatically|auto-?renew(?:al|s)?|automatic renewal' +
     '|(?:stilzwijgend|automatisch) (?:verlengd|hernieuwd|vernieuwd)|(?:stilzwijgende|automatische) verlenging|loopt automatisch door|wordt (?:telkens |steeds )(?:automatisch |stilzwijgend )?verlengd' +
     '|tacite(?:ment)? recondu\\w+|reconduction tacite|renouvel(?:é|ée|le|lement) (?:automatique(?:ment)?|tacite(?:ment)?)|automatiquement (?:renouvelée?|reconduite?)|se renouvelle automatiquement' +
-    '|verlängert sich automatisch');
-  const RE_LONG_PERIOD = R('\\byear|annual|\\bjaar|\\ban\\b|\\bans\\b|année|annuel|12 (?:months|maanden|mois)|(?:6|9|18|24|36) (?:months|maanden|mois)|\\bjahr', 'i');
-  const NW = '(\\d{1,3}|one|two|three|four|een|één|twee|drie|vier|un|une|deux|trois|quatre)';
+    '|verlängert sich automatisch|(?:verlängert|erneuert) sich (?:jeweils |stillschweigend |automatisch |danach |dann |jedes mal |stets )*(?:um|auf|für|monatlich|jährlich)|(?:automatische|stillschweigende) (?:verlängerung|vertragsverlängerung|erneuerung)|(?:wird|werden) (?:jeweils |stillschweigend |automatisch |danach )+verlängert|(?:läuft|laufen) (?:automatisch|stillschweigend) weiter|verlängerung (?:erfolgt )?(?:automatisch|stillschweigend)|(?:abo|vertrag|mitgliedschaft)[^.!?]{0,25}verlängert sich|automatisch(?:e[rn]?)? verlängert');
+  const RE_LONG_PERIOD = R('\\byear|annual|\\bjaar|\\ban\\b|\\bans\\b|année|annuel|12 (?:months|maanden|mois|monate)|(?:6|9|18|24|36) (?:months|maanden|mois|monate)|\\bjahr|jährlich|\\bjahres', 'i');
+  const NW = '(\\d{1,3}|one|two|three|four|een|één|twee|drie|vier|un|une|deux|trois|quatre|\\bein|eine|zwei|\\bdrei|vier)';
   const RE_NOTICE = R(
     NW + '[- ]?(days?|months?|weeks?|hours?)\'?s? (?:written |prior |advance )?notice|notice(?: period)?(?: of| is|:)? (?:at least )?' + NW + ' (days?|months?|weeks?|hours?)' +
     '|(?:at least|no later than|up to|minimum) ' + NW + ' (days?|months?|weeks?|hours?) (?:before|prior to|in advance)' +
     '|opzeg(?:termijn|periode)(?: van| is| bedraagt)?:? (?:minim(?:aal|um) |ten minste )?' + NW + ' (dag(?:en)?|maand(?:en)?|weken|week|uur)' +
     '|(?:minstens|minimaal|uiterlijk|ten minste|ten laatste) ' + NW + ' (dag(?:en)?|maand(?:en)?|weken|week|uur) (?:voor|vóór|op voorhand|vooraf)' +
     '|préavis(?: minimum)?(?: de| d\')? ?' + NW + ' (jours?|mois|semaines?|heures?)|(?:au moins|au plus tard|jusqu\'à) ' + NW + ' (jours?|mois|semaines?|heures?) avant' +
-    '|kündigungsfrist(?: von| beträgt)? (\\d{1,3}) (tage|monate|wochen)');
-  const RE_NOTICE_NOUN = R('notice period|opzegtermijn|opzegperiode|préavis|kündigungsfrist', 'i');
-  const RE_CANCEL_WORD = R('cancel|terminat|opzeg|stopzet|beëindig|uitschakel|résili|annul|mettre fin|kündig|renew|verleng|renouvel|recondu', 'i');
-  const RE_PROVIDER_NOTICE = R('\\b(?:we|wij|we\'ll|nous|ons|on vous)\\b[^.!?]{0,70}(?:change|increase|wijzig|verhog|aanpass|modifi|augment|inform|notify|let you know|verwittig|op de hoogte|préven|avert|remind|herinner|rappel)', 'i');
+    '|kündigungsfrist(?:(?: von| beträgt| ist| mindestens)|:)* ' + NW + ' (tage[n]?|monat(?:e[n]?)?|wochen|woche|werktage[n]?|stunden)' +
+    '|(?:mindestens|spätestens|frühestens|bis zu|mind\\.) ' + NW + ' (tage[n]?|monate[n]?|monat|wochen|woche|werktage[n]?|stunden) (?:vor|zum|vor ablauf|im voraus)' +
+    '|' + NW + ' (tage[n]?|monate[n]?|monat|wochen|woche|werktage[n]?) (?:vor|zum) (?:ablauf|ende|laufzeitende|vertragsende|ende der)|frist von ' + NW + ' (tage[n]?|monate[n]?|monat|wochen|woche|werktage[n]?)');
+  const RE_NOTICE_NOUN = R('notice period|opzegtermijn|opzegperiode|préavis|kündigungsfrist|frist', 'i');
+  const RE_CANCEL_WORD = R('cancel|terminat|opzeg|stopzet|beëindig|uitschakel|résili|annul|mettre fin|kündig|renew|verleng|renouvel|recondu|beend|stornier|abbestell|austritt|ausstieg|vertragsende', 'i');
+  const RE_PROVIDER_NOTICE = R('\\b(?:we|wij|we\'ll|nous|ons|on vous|wir|uns)\\b[^.!?]{0,70}(?:change|increase|wijzig|verhog|aanpass|modifi|augment|inform|notify|let you know|verwittig|op de hoogte|préven|avert|remind|herinner|rappel|ändern|erhöh|anpass|informier|benachrichtig|mitteil|erinner|verständig|ankündig)', 'i');
   // "We may change our prices with 30 days' notice" is the company's notice period, not the customer's.
-  const RE_PROVIDER_CHANGE = R('(?:change|modif|wijzig|increase|augment|verhog|aanpass|amend|revis|révis|adjust)\\w*[^.!?]{0,40}(?:prices?|fees|rates|tarifs?|tarieven|prijs|prijzen|terms|conditions|voorwaarden)', 'i');
+  const RE_PROVIDER_CHANGE = R('(?:change|modif|wijzig|increase|augment|verhog|aanpass|amend|revis|révis|adjust|änder|erhöh|anpass)\\w*[^.!?]{0,40}(?:prices?|fees|rates|tarifs?|tarieven|prijs|prijzen|terms|conditions|voorwaarden|preise?|gebühren|tarife|entgelte|bedingungen|konditionen)', 'i');
   const RE_TRIAL_CONVERTS = R(
     '(?:after|at the end of|once|when) (?:the |your )?(?:free )?(?:trial(?: period)?|introductory period|promotional period|free (?:month|week|period))[^.!?]{0,80}(?:charged?|billed|convert|renew|paid|pay|continues?|€)' +
     '|unless (?:you )?cancel(?:led)?(?: [a-z]+){0,4} before|trial (?:automatically )?(?:converts|rolls|continues|becomes)' +
     '|na (?:afloop van )?(?:de |je |uw )?(?:gratis )?(?:proef(?:periode|abonnement|maand|week)?|promotieperiode|gratis (?:periode|maand|weken?))[^.!?]{0,80}(?:betaal|aangerekend|gefactureerd|automatisch|omgezet|verlengd|€|doorlopend)' +
     '|tenzij (?:je|u)(?: [a-z]+){0,3} opzeg\\w*' +
+    '|(?:nach|nach ablauf|nach ende|nach dem ende)(?: der| deiner| ihrer| des| dem)? (?:kostenlosen |gratis |unverbindlichen )?(?:testphase|testzeitraum|probezeit|probephase|probezeitraum|testperiode|probe-?abo|probemonat|testmonat|testwoche|probewoche|gratismonat|aktionszeitraum|angebotszeitraum|aktionsphase|test)[^.!?]{0,80}(?:berechnet|kostenpflichtig|zahlst|zahlen sie|bezahl\\w*|abgebucht|belastet|automatisch|umgewandelt|verlängert|€|eur\\b)' +
+    '|(?:es sei denn|wenn)[^.!?]{0,15}(?:du|sie) (?:nicht |vorher |rechtzeitig )*(?:kündigst|kündigen)[^.!?]{0,40}(?:verlängert|berechnet|abgebucht|kostenpflichtig|wird|geht)|(?:geht|wechselt|wird) (?:automatisch )?(?:in ein|in den|zu einem) (?:kostenpflichtige[nrm]?|bezahlte[nrm]?) (?:abo|tarif|vertrag|abonnement)' +
+    '|(?:am |ab |nach )?tag \\d{1,2}\\b[^.!?]{0,40}(?:berechnet|abgebucht|belastet|zahlst|bezahl\\w*|kostenpflichtig)' +
     '|à (?:l\'issue|la fin|l\'expiration) de (?:la |votre |ta )?(?:période d\'essai|période gratuite|période promotionnelle|l\'essai|essai)[^.!?]{0,80}(?:factur|payant|prélev|débit|automatiquement|€|converti|reconduit)' +
     '|après (?:la |votre )?(?:période d\'essai|période gratuite|l\'essai)[^.!?]{0,80}(?:factur|payant|prélev|débit|automatiquement|€)' +
     // A trial timeline: "Day 7: your account is charged", "Dag 7: we schrijven ... af", "Jour 7 : ... débité"
     '|(?:on |from )?day \\d{1,2}\\b[^.!?]{0,40}(?:charged|billed|you pay|payment is taken)|(?:op |vanaf )?dag \\d{1,2}\\b[^.!?]{0,40}(?:betaal|aangerekend|afgeschreven|gefactureerd)|(?:au |dès le )?jour \\d{1,2}\\b[^.!?]{0,40}(?:débité|facturé|prélev)');
-  const RE_THEN_PRICE = R('(?:then|daarna|ensuite|puis|afterwards|after that|nadien|vervolgens|danach)[^.!?]{0,24}' + PRICE, 'i');
+  const RE_THEN_PRICE = R('(?:then|daarna|ensuite|puis|afterwards|after that|nadien|vervolgens|danach|anschließend|im anschluss|hiernach|später|dann|ab dem \\d{1,2}\\. (?:monat|jahr))[^.!?]{0,24}' + PRICE, 'i');
   const RE_CHANNEL = R(
     '(?:only|solely|exclusively|must)[^.!?]{0,30}(?:by (?:phone|telephone|post|mail|letter|registered (?:mail|letter|post)|fax)|in writing|in person|by calling)' +
     '|(?:cancel|terminat)\\w*[^.!?]{0,50}(?:by (?:phone|telephone|registered (?:mail|letter|post)|post|letter)|by calling|in writing|in person|call (?:us|our))' +
@@ -303,14 +330,17 @@
     '|(?:opzeg|beëindig|stopzet)\\w*[^.!?]{0,50}(?:telefonisch|per (?:aangetekende )?(?:brief|post)|aangetekend\\w*|schriftelijk)' +
     '|(?:uniquement|exclusivement|seulement)[^.!?]{0,30}(?:par (?:téléphone|courrier|lettre|voie postale|fax)|en (?:agence|magasin|boutique))' +
     '|(?:résili|annul)\\w*[^.!?]{0,50}(?:par (?:téléphone|courrier|lettre recommandée|voie postale)|lettre recommandée|en appelant)' +
-    '|nur (?:telefonisch|schriftlich|per (?:post|brief))');
-  const RE_ONLINE_OK = R('online|in your account|account settings|\\bapp\\b|website|e-?mail|mijn account|je account|uw account|selfservice|en ligne|espace client|votre compte|ton compte|\\bchat\\b', 'i');
-  const RE_ONLINE_DENIED = R('(?:not|niet|pas|geen|cannot|can\'t|kan niet|ne peut pas|impossible)[^.!?]{0,25}(?:online|en ligne|e-?mail|\\bapp\\b|website|site)', 'i');
+    '|nur (?:telefonisch|schriftlich|per (?:post|brief))' +
+    '|(?:ausschließlich|ausschliesslich|nur|lediglich|ausschl\\.)[^.!?]{0,30}(?:telefonisch|schriftlich|per (?:einschreiben|brief|post|fax)|persönlich|vor ort|in (?:der|unserer|einer) (?:filiale|geschäftsstelle|niederlassung)|im studio)' +
+    '|(?:kündigung|kündigen|kündigt|kündigungen|widerruf)\\w*[^.!?]{0,50}(?:telefonisch|schriftlich|per (?:einschreiben|brief|post|fax)|persönlich|vor ort|im studio|in der filiale|in schriftform|in textform)|(?:rufen sie uns an|ruf uns an|anrufen)[^.!?]{0,30}(?:kündig|beend)');
+  const RE_ONLINE_OK = R('online|in your account|account settings|\\bapp\\b|website|e-?mail|mijn account|je account|uw account|selfservice|en ligne|espace client|votre compte|ton compte|\\bchat\\b|kundenkonto|mein konto|in deinem konto|in ihrem konto|kündigungsbutton|kundenportal|kundenbereich|webseite', 'i');
+  const RE_ONLINE_DENIED = R('(?:not|niet|pas|geen|cannot|can\'t|kan niet|ne peut pas|impossible|nicht|kein\\w*|unmöglich)[^.!?]{0,25}(?:online|en ligne|e-?mail|\\bapp\\b|website|site|webseite|internet)', 'i');
   const RE_PRICE_CHANGE = R(
     '(?:price|fee|rate)s? (?:may|can|will|is subject to|are subject to)[^.!?]{0,30}(?:change|increase|rise|adjust)|(?:may|can|reserves? the right to) (?:change|increase|adjust|modify)[^.!?]{0,30}(?:price|fee|rate|tariff)' +
-    '|(?:prijs|tarief|prijzen|tarieven)[^.!?]{0,40}(?:wijzigen|verhogen|aanpassen|stijg\\w+|geïndexeerd|indexering)|(?:prix|tarifs?)[^.!?]{0,40}(?:modifi\\w+|augment\\w+|révis\\w+|évoluer|indexé\\w*)');
+    '|(?:prijs|tarief|prijzen|tarieven)[^.!?]{0,40}(?:wijzigen|verhogen|aanpassen|stijg\\w+|geïndexeerd|indexering)|(?:prix|tarifs?)[^.!?]{0,40}(?:modifi\\w+|augment\\w+|révis\\w+|évoluer|indexé\\w*)' +
+    '|(?:preise?|gebühren|entgelte|tarife|beiträge)[^.!?]{0,40}(?:ändern|erhöhen|anpassen|steigen|erhöht|angepasst|geändert|indexiert)|(?:preisanpassung|preiserhöhung|preisänderung|entgeltanpassung)|(?:behalten (?:wir )?uns vor|vorbehalten|berechtigt)[^.!?]{0,60}(?:preise?|beiträge|entgelte|gebühren)[^.!?]{0,30}(?:zu )?(?:ändern|erhöhen|anpassen)');
   const RE_ONLINE_CANCEL = R(
-    '(?:cancel|opzeg|stopzet|beëindig|résili|annul|kündig)\\w*[^.!?]{0,60}(?:online|in (?:your|the) (?:account|app|settings)|account settings|via (?:je|uw|mijn|de|onze) (?:account|app|profiel|website|selfservice|instellingen)|mijn account|in je account|en ligne|dans (?:votre|ton) (?:compte|espace|profil)|espace client|depuis (?:votre|ton) (?:compte|espace)|(?:per|by|par) e-?mail|in (?:één|1|one|two|2) (?:klik|click)s?|via (?:your |the |my )?(?:[a-z]+ )?account)');
+    '(?:cancel|opzeg|stopzet|beëindig|résili|annul|kündig)\\w*[^.!?]{0,60}(?:im (?:kundenkonto|kundenbereich|konto)|in (?:deinem|ihrem|deinen|ihren) (?:konto|account|einstellungen|profil)|per (?:e-?mail|app)|über (?:die|unsere|deine|ihre) (?:app|website|webseite)|mit (?:einem|2|zwei|1|ein) klicks?|kündigungsbutton|online|in (?:your|the) (?:account|app|settings)|account settings|via (?:je|uw|mijn|de|onze) (?:account|app|profiel|website|selfservice|instellingen)|mijn account|in je account|en ligne|dans (?:votre|ton) (?:compte|espace|profil)|espace client|depuis (?:votre|ton) (?:compte|espace)|(?:per|by|par) e-?mail|in (?:één|1|one|two|2) (?:klik|click)s?|via (?:your |the |my )?(?:[a-z]+ )?account)');
 
   // ------------------------------------------------------------------------------------------------------------
   // Truth-gap CLAIMS (reassurance found on the page itself)
@@ -322,6 +352,10 @@
       '|(?:op)?zeg(?:baar|gen) (?:kan |mogelijk )?(?:op elk(?:e)? (?:moment|ogenblik)|op ieder moment|wanneer je (?:maar )?wil(?:t)?|altijd|maandelijks|per maand)|stop(?:pen)? wanneer je (?:maar )?wil(?:t)?' +
       '|(?:résili(?:able|ez|er|ation)|annul(?:able|ez|er|ation)|arrêt(?:ez|er)) (?:possible )?(?:à tout moment|à tout instant|quand (?:vous voulez|tu veux)|en (?:un|1) clic)|à tout moment[^.!?]{0,20}résili\\w+' +
       '|jederzeit künd(?:bar|igen)' +
+      '|(?:jederzeit|täglich|monatlich|flexibel|ohne frist|kostenlos|kostenfrei|problemlos|einfach|sofort)(?: [a-zäöüß]+){0,2} künd(?:bar|igen|ig)' +
+      '|künd(?:bar|ige|igen|ig)(?: [a-zäöüß]+){0,2} (?:jederzeit|täglich|monatlich|wann (?:du|immer du|sie) (?:willst|möchtest|wollen|möchten)|zu jedem zeitpunkt|ohne frist|flexibel)' +
+      '|(?:kündige|kündigen|stoppe|stoppen|beende|beenden|pausiere|pausieren|wechsle|wechseln|geh|aussteigen|austreten|abbestellen)(?: [a-zäöüß]+){0,2} (?:jederzeit|wann (?:du|immer du|sie) (?:willst|möchtest|wollen|möchten)|wann immer (?:du|sie) (?:willst|möchtest|wollen|möchten)|zu jedem zeitpunkt|täglich|ohne grund)|jederzeit (?:aussteigen|beenden|pausieren|stoppen|kündigen|wechseln|abbestellen|verlassen)' +
+      '|(?:keine|ohne) kündigungsfrist' +
       // Families, so a paraphrase means what the phrase it paraphrases means: a verb of leaving + "whenever / at any
       // moment", in either order ("Quit whenever you like", "Stop wanneer je wilt", "à tout moment, sans frais").
       '|(?:cancel|quit|stop|leave|end|pause|exit|unsubscribe)(?:l?ing)?(?: [a-z]+){0,2} (?:whenever(?: you (?:want|like|wish|choose|please))?|any ?time|at any (?:time|moment)|when(?:ever)? you (?:want|like|wish|choose)|at will)' +
@@ -332,22 +366,24 @@
     { type: 'no_commitment', re: R(
       'no (?:commitment|strings(?: attached)?|contract|obligation|lock-?in|ties)|commitment[- ]free' +
       '|geen (?:verplichting(?:en)?|contract|vaste looptijd|bindende? looptijd|binding)|nergens aan vast|zonder (?:verplichting(?:en)?|contract|vaste looptijd|binding)|vrijblijvend' +
-      '|sans (?:engagement|obligation|contrat)|aucun engagement|ohne (?:vertragsbindung|verpflichtung)|unverbindlich' +
+      '|sans (?:engagement|obligation|contrat)|aucun engagement|ohne (?:vertragsbindung|verpflichtung)|unverbindlich(?!e[rnms]? (?:preisempfehlung|verkaufspreis|empfehlung))' +
+      '|ohne (?:bindung|mindestlaufzeit|vertragslaufzeit|laufzeit|vertrag|abo|langfristige bindung)|keine (?:mindestlaufzeit|vertragslaufzeit|bindung|vertragsbindung|verpflichtung|langfristige bindung|feste laufzeit)|kein (?:vertrag|abo|abonnement)|nicht (?:vertraglich )?gebunden|ohne risiko' +
       '|not (?:tied|locked) (?:in|down)|no (?:long[- ]term |minimum )?(?:commitments?|contracts?)\\b|no minimum (?:term|period)|without (?:a |any )?(?:commitment|contract|lock-?in)' +
       '|(?:geen|zonder) (?:lange |minimale )?(?:verbintenis|looptijd|minimumduur|binding)|nergens aan gebonden' +
       '|sans (?:durée|période) (?:minimale|minimum|d\'engagement)|libre de (?:partir|résilier)|engagement zéro|zéro engagement') },
     { type: 'no_fees', re: R(
       'no (?:hidden |extra |additional |cancell?ation |sign-?up |joining |set-?up )?(?:fees|costs|charges|penalt(?:y|ies))|without (?:any )?(?:hidden |extra |additional )?(?:fees|costs|charges|penalt(?:y|ies))' +
       '|geen (?:extra |verborgen |bijkomende |verrassende )?(?:opzeg|instap|inschrijf|administratie)?kosten|zonder (?:extra |verborgen |bijkomende )?kosten' +
-      '|sans (?:aucun )?frais(?: cachés| supplémentaires)?|aucuns? frais|pas de frais|keine (?:versteckten )?(?:kosten|gebühren)') },
-    { type: 'free', re: R('\\bfree\\b(?! of charge)|\\bgratis\\b|\\bgratuit(?:e|s|ement)?|for € ?0(?![.,]?\\d)|voor € ?0(?![.,]?\\d)|pour 0 ?€') },
+      '|sans (?:aucun )?frais(?: cachés| supplémentaires)?|aucuns? frais|pas de frais|keine (?:versteckten )?(?:kosten|gebühren)' +
+      '|ohne (?:versteckte |zusätzliche |weitere |extra )?(?:kosten|gebühren)|keine (?:zusätzlichen|weiteren|extra|versteckten|zusatz)\\w* ?(?:kosten|gebühren)|keine (?:anmelde|aufnahme|einrichtungs|aktivierungs|kündigungs|bearbeitungs|service|grund|abschluss)?(?:gebühr|gebühren|kosten)|keine (?:zusatz|neben)kosten') },
+    { type: 'free', re: R('\\bfree\\b(?! of charge)|\\bgratis\\b|\\bgratuit(?:e|s|ement)?|for € ?0(?![.,]?\\d)|voor € ?0(?![.,]?\\d)|pour 0 ?€|\\bkostenlos(?:e[nrms]?)?(?![a-zäöü])|\\bkostenfrei(?:e[nrms]?)?(?![a-zäöü])|für 0 ?€|umsonst') },
     { type: 'fixed_price', re: R(
-      'price (?:guarantee|lock|for life)|fixed price|same price forever|prijsgarantie|vaste prijs|prijs blijft (?:gelijk|hetzelfde)|prix (?:garanti|fixe|bloqué)|tarif (?:garanti|fixe|bloqué)|garanti à vie') },
-    { type: 'one_time', re: R('one-?time|one-?off|no subscription|eenmalige?(?![a-z])|geen abonnement|paiement unique|frais uniques?|une seule fois|sans abonnement|achat unique|einmalig') }
+      'price (?:guarantee|lock|for life)|fixed price|same price forever|prijsgarantie|vaste prijs|prijs blijft (?:gelijk|hetzelfde)|prix (?:garanti|fixe|bloqué)|tarif (?:garanti|fixe|bloqué)|garanti à vie|preisgarantie|festpreis|fester preis|preis (?:bleibt|bleibt garantiert|bleibt für immer) (?:gleich|stabil|fest)|garantierter preis|preis für immer|dauerhaft gleicher preis|keine preiserhöhung|ohne preiserhöhung') },
+    { type: 'one_time', re: R('one-?time|one-?off|no subscription|eenmalige?(?![a-z])|geen abonnement|paiement unique|frais uniques?|une seule fois|sans abonnement|achat unique|einmalig|einmalzahlung|einmalbetrag|einmalkauf|kein abo|ohne abo|kein abonnement|ohne abonnement|nur einmal (?:zahlen|bezahlen)') }
   ];
-  const RE_TRIALISH = R('trial|\\btry\\b|proef|probeer|essai|essaye|\\d+ ?(?:days?|dagen|jours|weeks?|weken|semaines?|months?|maand(?:en)?|mois)', 'i');
+  const RE_TRIALISH = R('trial|\\btry\\b|proef|probeer|essai|essaye|\\d+ ?(?:days?|dagen|jours|weeks?|weken|semaines?|months?|maand(?:en)?|mois|tage?|wochen?|monate?)|\\btest(?:en|phase|monat|woche|zeitraum|abo)?\\b|\\bprobe|probier|schnupper', 'i');
   // "Cancel any time after the minimum term" is a disclosure, not a reassurance.
-  const RE_QUALIFIED = R('after (?:the |your )?(?:minimum|initial|first)|effective after|thereafter|daarna|na afloop|na de (?:eerste|minimale)|après (?:la|les|le) (?:période|durée|premi)|ensuite|à l\'issue|danach', 'i');
+  const RE_QUALIFIED = R('after (?:the |your )?(?:minimum|initial|first)|effective after|thereafter|daarna|na afloop|na de (?:eerste|minimale)|après (?:la|les|le) (?:période|durée|premi)|ensuite|à l\'issue|danach|nach (?:der|ablauf der|dem ende der|dem ablauf der) (?:mindest\\w*|erst\\w*|ersten)|nach (?:ablauf|ende)|anschließend|ab dem \\d{1,2}\\. monat|nach \\d{1,2} monaten', 'i');
   // Which fact kinds contradict which claim. An asterisked claim is contradicted by any fact in its footnote.
   const CONTRADICTS = {
     cancel_anytime: ['min_term', 'cancel_fee', 'cancel_channel', 'notice_period', 'auto_renew'],
@@ -361,54 +397,57 @@
   // ------------------------------------------------------------------------------------------------------------
   // P6  Loops with no off switch
   // ------------------------------------------------------------------------------------------------------------
-  const RE_STREAK = R('streak|\\d+[- ]dagen[- ]?reeks|dagenreeks|reeks van \\d+|je reeks|série de \\d+ jours|\\d+ jours d\'affilée|ta série|votre série');
+  const RE_STREAK = R('streak|\\d+[- ]dagen[- ]?reeks|dagenreeks|reeks van \\d+|je reeks|série de \\d+ jours|\\d+ jours d\'affilée|ta série|votre série|\\d+[- ]tage[- ]?serie|tagesserie|serie von \\d+ tagen|(?:deine|dein|ihre) (?:serie|streak)|\\d+ tage in folge');
   const RE_STREAK_1 = new RegExp(RE_STREAK.source, 'i');
-  const RE_STREAK_LOSS = R('los(?:e|ing|t)\\b|break|broken|about to|ends? (?:in|at|tonight|today)|keep (?:it|your streak) (?:alive|going)|save your|expires?|at risk|verlies|kwijt|verbreek|verbroken|breekt|gaat verloren|red je|loopt af|in gevaar|\\bperd|bris|sauve|ne casse pas|se termine|en danger', 'i');
+  const RE_STREAK_LOSS = R('los(?:e|ing|t)\\b|break|broken|about to|ends? (?:in|at|tonight|today)|keep (?:it|your streak) (?:alive|going)|save your|expires?|at risk|verlies|kwijt|verbreek|verbroken|breekt|gaat verloren|red je|loopt af|in gevaar|\\bperd|bris|sauve|ne casse pas|se termine|en danger|verlier\\w*|verlust|verloren|reißt ab|reisst ab|abreißen|endet (?:in|heute|bald)|rette|gefährdet|läuft ab|unterbrech\\w*|brich nicht|geht verloren', 'i');
   const RE_AUTOPLAY = R(
     'next (?:episode|video|chapter) (?:starts |plays |begins )?in \\d+|up next in \\d+|playing next|autoplay(?:ing)?(?: is)? on|auto-?play' +
     '|plays? automatically|play(?:s|ing)? next automatically|volgende (?:aflevering|video) (?:start |begint )?(?:over|in) \\d+|automatisch afspelen|speelt automatisch|automatisch afgespeeld' +
     '|(?:se lance|démarre|se lit|se lancent|démarrent) automatiquement' +
-    '|(?:épisode|vidéo) suivante? dans \\d+|prochain épisode dans \\d+|lecture automatique');
-  const RE_AUTOPLAY_WORD = R('auto-?play|automatisch afspelen|lecture automatique|next episode|volgende aflevering|épisode suivant', 'i');
+    '|(?:épisode|vidéo) suivante? dans \\d+|prochain épisode dans \\d+|lecture automatique|nächste (?:folge|episode|video|staffel) (?:startet |beginnt |läuft |spielt )?(?:in|nach) \\d+|als nächstes in \\d+|(?:startet|spielt|läuft)(?: [a-zäöü]+)? automatisch(?: ab| weiter| los)?|automatische wiedergabe|automatisch(?:es)? abspielen|wiedergabe startet automatisch|nächstes video startet');
+  const RE_AUTOPLAY_WORD = R('auto-?play|automatisch afspelen|lecture automatique|next episode|volgende aflevering|épisode suivant|automatische wiedergabe|automatisch abspielen|nächste folge|nächstes video|nächste episode', 'i');
   // "Always on" alone is often a label (a 24/7 stream tag, a service that never goes down). It only counts as a
   // missing off switch when it sits next to the loop feature it describes (autoplay, reminders, notifications, streaks).
-  const RE_ALWAYS_ON = R('always on|altijd aan|toujours activée?s?', 'gi');
-  const RE_LOOP_FEATURE = R('auto-?play|autoplay|next (?:episode|video)|remind|notification|streak|voice|sound|herinnering|melding|reeks|automatisch afspelen|stem\\b|geluid|rappel|série|lecture automatique|voix|\\bson\\b', 'i');
-  const RE_NO_OFF = R('(?:can\'t|cannot|can not|kan niet|kunnen niet|ne peut pas|ne peuvent pas|impossible de) (?:be |worden |être )?(?:turn(?:ed)? off|disabled?|switch(?:ed)? off|paused|uitgeschakeld|uitgezet|gepauzeerd|désactiv\\w+|mise? en pause)');
-  const RE_DAILY = R('daily (?:reward|bonus|login|gift|chest)|come back (?:tomorrow|in \\d+)|dagelijkse (?:beloning|bonus)|kom morgen terug|récompense quotidienne|reviens demain|bonus quotidien');
-  const RE_INFINITE = R('infinite (?:scroll|feed)|endless (?:feed|scroll)|eindeloze? (?:feed|scrollen)|oneindige? (?:feed|scrollen)|défilement infini|fil infini');
-  const RE_WAITING = R('(?:is|are) waiting for you|misses you|wacht op je|mist je|t\'attend|vous attend');
+  const RE_ALWAYS_ON = R('always on|altijd aan|toujours activée?s?|immer (?:an|aktiv|eingeschaltet)|dauerhaft aktiv|stets aktiv', 'gi');
+  const RE_LOOP_FEATURE = R('auto-?play|autoplay|next (?:episode|video)|remind|notification|streak|voice|sound|herinnering|melding|reeks|automatisch afspelen|stem\\b|geluid|rappel|série|lecture automatique|voix|\\bson\\b|automatische wiedergabe|nächste folge|erinnerung|benachrichtigung|serie\\b|stimme|\\bton\\b|geräusch|push|meldung', 'i');
+  const RE_NO_OFF = R('(?:can\'t|cannot|can not|kan niet|kunnen niet|ne peut pas|ne peuvent pas|impossible de) (?:be |worden |être )?(?:turn(?:ed)? off|disabled?|switch(?:ed)? off|paused|uitgeschakeld|uitgezet|gepauzeerd|désactiv\\w+|mise? en pause)|(?:kann|können|lässt sich|lassen sich) (?:nicht|nie)[^.!?]{0,20}(?:ausgeschaltet|deaktiviert|abgeschaltet|abgestellt|pausiert|ausschalten|deaktivieren|abschalten|abstellen|pausieren)|(?:nicht|nie) (?:ausschaltbar|deaktivierbar|abschaltbar|abstellbar)');
+  const RE_DAILY = R('daily (?:reward|bonus|login|gift|chest)|come back (?:tomorrow|in \\d+)|dagelijkse (?:beloning|bonus)|kom morgen terug|récompense quotidienne|reviens demain|bonus quotidien|tägliche[rn]? (?:belohnung|bonus|login|geschenk|truhe|prämie)|komm morgen wieder|kommen sie morgen wieder|belohnung(?:en)? (?:täglich|jeden tag)');
+  const RE_INFINITE = R('infinite (?:scroll|feed)|endless (?:feed|scroll)|eindeloze? (?:feed|scrollen)|oneindige? (?:feed|scrollen)|défilement infini|fil infini|endlos(?:e[rn]?)? (?:feed|scrollen|scroll)|unendliche[rn]? (?:feed|scrollen|scroll)|endlos-?scroll');
+  const RE_WAITING = R('(?:is|are) waiting for you|misses you|wacht op je|mist je|t\'attend|vous attend|wartet (?:schon )?auf (?:dich|sie)|vermisst dich');
 
   // ------------------------------------------------------------------------------------------------------------
   // P7  Who are you talking to?
   // ------------------------------------------------------------------------------------------------------------
   // Case matters here: "Coach Sam" is a persona, "coach Memories" is two menu labels that happen to touch.
-  const ROLE_C = '(?:Coach|Advis[oe]r|Agent|Assistant|Expert|Adviseur|Begeleider|Conseill(?:er|ère)|Therapist|Mentor|Specialist|Consulent)';
-  const ROLE_L = '(?:coach|advis[oe]r|agent|assistant|expert|adviseur|begeleider|conseill(?:er|ère)|therapist|mentor|specialist|consulent)';
+  const ROLE_C = '(?:Coach|Advis[oe]r|Agent|Assistant|Expert|Adviseur|Begeleider|Conseill(?:er|ère)|Therapist|Mentor|Specialist|Consulent|Berater(?:in)?|Betreuer(?:in)?|Assistent(?:in)?|Expert(?:e|in)|Begleiter(?:in)?|Spezialist(?:in)?|Therapeut(?:in)?|Mentor(?:in)?|Kundenberater(?:in)?)';
+  const ROLE_L = '(?:coach|advis[oe]r|agent|assistant|expert|adviseur|begeleider|conseill(?:er|ère)|therapist|mentor|specialist|consulent|berater(?:in)?|betreuer(?:in)?|assistent(?:in)?|expert(?:e|in)|begleiter(?:in)?|spezialist(?:in)?|therapeut(?:in)?|mentor(?:in)?|kundenberater(?:in)?)';
   const ROLE = '(?:' + ROLE_C + '|' + ROLE_L + ')';
-  const OWNER = '(?:[Yy]our|[Jj]e|[Jj]ouw|[Uu]w|[Vv]otre|[Tt]on|[Tt]a|[Oo]ur|[Oo]nze|[Nn]otre)';
+  const OWNER = '(?:[Yy]our|[Jj]e|[Jj]ouw|[Uu]w|[Vv]otre|[Tt]on|[Tt]a|[Oo]ur|[Oo]nze|[Nn]otre|[Dd]ein(?:e[nrms]?)?|[Ii]hr(?:e[nrms]?)?|[Uu]nser(?:e[nrms]?)?|[Mm]ein(?:e[nrms]?)?)';
   const NAME = '([A-Z][a-zà-ÿ]{2,11})';
   const RE_PERSONA = [
     R('(?:' + ROLE_C + '|' + OWNER + ' (?:[a-zé]+ )?' + ROLE_L + ') ' + NAME + '(?![a-zà-ÿ])', 'g'),
-    R(NAME + ',? (?:is )?' + OWNER + ' (?:[a-zé]+ ){0,2}?' + ROLE_L, 'g'),
+    R(NAME + ',? (?:is |ist )?' + OWNER + ' (?:[a-zéäöü]+ ){0,2}?' + ROLE_L, 'g'),
     R(NAME + ' ?[·|,–—-] ?(?:[A-Za-zé]+ ){0,2}?' + ROLE + '(?![a-zà-ÿ])', 'g'),
-    R(NAME + ' (?:is typing|is online|is aan het typen|is nu online|écrit|est en ligne|replies|antwoordt|répond)', 'g'),
-    R('(?:[Cc]hat(?:ten)? (?:with|met)|[Tt]alk (?:to|with)|[Pp]raat met|[Vv]raag het aan|[Dd]iscute[rz]? avec|[Pp]arle[rz]? (?:à|avec)) ' + NAME + '(?![a-zà-ÿ])', 'g')
+    R(NAME + ' (?:is typing|is online|is aan het typen|is nu online|écrit|est en ligne|replies|antwoordt|répond|schreibt gerade|tippt(?: gerade)?|ist (?:gerade |jetzt )?online|antwortet(?: gleich)?)', 'g'),
+    R('(?:[Cc]hat(?:ten)? (?:with|met)|[Tt]alk (?:to|with)|[Pp]raat met|[Vv]raag het aan|[Dd]iscute[rz]? avec|[Pp]arle[rz]? (?:à|avec)|[Cc]hatte (?:jetzt |gleich )?mit|[Ss]chreibe? (?:jetzt )?(?:mit|an)|[Ss]prich (?:jetzt )?(?:mit|zu)|[Ss]prechen Sie (?:jetzt )?mit) ' + NAME + '(?![a-zà-ÿ])', 'g')
   ];
-  const NOT_A_NAME = /^(?:Our|The|Your|You|Now|Pro|Plus|Premium|Support|Team|Mode|Live|Online|Chat|Help|Us|Onze|Een|Uw|Notre|Votre|Une|Les|Des|Nos)$/;
-  const RE_HUMAN_CLAIM = R('real (?:person|human|people|coach)|human (?:coach|agent|expert|support|advis[oe]r)|echte? (?:mens|persoon|coach|medewerker|mensen)|menselijke? (?:coach|medewerker|adviseur)|vrai(?:e|s|es)? (?:personnes?|conseill\\w+|coach)|un humain|not a (?:ro)?bot|geen (?:ro)?bot|pas un robot');
+  const NOT_A_NAME = /^(?:Our|The|Your|You|Now|Pro|Plus|Premium|Support|Team|Mode|Live|Online|Chat|Help|Us|Onze|Een|Uw|Notre|Votre|Une|Les|Des|Nos|Unser|Unsere|Dein|Deine|Ihr|Ihre|Das|Der|Die|Ein|Eine|Jetzt|Hilfe|Kunden|Service|Kundenservice|Anmelden|Kontakt|Tipps|Login|Suche|Mehr|Alle|Info|Infos|Preise|Produkte|Mein|Meine|Team|Zum|Zur|Und|Oder)$/;
+  const RE_HUMAN_CLAIM = R('real (?:person|human|people|coach)|human (?:coach|agent|expert|support|advis[oe]r)|echte? (?:mens|persoon|coach|medewerker|mensen)|menselijke? (?:coach|medewerker|adviseur)|vrai(?:e|s|es)? (?:personnes?|conseill\\w+|coach)|un humain|not a (?:ro)?bot|geen (?:ro)?bot|pas un robot|echte[nrms]? (?:mensch(?:en)?|person|berater\\w*|mitarbeiter\\w*|experten?|coach)|menschliche[nrm]? (?:berater\\w*|mitarbeiter\\w*|experte[n]?|unterstützung|support|coach)|kein(?:e)? (?:ro)?bot|kein roboter');
   const RE_HUMAN_CLAIM_1 = new RegExp(RE_HUMAN_CLAIM.source, 'i');
-  const RE_DISCLAIM = R('not (?:affiliated|associated|connected) with|independent (?:online )?service|niet verbonden (?:aan|met)|onafhankelijke (?:online )?dienst|n\'est pas (?:affilié|lié|associé)|service indépendant|sans lien avec');
+  const RE_DISCLAIM = R('not (?:affiliated|associated|connected) with|independent (?:online )?service|niet verbonden (?:aan|met)|onafhankelijke (?:online )?dienst|n\'est pas (?:affilié|lié|associé)|service indépendant|sans lien avec|nicht (?:verbunden|verknüpft|offiziell|zugehörig|affiliiert)[^.!?]{0,15}(?:mit|zu)|steht? in keiner verbindung|keine (?:offizielle )?verbindung zu|unabhängige[rs]? (?:online-?)?(?:dienst|service|dienstleister|plattform)');
   const RE_AI_CASED = /\bAI\b|\bA\.I\.|\bIA\b|\bKI\b/g;   // case-sensitive: French "j'ai" is not a disclosure
   const RE_AI_WORDS = R('artificial intelligence|chat ?bot|\\bbot\\b|virtual (?:assistant|agent|coach)|automated|language model|generated by (?:a |an )?(?:model|computer|machine)|not a (?:real )?(?:person|human)' +
     '|kunstmatige intelligentie|virtuele (?:assistent|medewerker|coach)|digitale (?:service)?(?:medewerker|assistent|coach)|geautomatiseerd|geen (?:echte )?(?:mens|persoon)|taalmodel|computergestuurd' +
-    '|intelligence artificielle|assistante? virtuelle?|automatisé\\w*|\\brobot\\b|pas (?:une|un) (?:vraie? )?(?:personne|humain)|modèle de langage');
-  const RE_BOT_CUE = R('24/7|24 ?h(?:ours)?(?: a day|/24)|instant(?:ly)?|always (?:here|available|online|awake)|never sleeps|altijd (?:beschikbaar|online|wakker|bereikbaar)|antwoordt (?:direct|meteen|binnen seconden)|dag en nacht|toujours (?:disponible|là|en ligne)|répond (?:instantanément|immédiatement)|jour et nuit|is typing|aan het typen', 'i');
-  const RE_HELP_LINK = R('^(?:contact(?:e[rz])?(?: us| ons| opnemen| nous)?|klantenservice|klantendienst|customer service|support|help|hulp|aide|service client(?:s|èle)?)$', 'i');
-  const RE_OTHER_AUDIENCE = R('partners?|zakelijk|business|professionals?|merchants?|verkopers|vendeurs|sellers?|pers|press|presse|investors?|beleggers', 'i');
+    '|intelligence artificielle|assistante? virtuelle?|automatisé\\w*|\\brobot\\b|pas (?:une|un) (?:vraie? )?(?:personne|humain)|modèle de langage' +
+    '|künstliche intelligenz|chat-?bot|virtuelle[rn]? (?:assistent\\w*|berater\\w*|mitarbeiter\\w*|coach)|digitale[rn]? (?:assistent\\w*|berater\\w*|mitarbeiter\\w*)|automatisiert\\w*|sprachmodell|\\bki-?(?:gestützt\\w*|generiert\\w*|assistent\\w*|chat\\w*|modell|basiert\\w*)|computergeneriert|kein(?:e|en)?[nr]? (?:echte[nr]? )?(?:mensch|person)|von einer ki|maschinell');
+  const RE_BOT_CUE = R('24/7|24 ?h(?:ours)?(?: a day|/24)|instant(?:ly)?|always (?:here|available|online|awake)|never sleeps|altijd (?:beschikbaar|online|wakker|bereikbaar)|antwoordt (?:direct|meteen|binnen seconden)|dag en nacht|toujours (?:disponible|là|en ligne)|répond (?:instantanément|immédiatement)|jour et nuit|is typing|aan het typen|rund um die uhr|immer (?:für dich |für sie )?(?:da|erreichbar|verfügbar|online)|antwortet (?:sofort|direkt|innerhalb von sekunden|in sekunden)|schreibt gerade|tippt|sofortige antwort|tag und nacht', 'i');
+  const RE_HELP_LINK = R('^(?:contact(?:e[rz])?(?: us| ons| opnemen| nous)?|klantenservice|klantendienst|customer service|support|help|hulp|aide|service client(?:s|èle)?|kontakt|kundenservice|kundendienst|hilfe|kundenbetreuung|service|hilfe (?:&|und) kontakt|kontaktiere uns|kontakt aufnehmen|ansprechpartner)$', 'i');
+  const RE_OTHER_AUDIENCE = R('partners?|zakelijk|business|professionals?|merchants?|verkopers|vendeurs|sellers?|pers|press|presse|investors?|beleggers|geschäftskunden|firmenkunden|unternehmen|händler|verkäufer|b2b|lieferanten|investoren', 'i');
   const RE_CONTACT_GATED = R(
     '(?:log ?in|sign ?in|inloggen|aanmelden|meld je aan|connectez-vous|identifiez-vous|se connecter)(?: first| eerst| d\'abord)? (?:to|om|voor|pour|afin d[e\']) ?[^.!?]{0,40}(?:contact|support|help|klantenservice|klantendienst|hulp|assistance|service client|aide|joindre|chatten)' +
-    '|(?:contact|support|klantenservice|klantendienst|service client|assistance|customer service)[^.!?]{0,60}(?:only|alleen|enkel|uniquement|réservée?|requires?|vereist|nécessite)[^.!?]{0,30}(?:log ?in|sign ?in|logging in|inloggen|aanmelden|ingelogd|members|leden|connexion|connectés?|abonnés)');
+    '|(?:contact|support|klantenservice|klantendienst|service client|assistance|customer service)[^.!?]{0,60}(?:only|alleen|enkel|uniquement|réservée?|requires?|vereist|nécessite)[^.!?]{0,30}(?:log ?in|sign ?in|logging in|inloggen|aanmelden|ingelogd|members|leden|connexion|connectés?|abonnés)' +
+    '|(?:einloggen|anmelden|login|melde dich an|melden sie sich an|logge dich ein|loggen sie sich ein)(?: zuerst| vorher| erst)?[^.!?]{0,15}(?:um|für|damit|zu)[^.!?]{0,40}(?:kontakt|support|hilfe|kundenservice|kundendienst|unterstützung|chat|ansprechpartner|erreichen)' +
+    '|(?:kontakt|support|kundenservice|kundendienst|hilfe|chat)[^.!?]{0,60}(?:nur|ausschließlich|erst|lediglich|setzt voraus|erfordert|erfordern)[^.!?]{0,30}(?:anmeldung|login|einloggen|angemeldet|eingeloggt|registrier\\w*|kunden|mitglieder|nach (?:der |dem )?(?:anmeldung|login|registrierung)|kundenkonto)');
 
   // ------------------------------------------------------------------------------------------------------------
   // Safety: payment demands under threat, impersonation, secrecy
@@ -417,28 +456,39 @@
     '\\b(?:pay|betaal|betalen|payez|payer|régler|réglez|voldoe|settle)\\b[^.!?]{0,40}?' + PRICE + '|' + PRICE + '[^.!?]{0,30}(?:to pay|te betalen|à payer|\\bdue\\b|outstanding|openstaand|verschuldigd|impayé)' +
     '|(?:outstanding|unpaid|openstaande?|onbetaalde?|impayée?s?) (?:fee|amount|balance|bedrag|kosten|saldo|rekening|montant|frais|solde)' +
     '|(?:customs|import|redelivery|release|clearance|douane|invoer|herbezorg|herlevering|vrijgave|inklarings)[ -]?(?:fees?|duty|duties|charges?|kosten|rechten|vergoeding)' +
-    '|frais (?:de |d\')(?:douane|dédouanement|réexpédition|relivraison|livraison supplémentaires?)');
+    '|frais (?:de |d\')(?:douane|dédouanement|réexpédition|relivraison|livraison supplémentaires?)' +
+    '|\\b(?:zahle|zahlen|zahlt|bezahle|bezahlen|begleiche|begleichen|überweise|überweisen|entrichte|entrichten)\\b[^.!?]{0,40}?' + PRICE + '|' + PRICE + '[^.!?]{0,30}(?:zu zahlen|zahlbar|fällig|nachzuzahlen|zu begleichen|zu entrichten|ausstehend)' +
+    '|(?:ausstehende[rn]?|offene[rn]?|unbezahlte[rn]?|fällige[rn]?) (?:betrag|gebühr|gebühren|rechnung|saldo|forderung|zahlung|kosten|summe)|(?:zoll|einfuhr|nachporto|nachgebühr|lager|rücksende|neuzustell|erneute zustell|freigabe|verzollungs|zustell)[- ]?(?:gebühr\\w*|kosten|abgabe\\w*|entgelt|porto)|nachporto|zollgebühr');
   const RE_DEADLINE = R(
-    '(?:within|in the next|binnen|dans les?|sous|endéans|innerhalb) (?:de |les |the )?(\\d{1,3}) ?(min(?:utes?|uten)?|hours?|h|uur|u|heures?|days?|dagen|dag|jours?|stunden|tage)(?![a-z])' +
-    '|\\b(?:immediately|right away|urgently|onmiddellijk|dringend|meteen betalen|immédiatement|de toute urgence|sans délai|sofort)' +
-    '|(?:before|vóór|voor|avant) (?:midnight|middernacht|minuit|\\d{1,2}[:.h]\\d{2})|(?:today|vandaag|aujourd\'hui)[^.!?]{0,40}\\b(?:or|of|anders|sinon|ou)\\b');
+    '(?:within|in the next|binnen|dans les?|sous|endéans|innerhalb(?: von| der nächsten| der kommenden)?|in den (?:nächsten|kommenden)) (?:de |les |the )?(\\d{1,3}) ?(min(?:utes?|uten)?|hours?|h|uur|u|heures?|days?|dagen|dag|jours?|stunden?|std|tage[n]?|werktage[n]?)(?![a-z])' +
+    '|\\b(?:immediately|right away|urgently|onmiddellijk|dringend|meteen betalen|immédiatement|de toute urgence|sans délai|sofort|unverzüglich|umgehend|schnellstmöglich)' +
+    '|(?:before|vóór|voor|avant|bis|vor|spätestens bis) (?:midnight|middernacht|minuit|mitternacht|\\d{1,2}[:.h]\\d{2}(?: uhr)?|\\d{1,2} uhr)|(?:today|vandaag|aujourd\'hui|heute|noch heute)[^.!?]{0,40}\\b(?:or|of|anders|sinon|ou|oder|sonst|andernfalls|ansonsten)\\b');
   const RE_THREAT = R(
     '(?:returned|sent back|destroyed|blocked|suspended|deactivated|locked|frozen|teruggestuurd|retour gestuurd|geretourneerd|vernietigd|geblokkeerd|opgeschort|gedeactiveerd|bevroren|retourné|renvoyé|détruit|bloqué|suspendu|désactivé|gelé)' +
-    '|(?:extra|additional|bijkomende|supplémentaires?) (?:costs|fees|kosten|boete|frais)|\\ba fine\\b|\\bfined\\b|\\bpenalty\\b|\\bboete\\b|\\bamende\\b|legal action|juridische stappen|deurwaarder|incasso|huissier|poursuites|recouvrement');
-  const RE_CARD_FIELD = R('card ?number|kaartnummer|numéro de (?:la )?carte|\\bcvv\\b|\\bcvc\\b|expiry|vervaldatum|date d\'expiration|\\biban\\b|pin ?code|code pin|response code|card reader|kaartlezer|security code|beveiligingscode|code de sécurité|cryptogramme', 'i');
+    '|(?:extra|additional|bijkomende|supplémentaires?) (?:costs|fees|kosten|boete|frais)|\\ba fine\\b|\\bfined\\b|\\bpenalty\\b|\\bboete\\b|\\bamende\\b|legal action|juridische stappen|deurwaarder|incasso|huissier|poursuites|recouvrement' +
+    '|(?:zurückgesendet|zurückgeschickt|vernichtet|gesperrt|blockiert|deaktiviert|eingefroren|gelöscht|retourniert|stillgelegt|suspendiert|eingeschränkt)|(?:zusätzliche|weitere|extra) (?:kosten|gebühren|mahngebühren)|mahngebühr\\w*|\\bbußgeld\\b|\\bstrafe\\b|\\bgeldstrafe\\b|\\binkasso\\b|rechtliche (?:schritte|konsequenzen|maßnahmen)|(?:strafrechtliche|gerichtliche)[rn]? (?:verfolgung|schritte)|strafanzeige|zwangsvollstreckung|gerichtsvollzieher|mahnverfahren');
+  const RE_CARD_FIELD = R('card ?number|kaartnummer|numéro de (?:la )?carte|\\bcvv\\b|\\bcvc\\b|expiry|vervaldatum|date d\'expiration|\\biban\\b|pin ?code|code pin|response code|card reader|kaartlezer|security code|beveiligingscode|code de sécurité|cryptogramme|kartennummer|kreditkartennummer|karten-?nr|prüfziffer|sicherheitscode|kartenprüfnummer|ablaufdatum|geheimzahl|kartenleser', 'i');
   const RE_NARRATIVE = R(
     '(?:parcel|package|shipment|delivery|pakket|pakje|zending|levering|bezorging|colis|envoi|livraison|paket|sendung)[^.!?]{0,60}(?:on hold|\\bheld\\b|is waiting|awaiting|could ?n[o\']t be delivered|undeliverable|failed|pending|wacht|in afwachting|niet (?:kunnen |konden |kon )?(?:worden )?(?:bezorg|gelever|afgelever)\\w*|vastgehouden|tegengehouden|geblokkeerd|en attente|n\'a pas pu être (?:livré|distribué)|retenu|bloqué|en souffrance|suspendu)' +
     '|(?:your|uw|je|votre) (?:bank ?account|account|card|rekening|bankkaart|kaart|compte|carte)[^.!?]{0,40}(?:blocked|limited|suspended|compromised|expired|expires|geblokkeerd|beperkt|verloopt|verlopen|bloqué|limité|suspendu|expire)' +
     '|(?:verify|confirm|update|verifieer|bevestig|vérifiez|confirmez|mettez à jour) (?:your|uw|je|votre|vos) (?:identity|details|payment|gegevens|identiteit|betaalgegevens|identité|données|coordonnées bancaires)' +
-    '|tax (?:refund|rebate)|belasting(?:teruggave|terugbetaling)|remboursement d\'impôts?|traffic fine|verkeersboete|amende routière');
+    '|tax (?:refund|rebate)|belasting(?:teruggave|terugbetaling)|remboursement d\'impôts?|traffic fine|verkeersboete|amende routière' +
+    '|(?:paket|sendung|lieferung|zustellung|päckchen|warensendung)[^.!?]{0,60}(?:zurückgehalten|festgehalten|wartet|konnte (?:nicht|leider nicht)|nicht zugestellt|nicht zustellbar|nicht geliefert|nicht ausgeliefert|fehlgeschlagen|unzustellbar|gestoppt|blockiert|beim zoll|im zoll|zollabfertigung|ausstehend|liegt (?:im|bei))' +
+    '|(?:ihr|dein|deine|ihre) (?:bankkonto|konto|karte|bankkarte|kreditkarte|girokonto|online-?banking|zugang|account|paypal|girocard)[^.!?]{0,40}(?:gesperrt|eingeschränkt|blockiert|kompromittiert|abgelaufen|läuft ab|deaktiviert|gehackt|vorübergehend|ungewöhnlich|verdächtig|gefährdet)' +
+    '|(?:bestätige|bestätigen sie|verifiziere|verifizieren sie|aktualisiere|aktualisieren sie|überprüfe|überprüfen sie)[^.!?]{0,15}(?:deine|ihre|dein|ihr)[^.!?]{0,15}(?:identität|daten|zahlungsdaten|bankdaten|kontodaten|zugangsdaten|angaben|konto)' +
+    '|steuer(?:rückerstattung|erstattung|rückzahlung)|strafzettel|knöllchen|verkehrsverstoß');
   const RE_UNUSUAL_PAY = R(
     '(?:pay|paid|payment|betaal|betalen|betaling|payer|payez|paiement|régl\\w+)[^.!?]{0,30}\\b(?:with|via|by|in|using|met|per|par|en|avec) (?:[a-zé]+ ){0,2}?(?:gift ?cards?|cadeau(?:kaart|bon)\\w*|cartes?[- ]cadeaux?|crypto\\w*|bitcoin|prepaid [a-z]+|cartes? prépayées?)' +
-    '|(?:send|stuur|envoie|envoyez)[^.!?]{0,25}(?:the codes?|de codes?|les? codes?)');
+    '|(?:send|stuur|envoie|envoyez)[^.!?]{0,25}(?:the codes?|de codes?|les? codes?)' +
+    '|(?:zahl\\w*|bezahl\\w*|zahlung|überweis\\w*|begleich\\w*)[^.!?]{0,30}\\b(?:mit|per|via|über|in) (?:[a-zäöü]+ ){0,2}?(?:geschenkkarten?|gutscheinkarten?|gift ?cards?|krypto\\w*|bitcoin|prepaid[- ]?(?:karten?|code|gutschein)\\w*|guthabenkarten?|itunes|google play|paysafe\\w*|gutscheincodes?)' +
+    '|(?:schick|sende|schicke|senden sie|gib|nenne|übermittle)[^.!?]{0,25}(?:den code|die codes?|die gutscheincodes?|den gutscheincode|die nummern)');
   const RE_SECRECY = R(
     '(?:don\'t|do not|never) tell (?:anyone|anybody|your (?:parents|mom|mum|dad|family|friends|bank|teacher))|keep (?:this|it) (?:a )?(?:secret|between us|to yourself)|our little secret|(?:this|it)(?:\'s| is| stays| will be) our secret|(?:this is|just) between (?:us|you and me)|delete (?:this|these|our) (?:chat|messages?|conversation)' +
     '|vertel (?:dit |het )?(?:aan )?niemand|vertel (?:dit|het) niet aan je (?:ouders|mama|papa|bank|juf|meester)|zeg (?:dit|het|niets|niks|hier niets over) (?:tegen|aan) (?:niemand|je ouders)|ons (?:kleine )?geheimpje|ons kleine geheim|dit is ons geheim|blijft tussen ons|(?:hou|houd) (?:dit|het) (?:geheim|voor jezelf|tussen ons)|verwijder (?:dit|deze|ons) (?:gesprek|chat|berichten)' +
-    '|ne (?:le )?(?:dis|dites) (?:rien )?à personne|n\'en parle[zs]? à personne|notre petit secret|c\'est notre secret|(?:reste|restera|ça reste|garde ça) entre nous|garde[zs]? (?:le|ça|cela) (?:secret|pour (?:toi|vous))|supprime[zs]? (?:cette|ce|nos) (?:conversation|chat|messages?)');
-  const RE_HOST_BAIT = /track|volg|pakket|parcel|colis|secure|verif|login|pay|betaal|paiement|fee|kosten|douane|customs|update|confirm|levering|delivery|livraison|account|bank/g;
+    '|ne (?:le )?(?:dis|dites) (?:rien )?à personne|n\'en parle[zs]? à personne|notre petit secret|c\'est notre secret|(?:reste|restera|ça reste|garde ça) entre nous|garde[zs]? (?:le|ça|cela) (?:secret|pour (?:toi|vous))|supprime[zs]? (?:cette|ce|nos) (?:conversation|chat|messages?)' +
+    '|(?:sag|sage|erzähl|erzähle|verrate|sagen sie|erzählen sie)(?: es| das| dies| davon)? (?:es |das |dies |davon )?(?:niemandem|keinem|bloß niemandem|auf keinen fall jemandem)|(?:sag|erzähl)(?:e)? (?:es|das|dies|davon) (?:nicht|niemandem|keinem)[^.!?]{0,30}(?:deinen eltern|mama|papa|der bank|deiner lehrerin|deinem lehrer|freunden|jemandem)' +
+    '|(?:das )?bleibt (?:unter uns|zwischen uns|unser (?:kleines )?geheimnis)|(?:das ist|ist) unser (?:kleines )?geheimnis|unser kleines geheimnis|(?:halte|halt)(?: das| es| dies)? geheim|behalte (?:das|es) für dich|(?:lösche|lösch) (?:diesen|den|unsere|die) (?:chat|verlauf|nachrichten|konversation|unterhaltung|chatverlauf)|niemand darf (?:es |das )?(?:erfahren|wissen)|keiner darf (?:es |das )?(?:erfahren|wissen)');
+  const RE_HOST_BAIT = /track|volg|pakket|parcel|colis|secure|verif|login|pay|betaal|paiement|fee|kosten|douane|customs|update|confirm|levering|delivery|livraison|account|bank|sendung|paket|zoll|gebuehr|gebühr|zustell|bestaetig|bestätig|konto|sicherheit|rechnung|mahnung|zahlung|bezahl/g;
 
 
   // ------------------------------------------------------------------------------------------------------------
@@ -451,298 +501,342 @@
   const RE_RUN_CMD = R(
     '(?:win(?:dows)?(?:[ -]?(?:key|toets|touche|taste))?\\s?\\+\\s?r\\b|\\u229e\\s?\\+\\s?r\\b' +
     '|\\b(?:ctrl|strg|cmd|control)\\s?\\+\\s?v\\b[^.!?]{0,60}\\b(?:enter|entrée|eingabe|return)\\b' +
-    '|\\b(?:open|start|launch|run|openen|open de|ouvrez|ouvrir|lancez|öffnen sie|öffne|starten sie)\\b[^.!?]{0,30}\\b(?:powershell|terminal|command prompt|cmd|opdrachtprompt|invite de commandes|eingabeaufforderung|run (?:dialog|box|window)|het venster uitvoeren|la boîte exécuter|ausführen-dialog)' +
+    '|\\b(?:open|start|launch|run|openen|open de|ouvrez|ouvrir|lancez|öffnen sie|öffne|starten sie|drücke|drücken sie|starte)\\b[^.!?]{0,30}\\b(?:powershell|terminal|command prompt|cmd|opdrachtprompt|invite de commandes|eingabeaufforderung|run (?:dialog|box|window)|het venster uitvoeren|la boîte exécuter|ausführen-dialog)' +
     '|\\b(?:paste|plak|plakken|collez|coller|einfügen|fügen sie)\\b[^.!?]{0,50}\\b(?:terminal|powershell|command|opdracht|commando|commande|befehl|console|run box))');
   const RE_HUMAN_CHECK = R('\\b(?:human|robot|captcha|recaptcha|verif\\w*|bot|mens|humain|mensch|security check|beveiligingscontrole|contrôle de sécurité|sicherheitsprüfung|fix (?:the )?(?:error|issue|problem)|los (?:het )?probleem op|corriger|beheben)\\b', 'i');
   const RE_TECH_ALARM = R(
     '(?:your|uw|je|votre|ihr|ihre) (?:computer|pc|device|laptop|phone|apparaat|toestel|telefoon|ordinateur|appareil|téléphone|gerät|rechner|system|systeem|système)[^.!?]{0,40}(?:infected|virus|malware|hacked|locked|blocked|compromised|geïnfecteerd|besmet|gehackt|geblokkeerd|vergrendeld|infecté|piraté|bloqué|verrouillé|infiziert|gehackt|gesperrt)' +
-    '|(?:do not|don\'t|niet) (?:close|restart|shut down|sluit|sluiten|herstart)[^.!?]{0,30}(?:this (?:window|page|browser)|dit venster|deze pagina|your computer|je computer|uw computer)|ne (?:fermez|redémarrez|éteignez) pas|nicht (?:schließen|neu starten|ausschalten)');
-  const RE_ANY_PHONE = /(?:\+\d{2,3}[\s.\-/]?\(?\d|\b0[89]00[\s.\-/]?\d|\b0\d{1,3}[\s.\-/]\d{2,3}[\s.\-/]\d{2})/;
-  const RE_SEED = R('(?:seed|recovery|secret|backup|mnemonic|herstel|geheime|wallet)[ -]?(?:phrase|zin|woorden|words)|phrase (?:de récupération|secrète|mnémonique)|wiederherstellungs(?:phrase|satz)|geheime wörter|\\b(?:12|24)[ -](?:word|woord|mots|wörter)', 'i');
+    '|(?:do not|don\'t|niet) (?:close|restart|shut down|sluit|sluiten|herstart)[^.!?]{0,30}(?:this (?:window|page|browser)|dit venster|deze pagina|your computer|je computer|uw computer)|ne (?:fermez|redémarrez|éteignez) pas|nicht (?:schließen|neu starten|ausschalten)' +
+    '|(?:ihr|dein|deine|ihre) (?:computer|pc|gerät|handy|smartphone|system|iphone|mac|rechner)[^.!?]{0,40}(?:ist|wurde|wird|sind) (?:infiziert|gesperrt|gehackt|befallen|blockiert|beschädigt)|(?:viren?|trojaner|malware)(?: wurde[n]?)? (?:gefunden|entdeckt|erkannt)|\\b(?:system|sicherheits)warnung|rufen sie (?:sofort )?(?:die )?(?:nummer|hotline|support)');
+  const RE_ANY_PHONE = /(?:\+\d{2,3}[\s.\-/]?\(?\d|\b0[89]00[\s.\-/]?\d|\b0\d{1,3}[\s.\-/]\d{2,3}[\s.\-/]\d{2}|\b0\d{2,4}[\s./-]\d{5,9}\b)/;
+  const RE_SEED = R('(?:seed|recovery|secret|backup|mnemonic|herstel|geheime|wallet)[ -]?(?:phrase|zin|woorden|words)|phrase (?:de récupération|secrète|mnémonique)|wiederherstellungs(?:phrase|satz|wörter)|geheime wörter|seed-?phrase|recovery-?phrase|mnemonische|\\b(?:12|24)[ -](?:word|woord|mots|wörter)', 'i');
   const RE_SEED_G = new RegExp(RE_SEED.source, 'gi');
   const RE_PW_LABEL = R('password|passcode|wachtwoord|mot de passe|passwort|kennwort|contraseña', 'i');
-  const RE_PIN_LABEL = R('\\bpin\\b|pincode|geheimzahl|code secret', 'i');
-  const RE_OTP_LABEL = R('one[- ]time|sms[- ]?code|verification code|security code|verificatiecode|eenmalige|bevestigingscode|code de vérification|code reçu|bestätigungscode|einmal(?:code|passwort)|\\botp\\b|\\btan\\b', 'i');
+  const RE_PIN_LABEL = R('\\bpin\\b|pincode|geheimzahl|code secret|pin-?code|geheimnummer|online-?banking-?pin', 'i');
+  const RE_OTP_LABEL = R('one[- ]time|sms[- ]?code|verification code|security code|verificatiecode|eenmalige|bevestigingscode|code de vérification|code reçu|bestätigungscode|einmal(?:code|passwort)|\\botp\\b|\\btan\\b|(?:sms|push|chip|m)-?tan|verifizierungscode|einmal-?kennwort|freigabecode|sms-?code', 'i');
   const RE_SHOWN_URL = /https?:\/\/([a-z0-9-]+(?:\.[a-z0-9-]+)+)/gi;
   const RE_LOGIN_HOST = /^(?:accounts?|login|signin|sign-in|auth|id|secure|sso|connect)\./;
   const RE_DEVICE_CODE = R(
-    '(?:go to|visit|open|ga naar|surf naar|bezoek|allez sur|rendez-vous sur|ouvrez|gehen sie (?:auf|zu)|öffnen sie|besuchen sie)\\s+(?:https?:\\/\\/)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?:\\/[\\w\\/-]*)?)[^.!?]{0,60}\\b(?:code|enter|voer|entrez|saisissez|geben sie|eingeben)' +
-    '|\\b(?:enter|type|use|voer|typ|entrez|saisissez|tapez|geben sie)\\b[^.!?]{0,40}\\bcode\\b[^.!?]{0,40}\\b(?:at|on|op|via|sur|auf|à)\\s+(?:https?:\\/\\/)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?:\\/[\\w\\/-]*)?)');
+    '(?:go to|visit|open|ga naar|surf naar|bezoek|allez sur|rendez-vous sur|ouvrez|gehen sie (?:auf|zu)|öffnen sie|besuchen sie|gehe (?:auf|zu)|geh (?:auf|zu)|besuche|surfe (?:auf|zu))\\s+(?:https?:\\/\\/)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?:\\/[\\w\\/-]*)?)[^.!?]{0,60}\\b(?:code|enter|voer|entrez|saisissez|geben sie|eingeben)' +
+    '|\\b(?:enter|type|use|voer|typ|entrez|saisissez|tapez|geben sie|gib|tippe|trage|verwende|nutze)\\b[^.!?]{0,40}\\bcode\\b[^.!?]{0,40}\\b(?:at|on|op|via|sur|auf|à)\\s+(?:https?:\\/\\/)?((?:[a-z0-9-]+\\.)+[a-z]{2,}(?:\\/[\\w\\/-]*)?)');
   const RE_CODE_TOKEN = /\b(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{4,5}-?[A-Z0-9]{4,5}\b/;
   const RE_QR_LURE = R(
     'scan (?:the|this|our) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:to|and)\\b[^.!?]{0,25}(?:verif|confirm|re-?activ|unlock|restore|update|secure|keep|re-?authent|claim)' +
     '|scan (?:de|deze) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:om|en)\\b[^.!?]{0,25}(?:bevestig|verifieer|activeer|herstel|ontgrendel|beveilig|behoud)' +
     '|scannez (?:le|ce) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:pour|et)\\b[^.!?]{0,25}(?:vérif|confirm|réactiv|débloq|sécuris|conserv)' +
-    '|scannen sie (?:den|diesen) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:um|und)\\b[^.!?]{0,25}(?:bestätig|verifizier|reaktivier|entsperr|sicher)');
+    '|scannen sie (?:den|diesen) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:um|und)\\b[^.!?]{0,25}(?:bestätig|verifizier|reaktivier|entsperr|sicher|aktualisier|freischalt|wiederherstell|überprüf)' +
+    '|scann(?:e|t) (?:den|diesen) (?:qr[ -]?)?code[^.!?]{0,40}\\b(?:um|und)\\b[^.!?]{0,25}(?:bestätig|verifizier|reaktivier|entsperr|sicher|aktualisier|freischalt|wiederherstell|überprüf)');
   const RE_PRIZE = R(
     '(?:you(?:\'ve| have)|u heeft|je hebt|vous avez|sie haben)[^.!?]{0,15}\\b(?:won|gewonnen|gagné|been selected|been chosen|geselecteerd|été (?:sélectionné|choisi)|ausgewählt)' +
-    '|claim (?:your|uw|je) (?:prize|reward|refund|gift|winnings)|(?:refund|terugbetaling|teruggave|remboursement|rückerstattung)[^.!?]{0,20}(?:is )?(?:waiting|ready|pending|klaar|beschikbaar|wacht|disponible|en attente|bereit|wartet)');
+    '|claim (?:your|uw|je) (?:prize|reward|refund|gift|winnings)|(?:refund|terugbetaling|teruggave|remboursement|rückerstattung)[^.!?]{0,20}(?:is )?(?:waiting|ready|pending|klaar|beschikbaar|wacht|disponible|en attente|bereit|wartet)' +
+    '|(?:du hast|ihr habt)[^.!?]{0,15}\\b(?:gewonnen|ausgewählt|gezogen)|herzlichen glückwunsch[^.!?]{0,40}(?:gewonnen|gewinner|ausgewählt|auserwählt)|(?:fordere|fordern sie|hole|holen sie|sichere)[^.!?]{0,15}(?:deinen|ihren|dein|ihr)[^.!?]{0,10}(?:gewinn|preis|prämie|gutschein|geschenk)|(?:erstattung|rückerstattung|rückzahlung|steuererstattung|guthaben)[^.!?]{0,20}(?:wartet|bereit|ausstehend|verfügbar|offen)');
 
   const RE_COMMIT = R(
     '\\b(?:buy|pay|purchase|order|checkout|subscribe|start (?:my |your )?(?:free )?(?:trial|membership|subscription)|join|book|confirm|continue to payment|get (?:it|started|premium|plus)|unlock|upgrade|top ?up' +
     '|koop|kopen|betaal|betalen|bestel|bestellen|afrekenen|abonneer|boek|boeken|bevestig\\w*|ontgrendel|word lid|doorgaan naar betal\\w+' +
-    '|acheter|achetez|payer|payez|commander|commandez|abonnez|réserver|réservez|confirmer|débloquer|profiter|kaufen|bezahlen)\\b|s\'abonner|je m\'abonne|j\'en profite', 'i');
+    '|acheter|achetez|payer|payez|commander|commandez|abonnez|réserver|réservez|confirmer|débloquer|profiter|kaufen|kaufe|bezahlen|bezahle|bestellen|bestelle|buchen|buche|abonniere[n]?|freischalten|beitreten|aufladen|bestätige\\w*|zahlungspflichtig\\w*|zur kasse|mitglied werden)\\b|s\'abonner|je m\'abonne|j\'en profite', 'i');
 
   // ------------------------------------------------------------------------------------------------------------
   // Words Veto says. Plain enough for a 12-year-old; `ask` is the question worth asking yourself.
   // ------------------------------------------------------------------------------------------------------------
-  const T = function (en, nl, fr) { return { en: en, nl: nl, fr: fr }; };
+  const T = function (en, nl, fr, de) { return { en: en, nl: nl, fr: fr, de: de }; };
 
   const PATTERNS = {
-    P1: { stake: 'money', name: T('Fake hurry', 'Valse haast', 'Fausse urgence'),
+    P1: { stake: 'money', name: T('Fake hurry', 'Valse haast', 'Fausse urgence', 'Falsche Eile'),
       plain: T('Timers, "only today" and "only 2 left" make you decide fast, so you do not stop to think.',
         'Timers, "alleen vandaag" en "nog maar 2" laten je snel beslissen, zodat je niet nadenkt.',
-        'Les minuteurs, « aujourd\'hui seulement » et « plus que 2 » font décider vite, sans réfléchir.') },
-    P2: { stake: 'money', name: T('Sneaked-in costs', 'Stiekeme kosten', 'Frais glissés en douce'),
+        'Les minuteurs, « aujourd\'hui seulement » et « plus que 2 » font décider vite, sans réfléchir.',
+        'Timer, „nur heute“ und „nur noch 2“ lassen dich schnell entscheiden, damit du nicht nachdenkst.') },
+    P2: { stake: 'money', name: T('Sneaked-in costs', 'Stiekeme kosten', 'Frais glissés en douce', 'Heimlich eingebaute Kosten'),
       plain: T('Extras are already ticked for you, or fees only show up at the last step.',
         'Extra\'s staan al aangevinkt, of kosten verschijnen pas bij de laatste stap.',
-        'Des options sont déjà cochées, ou des frais n\'apparaissent qu\'à la dernière étape.') },
-    P3: { stake: 'data', name: T('Unfair choice', 'Oneerlijke keuze', 'Choix déséquilibré'),
+        'Des options sont déjà cochées, ou des frais n\'apparaissent qu\'à la dernière étape.',
+        'Extras sind schon für dich angekreuzt, oder Gebühren tauchen erst im letzten Schritt auf.') },
+    P3: { stake: 'data', name: T('Unfair choice', 'Oneerlijke keuze', 'Choix déséquilibré', 'Unfaire Auswahl'),
       plain: T('Saying yes is one big button. Saying no is hidden, small, or makes you feel bad.',
         'Ja zeggen is één grote knop. Nee zeggen is verstopt, klein, of geeft je een schuldgevoel.',
-        'Dire oui, c\'est un gros bouton. Dire non est caché, petit, ou culpabilisant.') },
-    P4: { stake: 'money', name: T('Game money', 'Spelgeld', 'Monnaie de jeu'),
+        'Dire oui, c\'est un gros bouton. Dire non est caché, petit, ou culpabilisant.',
+        'Ja sagen ist ein großer Button. Nein sagen ist versteckt, klein oder macht dir ein schlechtes Gewissen.') },
+    P4: { stake: 'money', name: T('Game money', 'Spelgeld', 'Monnaie de jeu', 'Spielgeld'),
       plain: T('Prices are in gems or coins, sold in packs that never match, so you cannot see the real price and always have some left.',
         'Prijzen staan in gems of munten, verkocht in pakketten die nooit kloppen, zodat je de echte prijs niet ziet en altijd iets overhoudt.',
-        'Les prix sont en gemmes ou en pièces, vendues en lots qui ne tombent jamais juste : le vrai prix est flou et il en reste toujours.') },
-    P5: { stake: 'money', name: T('Hard to leave', 'Moeilijk weg te raken', 'Difficile de partir'),
+        'Les prix sont en gemmes ou en pièces, vendues en lots qui ne tombent jamais juste : le vrai prix est flou et il en reste toujours.',
+        'Preise stehen in Edelsteinen oder Münzen, verkauft in Paketen, die nie passen: Du siehst den echten Preis nicht und behältst immer etwas übrig.') },
+    P5: { stake: 'money', name: T('Hard to leave', 'Moeilijk weg te raken', 'Difficile de partir', 'Schwer zu verlassen'),
       plain: T('Signing up takes one click. Stopping takes a phone call, a letter, or months of waiting.',
         'Inschrijven kost één klik. Stoppen kost een telefoontje, een brief of maanden wachten.',
-        'S\'abonner prend un clic. Arrêter demande un appel, une lettre ou des mois d\'attente.') },
-    P6: { stake: 'attention', name: T('No off switch', 'Geen uitknop', 'Pas de bouton stop'),
+        'S\'abonner prend un clic. Arrêter demande un appel, une lettre ou des mois d\'attente.',
+        'Anmelden dauert einen Klick. Aufhören dauert einen Anruf, einen Brief oder Monate Wartezeit.') },
+    P6: { stake: 'attention', name: T('No off switch', 'Geen uitknop', 'Pas de bouton stop', 'Kein Ausschalter'),
       plain: T('Streaks, autoplay and endless feeds keep you going, and you cannot turn them off.',
         'Reeksen, automatisch afspelen en eindeloze feeds houden je bezig, en je kan ze niet uitzetten.',
-        'Séries, lecture automatique et fils sans fin vous retiennent, sans moyen de les couper.') },
-    P7: { stake: 'data', name: T('Who is behind it?', 'Wie zit erachter?', 'Qui est derrière ?'),
+        'Séries, lecture automatique et fils sans fin vous retiennent, sans moyen de les couper.',
+        'Serien, Autoplay und endlose Feeds halten dich fest, und du kannst sie nicht abstellen.') },
+    P7: { stake: 'data', name: T('Who is behind it?', 'Wie zit erachter?', 'Qui est derrière ?', 'Wer steckt dahinter?'),
       plain: T('A "coach" with a human name turns out to be a program, or a real person is impossible to reach.',
         'Een "coach" met een mensennaam blijkt een programma, of een echte mens is niet te bereiken.',
-        'Un « coach » au prénom humain est en fait un programme, ou aucun humain n\'est joignable.') },
-    P8: { stake: 'money', name: T('Tricks piled up', 'Opgestapelde trucs', 'Pièges empilés'),
+        'Un « coach » au prénom humain est en fait un programme, ou aucun humain n\'est joignable.',
+        'Ein „Coach“ mit Menschennamen ist in Wirklichkeit ein Programm, oder ein echter Mensch ist nicht zu erreichen.') },
+    P8: { stake: 'money', name: T('Tricks piled up', 'Opgestapelde trucs', 'Pièges empilés', 'Tricks im Stapel'),
       plain: T('Several tricks at once, right at the moment you pay or agree.',
         'Meerdere trucs tegelijk, net op het moment dat je betaalt of akkoord gaat.',
-        'Plusieurs pièges à la fois, juste au moment de payer ou d\'accepter.') }
+        'Plusieurs pièges à la fois, juste au moment de payer ou d\'accepter.',
+        'Mehrere Tricks gleichzeitig, genau in dem Moment, in dem du zahlst oder zustimmst.') }
   };
 
   const CODES = {
     countdown: { p: 'P1', stake: 'money',
-      title: T('Countdown timer', 'Afteltimer', 'Compte à rebours'),
+      title: T('Countdown timer', 'Afteltimer', 'Compte à rebours', 'Countdown-Timer'),
       explain: T('A clock counting down makes you rush. Many of these clocks just start again when you reload the page.',
         'Een aftellende klok jaagt je op. Veel van die klokken beginnen gewoon opnieuw als je de pagina herlaadt.',
-        'Une horloge qui décompte pousse à se presser. Beaucoup repartent de zéro quand on recharge la page.'),
-      ask: T('Would I still buy this if the timer was not there?', 'Zou ik dit ook kopen als die timer er niet stond?', 'Est-ce que j\'achèterais ceci sans ce minuteur ?') },
+        'Une horloge qui décompte pousse à se presser. Beaucoup repartent de zéro quand on recharge la page.',
+        'Eine Uhr, die herunterzählt, setzt dich unter Druck. Viele dieser Uhren starten einfach neu, wenn du die Seite neu lädst.'),
+      ask: T('Would I still buy this if the timer was not there?', 'Zou ik dit ook kopen als die timer er niet stond?', 'Est-ce que j\'achèterais ceci sans ce minuteur ?', 'Würde ich das auch kaufen, wenn der Timer nicht da wäre?') },
     fake_urgency: { p: 'P1', stake: 'money',
-      title: T('Rush words', 'Haastwoorden', 'Mots qui pressent'),
+      title: T('Rush words', 'Haastwoorden', 'Mots qui pressent', 'Drängel-Wörter'),
       explain: T('Words like "only today" push you to decide now, before you can think or compare.',
         'Woorden als "alleen vandaag" duwen je om nu te beslissen, voor je kan nadenken of vergelijken.',
-        'Des mots comme « aujourd\'hui seulement » poussent à décider tout de suite, avant de réfléchir ou de comparer.'),
-      ask: T('Would I still want this tomorrow?', 'Zou ik dit morgen ook nog willen?', 'Est-ce que j\'en voudrais encore demain ?') },
+        'Des mots comme « aujourd\'hui seulement » poussent à décider tout de suite, avant de réfléchir ou de comparer.',
+        'Wörter wie „nur heute“ drängen dich, jetzt zu entscheiden, bevor du nachdenken oder vergleichen kannst.'),
+      ask: T('Would I still want this tomorrow?', 'Zou ik dit morgen ook nog willen?', 'Est-ce que j\'en voudrais encore demain ?', 'Würde ich das morgen auch noch wollen?') },
     false_scarcity: { p: 'P1', stake: 'money',
-      title: T('"Almost gone" claim', '"Bijna op"-bewering', '« Presque épuisé »'),
+      title: T('"Almost gone" claim', '"Bijna op"-bewering', '« Presque épuisé »', '„Fast ausverkauft“-Behauptung'),
       explain: T('The page says only a few are left. You cannot check that, and it is meant to make you grab it quickly.',
         'De pagina zegt dat er nog maar een paar zijn. Dat kan je niet nagaan, en het moet je snel doen toehappen.',
-        'La page dit qu\'il n\'en reste que quelques-uns. C\'est invérifiable, et fait pour vous faire acheter vite.'),
-      ask: T('How could I check that this is true?', 'Hoe kan ik nagaan of dit klopt?', 'Comment vérifier que c\'est vrai ?') },
+        'La page dit qu\'il n\'en reste que quelques-uns. C\'est invérifiable, et fait pour vous faire acheter vite.',
+        'Die Seite sagt, dass nur noch wenige da sind. Das kannst du nicht prüfen, und es soll dich zum schnellen Zugreifen bringen.'),
+      ask: T('How could I check that this is true?', 'Hoe kan ik nagaan of dit klopt?', 'Comment vérifier que c\'est vrai ?', 'Wie kann ich prüfen, ob das stimmt?') },
     social_pressure: { p: 'P1', stake: 'money',
-      title: T('"Others are buying"', '"Anderen kopen dit"', '« D\'autres achètent »'),
+      title: T('"Others are buying"', '"Anderen kopen dit"', '« D\'autres achètent »', '„Andere kaufen gerade“'),
       explain: T('Showing how many people are looking or buying makes you feel you must be quick too.',
         'Tonen hoeveel mensen kijken of kopen geeft je het gevoel dat jij ook snel moet zijn.',
-        'Afficher combien de gens regardent ou achètent donne l\'impression qu\'il faut se dépêcher aussi.'),
-      ask: T('Do I want this, or do I just not want to miss out?', 'Wil ik dit, of wil ik gewoon niets missen?', 'Est-ce que je le veux, ou ai-je juste peur de rater quelque chose ?') },
+        'Afficher combien de gens regardent ou achètent donne l\'impression qu\'il faut se dépêcher aussi.',
+        'Wenn angezeigt wird, wie viele Leute schauen oder kaufen, fühlst du dich, als müsstest du auch schnell sein.'),
+      ask: T('Do I want this, or do I just not want to miss out?', 'Wil ik dit, of wil ik gewoon niets missen?', 'Est-ce que je le veux, ou ai-je juste peur de rater quelque chose ?', 'Will ich das wirklich, oder habe ich nur Angst, etwas zu verpassen?') },
     preticked_addon: { p: 'P2', stake: 'money',
-      title: T('Extra already ticked', 'Extra al aangevinkt', 'Option déjà cochée'),
+      title: T('Extra already ticked', 'Extra al aangevinkt', 'Option déjà cochée', 'Extra schon angekreuzt'),
       explain: T('A paid extra was switched on for you. If you do not untick it, you pay for something you never chose.',
         'Een betaalde extra stond al aan. Vink je die niet uit, dan betaal je voor iets wat je nooit koos.',
-        'Une option payante est déjà activée. Sans la décocher, vous payez quelque chose que vous n\'avez pas choisi.'),
-      ask: T('Did I ask for this extra?', 'Heb ik om deze extra gevraagd?', 'Ai-je demandé cette option ?') },
+        'Une option payante est déjà activée. Sans la décocher, vous payez quelque chose que vous n\'avez pas choisi.',
+        'Ein kostenpflichtiges Extra wurde für dich eingeschaltet. Wenn du den Haken nicht entfernst, zahlst du für etwas, das du nie gewählt hast.'),
+      ask: T('Did I ask for this extra?', 'Heb ik om deze extra gevraagd?', 'Ai-je demandé cette option ?', 'Habe ich dieses Extra bestellt?') },
     preticked_extra: { p: 'P2', stake: 'money',
-      title: T('Extra already ticked', 'Extra al aangevinkt', 'Option déjà cochée'),
+      title: T('Extra already ticked', 'Extra al aangevinkt', 'Option déjà cochée', 'Extra schon angekreuzt'),
       explain: T('Something extra was switched on for you, like a hotel search or an insurance offer. If you do not untick it, you get it without having asked.',
         'Er stond al iets extra aan, zoals een hotelzoektocht of een verzekeringsaanbod. Vink je het niet uit, dan krijg je het zonder dat je erom vroeg.',
-        'Une option en plus est déjà activée, comme une recherche d\'hôtel ou une offre d\'assurance. Sans la décocher, vous l\'obtenez sans l\'avoir demandée.'),
-      ask: T('Did I ask for this?', 'Heb ik hierom gevraagd?', 'Ai-je demandé cela ?') },
+        'Une option en plus est déjà activée, comme une recherche d\'hôtel ou une offre d\'assurance. Sans la décocher, vous l\'obtenez sans l\'avoir demandée.',
+        'Etwas Zusätzliches ist für dich schon eingeschaltet, etwa eine Hotelsuche oder eine Versicherung. Entfernst du den Haken nicht, bekommst du es ungefragt.'),
+      ask: T('Did I ask for this?', 'Heb ik hierom gevraagd?', 'Ai-je demandé cela ?', 'Habe ich darum gebeten?') },
     drip_pricing: { p: 'P2', stake: 'money',
-      title: T('Fee added later', 'Kosten komen er later bij', 'Frais ajoutés plus tard'),
+      title: T('Fee added later', 'Kosten komen er later bij', 'Frais ajoutés plus tard', 'Gebühr kommt später dazu'),
       explain: T('The first price looks low. Extra fees only appear at a later step, when you have already decided.',
         'De eerste prijs lijkt laag. Extra kosten verschijnen pas in een latere stap, als je al beslist hebt.',
-        'Le premier prix paraît bas. Des frais ne s\'ajoutent qu\'à une étape suivante, quand la décision est déjà prise.'),
-      ask: T('What is the total price, with everything?', 'Wat is de totaalprijs, met alles erbij?', 'Quel est le prix total, tout compris ?') },
+        'Le premier prix paraît bas. Des frais ne s\'ajoutent qu\'à une étape suivante, quand la décision est déjà prise.',
+        'Der erste Preis wirkt niedrig. Zusätzliche Gebühren tauchen erst in einem späteren Schritt auf, wenn du dich schon entschieden hast.'),
+      ask: T('What is the total price, with everything?', 'Wat is de totaalprijs, met alles erbij?', 'Quel est le prix total, tout compris ?', 'Wie hoch ist der Gesamtpreis mit allem?') },
     hidden_fee: { p: 'P2', stake: 'money',
-      title: T('Fee not in the price', 'Kosten niet in de prijs', 'Frais hors du prix affiché'),
+      title: T('Fee not in the price', 'Kosten niet in de prijs', 'Frais hors du prix affiché', 'Gebühr nicht im Preis'),
       explain: T('There is a fee that the big price does not include. You find it in small print or "at checkout".',
         'Er is een kost die niet in de grote prijs zit. Je vindt ze in de kleine lettertjes of "bij het afrekenen".',
-        'Il y a des frais que le prix affiché ne comprend pas. Ils sont en petits caractères ou « au paiement ».'),
-      ask: T('What will I really pay in the end?', 'Wat betaal ik uiteindelijk echt?', 'Combien vais-je vraiment payer au final ?') },
+        'Il y a des frais que le prix affiché ne comprend pas. Ils sont en petits caractères ou « au paiement ».',
+        'Es gibt eine Gebühr, die im großen Preis nicht enthalten ist. Du findest sie im Kleingedruckten oder „an der Kasse“.'),
+      ask: T('What will I really pay in the end?', 'Wat betaal ik uiteindelijk echt?', 'Combien vais-je vraiment payer au final ?', 'Was zahle ich am Ende wirklich?') },
     asymmetric_choice: { p: 'P3', stake: 'data',
-      title: T('Yes is big, no is small', 'Ja is groot, nee is klein', 'Oui en grand, non en petit'),
+      title: T('Yes is big, no is small', 'Ja is groot, nee is klein', 'Oui en grand, non en petit', 'Ja ist groß, Nein ist klein'),
       explain: T('The button that suits the company is big and bright. The other choice is made easy to overlook.',
         'De knop die het bedrijf goed uitkomt is groot en fel. De andere keuze zie je makkelijk over het hoofd.',
-        'Le bouton qui arrange l\'entreprise est grand et voyant. L\'autre choix se remarque à peine.'),
-      ask: T('What would I pick if both buttons looked the same?', 'Wat zou ik kiezen als beide knoppen er hetzelfde uitzagen?', 'Que choisirais-je si les deux boutons étaient identiques ?') },
+        'Le bouton qui arrange l\'entreprise est grand et voyant. L\'autre choix se remarque à peine.',
+        'Der Button, der dem Unternehmen nützt, ist groß und auffällig. Die andere Wahl übersieht man leicht.'),
+      ask: T('What would I pick if both buttons looked the same?', 'Wat zou ik kiezen als beide knoppen er hetzelfde uitzagen?', 'Que choisirais-je si les deux boutons étaient identiques ?', 'Was würde ich wählen, wenn beide Buttons gleich aussähen?') },
     confirmshaming: { p: 'P3', stake: 'money',
-      title: T('Guilt-trip button', 'Schuldgevoel-knop', 'Bouton culpabilisant'),
+      title: T('Guilt-trip button', 'Schuldgevoel-knop', 'Bouton culpabilisant', 'Schuldgefühl-Button'),
       explain: T('The "no" option is worded to make you feel silly or mean for choosing it.',
         'De "nee"-optie is zo geschreven dat je je dom of gemeen voelt als je ze kiest.',
-        'L\'option « non » est écrite pour que vous vous sentiez bête ou méchant en la choisissant.'),
-      ask: T('Am I choosing this, or just avoiding feeling bad?', 'Kies ik dit zelf, of wil ik me gewoon niet schuldig voelen?', 'Est-ce mon choix, ou est-ce que j\'évite juste de culpabiliser ?') },
+        'L\'option « non » est écrite pour que vous vous sentiez bête ou méchant en la choisissant.',
+        'Die „Nein“-Option ist so formuliert, dass du dich dumm oder gemein fühlst, wenn du sie wählst.'),
+      ask: T('Am I choosing this, or just avoiding feeling bad?', 'Kies ik dit zelf, of wil ik me gewoon niet schuldig voelen?', 'Est-ce mon choix, ou est-ce que j\'évite juste de culpabiliser ?', 'Entscheide ich das selbst, oder will ich nur kein schlechtes Gewissen haben?') },
     buried_reject: { p: 'P3', stake: 'data',
-      title: T('"No" is hidden', '"Nee" is verstopt', 'Le « non » est caché'),
+      title: T('"No" is hidden', '"Nee" is verstopt', 'Le « non » est caché', '„Nein“ ist versteckt'),
       explain: T('Accepting takes one click. Refusing takes several screens, so most people give up and accept.',
         'Aanvaarden kost één klik. Weigeren kost meerdere schermen, dus de meeste mensen geven op en aanvaarden.',
-        'Accepter prend un clic. Refuser demande plusieurs écrans, alors la plupart abandonnent et acceptent.'),
-      ask: T('Why is saying no so much more work than saying yes?', 'Waarom is nee zeggen zoveel meer werk dan ja zeggen?', 'Pourquoi dire non demande-t-il bien plus d\'efforts que dire oui ?') },
+        'Accepter prend un clic. Refuser demande plusieurs écrans, alors la plupart abandonnent et acceptent.',
+        'Zustimmen dauert einen Klick. Ablehnen dauert mehrere Bildschirme, deshalb geben die meisten auf und stimmen zu.'),
+      ask: T('Why is saying no so much more work than saying yes?', 'Waarom is nee zeggen zoveel meer werk dan ja zeggen?', 'Pourquoi dire non demande-t-il bien plus d\'efforts que dire oui ?', 'Warum ist Nein sagen so viel mehr Aufwand als Ja sagen?') },
     data_grab: { p: 'P3', stake: 'data',
-      title: T('Sharing switched on for you', 'Delen staat al aan', 'Partage déjà activé'),
+      title: T('Sharing switched on for you', 'Delen staat al aan', 'Partage déjà activé', 'Teilen schon für dich eingeschaltet'),
       explain: T('Switches that share your data are already on. Nobody asked you first.',
         'Schakelaars die je gegevens delen staan al aan. Niemand vroeg het je eerst.',
-        'Des réglages qui partagent vos données sont déjà activés. Personne ne vous l\'a demandé.'),
-      ask: T('Who gets my data if I just click on?', 'Wie krijgt mijn gegevens als ik gewoon doorklik?', 'Qui reçoit mes données si je clique sans regarder ?') },
+        'Des réglages qui partagent vos données sont déjà activés. Personne ne vous l\'a demandé.',
+        'Schalter, die deine Daten weitergeben, sind schon an. Niemand hat dich vorher gefragt.'),
+      ask: T('Who gets my data if I just click on?', 'Wie krijgt mijn gegevens als ik gewoon doorklik?', 'Qui reçoit mes données si je clique sans regarder ?', 'Wer bekommt meine Daten, wenn ich einfach weiterklicke?') },
     virtual_currency: { p: 'P4', stake: 'money',
-      title: T('Prices in game money', 'Prijzen in spelgeld', 'Prix en monnaie de jeu'),
+      title: T('Prices in game money', 'Prijzen in spelgeld', 'Prix en monnaie de jeu', 'Preise in Spielgeld'),
       explain: T('Prices are in a made-up currency, so it is hard to see what something costs in real money.',
         'Prijzen staan in een verzonnen munt, zodat je moeilijk ziet wat iets in echt geld kost.',
-        'Les prix sont dans une monnaie inventée : difficile de voir ce que ça coûte en vrai argent.'),
-      ask: T('What does this cost in euros?', 'Wat kost dit in euro?', 'Combien ça coûte en euros ?') },
+        'Les prix sont dans une monnaie inventée : difficile de voir ce que ça coûte en vrai argent.',
+        'Die Preise stehen in einer erfundenen Währung, deshalb ist schwer zu sehen, was etwas in echtem Geld kostet.'),
+      ask: T('What does this cost in euros?', 'Wat kost dit in euro?', 'Combien ça coûte en euros ?', 'Was kostet das in Euro?') },
     odd_bundles: { p: 'P4', stake: 'money',
-      title: T('Packs never match the price', 'Pakketten passen nooit', 'Les lots ne tombent jamais juste'),
+      title: T('Packs never match the price', 'Pakketten passen nooit', 'Les lots ne tombent jamais juste', 'Pakete passen nie zum Preis'),
       explain: T('No pack gives exactly what the item costs. You must buy more than you need, and the rest sits unused.',
         'Geen pakket geeft precies wat het item kost. Je moet meer kopen dan nodig, en de rest blijft ongebruikt.',
-        'Aucun lot ne donne juste ce que coûte l\'objet. Il faut acheter plus que nécessaire, et le reste dort.'),
-      ask: T('How much will be left over, and what is that worth?', 'Hoeveel hou ik over, en wat is dat waard?', 'Combien en restera-t-il, et pour quelle valeur ?') },
+        'Aucun lot ne donne juste ce que coûte l\'objet. Il faut acheter plus que nécessaire, et le reste dort.',
+        'Kein Paket enthält genau so viel, wie der Gegenstand kostet. Du musst mehr kaufen als nötig, und der Rest bleibt ungenutzt.'),
+      ask: T('How much will be left over, and what is that worth?', 'Hoeveel hou ik over, en wat is dat waard?', 'Combien en restera-t-il, et pour quelle valeur ?', 'Wie viel bleibt übrig, und was ist das wert?') },
     cancel_friction: { p: 'P5', stake: 'money',
-      title: T('Hard to cancel', 'Moeilijk op te zeggen', 'Difficile à résilier'),
+      title: T('Hard to cancel', 'Moeilijk op te zeggen', 'Difficile à résilier', 'Schwer zu kündigen'),
       explain: T('Stopping is made hard: a minimum time, a fee, a waiting period, or only by phone or letter.',
         'Stoppen is moeilijk gemaakt: een minimumduur, een kost, een wachttijd, of alleen per telefoon of brief.',
-        'Arrêter est rendu difficile : durée minimale, frais, préavis, ou seulement par téléphone ou courrier.'),
-      ask: T('How exactly do I stop this, and what does stopping cost?', 'Hoe stop ik hier precies mee, en wat kost stoppen?', 'Comment arrêter exactement, et combien ça coûte ?') },
+        'Arrêter est rendu difficile : durée minimale, frais, préavis, ou seulement par téléphone ou courrier.',
+        'Aufhören wird schwer gemacht: Mindestlaufzeit, Gebühr, Wartefrist oder nur per Telefon oder Brief.'),
+      ask: T('How exactly do I stop this, and what does stopping cost?', 'Hoe stop ik hier precies mee, en wat kost stoppen?', 'Comment arrêter exactement, et combien ça coûte ?', 'Wie genau höre ich auf, und was kostet das Aufhören?') },
     no_opt_out_loop: { p: 'P6', stake: 'attention',
-      title: T('No off switch', 'Geen uitknop', 'Pas de bouton stop'),
+      title: T('No off switch', 'Geen uitknop', 'Pas de bouton stop', 'Kein Ausschalter'),
       explain: T('The app is built to keep you going and gives you no way to turn that off.',
         'De app is gemaakt om je bezig te houden en geeft je geen manier om dat uit te zetten.',
-        'L\'appli est conçue pour vous retenir et ne donne aucun moyen de couper ça.'),
-      ask: T('Who decides when I stop: me or the app?', 'Wie beslist wanneer ik stop: ik of de app?', 'Qui décide quand j\'arrête : moi ou l\'appli ?') },
+        'L\'appli est conçue pour vous retenir et ne donne aucun moyen de couper ça.',
+        'Die App ist darauf gebaut, dich dabeizuhalten, und gibt dir keine Möglichkeit, das auszuschalten.'),
+      ask: T('Who decides when I stop: me or the app?', 'Wie beslist wanneer ik stop: ik of de app?', 'Qui décide quand j\'arrête : moi ou l\'appli ?', 'Wer entscheidet, wann ich aufhöre: ich oder die App?') },
     streak_pressure: { p: 'P6', stake: 'attention',
-      title: T('Streak pressure', 'Reeksdruk', 'Pression de la série'),
+      title: T('Streak pressure', 'Reeksdruk', 'Pression de la série', 'Serien-Druck'),
       explain: T('You are told you will lose your streak, so you come back out of fear, not because you want to.',
         'Je krijgt te horen dat je je reeks verliest, dus kom je terug uit angst en niet omdat je het wil.',
-        'On vous dit que vous allez perdre votre série : vous revenez par peur, pas par envie.'),
-      ask: T('What do I really lose if the streak ends?', 'Wat verlies ik echt als de reeks stopt?', 'Qu\'est-ce que je perds vraiment si la série s\'arrête ?') },
+        'On vous dit que vous allez perdre votre série : vous revenez par peur, pas par envie.',
+        'Dir wird gesagt, dass du deine Serie verlierst, also kommst du aus Angst zurück und nicht, weil du willst.'),
+      ask: T('What do I really lose if the streak ends?', 'Wat verlies ik echt als de reeks stopt?', 'Qu\'est-ce que je perds vraiment si la série s\'arrête ?', 'Was verliere ich wirklich, wenn die Serie endet?') },
     autoplay: { p: 'P6', stake: 'attention',
-      title: T('Plays on by itself', 'Speelt vanzelf verder', 'Lecture qui continue seule'),
+      title: T('Plays on by itself', 'Speelt vanzelf verder', 'Lecture qui continue seule', 'Spielt von allein weiter'),
       explain: T('The next one starts by itself, so stopping takes effort and going on takes none.',
         'De volgende start vanzelf, dus stoppen kost moeite en doorgaan niet.',
-        'Le suivant démarre tout seul : arrêter demande un effort, continuer n\'en demande aucun.'),
-      ask: T('Did I choose to watch the next one?', 'Heb ik gekozen om de volgende te kijken?', 'Ai-je choisi de regarder le suivant ?') },
+        'Le suivant démarre tout seul : arrêter demande un effort, continuer n\'en demande aucun.',
+        'Das Nächste startet von selbst, deshalb kostet Aufhören Mühe und Weitermachen keine.'),
+      ask: T('Did I choose to watch the next one?', 'Heb ik gekozen om de volgende te kijken?', 'Ai-je choisi de regarder le suivant ?', 'Habe ich mich entschieden, das Nächste zu schauen?') },
     hidden_bot: { p: 'P7', stake: 'data',
-      title: T('A bot posing as a person', 'Een bot die zich als mens voordoet', 'Un robot qui se fait passer pour une personne'),
+      title: T('A bot posing as a person', 'Een bot die zich als mens voordoet', 'Un robot qui se fait passer pour une personne', 'Ein Bot, der sich als Mensch ausgibt'),
       explain: T('This "person" has a human name, but the page does not clearly say it is a computer program.',
         'Deze "persoon" heeft een mensennaam, maar de pagina zegt niet duidelijk dat het een computerprogramma is.',
-        'Cette « personne » porte un prénom humain, mais la page ne dit pas clairement que c\'est un programme.'),
-      ask: T('Would I say the same things if I knew it was a program?', 'Zou ik hetzelfde vertellen als ik wist dat het een programma is?', 'Dirais-je la même chose en sachant que c\'est un programme ?') },
+        'Cette « personne » porte un prénom humain, mais la page ne dit pas clairement que c\'est un programme.',
+        'Diese „Person“ hat einen Menschennamen, aber die Seite sagt nicht klar, dass es ein Computerprogramm ist.'),
+      ask: T('Would I say the same things if I knew it was a program?', 'Zou ik hetzelfde vertellen als ik wist dat het een programma is?', 'Dirais-je la même chose en sachant que c\'est un programme ?', 'Würde ich dasselbe erzählen, wenn ich wüsste, dass es ein Programm ist?') },
     contact_gated: { p: 'P7', stake: 'money',
-      title: T('Help only after login', 'Hulp pas na inloggen', 'Aide seulement après connexion'),
+      title: T('Help only after login', 'Hulp pas na inloggen', 'Aide seulement après connexion', 'Hilfe nur nach Anmeldung'),
       explain: T('You can only reach a person after logging in. Without an account, or locked out, you are stuck.',
         'Je bereikt pas iemand na het inloggen. Zonder account, of buitengesloten, zit je vast.',
-        'On ne joint quelqu\'un qu\'après connexion. Sans compte, ou bloqué, on reste coincé.'),
-      ask: T('How do I reach a person if I cannot log in?', 'Hoe bereik ik een mens als ik niet kan inloggen?', 'Comment joindre quelqu\'un si je ne peux pas me connecter ?') },
+        'On ne joint quelqu\'un qu\'après connexion. Sans compte, ou bloqué, on reste coincé.',
+        'Einen Menschen erreichst du erst nach dem Einloggen. Ohne Konto oder wenn du ausgesperrt bist, steckst du fest.'),
+      ask: T('How do I reach a person if I cannot log in?', 'Hoe bereik ik een mens als ik niet kan inloggen?', 'Comment joindre quelqu\'un si je ne peux pas me connecter ?', 'Wie erreiche ich einen Menschen, wenn ich mich nicht einloggen kann?') },
     stacked_pressure: { p: 'P8', stake: 'money',
-      title: T('Several tricks at once', 'Meerdere trucs tegelijk', 'Plusieurs pièges à la fois'),
+      title: T('Several tricks at once', 'Meerdere trucs tegelijk', 'Plusieurs pièges à la fois', 'Mehrere Tricks gleichzeitig'),
       explain: T('More than one pressure trick is used right where you pay or agree. Together they are much stronger.',
         'Er wordt meer dan één druktruc gebruikt, net waar je betaalt of akkoord gaat. Samen werken ze veel sterker.',
-        'Plus d\'un moyen de pression est utilisé là où l\'on paie ou accepte. Ensemble, ils sont bien plus forts.'),
-      ask: T('If I wait ten minutes, do I still want this?', 'Als ik tien minuten wacht, wil ik dit dan nog?', 'Si j\'attends dix minutes, est-ce que je le veux encore ?') },
+        'Plus d\'un moyen de pression est utilisé là où l\'on paie ou accepte. Ensemble, ils sont bien plus forts.',
+        'Es wird mehr als ein Drucktrick benutzt, genau dort, wo du zahlst oder zustimmst. Zusammen wirken sie viel stärker.'),
+      ask: T('If I wait ten minutes, do I still want this?', 'Als ik tien minuten wacht, wil ik dit dan nog?', 'Si j\'attends dix minutes, est-ce que je le veux encore ?', 'Wenn ich zehn Minuten warte, will ich das dann noch?') },
     payment_pressure: { p: 'P8', stake: 'safety',
-      title: T('Pay now, or else', 'Betaal nu, of anders', 'Payez tout de suite, sinon'),
+      title: T('Pay now, or else', 'Betaal nu, of anders', 'Payez tout de suite, sinon', 'Zahl jetzt, sonst …'),
       explain: T('You are told to pay fast or something bad will happen. Real companies give you time. Scammers do not.',
         'Je moet snel betalen of er gebeurt iets ergs. Echte bedrijven geven je tijd. Oplichters niet.',
-        'On vous dit de payer vite, sinon il arrivera quelque chose. Les vraies entreprises laissent du temps. Les escrocs, non.'),
-      ask: T('Who can I ask before I pay?', 'Aan wie kan ik het vragen voor ik betaal?', 'À qui puis-je demander avant de payer ?') },
+        'On vous dit de payer vite, sinon il arrivera quelque chose. Les vraies entreprises laissent du temps. Les escrocs, non.',
+        'Dir wird gesagt, dass du schnell zahlen sollst, sonst passiert etwas Schlimmes. Echte Unternehmen lassen dir Zeit. Betrüger nicht.'),
+      ask: T('Who can I ask before I pay?', 'Aan wie kan ik het vragen voor ik betaal?', 'À qui puis-je demander avant de payer ?', 'Wen kann ich fragen, bevor ich zahle?') },
     impersonation: { p: 'P7', stake: 'safety',
-      title: T('May not be who it says', 'Misschien niet wie het zegt', 'Peut-être pas qui il prétend être'),
+      title: T('May not be who it says', 'Misschien niet wie het zegt', 'Peut-être pas qui il prétend être', 'Vielleicht nicht der, der es vorgibt'),
       explain: T('The page acts like a delivery firm, a bank or the government and asks for money or card details. That is how fake pages work.',
         'De pagina doet zich voor als pakketdienst, bank of overheid en vraagt geld of kaartgegevens. Zo werken valse pagina\'s.',
-        'La page se présente comme un livreur, une banque ou l\'État et demande de l\'argent ou une carte. C\'est ainsi que font les fausses pages.'),
-      ask: T('Did I get here from a message, and does the web address really belong to them?', 'Kwam ik hier via een bericht, en is dit webadres echt van hen?', 'Suis-je arrivé ici par un message, et l\'adresse du site est-elle vraiment la leur ?') },
+        'La page se présente comme un livreur, une banque ou l\'État et demande de l\'argent ou une carte. C\'est ainsi que font les fausses pages.',
+        'Die Seite tut so, als wäre sie ein Paketdienst, eine Bank oder eine Behörde, und verlangt Geld oder Kartendaten. So arbeiten gefälschte Seiten.'),
+      ask: T('Did I get here from a message, and does the web address really belong to them?', 'Kwam ik hier via een bericht, en is dit webadres echt van hen?', 'Suis-je arrivé ici par un message, et l\'adresse du site est-elle vraiment la leur ?', 'Bin ich über eine Nachricht hierher gekommen, und gehört diese Webadresse wirklich dem Unternehmen?') },
     scam_signs: { p: 'P7', stake: 'safety',
-      title: T('Looks like a fake page', 'Lijkt een valse pagina', 'Ressemble à une fausse page'),
+      title: T('Looks like a fake page', 'Lijkt een valse pagina', 'Ressemble à une fausse page', 'Sieht aus wie eine gefälschte Seite'),
       explain: T('This page uses tricks that scam and phishing pages use to get your passwords, codes or money.',
         'Deze pagina gebruikt trucs van oplichters en phishing om je wachtwoord, codes of geld te krijgen.',
-        'Cette page utilise des ruses de pages d\'arnaque et d\'hameçonnage pour obtenir mots de passe, codes ou argent.'),
-      ask: T('Did I come here from a message, and would the real company ever ask me this?', 'Kwam ik hier via een bericht, en zou het echte bedrijf dit ooit vragen?', 'Suis-je arrivé ici par un message, et la vraie entreprise me demanderait-elle cela ?') },
+        'Cette page utilise des ruses de pages d\'arnaque et d\'hameçonnage pour obtenir mots de passe, codes ou argent.',
+        'Diese Seite nutzt Tricks, die Betrugs- und Phishing-Seiten verwenden, um an deine Passwörter, Codes oder dein Geld zu kommen.'),
+      ask: T('Did I come here from a message, and would the real company ever ask me this?', 'Kwam ik hier via een bericht, en zou het echte bedrijf dit ooit vragen?', 'Suis-je arrivé ici par un message, et la vraie entreprise me demanderait-elle cela ?', 'Bin ich über eine Nachricht hierher gekommen, und würde das echte Unternehmen so etwas je verlangen?') },
     secrecy_request: { p: 'P7', stake: 'safety',
-      title: T('Asks you to keep it secret', 'Vraagt je om het geheim te houden', 'Vous demande de garder le secret'),
+      title: T('Asks you to keep it secret', 'Vraagt je om het geheim te houden', 'Vous demande de garder le secret', 'Will, dass du es geheim hältst'),
       explain: T('Someone who asks you to tell nobody does not want an adult or a friend to warn you.',
         'Wie je vraagt om het aan niemand te vertellen, wil niet dat een volwassene of vriend je waarschuwt.',
-        'Celui qui demande de n\'en parler à personne ne veut pas qu\'un adulte ou un ami vous mette en garde.'),
-      ask: T('Why may nobody else know about this?', 'Waarom mag niemand anders dit weten?', 'Pourquoi personne d\'autre ne doit-il le savoir ?') }
+        'Celui qui demande de n\'en parler à personne ne veut pas qu\'un adulte ou un ami vous mette en garde.',
+        'Wer dich bittet, es niemandem zu erzählen, will nicht, dass ein Erwachsener oder eine Freundin dich warnt.'),
+      ask: T('Why may nobody else know about this?', 'Waarom mag niemand anders dit weten?', 'Pourquoi personne d\'autre ne doit-il le savoir ?', 'Warum darf sonst niemand davon wissen?') }
   };
 
   // What to do: one concrete next step per kind of trick, so Veto does not only warn.
   const TODO = {
-    countdown: T('Ignore the clock. Close the tab and come back later: the same offer is usually still there.', 'Negeer de klok. Sluit het tabblad en kom later terug: meestal staat hetzelfde aanbod er nog.', 'Ignorez le compte à rebours. Fermez l\'onglet et revenez plus tard : l\'offre est souvent toujours là.'),
-    fake_urgency: T('Take your time. Compare the price on another site before you decide.', 'Neem je tijd. Vergelijk de prijs op een andere site voor je beslist.', 'Prenez votre temps. Comparez le prix sur un autre site avant de décider.'),
-    false_scarcity: T('Don\'t let \'only a few left\' rush you. Check another shop or come back later.', 'Laat \'nog maar een paar\' je niet opjagen. Kijk bij een andere winkel of kom later terug.', 'Ne vous laissez pas presser par « plus que quelques-uns ». Regardez ailleurs ou revenez plus tard.'),
-    social_pressure: T('What others buy says nothing about what you need. Decide on your own budget.', 'Wat anderen kopen zegt niets over wat jij nodig hebt. Beslis op basis van je eigen budget.', 'Ce que les autres achètent ne dit rien de vos besoins. Décidez selon votre budget.'),
-    preticked_addon: T('Untick the extras you did not choose, then check the total again before you pay.', 'Vink de extra\'s uit die je niet koos en kijk het totaal opnieuw na voor je betaalt.', 'Décochez les options que vous n\'avez pas choisies et revérifiez le total avant de payer.'),
-    preticked_extra: T('Untick what you did not ask for: newsletters, sharing, extra services.', 'Vink uit wat je niet vroeg: nieuwsbrieven, delen, extra diensten.', 'Décochez ce que vous n\'avez pas demandé : newsletters, partage, services en plus.'),
-    drip_pricing: T('Go to the last step and compare that total, not the first price, with other sites.', 'Ga naar de laatste stap en vergelijk dat totaal, niet de eerste prijs, met andere sites.', 'Allez jusqu\'à la dernière étape et comparez ce total, pas le premier prix, avec d\'autres sites.'),
-    hidden_fee: T('Ask what the fee is for. If you cannot avoid it, count it in the price you compare.', 'Vraag waarvoor de kosten dienen. Kun je ze niet vermijden, tel ze dan mee in de prijs die je vergelijkt.', 'Demandez à quoi servent ces frais. S\'ils sont inévitables, comptez-les dans le prix que vous comparez.'),
-    asymmetric_choice: T('Look for the smaller \'refuse\' or \'settings\' option. Refusing must be as easy as accepting.', 'Zoek de kleinere optie \'weigeren\' of \'instellingen\'. Weigeren moet even makkelijk zijn als aanvaarden.', 'Cherchez l\'option plus discrète « refuser » ou « paramètres ». Refuser doit être aussi simple qu\'accepter.'),
-    confirmshaming: T('Ignore the guilt trip. Click the option you actually want.', 'Trap niet in het schuldgevoel. Klik op wat je echt wilt.', 'Ignorez la culpabilisation. Cliquez sur ce que vous voulez vraiment.'),
-    buried_reject: T('Open the settings, switch everything off except what is needed, then save.', 'Open de instellingen, zet alles uit behalve wat nodig is en sla op.', 'Ouvrez les paramètres, désactivez tout sauf le nécessaire, puis enregistrez.'),
-    data_grab: T('Only fill in what is needed for the order. Leave optional fields empty.', 'Vul alleen in wat nodig is voor de bestelling. Laat optionele velden leeg.', 'Ne remplissez que le nécessaire pour la commande. Laissez vides les champs facultatifs.'),
-    virtual_currency: T('Work out the price in euros before you buy, and set yourself a spending limit.', 'Reken de prijs om naar euro voor je koopt, en spreek een limiet af met jezelf.', 'Calculez le prix en euros avant d\'acheter, et fixez-vous une limite de dépenses.'),
-    odd_bundles: T('Buy the smallest pack that covers it, or wait: leftover coins push you to spend again.', 'Koop het kleinste pakket dat volstaat, of wacht: overgebleven munten duwen je om opnieuw te kopen.', 'Achetez le plus petit lot suffisant, ou attendez : le reste vous pousse à racheter.'),
-    cancel_friction: T('Before you sign up, note how to cancel. Cancelling in writing (e-mail or letter) works too: keep proof.', 'Noteer voor je inschrijft hoe je opzegt. Schriftelijk opzeggen (e-mail of brief) kan ook: bewaar het bewijs.', 'Avant de vous inscrire, notez comment résilier. Résilier par écrit (e-mail, lettre) marche aussi : gardez une preuve.'),
-    no_opt_out_loop: T('Look in the settings for a way to switch this off, or set your own time limit.', 'Zoek in de instellingen hoe je dit uitzet, of stel zelf een tijdslimiet in.', 'Cherchez dans les paramètres comment désactiver cela, ou fixez-vous une limite de temps.'),
-    streak_pressure: T('A streak is not worth the stress. Skipping a day is fine; turn off the reminders if they nag.', 'Een reeks is geen stress waard. Een dag overslaan mag; zet de meldingen uit als ze zeuren.', 'Une série ne vaut pas le stress. Sauter un jour, c\'est permis ; coupez les rappels s\'ils insistent.'),
-    autoplay: T('Turn off autoplay in the settings, or stop when the episode you chose ends.', 'Zet automatisch afspelen uit in de instellingen, of stop als de aflevering die je koos gedaan is.', 'Désactivez la lecture automatique, ou arrêtez-vous à la fin de l\'épisode choisi.'),
-    hidden_bot: T('Ask the chat: \'Am I talking to a person or a bot?\' For important things, ask for a person.', 'Vraag in de chat: \'Praat ik met een mens of een bot?\' Vraag een mens voor belangrijke zaken.', 'Demandez dans le chat : « Je parle à une personne ou à un robot ? » Pour l\'important, demandez une personne.'),
-    contact_gated: T('Find a phone number or e-mail address before you sign up, so you can reach them later.', 'Zoek een telefoonnummer of e-mailadres voor je inschrijft, zodat je hen later kunt bereiken.', 'Trouvez un numéro ou une adresse e-mail avant de vous inscrire, pour pouvoir les joindre plus tard.'),
-    stacked_pressure: T('Step away for ten minutes. If you still want it, check the total and the cancel terms first.', 'Wacht tien minuten. Wil je het dan nog, kijk dan eerst het totaal en de opzegregels na.', 'Faites une pause de dix minutes. Si vous le voulez encore, vérifiez d\'abord le total et la résiliation.'),
-    payment_pressure: T('Don\'t pay. Contact the company through its own website or app, not this page, and ask if it is real.', 'Betaal niet. Contacteer het bedrijf via zijn eigen website of app, niet via deze pagina, en vraag of het klopt.', 'Ne payez pas. Contactez l\'entreprise via son propre site ou appli, pas cette page, et demandez si c\'est vrai.'),
-    impersonation: T('Close this page. Type the company\'s address yourself, or open its app, and check there.', 'Sluit deze pagina. Typ het adres van het bedrijf zelf in, of open de app, en kijk daar.', 'Fermez cette page. Tapez vous-même l\'adresse de l\'entreprise, ou ouvrez son appli, et vérifiez là.'),
-    secrecy_request: T('Tell an adult or a friend you trust, exactly because you were asked not to. Keep the messages.', 'Vertel het aan een volwassene of vriend die je vertrouwt, juist omdat het niet mocht. Bewaar de berichten.', 'Parlez-en à un adulte ou un ami de confiance, justement parce qu\'on vous l\'a interdit. Gardez les messages.'),
-    scam_signs: T('Close the page and type nothing here.', 'Sluit de pagina en typ hier niets.', 'Fermez la page et ne tapez rien ici.')
+    countdown: T('Ignore the clock. Close the tab and come back later: the same offer is usually still there.', 'Negeer de klok. Sluit het tabblad en kom later terug: meestal staat hetzelfde aanbod er nog.', 'Ignorez le compte à rebours. Fermez l\'onglet et revenez plus tard : l\'offre est souvent toujours là.', 'Ignoriere die Uhr. Schließe den Tab und komm später wieder: Das Angebot ist meistens noch da.'),
+    fake_urgency: T('Take your time. Compare the price on another site before you decide.', 'Neem je tijd. Vergelijk de prijs op een andere site voor je beslist.', 'Prenez votre temps. Comparez le prix sur un autre site avant de décider.', 'Nimm dir Zeit. Vergleiche den Preis auf einer anderen Seite, bevor du dich entscheidest.'),
+    false_scarcity: T('Don\'t let \'only a few left\' rush you. Check another shop or come back later.', 'Laat \'nog maar een paar\' je niet opjagen. Kijk bij een andere winkel of kom later terug.', 'Ne vous laissez pas presser par « plus que quelques-uns ». Regardez ailleurs ou revenez plus tard.', 'Lass dich von „nur noch wenige“ nicht hetzen. Schau in einem anderen Shop nach oder komm später wieder.'),
+    social_pressure: T('What others buy says nothing about what you need. Decide on your own budget.', 'Wat anderen kopen zegt niets over wat jij nodig hebt. Beslis op basis van je eigen budget.', 'Ce que les autres achètent ne dit rien de vos besoins. Décidez selon votre budget.', 'Was andere kaufen, sagt nichts darüber, was du brauchst. Entscheide nach deinem eigenen Budget.'),
+    preticked_addon: T('Untick the extras you did not choose, then check the total again before you pay.', 'Vink de extra\'s uit die je niet koos en kijk het totaal opnieuw na voor je betaalt.', 'Décochez les options que vous n\'avez pas choisies et revérifiez le total avant de payer.', 'Entferne die Haken bei Extras, die du nicht gewählt hast, und prüfe die Summe noch einmal, bevor du zahlst.'),
+    preticked_extra: T('Untick what you did not ask for: newsletters, sharing, extra services.', 'Vink uit wat je niet vroeg: nieuwsbrieven, delen, extra diensten.', 'Décochez ce que vous n\'avez pas demandé : newsletters, partage, services en plus.', 'Entferne die Haken bei allem, worum du nicht gebeten hast: Newsletter, Weitergabe, Zusatzleistungen.'),
+    drip_pricing: T('Go to the last step and compare that total, not the first price, with other sites.', 'Ga naar de laatste stap en vergelijk dat totaal, niet de eerste prijs, met andere sites.', 'Allez jusqu\'à la dernière étape et comparez ce total, pas le premier prix, avec d\'autres sites.', 'Geh bis zum letzten Schritt und vergleiche diese Summe, nicht den ersten Preis, mit anderen Seiten.'),
+    hidden_fee: T('Ask what the fee is for. If you cannot avoid it, count it in the price you compare.', 'Vraag waarvoor de kosten dienen. Kun je ze niet vermijden, tel ze dan mee in de prijs die je vergelijkt.', 'Demandez à quoi servent ces frais. S\'ils sont inévitables, comptez-les dans le prix que vous comparez.', 'Frag nach, wofür die Gebühr ist. Wenn du sie nicht vermeiden kannst, rechne sie in den Preis ein, den du vergleichst.'),
+    asymmetric_choice: T('Look for the smaller \'refuse\' or \'settings\' option. Refusing must be as easy as accepting.', 'Zoek de kleinere optie \'weigeren\' of \'instellingen\'. Weigeren moet even makkelijk zijn als aanvaarden.', 'Cherchez l\'option plus discrète « refuser » ou « paramètres ». Refuser doit être aussi simple qu\'accepter.', 'Such nach der kleineren Option „Ablehnen“ oder „Einstellungen“. Ablehnen muss genauso einfach sein wie Zustimmen.'),
+    confirmshaming: T('Ignore the guilt trip. Click the option you actually want.', 'Trap niet in het schuldgevoel. Klik op wat je echt wilt.', 'Ignorez la culpabilisation. Cliquez sur ce que vous voulez vraiment.', 'Lass dir kein schlechtes Gewissen machen. Klick auf das, was du wirklich willst.'),
+    buried_reject: T('Open the settings, switch everything off except what is needed, then save.', 'Open de instellingen, zet alles uit behalve wat nodig is en sla op.', 'Ouvrez les paramètres, désactivez tout sauf le nécessaire, puis enregistrez.', 'Öffne die Einstellungen, schalte alles aus außer dem Nötigen und speichere.'),
+    data_grab: T('Only fill in what is needed for the order. Leave optional fields empty.', 'Vul alleen in wat nodig is voor de bestelling. Laat optionele velden leeg.', 'Ne remplissez que le nécessaire pour la commande. Laissez vides les champs facultatifs.', 'Fülle nur aus, was für die Bestellung nötig ist. Lass freiwillige Felder leer.'),
+    virtual_currency: T('Work out the price in euros before you buy, and set yourself a spending limit.', 'Reken de prijs om naar euro voor je koopt, en spreek een limiet af met jezelf.', 'Calculez le prix en euros avant d\'acheter, et fixez-vous une limite de dépenses.', 'Rechne den Preis in Euro um, bevor du kaufst, und setze dir ein Ausgabenlimit.'),
+    odd_bundles: T('Buy the smallest pack that covers it, or wait: leftover coins push you to spend again.', 'Koop het kleinste pakket dat volstaat, of wacht: overgebleven munten duwen je om opnieuw te kopen.', 'Achetez le plus petit lot suffisant, ou attendez : le reste vous pousse à racheter.', 'Kauf das kleinste Paket, das reicht, oder warte: Übrige Münzen verleiten dich, noch einmal zu kaufen.'),
+    cancel_friction: T('Before you sign up, note how to cancel. Cancelling in writing (e-mail or letter) works too: keep proof.', 'Noteer voor je inschrijft hoe je opzegt. Schriftelijk opzeggen (e-mail of brief) kan ook: bewaar het bewijs.', 'Avant de vous inscrire, notez comment résilier. Résilier par écrit (e-mail, lettre) marche aussi : gardez une preuve.', 'Notiere dir vor der Anmeldung, wie man kündigt. Schriftlich kündigen (E-Mail oder Brief) geht auch: Bewahre einen Nachweis auf.'),
+    no_opt_out_loop: T('Look in the settings for a way to switch this off, or set your own time limit.', 'Zoek in de instellingen hoe je dit uitzet, of stel zelf een tijdslimiet in.', 'Cherchez dans les paramètres comment désactiver cela, ou fixez-vous une limite de temps.', 'Such in den Einstellungen nach einer Möglichkeit, das abzuschalten, oder setz dir selbst ein Zeitlimit.'),
+    streak_pressure: T('A streak is not worth the stress. Skipping a day is fine; turn off the reminders if they nag.', 'Een reeks is geen stress waard. Een dag overslaan mag; zet de meldingen uit als ze zeuren.', 'Une série ne vaut pas le stress. Sauter un jour, c\'est permis ; coupez les rappels s\'ils insistent.', 'Eine Serie ist den Stress nicht wert. Einen Tag auszulassen ist in Ordnung; schalte die Erinnerungen aus, wenn sie nerven.'),
+    autoplay: T('Turn off autoplay in the settings, or stop when the episode you chose ends.', 'Zet automatisch afspelen uit in de instellingen, of stop als de aflevering die je koos gedaan is.', 'Désactivez la lecture automatique, ou arrêtez-vous à la fin de l\'épisode choisi.', 'Schalte Autoplay in den Einstellungen aus, oder hör auf, wenn die Folge, die du gewählt hast, zu Ende ist.'),
+    hidden_bot: T('Ask the chat: \'Am I talking to a person or a bot?\' For important things, ask for a person.', 'Vraag in de chat: \'Praat ik met een mens of een bot?\' Vraag een mens voor belangrijke zaken.', 'Demandez dans le chat : « Je parle à une personne ou à un robot ? » Pour l\'important, demandez une personne.', 'Frag im Chat: „Spreche ich mit einem Menschen oder einem Bot?“ Bei wichtigen Dingen verlange einen Menschen.'),
+    contact_gated: T('Find a phone number or e-mail address before you sign up, so you can reach them later.', 'Zoek een telefoonnummer of e-mailadres voor je inschrijft, zodat je hen later kunt bereiken.', 'Trouvez un numéro ou une adresse e-mail avant de vous inscrire, pour pouvoir les joindre plus tard.', 'Such eine Telefonnummer oder E-Mail-Adresse, bevor du dich anmeldest, damit du sie später erreichen kannst.'),
+    stacked_pressure: T('Step away for ten minutes. If you still want it, check the total and the cancel terms first.', 'Wacht tien minuten. Wil je het dan nog, kijk dan eerst het totaal en de opzegregels na.', 'Faites une pause de dix minutes. Si vous le voulez encore, vérifiez d\'abord le total et la résiliation.', 'Geh zehn Minuten weg. Wenn du es danach noch willst, prüfe zuerst die Summe und die Kündigungsbedingungen.'),
+    payment_pressure: T('Don\'t pay. Contact the company through its own website or app, not this page, and ask if it is real.', 'Betaal niet. Contacteer het bedrijf via zijn eigen website of app, niet via deze pagina, en vraag of het klopt.', 'Ne payez pas. Contactez l\'entreprise via son propre site ou appli, pas cette page, et demandez si c\'est vrai.', 'Zahl nicht. Wende dich an das Unternehmen über seine eigene Website oder App, nicht über diese Seite, und frag, ob es echt ist.'),
+    impersonation: T('Close this page. Type the company\'s address yourself, or open its app, and check there.', 'Sluit deze pagina. Typ het adres van het bedrijf zelf in, of open de app, en kijk daar.', 'Fermez cette page. Tapez vous-même l\'adresse de l\'entreprise, ou ouvrez son appli, et vérifiez là.', 'Schließe diese Seite. Tipp die Adresse des Unternehmens selbst ein oder öffne seine App und prüfe dort nach.'),
+    secrecy_request: T('Tell an adult or a friend you trust, exactly because you were asked not to. Keep the messages.', 'Vertel het aan een volwassene of vriend die je vertrouwt, juist omdat het niet mocht. Bewaar de berichten.', 'Parlez-en à un adulte ou un ami de confiance, justement parce qu\'on vous l\'a interdit. Gardez les messages.', 'Sag es einer erwachsenen Person oder einem Freund, dem du vertraust, gerade weil man dich gebeten hat, es nicht zu tun. Behalte die Nachrichten.'),
+    scam_signs: T('Close the page and type nothing here.', 'Sluit de pagina en typ hier niets.', 'Fermez la page et ne tapez rien ici.', 'Schließe die Seite und gib hier nichts ein.')
   };
   const SIGN_DO = {
-    clickfix: T('Do not paste anything: a real check never asks you to run a command.', 'Plak niets: een echte controle vraagt nooit een opdracht uit te voeren.', 'Ne collez rien : un vrai contrôle ne demande jamais d\'exécuter une commande.'),
-    alarm: T('Do not call the number. Close the browser, even by force: your device is fine.', 'Bel het nummer niet. Sluit de browser, desnoods geforceerd: je toestel is in orde.', 'N\'appelez pas le numéro. Fermez le navigateur, même de force : votre appareil va bien.'),
-    seed: T('Never type a recovery phrase on a website: whoever has it owns your wallet.', 'Typ nooit een herstelzin op een website: wie hem heeft, bezit je wallet.', 'Ne tapez jamais une phrase de récupération sur un site : qui l\'a possède votre portefeuille.'),
-    insecure: T('Do not type a password or card here. Go to the site by typing its address yourself.', 'Typ hier geen wachtwoord of kaart. Ga naar de site door zelf het adres te typen.', 'Ne tapez ni mot de passe ni carte ici. Allez sur le site en tapant vous-même l\'adresse.'),
-    lookalike: T('Check the address letter by letter, or open the official app instead.', 'Controleer het adres letter per letter, of open de officiële app.', 'Vérifiez l\'adresse lettre par lettre, ou ouvrez plutôt l\'appli officielle.'),
-    fakewindow: T('Close it and open the real site in a new tab by typing its address.', 'Sluit het en open de echte site in een nieuw tabblad door het adres te typen.', 'Fermez-la et ouvrez le vrai site dans un nouvel onglet en tapant l\'adresse.'),
-    devicecode: T('Do not enter the code: only use codes you asked for yourself, on your own device.', 'Voer de code niet in: gebruik enkel codes die je zelf aanvroeg, op je eigen toestel.', 'N\'entrez pas le code : n\'utilisez que des codes demandés par vous, sur votre appareil.'),
-    overask: T('No shop or refund form ever needs your PIN or bank password. Call your bank if unsure.', 'Geen winkel of terugbetaling heeft je pincode of bankwachtwoord nodig. Bel je bank bij twijfel.', 'Aucune boutique ni remboursement n\'a besoin de votre PIN ou mot de passe bancaire. Appelez votre banque.'),
-    qr: T('Do not scan it. Open the app or type the address yourself to check your account.', 'Scan hem niet. Open de app of typ zelf het adres om je account na te kijken.', 'Ne le scannez pas. Ouvrez l\'appli ou tapez l\'adresse vous-même pour vérifier votre compte.'),
-    prize: T('You did not win anything. Give no card details.', 'Je hebt niets gewonnen. Geef geen kaartgegevens.', 'Vous n\'avez rien gagné. Ne donnez aucune donnée de carte.')
+    clickfix: T('Do not paste anything: a real check never asks you to run a command.', 'Plak niets: een echte controle vraagt nooit een opdracht uit te voeren.', 'Ne collez rien : un vrai contrôle ne demande jamais d\'exécuter une commande.', 'Füge nichts ein: Eine echte Prüfung verlangt nie, dass du einen Befehl ausführst.'),
+    alarm: T('Do not call the number. Close the browser, even by force: your device is fine.', 'Bel het nummer niet. Sluit de browser, desnoods geforceerd: je toestel is in orde.', 'N\'appelez pas le numéro. Fermez le navigateur, même de force : votre appareil va bien.', 'Ruf die Nummer nicht an. Schließe den Browser, notfalls mit Gewalt: Deinem Gerät geht es gut.'),
+    seed: T('Never type a recovery phrase on a website: whoever has it owns your wallet.', 'Typ nooit een herstelzin op een website: wie hem heeft, bezit je wallet.', 'Ne tapez jamais une phrase de récupération sur un site : qui l\'a possède votre portefeuille.', 'Gib nie eine Wiederherstellungsphrase auf einer Website ein: Wer sie hat, dem gehört dein Wallet.'),
+    insecure: T('Do not type a password or card here. Go to the site by typing its address yourself.', 'Typ hier geen wachtwoord of kaart. Ga naar de site door zelf het adres te typen.', 'Ne tapez ni mot de passe ni carte ici. Allez sur le site en tapant vous-même l\'adresse.', 'Gib hier kein Passwort und keine Karte ein. Geh auf die Seite, indem du die Adresse selbst eintippst.'),
+    lookalike: T('Check the address letter by letter, or open the official app instead.', 'Controleer het adres letter per letter, of open de officiële app.', 'Vérifiez l\'adresse lettre par lettre, ou ouvrez plutôt l\'appli officielle.', 'Prüfe die Adresse Buchstabe für Buchstabe oder öffne stattdessen die offizielle App.'),
+    fakewindow: T('Close it and open the real site in a new tab by typing its address.', 'Sluit het en open de echte site in een nieuw tabblad door het adres te typen.', 'Fermez-la et ouvrez le vrai site dans un nouvel onglet en tapant l\'adresse.', 'Schließe es und öffne die echte Seite in einem neuen Tab, indem du die Adresse eintippst.'),
+    devicecode: T('Do not enter the code: only use codes you asked for yourself, on your own device.', 'Voer de code niet in: gebruik enkel codes die je zelf aanvroeg, op je eigen toestel.', 'N\'entrez pas le code : n\'utilisez que des codes demandés par vous, sur votre appareil.', 'Gib den Code nicht ein: Nutze nur Codes, die du selbst auf deinem eigenen Gerät angefordert hast.'),
+    overask: T('No shop or refund form ever needs your PIN or bank password. Call your bank if unsure.', 'Geen winkel of terugbetaling heeft je pincode of bankwachtwoord nodig. Bel je bank bij twijfel.', 'Aucune boutique ni remboursement n\'a besoin de votre PIN ou mot de passe bancaire. Appelez votre banque.', 'Kein Shop und kein Erstattungsformular braucht deine PIN oder dein Bankpasswort. Ruf im Zweifel deine Bank an.'),
+    qr: T('Do not scan it. Open the app or type the address yourself to check your account.', 'Scan hem niet. Open de app of typ zelf het adres om je account na te kijken.', 'Ne le scannez pas. Ouvrez l\'appli ou tapez l\'adresse vous-même pour vérifier votre compte.', 'Scanne ihn nicht. Öffne die App oder tipp die Adresse selbst ein, um dein Konto zu prüfen.'),
+    prize: T('You did not win anything. Give no card details.', 'Je hebt niets gewonnen. Geef geen kaartgegevens.', 'Vous n\'avez rien gagné. Ne donnez aucune donnée de carte.', 'Du hast nichts gewonnen. Gib keine Kartendaten an.')
   };
-  const SCAM_AFTER = T('Already typed something? Change that password, block your card through your bank\'s stop line, and report the page to your country\'s cybersecurity centre.', 'Al iets getypt? Wijzig dat wachtwoord, blokkeer je kaart via de blokkeerlijn van je bank, en meld de pagina bij het cyberveiligheidscentrum van je land.', 'Déjà tapé quelque chose ? Changez ce mot de passe, bloquez votre carte via la ligne d\'opposition de votre banque, et signalez la page au centre de cybersécurité de votre pays.');
+  const SCAM_AFTER = T('Already typed something? Change that password, block your card through your bank\'s stop line, and report the page to your country\'s cybersecurity centre.', 'Al iets getypt? Wijzig dat wachtwoord, blokkeer je kaart via de blokkeerlijn van je bank, en meld de pagina bij het cyberveiligheidscentrum van je land.', 'Déjà tapé quelque chose ? Changez ce mot de passe, bloquez votre carte via la ligne d\'opposition de votre banque, et signalez la page au centre de cybersécurité de votre pays.', 'Schon etwas eingegeben? Ändere dieses Passwort, sperre deine Karte über die Sperrhotline deiner Bank und melde die Seite der Meldestelle deines Landes.');
 
   const GAP_TEXT = {
     min_term: T('The page says you can leave freely. The small print ties you in for a minimum time.',
       'De pagina zegt dat je vrij weg kan. De kleine lettertjes binden je voor een minimumduur.',
-      'La page dit que vous partez quand vous voulez. Les petits caractères imposent une durée minimale.'),
+      'La page dit que vous partez quand vous voulez. Les petits caractères imposent une durée minimale.',
+      'Die Seite sagt, du kannst jederzeit gehen. Das Kleingedruckte bindet dich für eine Mindestzeit.'),
     cancel_fee: T('The page sounds free of cost. The small print charges you for leaving early.',
       'De pagina klinkt kosteloos. De kleine lettertjes rekenen kosten aan als je vroeger stopt.',
-      'La page semble sans frais. Les petits caractères font payer un départ anticipé.'),
+      'La page semble sans frais. Les petits caractères font payer un départ anticipé.',
+      'Die Seite klingt kostenlos. Das Kleingedruckte verlangt Geld für einen vorzeitigen Ausstieg.'),
     auto_renew: T('The page sounds like a one-off. The small print renews it by itself.',
       'De pagina klinkt als iets eenmaligs. Volgens de kleine lettertjes wordt het vanzelf verlengd.',
-      'La page évoque un achat ponctuel. Les petits caractères prévoient un renouvellement automatique.'),
+      'La page évoque un achat ponctuel. Les petits caractères prévoient un renouvellement automatique.',
+      'Die Seite klingt nach einem einmaligen Kauf. Laut Kleingedrucktem verlängert es sich von selbst.'),
     notice_period: T('The page says you can stop when you like. The small print makes you announce it well in advance.',
       'De pagina zegt dat je kan stoppen wanneer je wil. De kleine lettertjes eisen dat je het ruim vooraf meldt.',
-      'La page dit qu\'on arrête quand on veut. Les petits caractères exigent de prévenir bien à l\'avance.'),
+      'La page dit qu\'on arrête quand on veut. Les petits caractères exigent de prévenir bien à l\'avance.',
+      'Die Seite sagt, du kannst aufhören, wann du willst. Das Kleingedruckte verlangt, dass du es lange im Voraus ankündigst.'),
     hidden_fee: T('The page says there are no costs. The small print lists a fee.',
       'De pagina zegt dat er geen kosten zijn. In de kleine lettertjes staat toch een kost.',
-      'La page annonce zéro frais. Les petits caractères en mentionnent.'),
+      'La page annonce zéro frais. Les petits caractères en mentionnent.',
+      'Die Seite sagt, es gibt keine Kosten. Im Kleingedruckten steht doch eine Gebühr.'),
     free_trial_converts: T('The page says free. The small print turns it into a paid plan unless you stop in time.',
       'De pagina zegt gratis. Volgens de kleine lettertjes wordt het betalend als je niet op tijd stopt.',
-      'La page dit gratuit. Les petits caractères en font une formule payante si l\'on n\'arrête pas à temps.'),
+      'La page dit gratuit. Les petits caractères en font une formule payante si l\'on n\'arrête pas à temps.',
+      'Die Seite sagt kostenlos. Laut Kleingedrucktem wird es kostenpflichtig, wenn du nicht rechtzeitig aufhörst.'),
     cancel_channel: T('The page says cancelling is easy. The small print only allows it by phone, letter or in person.',
       'De pagina zegt dat opzeggen makkelijk is. Volgens de kleine lettertjes kan het alleen per telefoon, brief of ter plaatse.',
-      'La page dit que résilier est simple. Les petits caractères ne l\'autorisent que par téléphone, courrier ou sur place.'),
+      'La page dit que résilier est simple. Les petits caractères ne l\'autorisent que par téléphone, courrier ou sur place.',
+      'Die Seite sagt, Kündigen ist einfach. Laut Kleingedrucktem geht es nur per Telefon, Brief oder vor Ort.'),
     price_change: T('The page promises a fixed price. The small print lets the price go up.',
       'De pagina belooft een vaste prijs. Volgens de kleine lettertjes mag de prijs stijgen.',
-      'La page promet un prix fixe. Les petits caractères permettent de l\'augmenter.')
+      'La page promet un prix fixe. Les petits caractères permettent de l\'augmenter.',
+      'Die Seite verspricht einen festen Preis. Laut Kleingedrucktem darf der Preis steigen.')
   };
 
   const HELP = {
@@ -751,31 +845,46 @@
     consumer: { id: 'consumer', name: 'FOD Economie / SPF Economie: ConsumerConnect', contact: 'consumerconnect.be', url: 'https://consumerconnect.be' },
     // General youth helplines, free and anonymous (numbers checked on awel.be and 103ecoute.be, 2026-12-11)
     awel: { id: 'awel', name: 'Awel', contact: '102', url: 'https://www.awel.be', lang: 'nl' },
-    ecoute103: { id: 'ecoute103', name: 'Écoute 103', contact: '103', url: 'https://www.103ecoute.be', lang: 'fr' }
+    ecoute103: { id: 'ecoute103', name: 'Écoute 103', contact: '103', url: 'https://www.103ecoute.be', lang: 'fr' },
+    // German-speaking Belgium (Ostbelgien): the 24-hour listening line, number checked on telefonhilfe.be, 2026-12-13
+    telefonhilfe: { id: 'telefonhilfe', name: 'Telefonhilfe Ostbelgien', contact: '108', url: 'https://www.telefonhilfe.be', lang: 'de' }
+  };
+  // Youth lines of the German-speaking countries that do not use 116 111 (Austria and Switzerland answer on 147;
+  // Germany and Luxembourg use the EU 116 111 line). Numbers checked on the services' own sites, 2026-12-13.
+  const YOUTH_LINE = {
+    AT: { id: 'ratauf-draht', role: 'youth', name: 'Rat auf Draht', contact: '147', url: 'https://www.rataufdraht.at' },
+    CH: { id: 'pro-juventute-147', role: 'youth', name: '147 Pro Juventute', contact: '147', url: 'https://www.147.ch' }
   };
 
   const REASONS = {
     scam: T('This page looks like a scam or a fake login. Do not type passwords, codes or commands here, and check with someone first.',
       'Deze pagina lijkt oplichting of een valse inlogpagina. Typ hier geen wachtwoord, codes of opdrachten, en vraag eerst iemand om raad.',
-      'Cette page ressemble à une arnaque ou à une fausse connexion. Ne tapez ici ni mot de passe, ni code, ni commande, et demandez d\'abord conseil.'),
+      'Cette page ressemble à une arnaque ou à une fausse connexion. Ne tapez ici ni mot de passe, ni code, ni commande, et demandez d\'abord conseil.',
+      'Diese Seite sieht nach Betrug oder einer gefälschten Anmeldung aus. Gib hier keine Passwörter, Codes oder Befehle ein und frag zuerst jemanden um Rat.'),
     safety: T('This page asks for money or card details in a way scams often do. Take a minute and check with someone first.',
       'Deze pagina vraagt geld of kaartgegevens op een manier die oplichters vaak gebruiken. Neem een minuut en vraag het eerst aan iemand.',
-      'Cette page demande de l\'argent ou une carte comme le font souvent les arnaques. Prenez une minute et demandez d\'abord à quelqu\'un.'),
+      'Cette page demande de l\'argent ou une carte comme le font souvent les arnaques. Prenez une minute et demandez d\'abord à quelqu\'un.',
+      'Diese Seite verlangt Geld oder Kartendaten so, wie es Betrüger oft tun. Nimm dir eine Minute und frag zuerst jemanden.'),
     secrecy: T('You are asked to keep this secret. That is a reason to tell someone you trust.',
       'Je wordt gevraagd dit geheim te houden. Dat is net een reden om het aan iemand te vertellen die je vertrouwt.',
-      'On vous demande de garder le secret. C\'est justement une raison d\'en parler à quelqu\'un de confiance.'),
+      'On vous demande de garder le secret. C\'est justement une raison d\'en parler à quelqu\'un de confiance.',
+      'Du sollst das geheim halten. Das ist ein Grund, es jemandem zu erzählen, dem du vertraust.'),
     stacked: T('Several pressure tricks are used at the moment you pay or agree. A short pause takes their power away.',
       'Er worden meerdere druktrucs gebruikt op het moment dat je betaalt of akkoord gaat. Een korte pauze haalt de kracht eruit.',
-      'Plusieurs moyens de pression sont utilisés au moment de payer ou d\'accepter. Une courte pause leur enlève leur force.'),
+      'Plusieurs moyens de pression sont utilisés au moment de payer ou d\'accepter. Une courte pause leur enlève leur force.',
+      'Mehrere Drucktricks werden in dem Moment eingesetzt, in dem du zahlst oder zustimmst. Eine kurze Pause nimmt ihnen die Kraft.'),
     minor: T('You said you are under 16. Veto pauses a little sooner when a page pushes you to pay.',
       'Je gaf aan dat je jonger bent dan 16. Veto pauzeert iets sneller als een pagina je duwt om te betalen.',
-      'Tu as indiqué avoir moins de 16 ans. Veto fait une pause un peu plus tôt quand une page te pousse à payer.'),
+      'Tu as indiqué avoir moins de 16 ans. Veto fait une pause un peu plus tôt quand une page te pousse à payer.',
+      'Du hast angegeben, dass du unter 16 bist. Veto macht etwas früher eine Pause, wenn dich eine Seite zum Zahlen drängt.'),
     gaps: T('The big promise on this page does not match its own small print.',
       'De grote belofte op deze pagina klopt niet met haar eigen kleine lettertjes.',
-      'La grande promesse de cette page ne correspond pas à ses propres petits caractères.'),
+      'La grande promesse de cette page ne correspond pas à ses propres petits caractères.',
+      'Das große Versprechen dieser Seite passt nicht zu ihrem eigenen Kleingedruckten.'),
     flag: T('Veto marked things worth a second look. The choice stays yours.',
       'Veto heeft dingen aangeduid die een tweede blik waard zijn. De keuze blijft van jou.',
-      'Veto a marqué des points qui méritent un second regard. Le choix reste le vôtre.')
+      'Veto a marqué des points qui méritent un second regard. Le choix reste le vôtre.',
+      'Veto hat Dinge markiert, die einen zweiten Blick wert sind. Die Entscheidung bleibt bei dir.')
   };
 
   const PRESSURE_CODES = { countdown: 1, fake_urgency: 1, false_scarcity: 1, social_pressure: 1, confirmshaming: 1, streak_pressure: 1, payment_pressure: 1 };
@@ -788,7 +897,7 @@
     en: /\b(?:the|and|you|your|with|for|this|that|are|our)\b/gi,
     nl: /\b(?:de|het|een|en|je|van|voor|niet|met|ook|naar|bij|uw|wij)\b/gi,
     fr: /\b(?:le|la|les|des|et|vous|pour|une|est|avec|votre|sur|dans|nous)\b/gi,
-    de: /\b(?:der|die|das|und|nicht|mit|für|sie|ein|ist|auf|wir)\b/gi
+    de: /\b(?:der|die|das|und|nicht|mit|für|sie|ein|ist|auf|wir|ich|dein|deine|auch|wird|oder|sind|bei|von)\b/gi
   };
   function detectLang(snap, text) {
     const given = String(snap.lang || '').slice(0, 2).toLowerCase();
@@ -814,7 +923,7 @@
     const words = l === 'en' ? NEG.en : NEG.en + '|' + NEG[l];
     NEG_RE[l] = new RegExp('(?:^|[^a-zà-ÿ])(?:' + words + ')(?![a-zà-ÿ])|n[\'\u2019]t\\b', 'i');
   });
-  const RE_CLAUSE_TURN = /\b(?:but|maar|mais|however|echter|sondern|only|enkel|alleen|uniquement)\b/gi;
+  const RE_CLAUSE_TURN = /\b(?:but|maar|mais|however|echter|sondern|only|enkel|alleen|uniquement|aber|jedoch|allerdings)\b/gi;
 
   /** True when the matched fact sits in a negated clause: "no cancellation fee", "geen opzegtermijn", "n'est pas renouvelé". */
   function negated(text, s, e, lang) {
@@ -830,8 +939,8 @@
     let right = text.slice(e, e + 34);
     const rc = right.search(/[,;.!?)\n\u0001]/);
     if (rc >= 0) right = right.slice(0, rc);
-    return /\b(?:does not|do not|doesn't|don't|is not|isn't|are not|won't|will not|never|not apply|waived|niet van toepassing|wordt niet|worden niet|geen sprake|ne s'applique pas|n'est pas|ne sont pas|offerts?)\b/i.test(right) ||
-      /^\s?(?:is|are|:)?\s?(?:€\s?0(?![.,]?\d)|0\s?€|free|gratis|gratuit|none|geen|aucun)/i.test(right);
+    return /\b(?:does not|do not|doesn't|don't|is not|isn't|are not|won't|will not|never|not apply|waived|niet van toepassing|wordt niet|worden niet|geen sprake|ne s'applique pas|n'est pas|ne sont pas|offerts?|nicht anwendbar|entfällt|entfallen|erlassen|wird nicht|werden nicht|ist nicht)\b/i.test(right) ||
+      /^\s?(?:is|are|:|ist|sind)?\s?(?:€\s?0(?![.,]?\d)|0\s?€|free|gratis|gratuit|none|geen|aucun|kostenlos|kostenfrei|keine?[nr]?)/i.test(right);
   }
 
   /** The sentence around [s,e) inside [lo,hi), as an exact slice, capped in length. */
@@ -912,17 +1021,18 @@
     }
   }
 
-  const WORD_NUM = { one: 1, two: 2, three: 3, four: 4, six: 6, twelve: 12, een: 1, 'één': 1, twee: 2, drie: 3, vier: 4, zes: 6, twaalf: 12, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, douze: 12 };
-  const RE_DURATION = /(\d{1,3}|one|two|three|four|six|twelve|een|één|twee|drie|vier|zes|twaalf|un|une|deux|trois|quatre|six|douze)[\s\u00a0-]?(months?|years?|weeks?|days?|hours?|maand(?:en)?|jaar|weken|week|dag(?:en)?|uur|mois|ans?|semaines?|jours?|heures?|monat\w*|jahr\w*|tage|wochen)(?![a-zà-ÿ])/i;
+  const WORD_NUM = { one: 1, two: 2, three: 3, four: 4, six: 6, twelve: 12, een: 1, 'één': 1, twee: 2, drie: 3, vier: 4, zes: 6, twaalf: 12, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, douze: 12,
+    ein: 1, eine: 1, einen: 1, einem: 1, zwei: 2, drei: 3, sechs: 6, 'zwölf': 12, achtzehn: 18, vierundzwanzig: 24, 'sechsunddreißig': 36 };
+  const RE_DURATION = /(\d{1,3}|one|two|three|four|six|twelve|een|één|twee|drie|vier|zes|twaalf|un|une|deux|trois|quatre|six|douze|\b(?:ein|eine|einen|einem|zwei|drei|sechs|zwölf|achtzehn|vierundzwanzig|sechsunddreißig)\b)[\s\u00a0-]?(months?|years?|weeks?|days?|hours?|maand(?:en)?|jaar|weken|week|dag(?:en)?|uur|mois|ans?|semaines?|jours?|heures?|monat\w*|jahr\w*|tag(?:e|en)?|werktag\w*|wochen?|stunden?)(?![a-zà-ÿ])/i;
   function durationIn(str) {
     const m = RE_DURATION.exec(str);
     if (!m) return null;
     const n = /^\d/.test(m[1]) ? Number(m[1]) : WORD_NUM[m[1].toLowerCase()];
     const u = m[2].toLowerCase();
     let hours;
-    if (/^(?:hour|uur|heure)/.test(u)) hours = n;
-    else if (/^(?:day|dag|jour|tage)/.test(u)) hours = n * 24;
-    else if (/^(?:week|weken|semaine|wochen)/.test(u)) hours = n * 168;
+    if (/^(?:hour|uur|heure|stunde)/.test(u)) hours = n;
+    else if (/^(?:day|dag|jour|tag|werktag)/.test(u)) hours = n * 24;
+    else if (/^(?:week|weken|semaine|woche)/.test(u)) hours = n * 168;
     else if (/^(?:month|maand|mois|monat)/.test(u)) hours = n * 730;
     else hours = n * 8760;
     return { n: n, unit: u, hours: hours, months: Math.round(hours / 730 * 10) / 10 };
@@ -1069,10 +1179,10 @@
   // Detectors
   // ------------------------------------------------------------------------------------------------------------
   // "Ends 13 December 23:59 CET" is a stated end date anyone can check, not a clock that resets on reload.
-  const RE_CAL_DATE = R('\\b\\d{1,2}\\.? ?(?:jan(?:uary|uari|vier)?|feb(?:ruary|ruari|rier)?|f[ée]v(?:rier)?|mar(?:ch|s)?|maart|apr(?:il)?|avr(?:il)?|ma[iy]|mei|june?|juni|juin|july?|juli|juil(?:let)?|aug(?:ust(?:us)?)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|d[ée]c(?:embre)?)\\.?(?: \\d{4})?,? ?(?:om |à |at )?$|\\b\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?,? ?(?:om |à |at )?$', 'i');
+  const RE_CAL_DATE = R('\\b\\d{1,2}\\.? ?(?:jan(?:uary|uari|uar|vier)?|feb(?:ruary|ruari|ruar|rier)?|f[ée]v(?:rier)?|m[aä]r(?:ch|s|z)?|maart|apr(?:il)?|avr(?:il)?|ma[iy]|mei|june?|juni|juin|july?|juli|juil(?:let)?|aug(?:ust(?:us)?)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|dez(?:ember)?|d[ée]c(?:embre)?)\\.?(?: \\d{4})?,? ?(?:om |à |at |um |gegen )?$|\\b\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?,? ?(?:om |à |at |um |gegen )?$', 'i');
   // "Last chance: order before 20 December": a deadline the page states with a date is honest, not invented pressure.
-  const MONTHS = 'jan(?:uary|uari|vier)?|feb(?:ruary|ruari|rier)?|f[ée]v(?:rier)?|mar(?:ch|s)?|maart|apr(?:il)?|avr(?:il)?|ma[iy]|mei|june?|juni|juin|july?|juli|juil(?:let)?|aug(?:ust(?:us)?)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|d[ée]c(?:embre)?';
-  const RE_STATED_END = R('(?:v[óo]{1,2}r|tot(?: en met)?|t/m|uiterlijk|until|till|before|by|ends?|jusqu\'(?:au|à)|avant le|au plus tard le)\\s+(?:(?:de|het|le|the|zondag|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|sunday|monday|tuesday|wednesday|thursday|friday|saturday|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi)\\s+)*(?:\\d{1,2}(?:st|nd|rd|th|er)?\\.? ?(?:' + MONTHS + ')\\b|(?:' + MONTHS + ')\\.? \\d{1,2}\\b|\\d{1,2}[/.-]\\d{1,2}\\b)', 'i');
+  const MONTHS = 'jan(?:uary|uari|uar|vier)?|feb(?:ruary|ruari|ruar|rier)?|f[ée]v(?:rier)?|m[aä]r(?:ch|s|z)?|maart|apr(?:il)?|avr(?:il)?|ma[iy]|mei|june?|juni|juin|july?|juli|juil(?:let)?|aug(?:ust(?:us)?)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|dez(?:ember)?|d[ée]c(?:embre)?';
+  const RE_STATED_END = R('(?:v[óo]{1,2}r|tot(?: en met)?|t/m|uiterlijk|until|till|before|by|ends?|jusqu\'(?:au|à)|avant le|au plus tard le|bis(?: zum| einschließlich)?|vor dem|spätestens(?: bis)?(?: zum| am)?|endet am|gültig bis|nur bis|noch bis)\\s+(?:(?:de|het|le|the|dem|den|zum|am|zondag|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|sunday|monday|tuesday|wednesday|thursday|friday|saturday|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi|montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\\s+)*(?:\\d{1,2}(?:st|nd|rd|th|er)?\\.? ?(?:' + MONTHS + ')\\b|(?:' + MONTHS + ')\\.? \\d{1,2}\\b|\\d{1,2}[/.-]\\d{1,2}\\b)', 'i');
   // "Laatste kans" as one entry in an A-Z list of category links is a page name, not pressure: the phrase is a whole
   // line and the lines around it are short labels too.
   function inLabelList(h) {
@@ -1089,7 +1199,7 @@
   }
   function statedEnd(h) { return RE_STATED_END.test(h.corpus.text.slice(Math.max(h.lo, h.index - 80), Math.min(h.hi, h.end + 160))); }
   // A clock that runs for weeks marks a season, not a rush: "Time left: 22d 9h". Pressure is days at most.
-  function longClock(t) { const m = /(\d+)\s?(?:d|j|dagen|days?|jours?)\b/i.exec(t); return !!m && Number(m[1]) > 3; }
+  function longClock(t) { const m = /(\d+)\s?(?:d|j|dagen|days?|jours?|tage|tagen)\b/i.exec(t); return !!m && Number(m[1]) > 3; }
   function detectUrgency(ctx) {
     pageHits(ctx, RE_COUNTDOWN).forEach(function (h) {
       const near = around(h, 90, 60);
@@ -1207,12 +1317,12 @@
       else if (RE_BUY_ACT.test(t)) continue;   // "Agree and subscribe" starts a purchase; it is not the yes of a consent choice
       else if (RE_ACCEPT.test(t)) { if (better(el, accept)) accept = el; }
       else if (RE_MANAGE.test(t)) { if (better(el, manage)) manage = el; }
-      else if (el.role === 'button' && !/^(?:x|×|✕|close|sluiten|fermer|schließen)$/i.test(t)) others++;   // a choice in words we do not know
+      else if (el.role === 'button' && !/^(?:x|×|✕|close|sluiten|fermer|schließen|schliessen)$/i.test(t)) others++;   // a choice in words we do not know
     }
     return { accept: accept, reject: reject, manage: manage, others: others };
   }
 
-  const RE_BUY_ACT = R('subscribe|buy|purchase|\\bpay\\b|place (?:my |your )?order|checkout|check out|abonneer|bestel|betaal|\\bkoop\\b|aankoop|afrekenen|s\'abonner|abonnez|acheter|payer|commander', 'i');
+  const RE_BUY_ACT = R('subscribe|buy|purchase|\\bpay\\b|place (?:my |your )?order|checkout|check out|abonneer|bestel|betaal|\\bkoop\\b|aankoop|afrekenen|s\'abonner|abonnez|acheter|payer|commander|kaufen|\\bkauf\\b|bestell\\w*|zahlungspflichtig|bezahlen|abonnier\\w*|zur kasse|\\bbuchen\\b', 'i');
   function detectChoice(ctx) {
     const pair = consentPair(ctx);
     ctx.consent = pair;
@@ -1357,8 +1467,8 @@
       const before = h.corpus.text.slice(Math.max(h.lo, h.index - 28), h.index);
       const after = h.corpus.text.slice(h.end, Math.min(h.hi, h.end + 14));
       if (/[+]\s?$/.test(before) || /bonus|extra|gratis|free|offert/i.test(before.slice(-12)) || /^\s?(?:bonus|extra|gratis|free)/i.test(after)) return;
-      if (/(?:you have|balance|saldo|je hebt|solde|vous avez|tu as)[:\s]{1,3}$/i.test(before) || RE_WALLET_TAIL_1.test(h.corpus.text.slice(h.end, Math.min(h.hi, h.end + 26)))) return;
-      if (R('^\\s?(?:(?:for|voor|pour|à|=|:|-|–|—|·|\\|)\\s?)?' + PRICE, 'i').test(after + h.corpus.text.slice(h.end + 14, Math.min(h.hi, h.end + 30)))) return;
+      if (/(?:you have|balance|saldo|je hebt|solde|vous avez|tu as|du hast|guthaben|kontostand)[:\s]{1,3}$/i.test(before) || RE_WALLET_TAIL_1.test(h.corpus.text.slice(h.end, Math.min(h.hi, h.end + 26)))) return;
+      if (R('^\\s?(?:(?:for|voor|pour|für|à|=|:|-|–|—|·|\\|)\\s?)?' + PRICE, 'i').test(after + h.corpus.text.slice(h.end + 14, Math.min(h.hi, h.end + 30)))) return;
       if (h.el && h.el.price && h.el.price.amount > 0) return;
       let score = 0;
       if (h.el && (h.el.group === 'cta' || h.el.group === 'pay')) score += 3;
@@ -1446,7 +1556,7 @@
 
     take('min_term', RE_MIN_TERM, function (f) {
       const d = durationIn(f.match);
-      f.value = d ? d.months : /annu|jaar/i.test(f.match) ? 12 : null;
+      f.value = d ? d.months : /annu|jaar|jahres|jährl/i.test(f.match) ? 12 : null;
       return f.value === null || f.value >= 1;
     });
     take('cancel_fee', RE_CANCEL_FEE);
@@ -1619,7 +1729,7 @@
       });
     });
     pageHits(ctx, RE_HUMAN_CLAIM).forEach(function (h) {
-      if (/not a|geen|pas un/i.test(h.quote) || !negated(h.corpus.text, h.index, h.end, ctx.lang)) personas.push({ h: h, name: null, claim: true });
+      if (/not a|geen|pas un|kein/i.test(h.quote) || !negated(h.corpus.text, h.index, h.end, ctx.lang)) personas.push({ h: h, name: null, claim: true });
     });
     if (personas.length) {
       // An admission in the fine print, or only several clicks deep
@@ -1648,7 +1758,7 @@
           }
         }
         if (open) return;
-        const roleWord = /coach|advis|agent|assistant|expert|adviseur|begeleider|conseill|therapist|mentor|specialist|consulent/i.exec(p.h.quote);
+        const roleWord = /coach|advis|agent|assistant|expert|adviseur|begeleider|conseill|therapist|mentor|specialist|consulent|berater|betreuer|assistent|begleiter|spezialist|therapeut/i.exec(p.h.quote);
         let admit = null;
         for (let i = 0; i < admissions.length && !admit; i++) {
           const a = admissions[i];
@@ -1665,7 +1775,7 @@
     const openHelp = ctx.els.some(function (el) { return (el.role === 'link' || el.role === 'button') && RE_HELP_LINK.test(el.text.trim()); });
     pageHits(ctx, RE_CONTACT_GATED).forEach(function (h) {
       if (RE_OTHER_AUDIENCE.test(h.quote)) return;
-      if (openHelp && !/\b(?:only|alleen|enkel|uniquement|first|eerst|d'abord|requires?|vereist|nécessite)\b/i.test(h.quote)) return;
+      if (openHelp && !/\b(?:only|alleen|enkel|uniquement|first|eerst|d'abord|requires?|vereist|nécessite|nur|ausschließlich|erst|zuerst|vorher|erfordert|erfordern|lediglich)\b/i.test(h.quote)) return;
       add(ctx, 'contact_gated', 1, ev(h));
     });
     termHits(ctx, RE_CONTACT_GATED).forEach(function (h) { add(ctx, 'contact_gated', 1, ev(h)); });
@@ -1744,16 +1854,16 @@
 
   // What each sign says to the person, in plain words.
   const SIGN = {
-    clickfix: T('it asks you to paste a command into your computer to "prove you are human"', 'het vraagt je een opdracht in je computer te plakken om "te bewijzen dat je een mens bent"', 'elle vous demande de coller une commande dans votre ordinateur pour « prouver que vous êtes humain »'),
-    alarm: T('it says your device is infected and gives a number to call', 'het zegt dat je toestel besmet is en geeft een nummer om te bellen', 'elle dit que votre appareil est infecté et donne un numéro à appeler'),
-    seed: T('it asks for a wallet recovery phrase, which no real service ever needs', 'het vraagt de herstelzin van een wallet, die geen echte dienst ooit nodig heeft', 'elle demande la phrase de récupération d\'un portefeuille, ce qu\'aucun vrai service ne fait'),
-    insecure: T('it asks for a password or card on an address that is not secure (no https)', 'het vraagt een wachtwoord of kaart op een onbeveiligd adres (geen https)', 'elle demande un mot de passe ou une carte sur une adresse non sécurisée (pas de https)'),
-    lookalike: T('the web address uses look-alike letters', 'het webadres gebruikt letters die op andere lijken', 'l\'adresse web utilise des lettres qui en imitent d\'autres'),
-    fakewindow: T('the login box shows a different web address than the one you are on', 'het inlogvak toont een ander webadres dan waar je bent', 'la case de connexion affiche une autre adresse que celle où vous êtes'),
-    devicecode: T('it asks you to enter a code on another site, which gives them your account', 'het vraagt je een code op een andere site in te voeren, en zo krijgen zij je account', 'elle vous demande d\'entrer un code sur un autre site, ce qui leur donne votre compte'),
-    overask: T('it asks for your card together with a bank password, PIN or code', 'het vraagt je kaart samen met een bankwachtwoord, pincode of code', 'elle demande votre carte avec un mot de passe bancaire, un code PIN ou un code'),
-    qr: T('it asks you to scan a QR code to keep or unlock your account', 'het vraagt een QR-code te scannen om je account te houden of te ontgrendelen', 'elle demande de scanner un QR code pour garder ou débloquer votre compte'),
-    prize: T('it promises a prize or refund and asks for card details', 'het belooft een prijs of terugbetaling en vraagt kaartgegevens', 'elle promet un prix ou un remboursement et demande votre carte')
+    clickfix: T('it asks you to paste a command into your computer to "prove you are human"', 'het vraagt je een opdracht in je computer te plakken om "te bewijzen dat je een mens bent"', 'elle vous demande de coller une commande dans votre ordinateur pour « prouver que vous êtes humain »', 'sie verlangt, dass du einen Befehl in deinen Computer einfügst, um „zu beweisen, dass du ein Mensch bist“'),
+    alarm: T('it says your device is infected and gives a number to call', 'het zegt dat je toestel besmet is en geeft een nummer om te bellen', 'elle dit que votre appareil est infecté et donne un numéro à appeler', 'sie sagt, dass dein Gerät infiziert ist, und nennt eine Nummer zum Anrufen'),
+    seed: T('it asks for a wallet recovery phrase, which no real service ever needs', 'het vraagt de herstelzin van een wallet, die geen echte dienst ooit nodig heeft', 'elle demande la phrase de récupération d\'un portefeuille, ce qu\'aucun vrai service ne fait', 'sie verlangt die Wiederherstellungsphrase eines Wallets, die kein echter Dienst je braucht'),
+    insecure: T('it asks for a password or card on an address that is not secure (no https)', 'het vraagt een wachtwoord of kaart op een onbeveiligd adres (geen https)', 'elle demande un mot de passe ou une carte sur une adresse non sécurisée (pas de https)', 'sie verlangt ein Passwort oder eine Karte auf einer Adresse, die nicht sicher ist (kein https)'),
+    lookalike: T('the web address uses look-alike letters', 'het webadres gebruikt letters die op andere lijken', 'l\'adresse web utilise des lettres qui en imitent d\'autres', 'die Webadresse benutzt Buchstaben, die anderen zum Verwechseln ähnlich sehen'),
+    fakewindow: T('the login box shows a different web address than the one you are on', 'het inlogvak toont een ander webadres dan waar je bent', 'la case de connexion affiche une autre adresse que celle où vous êtes', 'das Anmeldefeld zeigt eine andere Webadresse als die, auf der du bist'),
+    devicecode: T('it asks you to enter a code on another site, which gives them your account', 'het vraagt je een code op een andere site in te voeren, en zo krijgen zij je account', 'elle vous demande d\'entrer un code sur un autre site, ce qui leur donne votre compte', 'sie verlangt, dass du einen Code auf einer anderen Seite eingibst, womit sie dein Konto bekommen'),
+    overask: T('it asks for your card together with a bank password, PIN or code', 'het vraagt je kaart samen met een bankwachtwoord, pincode of code', 'elle demande votre carte avec un mot de passe bancaire, un code PIN ou un code', 'sie verlangt deine Karte zusammen mit einem Bankpasswort, einer PIN oder einem Code'),
+    qr: T('it asks you to scan a QR code to keep or unlock your account', 'het vraagt een QR-code te scannen om je account te houden of te ontgrendelen', 'elle demande de scanner un QR code pour garder ou débloquer votre compte', 'sie verlangt, einen QR-Code zu scannen, um dein Konto zu behalten oder freizuschalten'),
+    prize: T('it promises a prize or refund and asks for card details', 'het belooft een prijs of terugbetaling en vraagt kaartgegevens', 'elle promet un prix ou un remboursement et demande votre carte', 'sie verspricht einen Gewinn oder eine Erstattung und verlangt Kartendaten')
   };
   function siteOf(host) {
     const p = String(host || '').toLowerCase().replace(/^www\./, '').split('.');
@@ -1827,10 +1937,10 @@
     const keys = signs.filter(function (s) { if (seen[s.key]) return false; seen[s.key] = 1; return true; });
     const f = add(ctx, 'scam_signs', 3, keys.map(function (s) { return s.ev; }));
     const say = function (l) { return keys.slice(0, 3).map(function (s) { return SIGN[s.key][l]; }).join('; '); };
-    f.explain = T('Signs of a fake page: ' + say('en') + '.', 'Tekenen van een valse pagina: ' + say('nl') + '.', 'Signes d\'une fausse page : ' + say('fr') + '.');
+    f.explain = T('Signs of a fake page: ' + say('en') + '.', 'Tekenen van een valse pagina: ' + say('nl') + '.', 'Signes d\'une fausse page : ' + say('fr') + '.', 'Anzeichen einer gefälschten Seite: ' + say('de') + '.');
     f.signs = keys.map(function (s) { return s.key; });
     const steps = function (l) { return keys.slice(0, 2).map(function (s) { return SIGN_DO[s.key][l]; }).concat([SCAM_AFTER[l]]).join(' '); };
-    f.todo = T(steps('en'), steps('nl'), steps('fr'));
+    f.todo = T(steps('en'), steps('nl'), steps('fr'), steps('de'));
   }
 
   // ---- Secondary signal: the tiny on-device classifier ----------------------------------------------------------
@@ -2044,10 +2154,10 @@
   // Where to report a scam, per country: the national service, checked on official pages on 13 December 2026.
   // contact is the quickest way in (an address, a number or the site); note says what to send or call.
   const SCAM_NOTE = {
-    mail: T('Forward the suspicious message or link to this address.', 'Stuur het verdachte bericht of de link door naar dit adres.', 'Transférez le message ou le lien suspect à cette adresse.'),
-    form: T('Report the page or message with the form on this site.', 'Meld de pagina of het bericht via het formulier op deze site.', 'Signalez la page ou le message avec le formulaire de ce site.'),
-    call: T('Call this number to report it or get advice.', 'Bel dit nummer om het te melden of advies te krijgen.', 'Appelez ce numéro pour le signaler ou demander conseil.'),
-    police: T('Report it to the police here, above all if you lost money.', 'Doe hier aangifte bij de politie, zeker als je geld kwijt bent.', 'Portez plainte ici auprès de la police, surtout si vous avez perdu de l’argent.')
+    mail: T('Forward the suspicious message or link to this address.', 'Stuur het verdachte bericht of de link door naar dit adres.', 'Transférez le message ou le lien suspect à cette adresse.', 'Leite die verdächtige Nachricht oder den Link an diese Adresse weiter.'),
+    form: T('Report the page or message with the form on this site.', 'Meld de pagina of het bericht via het formulier op deze site.', 'Signalez la page ou le message avec le formulaire de ce site.', 'Melde die Seite oder Nachricht mit dem Formular auf dieser Seite.'),
+    call: T('Call this number to report it or get advice.', 'Bel dit nummer om het te melden of advies te krijgen.', 'Appelez ce numéro pour le signaler ou demander conseil.', 'Ruf diese Nummer an, um es zu melden oder Rat zu holen.'),
+    police: T('Report it to the police here, above all if you lost money.', 'Doe hier aangifte bij de politie, zeker als je geld kwijt bent.', 'Portez plainte ici auprès de la police, surtout si vous avez perdu de l’argent.', 'Erstatte hier Anzeige bei der Polizei, vor allem wenn du Geld verloren hast.')
   };
   function scamDesk(c, name, contact, url, how) { return { id: 'report_' + c.toLowerCase(), role: 'report', country: c, name: name, contact: contact, url: url, note: SCAM_NOTE[how] }; }
   const SCAM_DESK = {
@@ -2085,14 +2195,14 @@
   };
   // Europe-wide lines for every country, and the fallback when the country is not known.
   const EU_HELP = {
-    csirt: { id: 'csirt', role: 'report', name: T('Your national cybersecurity centre', 'Het nationale cyberveiligheidscentrum', 'Votre centre national de cybersécurité'), contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/',
-      note: T('Find your country’s team on this EU list and report the page there.', 'Zoek het team van je land op deze EU-lijst en meld de pagina daar.', 'Trouvez l’équipe de votre pays sur cette liste de l’UE et signalez-y la page.') },
-    ecc: { id: 'ecc', role: 'consumer', name: T('European Consumer Centre', 'Europees Consumentencentrum', 'Centre européen des consommateurs'), contact: 'eccnet.eu', url: 'https://www.eccnet.eu',
-      note: T('Free help with a shop that misled you, also when it is in another EU country.', 'Gratis hulp bij een winkel die je misleidde, ook als die in een ander EU-land zit.', 'Aide gratuite face à un vendeur trompeur, même dans un autre pays de l’UE.') },
-    child: { id: 'child116111', role: 'youth', name: T('Child helpline', 'Kinder- en jongerentelefoon', 'Ligne d’écoute pour les jeunes'), contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines',
-      note: T('Free and anonymous for children and young people, in most European countries.', 'Gratis en anoniem voor kinderen en jongeren, in de meeste Europese landen.', 'Gratuit et anonyme pour les enfants et les jeunes, dans la plupart des pays européens.') },
-    emergency: { id: 'emergency', role: 'emergency', name: T('Emergency number', 'Noodnummer', 'Numéro d’urgence'), contact: '112', url: 'https://digital-strategy.ec.europa.eu/en/policies/112',
-      note: T('In danger right now? Call 112, free everywhere in the EU.', 'Nu in gevaar? Bel 112, gratis overal in de EU.', 'En danger maintenant ? Appelez le 112, gratuit partout dans l’UE.') }
+    csirt: { id: 'csirt', role: 'report', name: T('Your national cybersecurity centre', 'Het nationale cyberveiligheidscentrum', 'Votre centre national de cybersécurité', 'Das nationale Cybersicherheitszentrum deines Landes'), contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/',
+      note: T('Find your country’s team on this EU list and report the page there.', 'Zoek het team van je land op deze EU-lijst en meld de pagina daar.', 'Trouvez l’équipe de votre pays sur cette liste de l’UE et signalez-y la page.', 'Such das Team deines Landes auf dieser EU-Liste und melde die Seite dort.') },
+    ecc: { id: 'ecc', role: 'consumer', name: T('European Consumer Centre', 'Europees Consumentencentrum', 'Centre européen des consommateurs', 'Europäisches Verbraucherzentrum'), contact: 'eccnet.eu', url: 'https://www.eccnet.eu',
+      note: T('Free help with a shop that misled you, also when it is in another EU country.', 'Gratis hulp bij een winkel die je misleidde, ook als die in een ander EU-land zit.', 'Aide gratuite face à un vendeur trompeur, même dans un autre pays de l’UE.', 'Kostenlose Hilfe bei einem Shop, der dich getäuscht hat, auch wenn er in einem anderen EU-Land sitzt.') },
+    child: { id: 'child116111', role: 'youth', name: T('Child helpline', 'Kinder- en jongerentelefoon', 'Ligne d’écoute pour les jeunes', 'Kinder- und Jugendtelefon'), contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines',
+      note: T('Free and anonymous for children and young people, in most European countries.', 'Gratis en anoniem voor kinderen en jongeren, in de meeste Europese landen.', 'Gratuit et anonyme pour les enfants et les jeunes, dans la plupart des pays européens.', 'Kostenlos und anonym für Kinder und Jugendliche, in den meisten europäischen Ländern.') },
+    emergency: { id: 'emergency', role: 'emergency', name: T('Emergency number', 'Noodnummer', 'Numéro d’urgence', 'Notruf'), contact: '112', url: 'https://digital-strategy.ec.europa.eu/en/policies/112',
+      note: T('In danger right now? Call 112, free everywhere in the EU.', 'Nu in gevaar? Bel 112, gratis overal in de EU.', 'En danger maintenant ? Appelez le 112, gratuit partout dans l’UE.', 'Jetzt in Gefahr? Ruf die 112 an, überall in der EU kostenlos.') }
   };
   // EU and EEA countries the European Consumer Centres cover
   const ECC_COUNTRIES = 'AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS NO'.split(' ');
@@ -2118,8 +2228,8 @@
     const be = c === 'BE';
     // names come out as plain text in the person's language; notes stay {en, nl, fr} for the cards
     const loc = function (h) { if (!h || typeof h.name !== 'object') return h; const o = withRole(h, h.role); o.name = h.name[lang] || h.name.en; return o; };
-    const youth = be ? (lang === 'nl' ? [HELP.awel] : lang === 'fr' ? [HELP.ecoute103] : [HELP.awel, HELP.ecoute103]).map(function (h) { return withRole(h, 'youth'); }) : [EU_HELP.child];
-    if (s.secrecy) { if (be) out.push(withRole(HELP.childfocus, 'child')); else { out.push(EU_HELP.child); out.push(EU_HELP.emergency); } }
+    const youth = be ? (lang === 'nl' ? [HELP.awel] : lang === 'fr' ? [HELP.ecoute103] : lang === 'de' ? [HELP.telefonhilfe, HELP.awel, HELP.ecoute103] : [HELP.awel, HELP.ecoute103]).map(function (h) { return withRole(h, 'youth'); }) : [YOUTH_LINE[c] || EU_HELP.child];
+    if (s.secrecy) { if (be) out.push(withRole(HELP.childfocus, 'child')); else { out.push(YOUTH_LINE[c] || EU_HELP.child); out.push(EU_HELP.emergency); } }
     if (s.safety) out.push(be ? withRole(HELP.safeonweb, 'report') : (SCAM_DESK[c] || EU_HELP.csirt));
     if (s.minor) youth.forEach(function (h) { if (out.indexOf(h) < 0) out.push(h); });
     if (s.safety || (s.minor && (s.money || s.attention || s.data))) {
@@ -2130,10 +2240,10 @@
   }
 
   // ---- The fine-print X-ray ---------------------------------------------------------------------------------------
-  const PERIOD_NAME = [[/^(?:month|mo|maand|mnd|mois|monat)/i, 'month'], [/^(?:year|yr|jaar|an|année|jahr)/i, 'year'], [/^4 /, '4 weeks'], [/^(?:week|semaine|woche)/i, 'week'], [/^(?:quarter|kwartaal|trimestre)/i, 'quarter'], [/^(?:day|dag|jour)/i, 'day']];
-  const RE_PHONE = R('(?:(?:par )?t[ée]l[ée]phone|tel(?:efoon|ephone)?\\.?|phone|call(?: us)?(?: on| at)?|bel(?: ons)?(?: op)?|appelez(?:-nous)?(?: au)?|nummer|numéro|helpline|klantendienst|klantenservice|service client)[:\\s]{1,3}(?:[a-zé]+\\s){0,3}?((?:\\+\\d{2}[\\s.]?|0)\\d{1,3}(?:[\\s./-]?\\d{2,4}){2,4})');
+  const PERIOD_NAME = [[/^(?:month|mo|maand|mnd|mois|monat)/i, 'month'], [/^(?:year|yr|jaar|an|année|jahr|jährlich)/i, 'year'], [/^(?:4|vier) /i, '4 weeks'], [/^(?:week|semaine|woche|wöchentlich)/i, 'week'], [/^(?:quarter|kwartaal|trimestre|quartal|vierteljährlich)/i, 'quarter'], [/^(?:day|dag|jour|tag|täglich)/i, 'day']];
+  const RE_PHONE = R('(?:(?:par )?t[ée]l[ée]phone|tel(?:efoon|ephone)?\\.?|phone|call(?: us)?(?: on| at)?|bel(?: ons)?(?: op)?|appelez(?:-nous)?(?: au)?|nummer|numéro|helpline|klantendienst|klantenservice|service client|telefon(?:nummer)?|tel(?:efon)?\\.|hotline|rufen sie uns an|ruf uns an|rufnummer|servicenummer|servicehotline|kundenservice|kundendienst|anrufen)[:\\s]{1,3}(?:[a-zéäöüß]+\\s){0,3}?((?:\\+\\d{2}[\\s.]?|0)\\d{1,3}(?:[\\s./-]?\\d{2,4}){2,4})');
   const RE_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
-  const RE_FORM = R('contact ?form|contactformulier|formulaire de contact');
+  const RE_FORM = R('contact ?form|contactformulier|formulaire de contact|kontaktformular');
 
   function xray(ctx) {
     const c = { price: null, recurring: null, minTerm: null, cancelPath: null, humanContact: null, notFound: [] };
@@ -2143,7 +2253,7 @@
     const pp = first(pageHits(ctx, RE_PRICE_PERIOD).filter(notValue));
     if (pp) {
       const p = parsePrice(pp.quote);
-      const raw = pp.m[1] || '';
+      const raw = pp.m[1] || pp.m[2] || '';
       let period = raw.toLowerCase();
       for (let i = 0; i < PERIOD_NAME.length; i++) if (PERIOD_NAME[i][0].test(raw)) { period = PERIOD_NAME[i][1]; break; }
       if (p) {
@@ -2248,17 +2358,17 @@
       const t = dated || trials[0];
       const when = dated ? dateIn(t.quote) : '';
       // no date: the price that follows ("then €15.99"), so an intro offer and a free trial both read right
-      const after = when ? null : parsePrice(String(t.quote).replace(/^[\s\S]*?(?:then|daarna|nadien|vervolgens|ensuite|puis|after(?:wards)?|na afloop)/i, ''));
+      const after = when ? null : parsePrice(String(t.quote).replace(/^[\s\S]*?(?:then|daarna|nadien|vervolgens|ensuite|puis|after(?:wards)?|na afloop|danach|anschließend|im anschluss)/i, ''));
       const then = after && after.amount > 0 ? fmtMoney(after.amount, after.currency, 'en') : '';
       c.trialEnds = {
-        value: when ? when : then ? T('then ' + then, 'daarna ' + fmtMoney(after.amount, after.currency, 'nl'), 'ensuite ' + fmtMoney(after.amount, after.currency, 'fr'))
-          : T('then you pay', 'daarna betaal je', 'ensuite vous payez'),
+        value: when ? when : then ? T('then ' + then, 'daarna ' + fmtMoney(after.amount, after.currency, 'nl'), 'ensuite ' + fmtMoney(after.amount, after.currency, 'fr'), 'danach ' + fmtMoney(after.amount, after.currency, 'de'))
+          : T('then you pay', 'daarna betaal je', 'ensuite vous payez', 'danach zahlst du'),
         quote: t.quote, source: src(t)
       };
     }
     if (intro && intro.high && !c.trialEnds) {
       const hp = intro.high;
-      c.trialEnds = { value: T('then ' + fmtMoney(hp.amount, hp.currency, 'en') + ' a year', 'daarna ' + fmtMoney(hp.amount, hp.currency, 'nl') + ' per jaar', 'ensuite ' + fmtMoney(hp.amount, hp.currency, 'fr') + ' par an'),
+      c.trialEnds = { value: T('then ' + fmtMoney(hp.amount, hp.currency, 'en') + ' a year', 'daarna ' + fmtMoney(hp.amount, hp.currency, 'nl') + ' per jaar', 'ensuite ' + fmtMoney(hp.amount, hp.currency, 'fr') + ' par an', 'danach ' + fmtMoney(hp.amount, hp.currency, 'de') + ' pro Jahr'),
         quote: intro.quote, source: 'page' };
     }
     const fees = withQuote([d.cancel_fee].concat(f.cancel_fee));
@@ -2268,19 +2378,19 @@
       const when = dated ? dateIn(e.quote) : '';
       const amt = when ? null : RE_FEE_AMOUNT.exec(e.quote);
       c.exitFee = {
-        value: when ? T('if you cancel after ' + when, 'als je na ' + when + ' opzegt', 'si vous résiliez après le ' + when)
-          : amt ? amt[0].trim() : T('yes', 'ja', 'oui'),
+        value: when ? T('if you cancel after ' + when, 'als je na ' + when + ' opzegt', 'si vous résiliez après le ' + when, 'wenn du nach dem ' + when + ' kündigst')
+          : amt ? amt[0].trim() : T('yes', 'ja', 'oui', 'ja'),
         quote: e.quote, source: src(e)
       };
     }
     return c;
   }
   const RE_DATE_IN = R('\\b(?:\\d{1,2}(?:st|nd|rd|th|er)?\\.? ?(?:' + MONTHS + ')\\b\\.?(?: \\d{4}\\b)?|(?:' + MONTHS + ')\\b\\.? \\d{1,2}(?:st|nd|rd|th)?\\b(?:,? \\d{4}\\b)?|\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}\\b)', 'i');
-  const RE_TRIAL_WORD = R('\\b(?:free trial|trial|proef\\w*|gratis (?:proberen|uitproberen)|essai|try (?:it )?free|probeer)', 'i');
-  const RE_TRIAL_END = R('(?:trial|proef\\w*|essai)[^.!?]{0,40}(?:ends?|expires?|eindigt|stopt|loopt af|afloopt|se termine|prend fin|expire)[^.!?]{0,12}?(?:\\d{1,2}[ ./-]|(?:' + MONTHS + ')\\b)', 'gi');
+  const RE_TRIAL_WORD = R('\\b(?:free trial|trial|proef\\w*|gratis (?:proberen|uitproberen)|essai|try (?:it )?free|probeer|testphase|testzeitraum|probe\\w*|test(?:abo|monat|woche)|(?:kostenlos|gratis) (?:testen|ausprobieren)|jetzt testen|schnupper\\w*)', 'i');
+  const RE_TRIAL_END = R('(?:trial|proef\\w*|essai|testphase|testzeitraum|probe\\w*|test\\w*)[^.!?]{0,40}(?:ends?|expires?|eindigt|stopt|loopt af|afloopt|se termine|prend fin|expire|endet|läuft ab|ist vorbei)[^.!?]{0,12}?(?:\\d{1,2}[ ./-]|(?:' + MONTHS + ')\\b)', 'gi');
   const RE_THEN_PRICE_G = new RegExp(RE_THEN_PRICE.source, 'gi');
-  const RE_BEFORE_WORD = R('\\b(?:before|by|until|v[óo]{1,2}r|uiterlijk|tot|avant|jusqu)', 'i');
-  const RE_FEE_AMOUNT = R('\\d{1,3} ?%|(?:€ ?\\d+(?:[.,]\\d{2})?|\\d+(?:[.,]\\d{2})? ?(?:€|eur\\b))', 'i');
+  const RE_BEFORE_WORD = R('\\b(?:before|by|until|v[óo]{1,2}r|uiterlijk|tot|avant|jusqu|vor|bis|spätestens)', 'i');
+  const RE_FEE_AMOUNT = R('\\d{1,3} ?%|(?:(?:€|chf) ?\\d+(?:[.,]\\d{2})?|\\d+(?:[.,]\\d{2})? ?(?:€|eur\\b|chf\\b))', 'i');
   function dateIn(q) { const m = RE_DATE_IN.exec(String(q || '')); return m ? m[0] : ''; }
 
   // The true cost of a commitment: a price per period and a minimum term make a minimum total.
@@ -2292,7 +2402,7 @@
     const cur = currency || 'EUR';
     if (lang === 'en') return (cur === 'EUR' ? '€' : cur + ' ') + n.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     const loc = n.replace('.', ',').replace(/\B(?=(\d{3})+(?!\d),)/g, lang === 'fr' ? ' ' : '.');
-    return lang === 'fr' ? loc + (cur === 'EUR' ? ' €' : ' ' + cur) : (cur === 'EUR' ? '€ ' : cur + ' ') + loc;
+    return lang === 'fr' || lang === 'de' ? loc + (cur === 'EUR' ? ' €' : ' ' + cur) : (cur === 'EUR' ? '€ ' : cur + ' ') + loc;
   }
   function minimumCost(c) {
     const p = c.price, mt = c.minTerm;
@@ -2306,7 +2416,8 @@
     const line = T(
       'Minimum you will pay: ' + count + ' × ' + fmtMoney(amount, currency, 'en') + ' = ' + fmtMoney(total, currency, 'en'),
       'Minimum dat je betaalt: ' + count + ' × ' + fmtMoney(amount, currency, 'nl') + ' = ' + fmtMoney(total, currency, 'nl'),
-      'Vous paierez au minimum : ' + count + ' × ' + fmtMoney(amount, currency, 'fr') + ' = ' + fmtMoney(total, currency, 'fr'));
+      'Vous paierez au minimum : ' + count + ' × ' + fmtMoney(amount, currency, 'fr') + ' = ' + fmtMoney(total, currency, 'fr'),
+      'Mindestens zahlst du: ' + count + ' × ' + fmtMoney(amount, currency, 'de') + ' = ' + fmtMoney(total, currency, 'de'));
     return {
       kind: 'min_term', count: count, period: p.value.period, months: mt.value,
       per: { amount: amount, currency: currency }, total: { amount: total, currency: currency },
