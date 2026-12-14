@@ -38,7 +38,11 @@
   // No lookbehind anywhere: older Safari cannot parse it.
   // ------------------------------------------------------------------------------------------------------------
   const SP = '[ \\u00a0\\u202f]';
+  // "Within one sentence" ([^.!?]) must not stop at the dot of an amount or a version ("€60.00", "1.100 shards", "v2.1"):
+  // a dot right before a digit does not end a sentence.
+  const IN_SENTENCE = '(?:[^.!?]|\\.(?=\\d))';
   function R(src, flags) {
+    src = src.split('[^.!?]').join(IN_SENTENCE);
     // Widen spaces and apostrophes to their typographic variants; inside a character class add the variants in place.
     let out = '', inClass = false;
     for (let i = 0; i < src.length; i++) {
