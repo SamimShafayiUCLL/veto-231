@@ -10,20 +10,28 @@ const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const ctx = {};
 const m = /\/\* PRECACHE:BEGIN[\s\S]*?\/\* PRECACHE:END \*\//.exec(sw);
-const re = /const ESSENTIAL_RE = [^\n]+\nconst isEssential[^\n]+/.exec(sw);
-test('sw.js has an essential list derived from PRECACHE', () => {
-  assert.ok(m && re, 'markers and ESSENTIAL_RE present');
-  assert.match(sw, /const ESSENTIAL = PRECACHE\.filter\(isEssential\)/);
+const re = /const ESSENTIAL_SET = [^\n]+\nconst isEssential[^\n]+/.exec(sw);
+test('sw.js has an essential list written by gen-precache, next to PRECACHE', () => {
+  assert.ok(m && re, 'markers and isEssential present');
+  assert.doesNotMatch(sw, /ESSENTIAL_RE/, 'no hand-written regex');
   vm.runInNewContext(m[0].replace(/const /g, 'var ') + '\n' + re[0].replace(/const /g, 'var '), ctx);
   assert.ok(ctx.PRECACHE.length > 10);
+  assert.ok(Array.isArray(ctx.ESSENTIAL) && ctx.ESSENTIAL.length > 10);
 });
-test('every core/*.js, the CSS, app.js and index.html from index.html are essential and precached', () => {
-  const srcs = [...html.matchAll(/<(?:script|link)[^>]*\b(?:src|href)="([^":]+)"/g)].map((x) => x[1]);
-  const need = srcs.filter((s) => /^core\/.+\.js$/.test(s) || /\.css$/.test(s) || s === 'app/app.js');
+test('every script and stylesheet index.html loads, and index.html itself, is essential and precached', () => {
+  const srcs = [...html.matchAll(/<script\b[^>]*?\bsrc="([^"]+)"/g)].map((x) => x[1]);
+  for (const t of html.matchAll(/<link\b[^>]*>/g)) if (/rel="stylesheet"/.test(t[0])) srcs.push(/href="([^"]+)"/.exec(t[0])[1]);
+  const need = srcs.filter((s) => !/^([a-z]+:|\/\/)/i.test(s));
   need.push('index.html');
   assert.ok(need.filter((s) => s.startsWith('core/')).length >= 10);
+  assert.ok(need.some((s) => s.startsWith('scenes/')) && need.some((s) => s.startsWith('data/')), 'scenes/ and data/ are loaded too');
   for (const f of need) { assert.ok(ctx.PRECACHE.includes(f), f + ' precached'); assert.ok(ctx.isEssential(f), f + ' essential'); }
+  assert.deepEqual([...ctx.ESSENTIAL].sort(), [...new Set(need)].sort(), 'nothing else is essential');
+});
+test('every essential file is in PRECACHE; files index.html does not load stay optional', () => {
+  for (const f of ctx.ESSENTIAL) assert.ok(ctx.PRECACHE.includes(f), f + ' precached');
   assert.ok(!ctx.isEssential('samples/a.png') && !ctx.isEssential('assets/fonts/x.woff2'));
+  if (!/app\/ai-page\.js/.test(html) && ctx.PRECACHE.includes('app/ai-page.js')) assert.ok(!ctx.isEssential('app/ai-page.js'));
 });
 test('install throws when an essential file fails', () => {
   assert.match(sw, /essential file missing/);

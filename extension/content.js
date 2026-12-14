@@ -88,7 +88,7 @@
     return s;
   }
   // A countdown that ticks is not a new page. But a total that goes from 10 to 90 is: a digits-only change counts as noise only
-  // when the same text node (or its parent element) already changed digits-only in the last few seconds. A clock is therefore
+  // when the same text node (a replaced text node: its parent element) already changed digits-only in the last few seconds. A clock is therefore
   // looked at on its first tick and ignored after that; a one-off price change triggers a re-check.
   var DIGIT_NOISE_MS = 5000;
   var digitTick = new WeakMap();   // text node or element -> time of its last digits-only change
@@ -109,7 +109,7 @@
       if (isOwn(r.target)) continue;
       if (r.type === 'characterData') {
         if (!sameButDigits(r.oldValue, r.target.data)) hit = true;
-        else if (!digitsNoise([r.target, r.target.parentNode], t)) hit = true;
+        else if (!digitsNoise([r.target], t)) hit = true;
         continue;
       }
       if (r.type === 'attributes') { hit = true; continue; }
@@ -326,6 +326,7 @@
         st.mount = ownOp(function () {
           return V.sensor.mount(document.body, eff, {
             lang: s.lang, mode: mode, minor: s.minor, float: true, dismiss: true, corner: s.dock, calm: !s.motion, pageMarks: PAGE_MARKS,
+            closedShadow: true,   // host.shadowRoot is null: a page script cannot relabel the card's buttons (also on Veto's own site; harmless there)
             skipPause: !s.pauseScreen, commit: st.commit && st.commit.kind, onAction: onAction
           });
         });

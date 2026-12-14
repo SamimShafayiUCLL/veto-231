@@ -152,3 +152,80 @@ test('report: packs in two currencies give a one-currency plan and keep each bun
     assert.ok(r.trueCost.plan.every((p) => p.currency === 'EUR'));
   }
 });
+
+// ---- Audit fixes (second pass): very large needs, packs deduplicated per currency, invalid prices ----
+// Reference: cheapest cost (cents) to cover at least `want` units, plain DP over 0..want.
+function refCost(bundles, want) {
+  const c = bundles.map((b) => Math.round(b.price * 100));
+  const f = new Float64Array(want + 1);
+  for (let x = 1; x <= want; x++) {
+    let best = Infinity;
+    for (let i = 0; i < bundles.length; i++) { const v = c[i] + f[Math.max(0, x - bundles[i].units)]; if (v < best) best = v; }
+    f[x] = best;
+  }
+  return f[want];
+}
+function bOnlyCost(bundles, want) {
+  let b = bundles[0];
+  for (const p of bundles) if (p.price * b.units < b.price * p.units || (p.price * b.units === b.price * p.units && p.units > b.units)) b = p;
+  return Math.ceil(want / b.units) * Math.round(b.price * 100);
+}
+
+test('cheapest plan: 2,000,001 units from a 1-unit and a 2-unit pack costs 2,000,001 (the bad coarse grid gave 100,000,100)', () => {
+  const r = tc([{ units: 1, price: 1, currency: 'EUR' }, { units: 2, price: 100, currency: 'EUR' }], 2000001);
+  assert.equal(r.spend.amount, 2000001);
+  assert.equal(r.leftoverUnits, 0);
+  assert.deepEqual(r.plan.map((p) => [p.units, p.count]), [[1, 2000001]]);
+});
+
+test('cheapest plan: needs up to 5e6 match the reference DP, never beat or exceed the best-value-only plan, never fall short', () => {
+  let seed = 777;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  for (let t = 0; t < 12; t++) {
+    const n = ri(2, 4);
+    const bundles = [];
+    const used = new Set();
+    while (bundles.length < n) { const u = ri(1, 40); if (!used.has(u)) { used.add(u); bundles.push({ units: u, price: ri(1, 400) / 100 + 0.01 * u / 4, currency: 'EUR' }); } }
+    const want = ri(2000001, 5000000);
+    const r = tc(bundles, want);
+    const got = Math.round(r.spend.amount * 100);
+    const gotUnits = r.plan.reduce((a, p) => a + p.units * p.count, 0);
+    assert.ok(gotUnits >= want, `case ${t}: never short`);
+    assert.equal(r.leftoverUnits, gotUnits - want);
+    assert.ok(got <= bOnlyCost(bundles, want), `case ${t}: not dearer than best-value-only`);
+    assert.equal(got, refCost(bundles, want), `case ${t}: equals the DP`);
+  }
+});
+
+test('cheapest plan: huge pack sizes fall back to best-value packs and never come out short', () => {
+  const r = tc([{ units: 1500000, price: 10, currency: 'EUR' }, { units: 2000000, price: 14, currency: 'EUR' }], 9999999);
+  const units = r.plan.reduce((a, p) => a + p.units * p.count, 0);
+  assert.ok(units >= 9999999 && r.spend.amount > 0 && Number.isFinite(r.spend.amount));
+});
+
+test('invalid packs (NaN, zero, negative price; fractional or zero units) are ignored, never poison the total', () => {
+  const good = [{ units: 100, price: 2, currency: 'EUR' }, { units: 300, price: 5, currency: 'EUR' }];
+  const bad = [{ units: 50, price: NaN, currency: 'EUR' }, { units: 60, price: 0, currency: 'EUR' }, { units: 70, price: -1, currency: 'EUR' }, { units: 80, price: Infinity, currency: 'EUR' }, { units: 1.5, price: 1, currency: 'EUR' }, { units: 0, price: 1, currency: 'EUR' }];
+  const clean = tc(good, 400);
+  const dirty = tc([...bad, ...good], 400);
+  assert.ok(dirty && Number.isFinite(dirty.spend.amount));
+  assert.deepEqual(dirty.plan, clean.plan);
+  assert.equal(dirty.spend.amount, clean.spend.amount);
+  assert.equal(core.util.cheapestPlan(bad, 100), null);
+  assert.equal(tc(bad, 100), null);
+  const direct = core.util.cheapestPlan([bad[0], ...good], 400);
+  assert.deepEqual(direct.counts, [0, 1, 1]);
+  assert.ok(Number.isFinite(direct.cents));
+});
+
+test('report: a cheaper dollar pack does not replace the same-size euro pack before the currency is chosen', () => {
+  const txt = 'Top up shards: 500 shards €4.99. 1,100 shards €9.99. 2,800 shards €24.99. 1,100 shards $5.99. Mythic Skin 1,200 shards.';
+  const r = core.analyze({ url: 'https://shop.game.example.test/', title: '', lang: 'en', text: txt, elements: [{ id: 't', role: 'text', text: txt, layer: 1 }], terms: [] }, { useTiny: false, context: {} });
+  assert.ok(r.trueCost, 'a plan exists');
+  assert.equal(r.trueCost.plan[0].currency, 'EUR');
+  assert.ok(r.trueCost.plan.every((p) => p.currency === 'EUR'));
+  const eur1100 = r.trueCost.bundles.find((b) => b.units === 1100 && b.currency === 'EUR');
+  assert.ok(eur1100 && eur1100.price === 9.99, 'the euro 1,100 pack keeps its own price');
+  assert.ok(r.trueCost.bundles.some((b) => b.units === 1100 && b.currency === 'USD'));
+});

@@ -210,6 +210,75 @@ test('page-set data-veto-ignore / data-veto-overlay: honoured by default, ignore
   });
 });
 
+// ------------------------------------------------------------------------------------------------ 2b. data-veto-example is a page mark too
+// A shop could wrap its countdown in data-veto-example to move it out of snapshot.text. With pageMarks:false (the extension on a real
+// site) the attribute, either value, counts for nothing; the generic signals (blockquote, aria-label "Example", ...) still do.
+const EXAMPLES = `(function () {
+${FINISH}
+var COUNTDOWN = 'Hurry, offer ends in 09:59 and only 2 left at this price';
+function read(html, o) {
+  var site = document.createElement('main');
+  site.innerHTML = html;
+  document.body.appendChild(site);
+  var snap = Veto.sensor.snapshot(site, Object.assign({ url: 'https://shop.example/checkout', title: 'Checkout' }, o || {}));
+  var r = {
+    inText: snap.text.indexOf('09:59') >= 0,
+    inExamples: (snap.examples || []).some(function (e) { return e.text.indexOf('09:59') >= 0; }),
+    exCount: Veto.sensor.examples(site, o || {}).length
+  };
+  site.remove();
+  return r;
+}
+(function () {
+  var out = { errors: [] };
+  try {
+    var wrapped = '<h1>Checkout</h1><div data-veto-example><p>' + COUNTDOWN + '</p></div><p>Total EUR 40.00</p>';
+    out.wrappedOff = read(wrapped, { pageMarks: false });
+    out.wrappedOn = read(wrapped, { pageMarks: true });
+    out.wrappedDefault = read(wrapped);
+    var falseAttr = '<h1>Lesson</h1><blockquote data-veto-example="false"><p>' + COUNTDOWN + '</p></blockquote>';
+    out.falseOff = read(falseAttr, { pageMarks: false });
+    out.falseDefault = read(falseAttr);
+    var quote = '<h1>Lesson</h1><blockquote><p>' + COUNTDOWN + '</p></blockquote>';
+    out.quoteOff = read(quote, { pageMarks: false });
+    out.quoteDefault = read(quote);
+    var labelled = '<h1>Lesson</h1><section aria-label="Example of a fake offer"><p>' + COUNTDOWN + '</p></section>';
+    out.labelledOff = read(labelled, { pageMarks: false });
+    var mock = '<h1>Lesson</h1><div class="checkout-mockup" aria-hidden="true"><p>' + COUNTDOWN + '</p></div>';
+    out.mockOff = read(mock, { pageMarks: false });
+    // the attribute is still honoured as a plain example when pageMarks comes back on after an off call (no leaked state)
+    out.afterOff = read(wrapped, { pageMarks: false }); out.afterOn = read(wrapped);
+  } catch (e) { out.errors.push(String(e && e.stack || e)); }
+  finish(out);
+})();
+})();`;
+
+test('data-veto-example: a page-set attribute teaches nothing with pageMarks:false; generic example signals still do', { skip: SKIP }, async (t) => {
+  const res = runPage([...CORE], EXAMPLES);
+  assert.deepEqual(res.errors, []);
+  await t.test('pageMarks:false: a countdown inside <div data-veto-example> stays page text', () => {
+    assert.deepEqual(res.wrappedOff, { inText: true, inExamples: false, exCount: 0 });
+  });
+  await t.test('pageMarks on or default: it is an example (showcase behaviour unchanged)', () => {
+    for (const r of [res.wrappedOn, res.wrappedDefault]) assert.deepEqual(r, { inText: false, inExamples: true, exCount: 1 });
+  });
+  await t.test('<blockquote> is still an example with pageMarks:false', () => {
+    for (const r of [res.quoteOff, res.quoteDefault]) assert.deepEqual(r, { inText: false, inExamples: true, exCount: 1 });
+  });
+  await t.test('data-veto-example="false" opts out only where page marks are honoured', () => {
+    assert.deepEqual(res.falseDefault, { inText: true, inExamples: false, exCount: 0 });
+    assert.deepEqual(res.falseOff, { inText: false, inExamples: true, exCount: 1 }, 'a page cannot un-example a real quote either way it likes');
+  });
+  await t.test('an aria-label naming an example and a decorative mock-up still count with pageMarks:false', () => {
+    assert.deepEqual(res.labelledOff, { inText: false, inExamples: true, exCount: 1 });
+    assert.deepEqual(res.mockOff, { inText: false, inExamples: true, exCount: 1 });
+  });
+  await t.test('no state leaks between calls', () => {
+    assert.deepEqual(res.afterOff, res.wrappedOff);
+    assert.deepEqual(res.afterOn, res.wrappedOn);
+  });
+});
+
 // ------------------------------------------------------------------------------------------------ 3. the extension's content script
 const EXT_LIBS = ['extension/lib/strings.js', 'extension/lib/settings.js', 'extension/lib/feedback.js', 'extension/lib/dom.js', 'extension/lib/commit.js', 'extension/content.js'];
 const CONTENT = `(function () {
@@ -259,6 +328,15 @@ var C = window.__vetoTest && window.__vetoTest.content;
       swaps.push(C.meaningful([{ type: 'childList', target: el2, addedNodes: [newN], removedNodes: [oldN] }], 40000 + k * 1000));
     }
     out.swaps = swaps;
+    // a countdown and a price as sibling text nodes in one parent: the countdown ticking must not hide the price change
+    var shared = document.createElement('div'); document.body.appendChild(shared);
+    var cd = document.createTextNode('Ends in 09:59 '), pr = document.createTextNode('Total: EUR 10.00');
+    shared.appendChild(cd); shared.appendChild(pr);
+    out.sibling = [
+      C.meaningful([textRec(cd, 'Ends in 09:59 ', 'Ends in 09:58 ')], 80000),
+      C.meaningful([textRec(cd, 'Ends in 09:58 ', 'Ends in 09:57 ')], 81000),
+      C.meaningful([textRec(pr, 'Total: EUR 10.00', 'Total: EUR 90.00')], 82000)
+    ];
     // a real text change is meaningful at once, digits or not
     var words = document.createTextNode('Only 3 left'); host.appendChild(words);
     out.words = C.meaningful([textRec(words, 'Only 3 left', 'Sold out')], 60000);
@@ -322,6 +400,7 @@ test('extension content script: page marks only at home, sweep removes only Veto
     assert.equal(res.price.afterQuiet, true, 'a change after a quiet spell re-checks again');
     assert.deepEqual(res.clock, [true, ...Array(11).fill(false)], 'first tick looked at, the rest ignored (even past 5 s of ticking)');
     assert.deepEqual(res.swaps, [true, ...Array(5).fill(false)], 'a clock that replaces its text node is noise through its parent element');
+    assert.deepEqual(res.sibling, [true, false, true], 'a ticking sibling text node does not hide a price change under the same parent');
     assert.equal(res.words, true);
     assert.equal(res.added, true);
     assert.equal(res.attr, true);
@@ -391,6 +470,19 @@ async function waitFor(fn, ms, what) {
 }
 
 test('a real (trusted) mouse click on "Not a trick here" still reaches the host', { skip: SKIP }, async () => {
+  const r = await realClick(false);
+  assert.equal(r.shadowRootIsNull, false);
+});
+
+// closedShadow: a page script finds no root to relabel or restyle the buttons through; the card still renders and a real click still works.
+test('closedShadow: host.shadowRoot is null, the card still renders, and a real mouse click on "Not a trick here" reaches onAction', { skip: SKIP }, async () => {
+  const r = await realClick(true);
+  assert.equal(r.shadowRootIsNull, true, 'a page script reads host.shadowRoot: ' + JSON.stringify(r));
+  assert.ok(r.cardButtons > 0, 'the card rendered its buttons');
+  assert.equal(r.pageReach, 0, 'a page script cannot find the card\'s buttons through the host');
+});
+
+async function realClick(closed) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-trust-cdp-'));
   let child = null, cdp = null;
   try {
@@ -417,12 +509,12 @@ test('a real (trusted) mouse click on "Not a trick here" still reaches the host'
       var snap = Veto.sensor.snapshot(document.body, { url: 'https://shop.example/', title: 'Shop', pageMarks: false });
       var report = Veto.analyze(snap, { useTiny: true, context: { minor: false, country: 'BE', lang: 'en' } });
       window.__actions = [];
-      window.__m = Veto.sensor.mount(document.body, report, { lang: 'en', mode: 'both', float: true, dismiss: true, calm: true, pageMarks: false, onAction: function (a) { window.__actions.push(a.type); } });
+      window.__m = Veto.sensor.mount(document.body, report, { lang: 'en', mode: 'both', float: true, dismiss: true, calm: true, pageMarks: false, closedShadow: ${closed ? 'true' : 'false'}, onAction: function (a) { window.__actions.push(a.type); } });
       await new Promise(function (r) { setTimeout(r, 400); });
-      var sr = __m.host.shadowRoot, b = sr.querySelector('.dock [data-act=nottrick]');
+      var sr = __m.root, b = sr.querySelector('.dock [data-act=nottrick]');
       if (!b) return { error: 'no button in the card', findings: report.findings.length, dock: sr.querySelector('.dock') ? sr.querySelector('.dock').outerHTML.slice(0, 600) : null };
       var r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, hit: hit && hit.tagName, hostIsHit: hit === __m.host, win: [innerWidth, innerHeight], dock: sr.querySelector('.dock').className, dockRect: JSON.stringify(sr.querySelector('.dock').getBoundingClientRect()) };
+      return { shadowRootIsNull: __m.host.shadowRoot === null, cardButtons: sr.querySelectorAll('[data-act]').length, pageReach: __m.host.shadowRoot ? __m.host.shadowRoot.querySelectorAll('[data-act]').length : 0, x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, hit: hit && hit.tagName, hostIsHit: hit === __m.host, win: [innerWidth, innerHeight], dock: sr.querySelector('.dock').className, dockRect: JSON.stringify(sr.querySelector('.dock').getBoundingClientRect()) };
     })()`);
     assert.ok(!ready.error, JSON.stringify(ready));
     assert.ok(ready.w > 0 && ready.h > 0, 'the button has a box: ' + JSON.stringify(ready));
@@ -432,6 +524,7 @@ test('a real (trusted) mouse click on "Not a trick here" still reaches the host'
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: ready.x, y: ready.y, button: 'left', clickCount: 1 });
     const actions = await waitFor(async () => { const a = await cdp.evaluate('window.__actions'); return a && a.length ? a : null; }, 5000, 'the click to reach onAction');
     assert.ok(actions.includes('not-a-trick'), JSON.stringify(actions));
+    return ready;
   } finally {
     if (cdp) cdp.close();
     if (child && child.pid) {
@@ -440,4 +533,4 @@ test('a real (trusted) mouse click on "Not a trick here" still reaches the host'
     await sleep(500);
     try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { /* ignore */ }
   }
-});
+}

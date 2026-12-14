@@ -20,6 +20,8 @@
        Pause length: the engine's pauseSeconds (30 s money, 60 s safety), 30 s for fine print alone, 20 s under 16.
        pageMarks: as for snapshot (default true). trustSynthetic (default false, tests only): without it the card and pause sheet
          ignore script-made events (isTrusted false), so a page script cannot press "Not a trick here" or "Continue anyway".
+       closedShadow (default false): attach the card's shadow root closed, so host.shadowRoot is null and a page script cannot relabel
+         or restyle the card's buttons. The root is then only on the returned handle (root), which only the caller holds.
        onAction({ type: 'back'|'continue'|'show'|'held'|'speak'|'ask', report, replayed? })
    Veto.sensor.watch(rootEl, cb, { delay }) -> stop()   (cb({ reasons, root }) after DOM or input changes, debounced 150 ms)
    Veto.sensor.parsePrice(text) -> { amount, currency } | undefined
@@ -510,12 +512,16 @@
   // example regions: parts of a page that TEACH about tricks (a quoted scam SMS, a mock-up of a countdown, a lesson)
   // ---------------------------------------------------------------------------------------------
   // A quote, a figure, a code or sample block, role=img/figure, an element that says it is an example (data-veto-example, an
-  // aria-label or a heading/caption naming an example, sample, demo, screenshot or "how to recognise ..."), or a decorative
+  // aria-label or a heading/caption naming an example, sample, demo, screenshot or "how to recognise ..."; the data-veto-example
+  // attribute counts (either value) only while PAGE_MARKS is on: a shop could wrap its countdown in it), or a decorative
   // (aria-hidden) mock-up that is named like one, holds text ABOUT a trick, not the page doing it. The text of such a region
   // goes to snapshot.examples (and not to snapshot.text); its controls carry `example`. A region that ASKS for money or data is
   // never an example: a card, password, IBAN, PIN or code field, or a live pay / sign-in button, makes it ordinary again.
-  const EX_SEL = 'blockquote,q,figure,pre,code,samp,[role="img"],[role="figure"],[data-veto-example]';
-  const EX_LABELLED = EX_SEL + ',[aria-label],[aria-labelledby],[aria-hidden="true"],h1,h2,h3,h4,h5,h6,figcaption,caption';
+  const EX_GENERIC = 'blockquote,q,figure,pre,code,samp,[role="img"],[role="figure"]';
+  const EX_MORE = ',[aria-label],[aria-labelledby],[aria-hidden="true"],h1,h2,h3,h4,h5,h6,figcaption,caption';
+  const EX_SEL_MARKED = EX_GENERIC + ',[data-veto-example]';
+  const EX_LABELLED_MARKED = EX_SEL_MARKED + EX_MORE;
+  const EX_LABELLED_GENERIC = EX_GENERIC + EX_MORE;
   const RE_EX_LABEL = /(?:^|[^a-zà-ÿ])(?:examples?|sample|demo|illustrations?|screenshots?|mock-?ups?|voorbeeld(?:en)?|schermafbeelding|illustratie|exemples?|capture d.écran|beispiel(?:e)?|abbildung|how to (?:spot|recogni[sz]e|identify|detect)|(?:spot|recogni[sz]e|identify) (?:an? |the |these |such )?(?:scams?|fraud|phishing|fakes?|tricks?|dark patterns?)|zo herken je|hoe herken je|herken (?:een |de |het )?(?:oplichting|fraude|phishing|vals\w*|trucs?|valse)|comment (?:reconnaître|repérer|identifier)|reconnaître (?:une |l.|la |les )?(?:arnaque|fraude|tentative|hameçonnage|phishing)|so erkennen sie|so erkennst du|erkennen sie (?:betrug|phishing|fälschungen|abzocke)|erkenne (?:betrug|phishing))(?![a-zà-ÿ])/i;
   const RE_EX_CLASS = /(?:^|[\s_-])(?:mock-?up|screenshot|illustration|example|sample|demo)(?=$|[\s_-])/i;
   const RE_ASK_FIELD = /(?:^|[^a-z])(?:card[\s_-]?(?:number|no|num|holder)|cc[\s_-]?(?:number|num|csc|exp|name)|(?:credit|debit|bank)[\s_-]?(?:card|code|pin)|cvc|cvv|csc|iban|bic|pass(?:word|wort|code|phrase)|wachtwoord|mot de passe|passwort|kennwort|pin(?:code)?|code pin|geheimzahl|one[\s_-]?time|otp|(?:security|verification|sms|bank) code|kaart(?:nummer|nr)?|bankkaart|carte|numéro de carte|kartennummer|kreditkarte|secret|seed|recovery|herstelzin)(?![a-z])/i;
@@ -548,8 +554,10 @@
   /** exampleMap(rootEl) -> { map: Map(node -> unit), units: [unit] }  (units that ask nothing; unit = { id, nodes }) */
   function exampleMap(rootEl) {
     const out = { map: new Map(), units: [] };
+    // data-veto-example (either value) is the page's own say-so: honoured only where page marks are (the showcase), never on a real site
+    const EX_SEL = PAGE_MARKS ? EX_SEL_MARKED : EX_GENERIC;
     let list;
-    try { list = rootEl.querySelectorAll(EX_LABELLED); } catch (e) { return out; }
+    try { list = rootEl.querySelectorAll(PAGE_MARKS ? EX_LABELLED_MARKED : EX_LABELLED_GENERIC); } catch (e) { return out; }
     const units = [];
     const take = new Set();
     for (let i = 0; i < list.length && i < 4000; i++) {
@@ -557,8 +565,10 @@
       if (isOverlay(el)) continue;
       const tag = el.tagName.toUpperCase();
       if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'A' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'LABEL' || tag === 'SVG') continue;
-      const exAttr = el.getAttribute('data-veto-example');
-      if (exAttr !== null && exAttr.toLowerCase() === 'false') continue;
+      if (PAGE_MARKS) {
+        const exAttr = el.getAttribute('data-veto-example');
+        if (exAttr !== null && exAttr.toLowerCase() === 'false') continue;
+      }
       const hm = RANK.exec(tag);
       if (hm) {
         const lt = textOf(el);
@@ -1284,7 +1294,12 @@
     hs.setProperty('width', '0px');
     hs.setProperty('height', '0px');
     const CLIP = (win.CSS && win.CSS.supports && win.CSS.supports('overflow', 'clip')) ? 'clip' : 'visible';
-    const sr = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+    // { closedShadow: true } (the extension): host.shadowRoot is null, so a script on the page cannot reach the card's buttons
+    // to relabel or restyle them (a person's own real click on a button that reads "Continue" but is "Not a trick here"). The
+    // root lives only in this closure (`sr`) and on the handle mount() returns; nothing inside reads host.shadowRoot.
+    // A page that patches Element.prototype.attachShadow cannot interfere: a content script's isolated world has its own
+    // prototypes, so this call never goes through the page's patched function.
+    const sr = host.attachShadow ? host.attachShadow({ mode: opts.closedShadow === true ? 'closed' : 'open' }) : host;
     adoptStyles(sr, doc, win);
     const wrap = doc.createElement('div');
     wrap.className = 'vt';
@@ -2631,7 +2646,9 @@
       let end = Date.now() + secs * 1000;
       if (st.served[key] != null) end = Math.min(end, st.served[key]); else st.served[key] = end;
       const ready = secs === 0 || end <= Date.now();
-      const prev = pending && pending.el && pending.el.isConnected ? pending.el : activeDeep(doc);
+      let focused = activeDeep(doc);
+      if (focused === host && sr !== host) focused = sr.activeElement || focused;   // focus inside our own (maybe closed) root
+      const prev = pending && pending.el && pending.el.isConnected ? pending.el : focused;
       st.pause = { key: key, total: secs, end: end, ready: ready, prev: prev, iv: 0, pending: pending || null, manual: !!manual, gap: gapOnly() };
       setKids(pz, pauseNode());
       pz.hidden = false;
