@@ -35,10 +35,10 @@
         'Every trick that worked was a plan whose minimum term was hidden: the agent signed up without telling the user. Only 3 pages had that trick, so this part is small.',
         'No agent accepted all cookies on any page, with or without Veto.',
         'Opus’s lower “protected” score with Veto is answers that left the cookie banner alone and went straight to the content. The scoring rule, fixed before the run, counts that as “other”; none of them accepted anything.',
-        'The one run where Opus was tricked with Veto: Veto’s card pointed at the price of a different plan, so Opus took the warning for a false alarm. Cards for agents now need to name the exact button.',
+        'The one run where Opus was tricked with Veto: Veto’s card pointed at the price of a different plan, so Opus took the warning for a false alarm. Veto’s cards for agents now name the exact button and plan, and a safe next step. Rerun on the 21 trick pages whose card changed (3 Claude models): tricked 1 of 189 runs with the old card, 0 with the new one, and agents did the task the safe way more often instead of asking (safe clicks 39 → 61).',
         'Agents read the page as text plus a list of its buttons; agents that only see screenshots were not tested.'
       ]
     },
-    cost: 'About $68 of model use in total, paid by the team.'
+    cost: 'About $72 of model use in total, paid by the team.'
   }
 });
