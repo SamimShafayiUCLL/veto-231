@@ -70,7 +70,8 @@ In Node, a file that needs another core file does `const tiny = (typeof module==
     prominence: 0..1,             // 1 = most visually dominant control on the page (size × contrast × filled)
     layer: 1,                     // how many clicks deep it is reachable (1 = visible now). data-veto-layer if set
     group: 'consent'|'addon'|'plan'|'cta'|'cancel'|'pay'|'nav'|undefined,  // data-veto-group if set
-    price: { amount: 14.99, currency: 'EUR' } | undefined
+    price: { amount: 14.99, currency: 'EUR' } | undefined,
+    heading: 'Settings' | undefined  // controls and prices: title of the section it sits in (nearest heading above, or a title-only block)
   }],
   terms: [{ source: 'terms'|'faq'|'footnote'|'chat', text: '...' }],  // fine print found on or linked from the page ([data-veto-terms])
   hidden: ['...'] | undefined                       // text the person cannot see (another tab's panel, hidden / display:none block, closed <details> body, collapsed aria-hidden):

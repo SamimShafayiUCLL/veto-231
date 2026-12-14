@@ -710,6 +710,30 @@
     return inner ? ok(inner.getAttribute('lang')) : undefined;
   }
 
+  /* The title of the section a control sits in: the nearest heading above it (h1-h6, role=heading, legend), or a
+     title-only block (a few words, no control) just before its list, as dashboards often draw "Settings" in a div. */
+  const H_SEL = 'h1,h2,h3,h4,h5,h6,[role="heading"],legend';
+  const H_CTRL = 'input,button,select,textarea,a,[role="switch"],[role="checkbox"],[role="button"],[role="link"]';
+  function headingOf(el, rootEl) {
+    const clean = function (n) { const t = String(n.textContent || '').replace(/\s+/g, ' ').trim(); return t && t.length <= 80 ? t : ''; };
+    let node = el;
+    for (let depth = 0; node && node !== rootEl && depth < 10; depth++) {
+      let sib = node.previousElementSibling, n = 0;
+      while (sib && n++ < 15) {
+        if (sib.matches(H_SEL)) return clean(sib);
+        const hs = sib.querySelectorAll(H_SEL);
+        if (hs.length) return clean(hs[hs.length - 1]);
+        if (depth > 0 && !sib.querySelector(H_CTRL) && !sib.matches(H_CTRL)) {
+          const t = clean(sib);
+          if (t && t.length <= 40 && t.split(' ').length <= 4) return t;
+        }
+        sib = sib.previousElementSibling;
+      }
+      node = node.parentElement;
+    }
+    return '';
+  }
+
   /** snapshot(rootEl, { url, title, lang }) -> Snapshot. Reads the live DOM; does not change it. */
   function snapshot(rootEl, opts) {
     opts = opts || {};
@@ -766,6 +790,7 @@
       else if (it.role === 'button' || it.role === 'link') { const ig = groupFromBox(el); if (ig) row.group = ig; }
       const pr = parsePrice(text);
       if (pr) row.price = pr;
+      if (CONTROL_ROLES.has(it.role) || pr) { const hd = headingOf(el, rootEl); if (hd) row.heading = hd; }
       const eu = exampleOf(el, rootEl, ex);
       if (eu) row.example = eu.id;
       rows.push({ row: row, raw: raw, el: el });

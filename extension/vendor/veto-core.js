@@ -1121,7 +1121,8 @@
       els.push({
         id: e.id != null ? String(e.id) : 'el-' + i, role: e.role || 'text', text: typeof e.text === 'string' ? normClock(e.text) : '',
         checked: e.checked, prominence: typeof e.prominence === 'number' ? e.prominence : undefined,
-        layer: typeof e.layer === 'number' && e.layer >= 1 ? e.layer : 1, box: e.box && typeof e.box === 'object' ? e.box : undefined, group: e.group, price: e.price, preset: e.preset === false ? false : undefined
+        layer: typeof e.layer === 'number' && e.layer >= 1 ? e.layer : 1, box: e.box && typeof e.box === 'object' ? e.box : undefined, group: e.group, price: e.price, preset: e.preset === false ? false : undefined,
+        heading: typeof e.heading === 'string' && e.heading ? e.heading.slice(0, 80) : undefined
       });
     }
     const terms = [];
@@ -1392,6 +1393,18 @@
     ctx.settingsPage = ok;
     return ok;
   }
+  // A switch in a section titled "Settings" (a dashboard of a service you already have), on any page: the section has
+  // no price, no add-on and no buy button, so the switch is a saved setting, not something sold to you.
+  const RE_SETTINGS_HEAD = R('^(?:\\S+\\s+){0,3}(?:settings?|preferences?|configuration|options? (?:de |du )?(?:site|compte)|instellingen|voorkeuren|configuratie|param[eè]tres|pr[eé]f[eé]rences|r[eé]glages|einstellungen|pr[aä]ferenzen|konfiguration)$', 'i');
+  function inSettingsSection(ctx, el) {
+    const h = String(el.heading || '').trim();
+    if (!h || h.length > 40 || !RE_SETTINGS_HEAD.test(h)) return false;
+    return !ctx.els.some(function (e) {
+      if (e.heading !== el.heading || e.layer > 1) return false;
+      return (e.price && e.price.amount > 0) || e.group === 'addon' || e.group === 'pay' || ((e.role === 'button' || e.role === 'link') && (RE_BUY_ACT.test(e.text) || RE_SECTION_SELL.test(e.text)));
+    });
+  }
+  const RE_SECTION_SELL = R('\\bupgrad\\w*|opwaarder\\w*|mettre à niveau|passer (?:à|au) (?:l\'offre|la formule|premium|pro)\\b|aufr[uü]st\\w*|add to (?:cart|basket|bag|order)|in (?:de |je )?winkel(?:mand|wagen)|ajouter au panier|in den warenkorb|try (?:it )?free|start (?:your )?(?:free )?trial|essai gratuit|gratis proberen|kostenlos testen', 'i');
   // "Show achievements on my profile": a choice about what your own profile displays, not data handed to others.
   const RE_OWN_DISPLAY = R('\\b(?:show|display|toon|tonen|laat zien|afficher|montrer|affiche|anzeigen|zeige\\w*|visible|zichtbaar|visibles?|sichtbar)\\b[^.!?]{0,60}\\b(?:on|in|to|at|op|in|bij|sur|dans|auf|in)\\s+(?:my|your|mijn|je|jouw|uw|mon|ma|mes|votre|mein\\w*|dein\\w*)\\s+(?:own\\s+)?(?:profile|profiel|profil|page|pagina|account|dashboard|timeline|tijdlijn|seite)\\b', 'i');
   // A filter or view switch ("All", "Alle", "Tous", "Alles") in a list toolbar, not a form that buys or signs up.
@@ -1439,7 +1452,7 @@
       if (el.group === 'consent' || el.group === 'plan') continue;
       const price = elPrice(el);
       // saved state on a settings page, a filter, or a display choice about the person's own profile: nothing was ticked for them to buy or give away
-      if (isToggle(el) && !(price && price.amount > 0) && el.group !== 'addon' && (isSettingsPage(ctx) || inFilterGroup(ctx, el) || RE_OWN_DISPLAY.test(el.text))) continue;
+      if (isToggle(el) && !(price && price.amount > 0) && el.group !== 'addon' && (isSettingsPage(ctx) || (inSettingsSection(ctx, el) && !RE_MARKETING_OPTIN.test(el.text)) || inFilterGroup(ctx, el) || RE_OWN_DISPLAY.test(el.text))) continue;
       if (isToggle(el)) {
         if (price && price.amount > 0) add(ctx, 'preticked_addon', 3, evEl(el));
         else if (el.group === 'addon' && !RE_FREE_WORD.test(el.text) && !RE_MARKETING_OPTIN.test(el.text)) add(ctx, 'preticked_addon', 2, evEl(el));
