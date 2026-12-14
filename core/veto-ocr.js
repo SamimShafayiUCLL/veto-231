@@ -229,7 +229,13 @@
       const at = xg[i].from;
       const L = segs.filter(function (s) { return s.x1 <= at + 0.5; });
       const R = segs.filter(function (s) { return s.x1 > at + 0.5; });
-      const allValues = function (side) { return side.every(function (s) { return isValueLike(s.text); }); };
+      // A price column often carries a short badge ("BEST VALUE", "NEW": no digits) above a price: still a value column.
+      const allValues = function (side) {
+        const vals = side.filter(function (s) { return isValueLike(s.text); }).length;
+        return vals > 0 && 2 * vals >= side.length && side.every(function (s) {
+          return isValueLike(s.text) || (!/\d/.test(s.text) && s.text.trim().split(/\s+/).length <= 2 && s.text.trim().length <= 14);
+        });
+      };
       if (stackedClose(L) && stackedClose(R) && !allValues(L) && !allValues(R)) return xyOrder(L, hMed).concat(xyOrder(R, hMed));
     }
     const yg = gapsAlong(segs, 'y');

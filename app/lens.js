@@ -64,6 +64,10 @@
     trueCost: ['True cost', 'Echte kostprijs', 'Coût réel', 'Echte Kosten'],
     youPay: ['You pay', 'Je betaalt', 'Vous payez', 'Du zahlst'],
     leftover: ['left over', 'over', 'restants', 'übrig'],
+    tcHead: ['{units} {unit} = at least {money} in real money', '{units} {unit} = minstens {money} echt geld', '{units} {unit} = au moins {money} en vrai argent', '{units} {unit} = mindestens {money} echtes Geld'],
+    tcPlan: ['Cheapest way to get them: {plan}.', 'Goedkoopste manier om ze te krijgen: {plan}.', 'La façon la moins chère de les obtenir : {plan}.', 'So bekommst du sie am günstigsten: {plan}.'],
+    tcLeft: ['{n} {unit} are left over (worth {money}): the bundles never match the price.', '{n} {unit} blijven over (waarde {money}): de pakketten passen nooit precies bij de prijs.', 'Il reste {n} {unit} (valeur {money}) : les packs ne correspondent jamais au prix.', '{n} {unit} bleiben übrig (Wert {money}): Die Pakete passen nie genau zum Preis.'],
+    tcPicked: ['The pack picked for you costs {money} more than that.', 'Het pakket dat voor jou gekozen is, kost {money} meer.', 'Le pack choisi pour vous coûte {money} de plus.', 'Das für dich ausgewählte Paket kostet {money} mehr.'],
     sev: ['', 'low', 'medium', 'high'],
     found1: ['Veto found {n} trick.', 'Veto vond {n} truc.', 'Veto a trouvé {n} piège.', 'Veto hat {n} Trick gefunden.'],
     foundN: ['Veto found {n} tricks.', 'Veto vond {n} trucs.', 'Veto a trouvé {n} pièges.', 'Veto hat {n} Tricks gefunden.'],
@@ -113,6 +117,7 @@
     '.lens .ln-lang .lbl{font-size:15px;font-weight:600;color:var(--mute)}',
     '.lens .ln-samples{margin-top:26px}',
     '.lens .ln-samples h2{font-size:19px;margin:0 0 10px}',
+    '.lens .ln-demo{margin:14px 0 0;color:var(--mute)}',
     '.lens .ln-samples ul{list-style:none;margin:0;padding:0 0 4px;display:flex;flex-wrap:wrap;gap:18px 16px}',
     '.lens .ln-sample{display:grid;gap:2px;width:112px;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-align:start;cursor:pointer}',
     '.lens .ln-sample img{display:block;width:112px;height:84px;object-fit:cover;object-position:center 40%;border:1px solid var(--rule);background:var(--sub);margin-bottom:6px}',
@@ -147,6 +152,13 @@
     '.lens .ln-side h3{font-size:17px;margin:22px 0 8px}',
     '.lens .ln-side p{margin:0 0 8px}',
     '.lens .ln-side .verdict{font-size:19px;margin-bottom:4px}',
+    '.lens .ln-sum:empty{display:none}',
+    '.lens .ln-sum{margin:0 0 14px}',
+    '.lens .ln-sum p{margin:0 0 6px}',
+    '.lens .ln-sum .verdict{font-size:21px;line-height:1.25;margin-bottom:4px}',
+    '.lens .ln-tc{margin:12px 0 10px;padding:10px 14px 10px 16px;background:var(--find-bg)}',
+    '.lens .ln-tc .big{font-size:22px;line-height:1.25;font-weight:700;margin-bottom:4px;font-variant-numeric:tabular-nums}',
+    '.lens .ln-tc p{margin:0 0 4px}',
     '.lens .ln-prog{display:grid;gap:8px;margin:4px 0 0}',
     '.lens .ln-prog .bar{height:4px}',
     '.lens .ln-prog .bar>i{background:var(--act)}',
@@ -500,9 +512,11 @@
           '</div>' +
           (fileOK ? '' : '<p class="ln-err">This copy is opened from a file. Browsers do not allow the text reader to start a worker from a file, so the screenshot check needs the folder served over http, for example with <code>python -m http.server</code> in the showcase folder.</p>') +
         '</div>' +
-        '<div class="ln-samples"><h2>Or try a fictional screenshot</h2><ul></ul></div>' +
+        '<div class="ln-samples"><h2>Or try a fictional screenshot</h2><ul></ul>' +
+          '<p class="small ln-demo">Showing Veto on a phone? Open the <a href="' + esc(at('demo/game.html')) + '" target="_blank" rel="noopener">fictional game Shardfall Arena</a>, take a screenshot with the phone’s buttons and share it to Veto.</p></div>' +
         '<div class="ln-main idle">' +
           '<div class="ln-stagewrap">' +
+            '<div class="ln-sum"></div>' +
             '<div class="ln-stage" tabindex="-1" aria-label="Your image with Veto’s marks"></div>' +
             '<div class="ln-capt" hidden>' +
               '<label class="check"><input type="checkbox" data-ctl="marks" checked> Veto’s marks</label>' +
@@ -519,7 +533,7 @@
       '</div>';
 
     var $ = function (s) { return el.querySelector(s); };
-    var stageEl = $('.ln-stage'), captEl = $('.ln-capt'), liveEl = $('.ln-live'), bodyEl = $('.ln-body'), dropEl = $('[data-drop]');
+    var sumEl = $('.ln-sum'), stageEl = $('.ln-stage'), captEl = $('.ln-capt'), liveEl = $('.ln-live'), bodyEl = $('.ln-body'), dropEl = $('[data-drop]');
     var listEl = $('.ln-samples ul'), langNote = $('.ln-lang-note'), mainEl = $('.ln-main');
 
     listEl.innerHTML = SAMPLES.map(function (s) {
@@ -589,6 +603,7 @@
       var label = tr(key, lang);
       var pct = typeof p === 'number' ? Math.max(0, Math.min(100, Math.round(p * 100))) : null;
       mainEl.classList.remove('idle');
+      sumEl.innerHTML = '';
       bodyEl.innerHTML = '<div class="ln-prog"><p>' + esc(label) + (pct != null ? ', ' + pct + '%' : '') + '.</p>' +
         '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"' + (pct != null ? ' aria-valuenow="' + pct + '"' : '') + ' aria-label="' + esc(label) + '">' +
         '<i style="width:' + (pct != null ? pct : 8) + '%"></i></div>' +
@@ -617,6 +632,11 @@
         if (!stillMine()) return null;
         state.img = img;
         renderStage();
+        // One column (a phone): the image and the answer sit below the picker, so bring them into view.
+        if (root.matchMedia && root.matchMedia('(max-width: 900px)').matches) {
+          // The site bar hides itself on the way down, so the answer can start at the very top.
+          try { mainEl.scrollIntoView({ block: 'start', behavior: 'auto' }); } catch (e) { /* ignore */ }
+        }
         prepared = prepare(img.el, img.w, img.h);
         var langs = langsFor();
         progressCb = function (m) {
@@ -702,6 +722,7 @@
     }
 
     function showError(msg) {
+      sumEl.innerHTML = '';
       bodyEl.innerHTML = '<p class="ln-err" role="alert">' + esc(msg) + '</p>';
       liveEl.textContent = '';
     }
@@ -765,6 +786,26 @@
       var word = vt('card.verdict.' + a, lang, { allow: 'Nothing is pushing you here', flag: 'Look before you click', pause: 'Several tricks at once: slow down', block: 'Stopped' }[a]);
       return '<p class="verdict ' + (a === 'allow' ? 'good' : 'bad') + '">' + esc(word) + '</p>';
     }
+    function fmtNum(n) {
+      try { return new Intl.NumberFormat({ en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' }[lang] || 'en-IE').format(n); } catch (e) { return String(n); }
+    }
+    /* Game money in euros: what the item takes at the least, the cheapest mix of packs, what is left over. */
+    function trueCostHTML(tc) {
+      if (!tc || !tc.spend) return '';
+      var h = '<div class="ln-tc"><h3 class="sr">' + esc(tr('trueCost', lang)) + '</h3>';
+      if (tc.item && tc.item.units) {
+        h += '<p class="big">' + esc(tr('tcHead', lang, { units: fmtNum(tc.item.units), unit: tc.unit, money: fmtMoney(tc.spend, lang) })) + '</p>';
+        if (tc.plan && tc.plan.length) {
+          var plan = tc.plan.map(function (p) { return (p.count > 1 ? p.count + ' × ' : '') + fmtNum(p.units) + ' ' + tc.unit; }).join(' + ');
+          h += '<p>' + esc(tr('tcPlan', lang, { plan: plan + ' = ' + fmtMoney(tc.spend, lang) })) + '</p>';
+        }
+        if (tc.leftoverUnits > 0) h += '<p>' + esc(tr('tcLeft', lang, { n: fmtNum(tc.leftoverUnits), unit: tc.unit, money: fmtMoney(tc.leftoverValue, lang) })) + '</p>';
+        if (tc.picked && tc.picked.covers && !tc.picked.cheapest && tc.picked.overpay && tc.picked.overpay.amount > 0) h += '<p>' + esc(tr('tcPicked', lang, { money: fmtMoney(tc.picked.overpay, lang) })) + '</p>';
+      } else {
+        h += '<p class="big">' + esc(tr('youPay', lang)) + ' ' + esc(fmtMoney(tc.spend, lang)) + '</p>';
+      }
+      return h + '</div>';
+    }
     function quoteHTML(q, terms) {
       return '<span class="q">' + esc(q) + '</span>';
     }
@@ -772,17 +813,21 @@
       var r = state.report, snap = state.snapshot;
       if (!r || !snap) return;
       var nF = r.findings.length;
-      var h = verdictHTML(r);
+      /* The answer first, above the image: the verdict, how many tricks, what the game money costs in euros,
+         the pause. On a phone this is what the person sees right after sharing a screenshot. */
+      var sum = verdictHTML(r);
       var nAll = nF + (r.truthGaps ? r.truthGaps.length : 0);
-      h += '<p>' + esc(nAll ? tr(nAll === 1 ? 'found1' : 'foundN', lang, { n: nAll }) : tr('none', lang)) + '</p>';
+      sum += '<p>' + esc(nAll ? tr(nAll === 1 ? 'found1' : 'foundN', lang, { n: nAll }) : tr('none', lang)) + '</p>';
       var t = state.times || {};
-      if (snap.text.length < 20) h += '<p class="ln-err">' + esc(tr('noText', lang)) + '</p>';
-
+      if (snap.text.length < 20) sum += '<p class="ln-err">' + esc(tr('noText', lang)) + '</p>';
+      sum += trueCostHTML(r.trueCost);
       if (r.decision && r.decision.action === 'pause' && r.decision.pauseSeconds) {
         /* the same length the live pause counts down: the engine's wait, at most 20 s under 16 (core/veto-sensor.js pauseSecs) */
         var ps = Math.round(r.decision.pauseSeconds); if (settings.minor && ps > 20) ps = 20;
-        h += '<p>' + esc(tr('pause', lang, { s: ps })) + '</p>';
+        sum += '<p>' + esc(tr('pause', lang, { s: ps })) + '</p>';
       }
+      sumEl.innerHTML = sum;
+      var h = '';
 
       if (nF) {
         h += '<h3>' + esc(tr('found', lang)) + '</h3><ol class="found">';
@@ -812,12 +857,6 @@
             (m.boxes.length ? '<button type="button" class="link" data-show="' + m.n + '">' + esc(tr('show', lang)) + '</button>' : '') + '</li>';
         });
         h += '</ol>';
-      }
-      var tc = r.trueCost;
-      if (tc && tc.spend) {
-        h += '<h3>' + esc(tr('trueCost', lang)) + '</h3><p>' + esc(tr('youPay', lang)) + ' <b>' + esc(fmtMoney(tc.spend, lang)) + '</b>' +
-          (tc.item && tc.item.units ? ' (' + tc.item.units + ' ' + esc(tc.unit) + ')' : '') +
-          (tc.leftoverUnits ? '; ' + tc.leftoverUnits + ' ' + esc(tc.unit) + ' ' + esc(tr('leftover', lang)) + (tc.leftoverValue ? ' (' + esc(fmtMoney(tc.leftoverValue, lang)) + ')' : '') : '') + '.</p>';
       }
       var help = (r.decision && r.decision.help) || [];
       // Belgium's lines have texts in the interface file; every other country's desk carries its own note
@@ -909,6 +948,7 @@
       revoke();
       state.img = null; state.snapshot = null; state.report = null; state.marks = []; state.sampleId = null;
       stageEl.innerHTML = ''; captEl.hidden = true;
+      sumEl.innerHTML = '';
       bodyEl.innerHTML = '<p class="ln-empty">Cleared. Nothing was kept.</p>';
       mainEl.classList.add('idle');
       liveEl.textContent = '';

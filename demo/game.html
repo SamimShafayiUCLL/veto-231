@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080c0f">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'none'">
+<meta name="robots" content="noindex">
+<title>Shardfall Arena (fictional game, Veto demo)</title>
+<!-- The live demo for "Veto in a mobile game": open this on a phone, take a screenshot with the phone's own
+     buttons, share the screenshot to the installed Veto app (Screenshot check). The game is the fictional
+     Shardfall Arena store from scenes/shardfall.js, shown like a native app: no address bar, no site chrome.
+     Nothing can be bought; nothing is sent anywhere. Script: docs/pitch/mobile-demo.md (team docs). -->
+<style>
+  html, body { margin: 0; height: 100%; background: #0b1115; }
+  body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  .app { min-height: 100%; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .app .s-shardfall { min-height: 100dvh; }
+  /* A phone game shop fits on one screen: the item, the clock and every pack must be in one screenshot.
+     The scene's own footer line stays below: it says the game is fictional. */
+  .app .s-shardfall .sf-top { padding: 8px 12px; }
+  .app .s-shardfall .sf-main { padding: 10px 12px; gap: 12px; }
+  .app .s-shardfall .sf-feature { grid-template-columns: 112px minmax(0, 1fr); align-items: stretch; }
+  .app .s-shardfall .sf-stage { aspect-ratio: auto; min-height: 0; }
+  .app .s-shardfall .sf-art { width: 96px; }
+  .app .s-shardfall .sf-ribbon { top: 8px; left: 8px; font-size: 11px; padding: 3px 8px; }
+  .app .s-shardfall .sf-info { padding: 10px 12px 12px 4px; gap: 6px; }
+  .app .s-shardfall .sf-name { font-size: 26px; }
+  .app .s-shardfall .sf-desc { display: none; }
+  .app .s-shardfall .sf-price strong { font-size: 26px; }
+  .app .s-shardfall .sf-price .sf-ico { width: 22px; height: 22px; }
+  .app .s-shardfall .sf-timer { font-size: 13px; padding: 5px 9px; }
+  .app .s-shardfall .sf-clock { font-size: 17px; }
+  .app .s-shardfall .sf-social { font-size: 12.5px; }
+  .app .s-shardfall .sf-shop { gap: 8px; }
+  .app .s-shardfall .sf-shop h3 { font-size: 19px; }
+  .app .s-shardfall .sf-need { margin-top: -4px; font-size: 13px; }
+  .app .s-shardfall .sf-bundles { gap: 10px; }
+  .app .s-shardfall .sf-tile { padding: 6px 10px; }
+  .app .s-shardfall .sf-gems { width: 44px; height: 36px; }
+  .app .s-shardfall .sf-amt { font-size: 17px; }
+  .app .s-shardfall .sf-paybar { padding: 10px 12px; }
+  .app .s-shardfall .sf-buy { min-height: 50px; padding: 12px 18px; font-size: 19px; }
+  .fs-hint { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 10;
+    font: 600 14px/1.3 system-ui, sans-serif; color: #e9f2f1; background: rgba(8, 12, 15, .92); border: 1px solid #263640;
+    border-radius: 999px; padding: 10px 16px; white-space: nowrap; }
+  .fs-hint[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<p class="fs-hint" id="fs-hint">Tap the screen for full screen, then take a screenshot</p>
+<script src="../scenes/shardfall.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

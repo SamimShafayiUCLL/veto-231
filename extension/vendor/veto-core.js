@@ -1100,7 +1100,7 @@
       els.push({
         id: e.id != null ? String(e.id) : 'el-' + i, role: e.role || 'text', text: typeof e.text === 'string' ? normClock(e.text) : '',
         checked: e.checked, prominence: typeof e.prominence === 'number' ? e.prominence : undefined,
-        layer: typeof e.layer === 'number' && e.layer >= 1 ? e.layer : 1, group: e.group, price: e.price, preset: e.preset === false ? false : undefined
+        layer: typeof e.layer === 'number' && e.layer >= 1 ? e.layer : 1, box: e.box && typeof e.box === 'object' ? e.box : undefined, group: e.group, price: e.price, preset: e.preset === false ? false : undefined
       });
     }
     const terms = [];
@@ -1590,6 +1590,29 @@
     return { counts: counts, cents: cost[best], units: best * g };
   }
 
+  const RE_RECEIVE_TAIL = /(?:\byou(?:'ll| will| now)? (?:get|receive)|\byou(?:'ve)? got|\bje (?:krijgt|ontvangt)|\bkrijg je|\bontvang je|\bvous (?:recevez|obtenez)|\btu (?:re[cç]ois|obtiens)|\bdu (?:bekommst|erh[aä]ltst)|\bsie erhalten)[:\s]{0,3}$/i;
+
+  // Does the element right after `el` (same row when boxes are known) carry a price?
+  function priceBeside(ctx, el) {
+    const i = ctx.els.indexOf(el);
+    if (i < 0 || i + 1 >= ctx.els.length) return false;
+    const nx = ctx.els[i + 1];
+    if (!nx || nx.text.length > 40) return false;
+    // The neighbour is just a price ("€19.99", "BUY €19.99"), not another offer with its own units.
+    RE_UNITS.lastIndex = 0;
+    if (RE_UNITS.test(nx.text)) return false;
+    RE_PRICE.lastIndex = 0;
+    const hasPrice = (nx.price && nx.price.amount > 0) || RE_PRICE.test(nx.text);
+    RE_PRICE.lastIndex = 0; RE_UNITS.lastIndex = 0;
+    if (!hasPrice) return false;
+    const a = el.box, b = nx.box;
+    if (a && b && typeof a.y === 'number' && typeof b.y === 'number') {
+      const ov = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (ov < 0.4 * Math.min(a.h, b.h)) return false;
+    }
+    return true;
+  }
+
   function detectVirtualCurrency(ctx) {
     const found = [];   // { units, unit, price, currency, quote, el, start, end, corpus }
     const push = function (h, unitsRaw, unitWord, priceStr) {
@@ -1656,14 +1679,23 @@
       if (/(?:you have|balance|saldo|je hebt|solde|vous avez|tu as|du hast|guthaben|kontostand)[:\s]{1,3}$/i.test(before) || RE_WALLET_TAIL_1.test(h.corpus.text.slice(h.end, Math.min(h.hi, h.end + 26)))) return;
       if (R('^\\s?(?:(?:for|voor|pour|für|à|=|:|-|–|—|·|\\|)\\s?)?' + PRICE, 'i').test(after + h.corpus.text.slice(h.end + 14, Math.min(h.hi, h.end + 30)))) return;
       if (h.el && h.el.price && h.el.price.amount > 0) return;
+      // "You get 2,400 shards": what a bundle gives, not what an item costs.
+      if (RE_RECEIVE_TAIL.test(before)) return;
+      // A bundle tile: its size matches a bundle and the bundle's price sits in the next element of the same row.
+      const sized = bundles.some(function (b) { return b.units === units; });
+      if (sized && h.el && priceBeside(ctx, h.el)) return;
       let score = 0;
       if (h.el && (h.el.group === 'cta' || h.el.group === 'pay')) score += 3;
       if (h.el && h.el.role === 'button') score += 2;
       if (h.el && RE_COMMIT.test(h.el.text)) score += 2;
       if (RE_COST_CUE.test(before)) score += 1;
       if (h.el && h.el.role === 'price') score += 1;
-      cands.push({ units: units, h: h, score: score, before: before });
+      cands.push({ units: units, h: h, score: score, before: before, sized: sized });
     });
+    // A candidate the size of a bundle is more likely a bundle than an item: prefer any other.
+    if (cands.some(function (c) { return !c.sized; })) {
+      for (let i = cands.length - 1; i >= 0; i--) if (cands[i].sized) cands.splice(i, 1);
+    }
     if (!cands.length) return { unit: unit, bundles: bundles, item: null };
     cands.sort(function (a, b) { return b.score - a.score || a.h.index - b.h.index; });
     const item = cands[0];

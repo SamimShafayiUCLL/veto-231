@@ -3,7 +3,7 @@
    Run it after any app file changes (the integrator runs it last):   node icons/gen-precache.mjs
    Check only (exit 1 if sw.js is out of date, for CI or the smoke test): node icons/gen-precache.mjs --check
 
-   Precached at install: the page(s), the manifest, and every file in app/ core/ scenes/ data/ assets/,
+   Precached at install: the page(s), the manifest, and every file in app/ core/ scenes/ data/ assets/ demo/,
    the PNG/SVG icons, and samples/ images up to 1 MB each (not samples/src/, the tool that renders them). Not precached (cached on first use instead, or never):
    vendor/ (OCR language files are cached the first time the screenshot check runs; vendor/llm/ is never cached
    by the service worker), tests, tools, docs, Markdown, Node-only .mjs files, and any single file over 2 MB. */
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SW = join(ROOT, 'sw.js');
 const TOP = ['index.html', 'ai.html', 'privacy.html', 'manifest.webmanifest'];
-const DIRS = ['app', 'core', 'scenes', 'data', 'assets'];
+const DIRS = ['app', 'core', 'scenes', 'data', 'assets', 'demo'];
 const MAX_FILE = 2 * 1024 * 1024;
 const MAX_SAMPLE = 1024 * 1024;
 const SKIP = /(^|\/)\.|\.(md|mjs|map|txt|py|bak|orig|tmp)$|\.test\.|(^|\/)(test|tests|node_modules)\/|(^|\/)feedback-cases\.json$/i;   // teammates' feedback cases are never part of the public offline copy

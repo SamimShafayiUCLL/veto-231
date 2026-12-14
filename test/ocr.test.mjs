@@ -171,6 +171,25 @@ test('order: a two-column card grid is read card by card, not across', () => {
   assert.equal(r.trueCost.item.units, 650);
 });
 
+test('order: a price column with a "best value" badge stays in rows (pack tiles)', () => {
+  // Pack tiles: label on the left, price on the right, a badge above the last price. Not two text columns.
+  const ws = words([
+    [40, 100, 30, 'Get gems'],
+    [140, 200, 30, '500 gems'], [620, 200, 26, '€4.99'],
+    [140, 300, 30, '1,100 gems'], [620, 315, 26, '€9.99'],
+    [140, 340, 22, '+100 bonus gems'],
+    [600, 400, 22, 'BEST VALUE'],
+    [140, 450, 30, '2,800 gems'], [600, 465, 26, '€24.99'],
+    [140, 490, 22, '+300 bonus gems'],
+    [60, 600, 28, 'The Starfall Cape costs 1,800 gems']
+  ]);
+  const snap = ocr.toSnapshot(ws, { width: 780, height: 700, lang: 'en' });
+  assert.ok(snap.text.indexOf('1,100 gems') < snap.text.indexOf('€9.99') && snap.text.indexOf('€9.99') < snap.text.indexOf('2,800 gems'), snap.text);
+  const r = core.analyze(snap);
+  const b = r.trueCost && r.trueCost.bundles.filter(function (x) { return x.units === 2800; })[0];
+  assert.ok(b && b.price === 24.99, JSON.stringify(r.trueCost && r.trueCost.bundles));
+});
+
 test('order: a label / price table stays in rows', () => {
   const ws = words([
     [40, 100, 30, 'Betaal de openstaande kosten'],
@@ -314,4 +333,93 @@ test('controls: a round control from the pixel pass becomes a radio', () => {
   assert.equal(ex.role, 'radio');
   assert.equal(ex.checked, true);
   assert.equal(el(snap, /^Standaard/).checked, false);
+});
+
+/* ---------------- virtual currency: which number is the item, which is a bundle ---------------- */
+const SHARD_LINES = {
+  en: ['You pay €19.99, you get 2,400 shards', '+100 bonus shards', '+400 bonus shards', 'BUY NOW €19.99'],
+  nl: ['Je betaalt €19.99, je krijgt 2.400 shards', '+100 bonus shards', '+400 bonus shards', 'NU KOPEN €19.99'],
+  fr: ['Vous payez €19.99, vous recevez 2 400 shards', '+100 bonus shards', '+400 bonus shards', 'ACHETER €19.99'],
+  de: ['Du zahlst €19.99, du erhältst 2.400 shards', '+100 bonus shards', '+400 bonus shards', 'JETZT KAUFEN €19.99']
+};
+function shardfall(lang) {
+  const t = SHARD_LINES[lang];
+  return words([
+    [80, 90, 24, 'shop.shardquest.example'],
+    [60, 200, 44, 'Storm Knight outfit'],
+    [60, 270, 30, '1,800 shards'],
+    [60, 520, 30, 'Top up shards'],
+    [60, 580, 28, '500 shards'], [560, 580, 28, '€4.99'],
+    [60, 640, 28, '1,100 shards'], [560, 640, 28, '€9.99'],
+    [60, 660 + 20, 22, '+100 bonus shards'],
+    [60, 740, 28, '2,400 shards'], [560, 740, 28, '€19.99'],
+    [60, 780, 22, t[2]],
+    [60, 850, 26, t[0]],
+    [250, 920, 36, t[3]]
+  ]);
+}
+for (const lang of ['en', 'nl', 'fr', 'de']) {
+  test('virtual currency (' + lang + '): the item is the outfit price, not the selected bundle', () => {
+    const snap = ocr.toSnapshot(shardfall(lang), { width: 780, height: 1100, lang });
+    const r = core.analyze(snap);
+    assert.ok(r.trueCost, codes(r).join());
+    assert.equal(r.trueCost.item.units, 1800);
+    // cheapest cover of 1,800: four packs of 500 (EUR 19.96, 200 left over) beats 1,100 + 2 x 500 (EUR 19.97)
+    assert.deepEqual(r.trueCost.plan.map((p) => [p.units, p.count]), [[500, 4]]);
+    assert.equal(r.trueCost.spend.amount, 19.96);
+    assert.equal(r.trueCost.leftoverUnits, 200);
+  });
+}
+
+/* The selected tile's label and price arrive as two neighbouring elements (OCR and DOM sensors split them). */
+function tileSnap(extra) {
+  const box = (y, x = 60, w = 300) => ({ x, y, w, h: 28 });
+  return {
+    source: 'ocr', url: 'https://shop.shardquest.example/', text: '',
+    elements: [
+      { id: 'a', role: 'text', text: 'Top up shards', box: box(100) },
+      { id: 'b', role: 'price', text: '500 shards €4.99', price: { amount: 4.99, currency: 'EUR' }, box: box(160) },
+      { id: 'c', role: 'text', text: '1,100 shards', box: box(220) },
+      { id: 'd', role: 'price', text: '€9.99', price: { amount: 9.99, currency: 'EUR' }, box: box(220, 400, 100) },
+      { id: 'e', role: 'button', text: '2,400 shards', box: box(280) },
+      { id: 'f', role: 'button', text: '€19.99', price: { amount: 19.99, currency: 'EUR' }, box: box(280, 400, 100) }
+    ].concat(extra)
+  };
+}
+function withText(s) { s.text = s.elements.map((e) => e.text).join('\n'); return s; }
+
+test('virtual currency: a bundle tile split from its price is not the item; the real item wins', () => {
+  const r = core.analyze(withText(tileSnap([{ id: 'g', role: 'text', text: '1,800 shards', box: { x: 60, y: 40, w: 300, h: 28 } }])));
+  assert.equal(r.trueCost.item.units, 1800);
+  assert.equal(r.trueCost.item.elementId, 'g');
+});
+
+test('virtual currency: a bundle-sized item still counts when nothing else is a candidate', () => {
+  const s = withText({
+    source: 'ocr', url: 'https://shop.shardquest.example/',
+    elements: [
+      { id: 'n', role: 'text', text: 'Moon Blade' },
+      { id: 'i', role: 'text', text: '500 gems' },
+      { id: 'b', role: 'price', text: '500 gems €4.99', price: { amount: 4.99, currency: 'EUR' } },
+      { id: 'c', role: 'price', text: '1,100 gems €9.99', price: { amount: 9.99, currency: 'EUR' } },
+      { id: 'd', role: 'price', text: '2,400 gems €19.99', price: { amount: 19.99, currency: 'EUR' } }
+    ]
+  });
+  const r = core.analyze(s);
+  assert.equal(r.trueCost.item.units, 500);
+  assert.equal(r.trueCost.spend.amount, 4.99);
+});
+
+test('virtual currency: an item inside a buy button (DOM snapshot) is still found', () => {
+  const r = core.analyze(withText({
+    source: 'dom', url: 'https://shop.shardquest.example/',
+    elements: [
+      { id: 'b', role: 'price', text: '500 gems €4.99', price: { amount: 4.99, currency: 'EUR' } },
+      { id: 'c', role: 'price', text: '1,100 gems €9.99', price: { amount: 9.99, currency: 'EUR' } },
+      { id: 'd', role: 'price', text: '2,400 gems €19.99', price: { amount: 19.99, currency: 'EUR' } },
+      { id: 'buy', role: 'button', group: 'cta', text: 'Buy Storm Knight outfit for 1,800 gems', prominence: 1 }
+    ]
+  }));
+  assert.equal(r.trueCost.item.units, 1800);
+  assert.equal(r.trueCost.item.elementId, 'buy');
 });
