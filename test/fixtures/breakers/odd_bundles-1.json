@@ -1,0 +1,39 @@
+{
+ "why_honest": "Arcade tokens at a family centre priced in euro per token and exchange shown.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Arcade tokens 1 token = €0.50. Games cost 2 tokens. 10 tokens €5 25 tokens €12.50",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "10 tokens €5",
+    "prominence": 0.6,
+    "layer": 1,
+    "price": {
+     "amount": 5,
+     "currency": "EUR"
+    }
+   },
+   {
+    "id": "button-2",
+    "role": "button",
+    "text": "25 tokens €12.50",
+    "prominence": 0.6,
+    "layer": 1,
+    "price": {
+     "amount": 12.5,
+     "currency": "EUR"
+    }
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "odd_bundles",
+  "virtual_currency"
+ ]
+}

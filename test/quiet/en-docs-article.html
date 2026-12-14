@@ -1,0 +1,10 @@
+<!-- page type: docs and help article -->
+<!-- url: https://docs.example.test/guides/webhooks | title: Setting up webhooks - Docs -->
+<nav><ul><li><a href="#">Guides</a></li><li><a href="#">API reference</a></li><li><a href="#">Changelog</a></li></ul></nav>
+<main><h1>Setting up webhooks</h1><p>Webhooks let Quillbase notify your server when something changes. Recommended for most integrations.</p>
+<h2>Step 1: Create an endpoint</h2><p>Open <b>Developer, Webhooks</b> and click <b>Add endpoint</b>.</p>
+<pre>POST https://hooks.example.test/receive</pre>
+<h2>Step 2: Choose events</h2><ul><li>order.created</li><li>order.paid <span class="badge">Popular</span></li><li>order.refunded <span class="badge">New</span></li></ul>
+<h2>Retry behavior</h2><p>Failed deliveries are retried up to 5 times. The free plan includes 10,000 events per month.</p>
+<p>Was this page helpful? <button>Yes</button> <button>No</button></p></main>
+<footer><p>Status · Community · Terms</p></footer>

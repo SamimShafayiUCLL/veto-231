@@ -1,0 +1,23 @@
+{
+ "why_honest": "Warehouse dashboard with real stock counts.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Warehouse stock Pallet jacks Only 3 left in stock Reorder level 5 Create purchase order",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Create purchase order",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "false_scarcity"
+ ]
+}

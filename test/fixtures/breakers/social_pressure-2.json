@@ -1,0 +1,15 @@
+{
+ "why_honest": "Intern dashboard: mensen bekijken vandaag de pagina.",
+ "lang": "nl",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "nl",
+  "text": "Statistieken 238 mensen bekijken deze pagina deze week.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "social_pressure"
+ ]
+}

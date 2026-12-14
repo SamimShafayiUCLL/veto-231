@@ -1,0 +1,38 @@
+{
+ "why_honest": "Cloud credits explained with transparent price.",
+ "lang": "de",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "de",
+  "text": "Guthaben 1 Credit = 1 Seite OCR = € 0,02. 100 Credits für € 2,00 500 Credits für € 10,00",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "100 Credits für € 2,00",
+    "prominence": 0.6,
+    "layer": 1,
+    "price": {
+     "amount": 2,
+     "currency": "EUR"
+    }
+   },
+   {
+    "id": "button-2",
+    "role": "button",
+    "text": "500 Credits für € 10,00",
+    "prominence": 0.6,
+    "layer": 1,
+    "price": {
+     "amount": 10,
+     "currency": "EUR"
+    }
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "virtual_currency"
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "why_honest": "Rechnung per Post ist vorausgewählt und kostenlos.",
+ "lang": "de",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "de",
+  "text": "Bestellung Rechnung per E-Mail Kaufen",
+  "elements": [
+   {
+    "id": "checkbox-1",
+    "role": "checkbox",
+    "text": "Rechnung per E-Mail",
+    "checked": true,
+    "prominence": 0.3,
+    "layer": 1
+   },
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Kaufen",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "preticked_extra"
+ ]
+}

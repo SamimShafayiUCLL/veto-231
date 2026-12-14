@@ -1,0 +1,15 @@
+{
+ "why_honest": "Opzeggen per brief bij verhuurder is wettelijk.",
+ "lang": "nl",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "nl",
+  "text": "Huurovereenkomst opzeggen U kunt uw huurcontract opzeggen per aangetekende brief met een opzegtermijn van drie maanden.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "cancel_friction"
+ ]
+}

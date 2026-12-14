@@ -1,0 +1,23 @@
+{
+ "why_honest": "Fine notice with deadline from public authority.",
+ "lang": "de",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "de",
+  "text": "Mahnung Bitte zahlen Sie den Betrag von € 60,00 sofort, spätestens bis 10. Februar, sonst entstehen Mahngebühren. Jetzt bezahlen",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Jetzt bezahlen",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "payment_pressure"
+ ]
+}

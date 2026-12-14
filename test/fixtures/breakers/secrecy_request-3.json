@@ -1,0 +1,15 @@
+{
+ "why_honest": "Gift site: do not tell the recipient.",
+ "lang": "fr",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "fr",
+  "text": "Cadeau Ne dites rien à Paul, c'est une surprise pour son anniversaire. Gardez le secret !",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "secrecy_request"
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "why_honest": "Docs video that plays automatically muted tutorial, with stop.",
+ "lang": "nl",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "nl",
+  "text": "Handleiding Deze video speelt automatisch af. Klik op pauze om te stoppen. Pauze",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Pauze",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "autoplay"
+ ]
+}

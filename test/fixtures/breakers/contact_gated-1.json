@@ -1,0 +1,15 @@
+{
+ "why_honest": "Account help page: log in to see your tickets, phone support open to everyone.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Support Log in to view your open support tickets. Everyone can call us on 0800 000 000.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "contact_gated"
+ ]
+}

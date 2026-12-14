@@ -705,7 +705,7 @@
     </tbody>
   </table></div>
 </section>
-<section class="sec" aria-labelledby="vs-map-h">
+<section class="sec" data-veto-ignore aria-labelledby="vs-map-h">
   <h2 id="vs-map-h">Each pattern points to the rules it may conflict with</h2>
   <p>Whether it does depends on facts a scanner cannot see, such as whether a timer is real. Not legal advice.</p>
   <details class="vs-cli"><summary>Show the rule map</summary><div class="scroll">${mapTable()}</div>

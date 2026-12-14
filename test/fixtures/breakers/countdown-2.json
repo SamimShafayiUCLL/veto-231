@@ -1,0 +1,15 @@
+{
+ "why_honest": "Study timer ends in 25:00 pomodoro.",
+ "lang": "fr",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "fr",
+  "text": "Minuteur Pomodoro Série de travail: 25:00 restantes. Vous pouvez arrêter quand vous voulez.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "countdown"
+ ]
+}

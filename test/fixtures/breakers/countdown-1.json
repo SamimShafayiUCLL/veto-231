@@ -1,0 +1,23 @@
+{
+ "why_honest": "Exam platform timer: the exam time left.",
+ "lang": "nl",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "nl",
+  "text": "Toets wiskunde Resterende tijd: 45:00 minuten. Uw antwoorden worden automatisch opgeslagen. Volgende vraag",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Volgende vraag",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "countdown"
+ ]
+}

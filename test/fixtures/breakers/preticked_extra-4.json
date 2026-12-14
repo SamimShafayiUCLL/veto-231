@@ -1,0 +1,31 @@
+{
+ "why_honest": "Terms-accept checkbox ticked by user in a saved draft; the form is a school enrolment with no extras.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Enrol I confirm the details above are correct Enrol",
+  "elements": [
+   {
+    "id": "checkbox-1",
+    "role": "checkbox",
+    "text": "I confirm the details above are correct",
+    "checked": true,
+    "prominence": 0.3,
+    "layer": 1
+   },
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Enrol",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "preticked_extra"
+ ]
+}

@@ -1,0 +1,23 @@
+{
+ "why_honest": "Library: only 2 copies left of a borrowable book, no purchase.",
+ "lang": "nl",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "nl",
+  "text": "Catalogus Nog 2 exemplaren beschikbaar om te lenen. Gratis met uw bibliotheekpas. Reserveren",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Reserveren",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "false_scarcity"
+ ]
+}

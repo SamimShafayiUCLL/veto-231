@@ -81,6 +81,8 @@ In Node, a file that needs another core file does `const tiny = (typeof module==
 }
 ```
 
+**Commerce gate (14 Dec).** The pressure findings `countdown`, `fake_urgency`, `false_scarcity`, `social_pressure`, `hidden_fee` and the catch-all `preticked_extra` count only where the person is being moved to buy, book, order, subscribe, sign up, top up, donate or hand over data (`commerceContext(ctx, el)` in veto-core.js). Evidence: a control with buy, pay, order, book, subscribe, sign-up, add-to-cart, checkout or top-up wording (or a cart control), a choosable priced item (priced button, box, radio), a price next to a pick-one button, a sign-up or contact-data form, or a section heading that offers things to add. When `el.heading` exists the section is judged first. Without a buy control, back-office, mail, exam, study and library words outweigh selling words; a bare text with no controls at all is judged as what it says. A sale word right beside the pressure ("SALE! Grab the best deals in 09h") always counts. A box's own price comes only from its own label or its own row (`htmlToSnapshot` gives a row price to a box only when the row holds that box alone); a label that says free or included takes no price from around it.
+
 ### Report (engine output)
 ```js
 {

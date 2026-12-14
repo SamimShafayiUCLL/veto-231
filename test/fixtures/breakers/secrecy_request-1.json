@@ -1,0 +1,15 @@
+{
+ "why_honest": "Surprise party planning page: keep it secret from the birthday kid.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Surprise party Don't tell Anna about the party. It is a surprise! Keep it secret until Saturday.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "secrecy_request"
+ ]
+}

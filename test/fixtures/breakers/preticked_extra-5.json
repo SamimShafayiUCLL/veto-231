@@ -1,0 +1,32 @@
+{
+ "why_honest": "Option remplie par défaut : Sauvegarde automatique gratuite.",
+ "lang": "fr",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "fr",
+  "text": "Paramètres Sauvegarde automatique de mes documents Mode sombre",
+  "elements": [
+   {
+    "id": "checkbox-1",
+    "role": "checkbox",
+    "text": "Sauvegarde automatique de mes documents",
+    "checked": true,
+    "prominence": 0.3,
+    "layer": 1
+   },
+   {
+    "id": "checkbox-2",
+    "role": "checkbox",
+    "text": "Mode sombre",
+    "checked": false,
+    "prominence": 0.3,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "preticked_extra"
+ ]
+}

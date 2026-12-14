@@ -1,0 +1,23 @@
+{
+ "why_honest": "Registre : 2 personnes consultent le document (collaboratif).",
+ "lang": "fr",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "fr",
+  "text": "Document partagé 2 personnes consultent ce document en ce moment. Quitter",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Quitter",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "social_pressure"
+ ]
+}

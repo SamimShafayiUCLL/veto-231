@@ -351,12 +351,25 @@
       if (el.group) out.group = el.group;
       const given = node && (a['data-veto-price'] || a['data-price']);
       let price = given !== undefined && given !== '' && isFinite(Number(String(given).replace(',', '.'))) ? { amount: Number(String(given).replace(',', '.')), currency: 'EUR' } : priceIn(el.text);
-      if (!price && el.priceText) price = priceIn(el.priceText);
+      // a box whose own words say it is free or included takes no price from the words around it
+      if (!price && el.priceText && !RE_OWN_FREE.test(el.text)) price = priceIn(el.priceText);
       if (price) out.price = price;
       elements.push(out);
       return out;
     }
 
+    const RE_OWN_FREE = /(?:^|[^a-zà-ÿ])(?:free|gratis|gratuit|gratuite|kostenlos|kostenfrei|inbegrepen|included|inclus|incluse|inklusive|inkl|enthalten|offert|offerte|kosteloos)(?![a-zà-ÿ])/i;
+    // how many boxes (checkbox, radio, switch) a part of the page holds
+    function choicesIn(nd) {
+      let n = 0;
+      (function walk(x) {
+        if (x.text !== undefined) return;
+        if (x.tag === 'input' && /^(?:checkbox|radio)$/i.test(x.attrs.type || '')) n++;
+        else if (String(x.attrs.role || '').toLowerCase() === 'switch') n++;
+        for (let i = 0; i < x.children.length; i++) walk(x.children[i]);
+      })(nd);
+      return n;
+    }
     function labelText(node) {
       const a = node.attrs;
       const wrap = closest(node.parent, function (n) { return n.tag === 'label'; });
@@ -526,7 +539,9 @@
           if (role === 'checkbox' || role === 'radio' || role === 'switch') {
             checked = isChecked(nd);
             priceText = describedText(nd);
-            if (!priceText && lt.label && lt.label.parent && lt.label.parent.tag !== '#root') {
+            // The price shown at the end of a row belongs to this box only when the row holds this box alone: a price in the row of
+            // two boxes ("Handbagage inbegrepen / Extra koffer € 25") is a neighbour's.
+            if (!priceText && lt.label && lt.label.parent && lt.label.parent.tag !== '#root' && choicesIn(lt.label.parent) <= 1) {
               const rowText = textOf(lt.label.parent);
               if (rowText.length <= 160) priceText = rowText;
             }

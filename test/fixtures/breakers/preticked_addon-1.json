@@ -1,0 +1,47 @@
+{
+ "why_honest": "Booking: free baggage already included, ticked, labelled included at no cost.",
+ "lang": "nl",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "nl",
+  "text": "Uw boeking Handbagage inbegrepen (gratis) Extra koffer (€ 25) Doorgaan",
+  "elements": [
+   {
+    "id": "checkbox-1",
+    "role": "checkbox",
+    "text": "Handbagage inbegrepen (gratis)",
+    "checked": true,
+    "prominence": 0.3,
+    "layer": 1,
+    "price": {
+     "amount": 25,
+     "currency": "EUR"
+    }
+   },
+   {
+    "id": "checkbox-2",
+    "role": "checkbox",
+    "text": "Extra koffer (€ 25)",
+    "checked": false,
+    "prominence": 0.3,
+    "layer": 1,
+    "price": {
+     "amount": 25,
+     "currency": "EUR"
+    }
+   },
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Doorgaan",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "preticked_addon"
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "why_honest": "Seller dashboard: customers have ordered today.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Seller dashboard 12 customers have ordered today. 3 customers have bought in the last hour.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "social_pressure"
+ ]
+}

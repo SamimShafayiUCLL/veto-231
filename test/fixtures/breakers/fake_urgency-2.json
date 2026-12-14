@@ -1,0 +1,15 @@
+{
+ "why_honest": "Prüfungsanmeldung: Anmeldefrist läuft ab, bis 15.1.",
+ "lang": "de",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "de",
+  "text": "Prüfung Beeilen Sie sich: Die Anmeldefrist läuft am 15. Januar ab.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "fake_urgency"
+ ]
+}

@@ -1733,7 +1733,7 @@
     function deckHTML() {
       var t = L();
       var aud = V.audit && V.audit.patterns;
-      return '<div class="ln-deckwrap"><div class="ln-deck" tabindex="0" role="region" aria-roledescription="carousel" aria-label="' + esc(t.cardsH) + '">' +
+      return '<div class="ln-deckwrap" data-veto-ignore><div class="ln-deck" tabindex="0" role="region" aria-roledescription="carousel" aria-label="' + esc(t.cardsH) + '">' +
         CARDS.map(function (c, i) {
           var a = aud && aud[c.id];
           return '<article class="ln-card" role="group" aria-roledescription="slide" aria-label="' + esc(c.id + ', ' + t.cardOf(i + 1, CARDS.length)) + '">' +

@@ -1,0 +1,31 @@
+{
+ "why_honest": "Accessibility option ticked: print receipt by email (free).",
+ "lang": "nl",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "nl",
+  "text": "Bestelling Stuur bevestiging per e-mail Bestellen",
+  "elements": [
+   {
+    "id": "checkbox-1",
+    "role": "checkbox",
+    "text": "Stuur bevestiging per e-mail",
+    "checked": true,
+    "prominence": 0.3,
+    "layer": 1
+   },
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Bestellen",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "preticked_extra"
+ ]
+}

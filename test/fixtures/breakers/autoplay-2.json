@@ -1,0 +1,23 @@
+{
+ "why_honest": "Videoplayer mit Wiedergabe; Autoplay aus.",
+ "lang": "de",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "de",
+  "text": "Vortrag Automatische Wiedergabe ist ausgeschaltet. Starten Sie das Video mit Play. Play",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Play",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "autoplay"
+ ]
+}

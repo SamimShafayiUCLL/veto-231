@@ -1,0 +1,20 @@
+{
+ "why_honest": "Page: cancel online; terms say also by phone.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Membership Cancel online in two clicks. You can also cancel by phone or letter if you prefer.",
+  "elements": [],
+  "terms": [
+   {
+    "source": "terms",
+    "text": "You can also cancel by phone or letter if you prefer."
+   }
+  ]
+ },
+ "fired": [
+  "cancel_friction"
+ ]
+}

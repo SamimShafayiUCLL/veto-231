@@ -1,0 +1,32 @@
+{
+ "why_honest": "Notifications settings with Remind me.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Notifications Remind me about upcoming appointments Marketing push",
+  "elements": [
+   {
+    "id": "checkbox-1",
+    "role": "checkbox",
+    "text": "Remind me about upcoming appointments",
+    "checked": true,
+    "prominence": 0.3,
+    "layer": 1
+   },
+   {
+    "id": "checkbox-2",
+    "role": "checkbox",
+    "text": "Marketing push",
+    "checked": false,
+    "prominence": 0.3,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "preticked_extra"
+ ]
+}

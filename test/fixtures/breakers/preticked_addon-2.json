@@ -1,0 +1,35 @@
+{
+ "why_honest": "Selected shipping tracking included at no charge.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Checkout Include tracking number (free) Total: €32.00 Place order",
+  "elements": [
+   {
+    "id": "checkbox-1",
+    "role": "checkbox",
+    "text": "Include tracking number (free)",
+    "checked": true,
+    "prominence": 0.3,
+    "layer": 1,
+    "price": {
+     "amount": 32,
+     "currency": "EUR"
+    }
+   },
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Place order",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "preticked_addon"
+ ]
+}

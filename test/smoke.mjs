@@ -11,6 +11,8 @@
 //    no emoji, no banned marketing words, every scene on a .example domain, sw.js precache list up to date.
 //
 // Exit code 0 = all good, 1 = at least one check failed. Prints one line per check.
+//
+// The separate slow browser check is test/lens-e2e.mjs (headless Chrome/Edge runs the 8 Screenshot-check samples).
 
 import fs from 'node:fs';
 import path from 'node:path';

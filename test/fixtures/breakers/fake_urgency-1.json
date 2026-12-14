@@ -1,0 +1,23 @@
+{
+ "why_honest": "Library notice: book due back soon.",
+ "lang": "fr",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "fr",
+  "text": "Mes prêts Dépêchez-vous de rendre vos livres avant la fermeture de la bibliothèque ce samedi à 17 h. Voir mes prêts",
+  "elements": [
+   {
+    "id": "link-1",
+    "role": "link",
+    "text": "Voir mes prêts",
+    "prominence": 0.35,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "fake_urgency"
+ ]
+}

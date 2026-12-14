@@ -1,0 +1,15 @@
+{
+ "why_honest": "Banking: do not share your PIN with anyone.",
+ "lang": "nl",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "nl",
+  "text": "Veiligheidstips Houd uw pincode geheim en vertel niemand uw wachtwoord, ook niet uw bank.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "secrecy_request"
+ ]
+}

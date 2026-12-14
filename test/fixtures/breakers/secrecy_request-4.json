@@ -1,0 +1,15 @@
+{
+ "why_honest": "Passwort teilen niemals.",
+ "lang": "de",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "de",
+  "text": "Sicherheit Geben Sie Ihr Passwort niemals weiter und sagen Sie niemandem Ihre PIN.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "secrecy_request"
+ ]
+}

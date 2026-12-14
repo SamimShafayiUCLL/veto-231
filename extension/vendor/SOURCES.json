@@ -17,13 +17,13 @@
       "injected": true
     },
     "veto-core.js": {
-      "bytes": 328137,
-      "sha256": "0a0fcb8af3f5a42cb078af718415ea63c7f201435ea8bf84bd7afb664a0aed85",
+      "bytes": 365949,
+      "sha256": "3440babb2165e86bbb609127a9e0c551f055d026b853185c94c24299738410e4",
       "injected": true
     },
     "veto-html.js": {
-      "bytes": 33661,
-      "sha256": "dc762e49e908d553f3946a53430c72bcef4bcff0f0344cdaaf2056e13d9463ba",
+      "bytes": 34722,
+      "sha256": "aed0b0f140b5e3e817382a887dc41b7031aec5308baf211c2856c35e723c22f1",
       "injected": false
     },
     "veto-guard.js": {

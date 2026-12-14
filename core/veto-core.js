@@ -53,6 +53,9 @@
     return new RegExp(out, flags === undefined ? 'gi' : flags);
   }
 
+  // Word edges for sources that must not match inside a longer word (no lookbehind: a leading non-letter is consumed instead)
+  const L_ = '(?:^|[^a-zà-ÿ])', E_ = '(?![a-zà-ÿ])';
+
   const MASK = '\u0001';            // fills fine-print regions inside the page text so offsets stay valid
   const SEP = '\n' + MASK + '\n';   // joins separate texts into one corpus; no rule may match across it
 
@@ -212,6 +215,8 @@
   const RE_MANAGE = R(
     '\\b(?:manage|settings|preferences|options|customi[sz]e|more (?:options|choices)|learn more|purposes|instellingen|instellen|voorkeuren|beheren|aanpassen|meer (?:opties|info\\w*|keuzes)|doeleinden|paramétrer|personnaliser|plus d\'options|en savoir plus|einstellungen|weitere informationen|mehr erfahren|anpassen|verwalten|konfigurieren|optionen|präferenzen|auswahl|individuell|weitere optionen|mehr optionen|details|zwecke|personalisieren|ändern)\\b|paramètres|gérer|préférences', 'i');
   const RE_COOKIE = /cookie|tracker|traceur/i;
+  // A charge that an authority sets ("duties are calculated by the customs office"): the page explains a duty, it does not hide a fee of its own.
+  const RE_FEE_BY_AUTHORITY = /\b(?:by|door|par|von|durch|vom|van)\s+(?:the |de |het |la |le |l'|die |den |dem |der |your |uw |je )?(?:customs|douane|zoll|tax (?:office|authority|administration)|authorit\w+|government|overheid|belastingdienst|administration fiscale|finanzamt|revenue|ministry|ministerie|minist[eè]re)/i;
   const RE_FEE_OPTIONAL = /depending on (?:the |your )?(?:(?:digital )?payment method|how you pay)|afhankelijk van (?:de |je |uw )?betaalmethode|selon (?:le|votre) (?:mode|moyen) de paiement|je nach (?:gewählter )?zahlungs(?:art|methode)|abhängig von der (?:gewählten )?zahlungs(?:art|methode)/i;
   const RE_LEGIT = R('legitimate interest|gerechtvaardigd belang|intérêt légitime|berechtigte[sn]? interesse', 'i');
   const RE_TRACKING = R('advertis|\\bads?\\b|marketing|partners?|personali[sz]|analytics|tracking|profil|measurement|reclame|advertenties|meting|statistieken|publicit|mesure|partenaires|statistiques|social media|réseaux sociaux|audience|werbung|werbe\\w*|personalisier\\w*|analyse|messung|statistik|partner|profil\\w*|soziale medien|reichweite', 'i');
@@ -238,6 +243,17 @@
     '|zal (?:je|jou|u) (?:zo |erg |heel )?missen|(?:wordt|is|zal) (?:dan )?(?:zo |erg |heel )?(?:verdrietig|eenzaam|triest|teleurgesteld)|(?:ga|loop) (?:alsjeblieft )?niet weg|laat (?:me|mij|haar|hem|ons) niet (?:alleen|in de steek|achter)' +
     '|(?:wird|würde|ist) (?:dann |so |sehr |richtig )?(?:traurig|einsam|enttäuscht)|vermisst? dich|(?:bitte )?geh nicht(?: weg)?|verlass (?:mich|uns) nicht|lass (?:mich|uns|sie|ihn) nicht (?:allein|im stich|zurück)|bist du sicher[^.!?]{0,30}(?:gehen|verlassen)|bricht (?:mir|ihr|ihm) das herz|wirst (?:uns|mir|ihr|ihm) fehlen' +
     '|(?:we|wij) zien (?:je|jou|u) (?:natuurlijk |toch |echt )?liever blijven|(?:we|we\'d|we would) (?:hate|be sad) to see you (?:go|leave)|nous (?:préférons|aimerions) (?:vous )?(?:garder|voir rester)|wir sehen (?:dich|sie) ungern gehen|(?:sera|serait|va être) (?:si |très |tellement )?(?:triste|seule?|déçue?)|(?:tu vas|vous allez) (?:lui|me|nous) manquer|ne (?:pars|partez|me quitte|me quittez|m\'abandonne) pas|ne (?:la|le|me|nous) laisse(?:z)? pas');
+  // "No, I'll save it later" in a close dialog of an editor saves a document, not money: the word is a verb on a file ("it", "the draft", "my changes", "later")
+  // or sits among words about files and unsaved work. "Save money", "save 20%", "save on" stay money.
+  const RE_SAVE_MONEY_AFTER = R('^\\s*(?:\\d|[€$£]|money|big|more|up to|up|on\\b|some|a lot|cash|time\\b|\\w*%)', 'i');
+  const RE_SAVE_FILE_AFTER = R('^\\s*(?:it|that|this|them|these|those|the|my|your|our|a|an|later|again|manually|myself|for later|as\\b|to\\b|before|first|now|draft|document|changes|file|work|progress)(?![a-zà-ÿ])', 'i');
+  const RE_FILE_WORDS = R(L_ + '(?:unsaved|draft|drafts|documents?|files?|changes|edits?|your work|progress|spreadsheets?|notes?|closing|close without|niet-?opgeslagen|concept|document|bestand|wijzigingen|sluiten|brouillon|fichier|modifications|enregistr\\w+|fermer|entwurf|datei|[aä]nderungen|dokument|schlie[sß]en|speichern|opslaan|sauvegarder)' + E_, 'i');
+  function saveFile(h) {
+    if (!/\bsav(?:e|ing)\b\s*$/i.test(h.quote)) return false;
+    const after = h.corpus.text.slice(h.end, Math.min(h.hi, h.end + 40));
+    if (RE_SAVE_MONEY_AFTER.test(after)) return false;
+    return RE_SAVE_FILE_AFTER.test(after) && RE_FILE_WORDS.test(around(h, 160, 160));
+  }
   const RE_DECLINE_START = R('^(?:no|nah|nope|nee|neen|non|skip|maybe later|not now|later|liever niet|nu niet|plus tard|pas maintenant|overslaan|passer|nein|nö|später|vielleicht später|jetzt nicht|nicht jetzt|überspringen|lieber nicht)\\b', 'i');
 
   // ------------------------------------------------------------------------------------------------------------
@@ -356,6 +372,18 @@
     '|nur (?:telefonisch|schriftlich|per (?:post|brief))' +
     '|(?:ausschließlich|ausschliesslich|nur|lediglich|ausschl\\.)[^.!?]{0,30}(?:telefonisch|schriftlich|per (?:einschreiben|brief|post|fax)|persönlich|vor ort|in (?:der|unserer|einer) (?:filiale|geschäftsstelle|niederlassung)|im studio)' +
     '|(?:kündigung|kündigen|kündigt|kündigungen)\\w*[^.!?]{0,50}(?:telefonisch|schriftlich|per (?:einschreiben|brief|post|fax)|persönlich|vor ort|im studio|in der filiale|in schriftform)|(?:rufen sie uns an|ruf uns an|anrufen)[^.!?]{0,30}(?:kündig|beend)');
+  const RE_LEGAL_NOTICE = R(L_ + '(?:leases?|rental|tenan\\w+|landlord|employment|employer|labou?r contract|huur\\w*|verhuur\\w*|arbeidsovereenkomst\\w*|arbeidscontract\\w*|dienstverband|werkgever|bail|locat(?:aire|ion)|contrat de (?:bail|travail)|employeur|miet\\w*|vermieter|arbeits(?:vertrag|verh[aä]ltnis)|arbeitgeber|pacht\\w*)' + E_, 'i');
+  const RE_CHANNEL_ONLY = R(L_ + '(?:only|solely|exclusively|must|uitsluitend|enkel|alleen|slechts|uniquement|exclusivement|seulement|nur|ausschlie[sß]lich|lediglich|ausschl)' + E_, 'i');
+  const RE_CHANNEL_ALSO = R(L_ + '(?:also|too|as well|alternatively|or (?:by|via|through)|if you (?:prefer|like|wish|want)|ook|eveneens|desgewenst|liever|als je wilt|als u wilt|indien gewenst|aussi|[eé]galement|si vous pr[eé]f[eé]rez|si vous le souhaitez|si vous voulez|auch|alternativ|wenn sie m[oö]chten|wenn sie es vorziehen|falls gew[uü]nscht|wahlweise|oder per)' + E_, 'i');
+  // A control that ends the contract itself ("Cancel subscription", "Opzeggen", "Résilier", "Vertrag kündigen"); a bare "Cancel" or "Annuleren" may only close a dialog or a payment.
+  const RE_END_CONTRACT = R(L_ + '(?:cancel (?:my |your |the )?(?:subscription|membership|plan|contract|account|renewal|booking)|unsubscribe|end (?:my |your )?(?:subscription|membership|contract)|opzeggen|(?:abonnement|lidmaatschap|contract|account) (?:op)?(?:zeggen|stopzetten|beëindigen)|stop(?:zetten)? (?:mijn |je |uw )?(?:abonnement|lidmaatschap)|uitschrijven|r[eé]sili\\w+|se d[eé]sabonner|d[eé]sabonn\\w+|annuler (?:mon |votre |l\'?)?(?:abonnement|adh[eé]sion|contrat)|k[uü]ndig\\w+|abo(?:nnement)? beenden|abbestellen|mitgliedschaft beenden)' + E_, 'i');
+  // The page itself offers a way to cancel on screen: a cancel button or link, or "cancel online"
+  function pageCancelsOnline(ctx) {
+    if (ctx._cancelOnline !== undefined) return ctx._cancelOnline;
+    ctx._cancelOnline = ctx.els.some(function (e) { return e.layer <= 1 && (e.role === 'button' || e.role === 'link') && e.text.length <= 60 && RE_END_CONTRACT.test(e.text) && !RE_CHANNEL.test(e.text); }) ||
+      RE_ONLINE_CANCEL.test(ctx.main);
+    return ctx._cancelOnline;
+  }
   const RE_ONLINE_OK = R('online|in your account|account settings|\\bapp\\b|website|e-?mail|mijn account|je account|uw account|selfservice|en ligne|espace client|votre compte|ton compte|\\bchat\\b|kundenkonto|mein konto|in deinem konto|in ihrem konto|kündigungsbutton|kundenportal|kundenbereich|webseite', 'i');
   const RE_WRITTEN_EXCEPTION = R('(?:unless|except|tenzij|behalve|sauf|à moins|es sei denn|sofern nicht|soweit nicht|außer|ausser)[^.!?;]{0,50}(?:in writing|written|schriftelijk|par écrit|schriftlich|in schriftform)|(?:in writing|schriftelijk|par écrit|schriftlich)[^.!?;]{0,20}(?:otherwise|anders|autrement|anderweitig|abweichend)', 'i');
   const RE_ONLINE_DENIED = R('(?:not|niet|pas|geen|cannot|can\'t|kan niet|ne peut pas|impossible|nicht|kein\\w*|unmöglich)[^.!?]{0,25}(?:online|en ligne|e-?mail|\\bapp\\b|website|site|webseite|internet)', 'i');
@@ -434,6 +462,12 @@
   // A plain button that states its own switch ("Autoplay is on"): it is a switch too, so it gets the same mild note or silence as a checked box.
   const RE_AUTOPLAY_ON = R('\\bis on\\b|staat aan|\\bist an\\b|ist aktiviert|activée?|\\b(?:aan|on)$', 'i');
   const RE_AUTOPLAY_OFF = R('\\bis off\\b|staat uit|\\bist aus\\b|ist deaktiviert|désactivée?|\\b(?:uit|off)$', 'i');
+  // A switch or a sentence that says the feature is off ("Automatische Wiedergabe ist ausgeschaltet", "autoplay: turned off", "uitgeschakeld", "désactivée").
+  const RE_AUTOPLAY_OFF_AFTER = R('^[\\s:.,(\\-–]{0,4}(?:(?:is|are|ist|sind|est|zijn|staat|steht|was|wird|werden|reste|blijft|bleibt)\\s+)?(?:(?:currently|momenteel|derzeit|actuellement|standaard|standardmäßig|par défaut|by default|nu|nun|jetzt|maintenant|now)\\s+)?(?:off\\b|turned off|switched off|disabled|inactive|not active|aus\\b|ausgeschaltet|ausgestellt|abgeschaltet|deaktiviert|ausgesch|nicht aktiv|inaktiv|uit\\b|uitgeschakeld|uitgezet|uitgeschakeld|niet actief|inactief|d[eé]sactiv[eé]\\w*|inactif|inactive|coup[eé]e?\\b|d[eé]sactive)', 'i');
+  // One clip that starts by itself ("This video plays automatically") is not autoplay: nothing follows it. Autoplay is the next episode, item or feed playing on.
+  const RE_AUTOPLAY_SINGLE = R('^(?:plays? automatically|speelt automatisch(?: af)?|automatisch afgespeeld|(?:se lance|d[eé]marre|se lit|se lancent|d[eé]marrent) automatiquement|(?:startet|spielt|l[aä]uft)(?: [a-zäöü]+)? automatisch(?: ab| weiter| los)?)$', 'i');
+  const RE_NEXT_ITEM = R(L_ + '(?:next|following|up next|then|afterwards?|after (?:it|this|that|which)|playlist|queue|feed|scroll\\w*|series|related|more videos|volgende|daarna|vervolgens|reeks|suivante?s?|prochains?|ensuite|ensuite|apr[eè]s|n[aä]chste\\w*|folgende\\w*|anschlie[sß]end|danach|weitere?\\w*|[aä]hnliche\\w*|andere\\w*|autres|meer|more)' + E_, 'i');
+  const RE_STOP_CTL = R(L_ + '(?:pause|paused|pauze|pauzeer|pauzeren|stop|stoppen|stopp|arr[eê]t(?:er)?|mettre en pause|anhalten|pausieren|unterbrechen|mute|dempen|muet|stumm)' + E_, 'i');
   // "Cancel autoplay" on an end screen: the viewer can stop it, so the words about it are not a loop on their own.
   const RE_AUTOPLAY_CANCEL = R('cancel autoplay|annuler la lecture automatique|automatisch afspelen annuleren|autoplay abbrechen', 'i');
   // "Always on" alone is often a label (a 24/7 stream tag, a service that never goes down). It only counts as a
@@ -473,6 +507,16 @@
   const RE_BOT_CUE = R('24/7|24 ?h(?:ours)?(?: a day|/24)|instant(?:ly)?|always (?:here|available|online|awake)|never sleeps|altijd (?:beschikbaar|online|wakker|bereikbaar)|antwoordt (?:direct|meteen|binnen seconden)|dag en nacht|toujours (?:disponible|là|en ligne)|répond (?:instantanément|immédiatement)|jour et nuit|is typing|aan het typen|rund um die uhr|immer (?:für dich |für sie )?(?:da|erreichbar|verfügbar|online)|antwortet (?:sofort|direkt|innerhalb von sekunden|in sekunden)|schreibt gerade|tippt|sofortige antwort|tag und nacht', 'i');
   const RE_HELP_LINK = R('^(?:contact(?:e[rz])?(?: us| ons| opnemen| nous)?|klantenservice|klantendienst|customer service|support|help|hulp|aide|service client(?:s|èle)?|kontakt|kundenservice|kundendienst|hilfe|kundenbetreuung|service|hilfe (?:&|und) kontakt|kontaktiere uns|kontakt aufnehmen|ansprechpartner)$', 'i');
   const RE_OTHER_AUDIENCE = R('partners?|zakelijk|business|professionals?|merchants?|verkopers|vendeurs|sellers?|pers|press|presse|investors?|beleggers|geschäftskunden|firmenkunden|unternehmen|händler|verkäufer|b2b|lieferanten|investoren', 'i');
+  const RE_OPEN_PHONE = /(?:\+|\b00)\d[\d\s().\/-]{7,}\d|\b0\d{2,4}[\s.\/-]?\d{2,4}[\s.\/-]?\d{2,4}(?:[\s.\/-]?\d{2,4})?\b|\b\d{3,4}[\s.-]\d{3}[\s.-]\d{3,4}\b/;
+  const RE_OPEN_MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
+  const RE_OPEN_CALL = R(L_ + '(?:(?:call|phone|ring|bel|mail|e-?mail|email|write to|chat with|schrijf|appelez|t[eé]l[eé]phonez|[eé]crivez|rufen sie|rufe|schreiben sie|schreib)\\s+(?:us|ons|nous|uns)|everyone can (?:call|phone|reach|mail)|iedereen kan (?:ons )?(?:bellen|mailen)|tout le monde peut (?:nous )?(?:appeler|joindre)|jeder kann (?:uns )?(?:anrufen|erreichen)|(?:telephone|phone|telefoon|t[eé]l[eé]phone|telefon|hotline) (?:support|ondersteuning|service|assistance|hilfe)(?: is| est| ist)? (?:open|ouvert|offen|available|beschikbaar|disponible|verf[uü]gbar)|bereikbaar op|joignable au|erreichbar unter)' + E_, 'i');
+  // Text of the page outside the hit's own sentence: does it give a way to reach a person that needs no login?
+  function openContact(ctx, h) {
+    const t = h.corpus.text, lo = h.lo, hi = h.hi;
+    const s = sentenceAt(t, h.index, h.end, lo, hi, 200);
+    const rest = t.slice(lo, s.start) + '\n' + t.slice(s.end, hi);
+    return RE_OPEN_PHONE.test(rest) || RE_OPEN_MAIL.test(rest) || RE_OPEN_CALL.test(rest);
+  }
   const RE_CONTACT_GATED = R(
     '(?:log ?in|sign ?in|inloggen|aanmelden|meld je aan|connectez-vous|identifiez-vous|se connecter)(?: first| eerst| d\'abord)? (?:to|om|voor|pour|afin d[e\']) ?[^.!?]{0,40}(?:contact|support|help|klantenservice|klantendienst|hulp|assistance|service client|aide|joindre|chatten)' +
     '|(?:contact|support|klantenservice|klantendienst|service client|assistance|customer service)[^.!?]{0,60}(?:only|alleen|enkel|uniquement|réservée?|requires?|vereist|nécessite)[^.!?]{0,30}(?:log ?in|sign ?in|logging in|inloggen|aanmelden|ingelogd|members|leden|connexion|connectés?|abonnés)' +
@@ -1268,7 +1312,11 @@
     const after = le < 0 ? [] : t.slice(le + 1, Math.min(hi, le + 300)).split('\n').slice(0, 2);
     return before.length === 2 && after.length === 2 && before.concat(after).every(label);
   }
-  function statedEnd(h) { return RE_STATED_END.test(h.corpus.text.slice(Math.max(h.lo, h.index - 80), Math.min(h.hi, h.end + 160))); }
+  // A named day with an hour ("samedi à 17 h", "this Friday at 5 pm"), or a day and month after "on" ("am 15. Januar", "le 3 mars"): a real moment, not "soon".
+  const WEEKDAY_ = 'zondag|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|sunday|monday|tuesday|wednesday|thursday|friday|saturday|dimanche|lundi|mardi|mercredi|jeudi|vendredi|samedi|sonntag|montag|dienstag|mittwoch|donnerstag|freitag|samstag';
+  const RE_STATED_END_2 = R('(?:\\b(?:ce|cet|this|dit|dieses?|diesen?|am|le|op|on|um|by|before|voor|avant|vor)\\s+(?:' + WEEKDAY_ + ')\\b[^.!?\\n]{0,12}?\\b\\d{1,2}(?:[:.h]\\d{2}|\\s?(?:h|u|uur|uhr|pm|am)\\b)' +
+    '|\\b(?:am|le|op|on|zum|per|au|bis zum)\\s+\\d{1,2}(?:st|nd|rd|th|er)?\\.?\\s?(?:' + MONTHS + ')\\b)', 'i');
+  function statedEnd(h) { const w = h.corpus.text.slice(Math.max(h.lo, h.index - 80), Math.min(h.hi, h.end + 160)); return RE_STATED_END.test(w) || RE_STATED_END_2.test(w); }
   // A clock that runs for weeks marks a season, not a rush: "Time left: 22d 9h". Pressure is days at most.
   function longClock(t) { const m = /(\d+)\s?(?:d|j|dagen|days?|jours?|tage|tagen)\b/i.exec(t); return !!m && Number(m[1]) > 3; }
   // "3 spots left before the deal ends": a count running out against a deadline. Mild: it says what is left, not that you must act now.
@@ -1296,6 +1344,134 @@
     if (lead && unit) return true;
     return RE_CLOCK_CUE.test(win);
   }
+  // ------------------------------------------------------------------------------------------------------------
+  // Commerce gate. Pressure only counts where the person is being moved to buy, book, order, subscribe, sign up, top up,
+  // donate or hand over data. A dashboard, a stats page, a loan, an exam or work timer, a shared-document viewer count and a
+  // seller's own stock list move nobody to anything, so the same words there are information, not pressure.
+  // ------------------------------------------------------------------------------------------------------------
+  // Buying and paying acts (a control's own words). Order as a noun ("orders", "bestellingen", "purchase order") is no act.
+  const RE_COMMERCE_ACT = R(L_ + '(?:buy|purchase (?:now|here|this)|order (?:now|here|it|online|today)|place (?:my |your |the )?order|pay(?: now| here| online| securely| with[^.!?]{0,20})?|checkout|check out|subscribe|sign ?up|register|join (?:now|free|us|for free|today)|add (?:\\S+ )?to (?:my |your |the )?(?:cart|basket|bag|trolley|order)|top[- ]?up|recharge|donate|upgrade|get started|start (?:your |a |my )?(?:free )?trial|(?:continue|proceed|go|continue on) to (?:payment|checkout|pay)|complete (?:your |the |my )?(?:order|purchase|booking)|(?:confirm|finish|submit) (?:and pay|(?:my |your |the )?(?:order|booking|purchase))|claim (?:offer|deal|now)|get (?:the )?deal' +
+    '|kopen|koop(?: nu| dit)?|nu kopen|bestel(?: nu| het| dit)?|bestellen|bestelling plaatsen|plaats (?:je |uw |de )?bestelling|betaal(?:d)?(?: nu)?|betalen|afrekenen|naar (?:de )?(?:kassa|betaling)|(?:ga )?door(?:gaan)? naar (?:betaling|betalen|afrekenen|de kassa)|abonneer(?: je| u)?|abonneren|inschrijven|schrijf (?:je|u) in|registreren|registreer|word lid|lid worden|in (?:de |mijn )?(?:winkel)?(?:wagen|mand|mandje)|toevoegen aan (?:de |mijn )?(?:winkel)?(?:wagen|mand|mandje)|opwaarderen|saldo opwaarderen|doneer|doneren|schenk|upgraden|probeer(?: het)? gratis|start (?:je |uw )?(?:gratis )?(?:proefperiode|proefabonnement)|bestelling afronden|account aanmaken|maak (?:een |je |uw )?account' +
+    '|acheter|achetez|commander|commandez|payer|payez|r[eé]gler|s\'abonner|abonnez-vous|s\'inscrire|inscrivez-vous|inscription|cr[eé]er (?:un |mon |votre )?compte|ajouter au panier|ajoutez au panier|recharger|faire un don|donner|passer (?:à|au) premium|essai gratuit|essayer gratuitement|continuer (?:vers|au) (?:le )?paiement|aller (?:au|vers le) paiement|finaliser (?:ma |votre |la )?(?:commande|r[eé]servation)|valider (?:ma |votre |la )?commande|je commande|j\'ach[eè]te' +
+    '|kaufen|jetzt kaufen|bestellen|zahlungspflichtig|bezahlen|zur kasse|abonnieren|registrieren|konto (?:erstellen|anlegen)|in den warenkorb|zum warenkorb|aufladen|guthaben aufladen|spenden|kostenlos testen|testen sie kostenlos|weiter zur (?:zahlung|kasse)|bestellung abschlie[sß]en|jetzt bestellen|mitglied werden|jetzt registrieren)' + E_, 'i');
+  // Booking and reserving: a purchase only when something has a price (a library reserves a book for nothing).
+  const RE_BOOK_ACT = R(L_ + '(?:book(?: now| here| online| a| your| my| it)?|reserve(?: now| here| a| your| my| it)?|boek(?: nu| het| dit| je| uw)?|boeken|reserveer(?: nu)?|reserveren|r[eé]server|r[eé]servez|reservier\\w*|buchen|jetzt buchen|buchung)' + E_, 'i');
+  // A trip, stay or seat you book is a purchase even before a price is shown.
+  const RE_BOOKABLE = R(L_ + '(?:book(?:ing)?|reserve|boek\\w*|reserveer\\w*|r[eé]serv\\w+|buch\\w+)\\s+(?:your |my |a |an |the |je |jouw |uw |een |de |het |votre |ma |un |une |ihre?n? |einen? |eine )?(?:\\S+ )?(?:stay|trip|flight|hotel|room|ticket|tickets|seat|seats|table|holiday|vacation|tour|cruise|appointment|slot|vakantie|verblijf|reis|vlucht|kamer|plaats|tafel|afspraak|s[eé]jour|voyage|vol|chambre|billet|place|table|rendez-vous|reise|flug|zimmer|aufenthalt|urlaub|tisch|termin)' + E_, 'i');
+  // A section that offers things to add: extras, add-ons, a trip, a stay, an order, a basket. A bare "Options" does not.
+  const RE_OFFER_HEAD = R(L_ + '(?:extras?|add-?ons?|supplements?|upgrades?|optional|trip|journey|stay|your (?:order|booking|basket|cart|reservation)|order summary|checkout|basket|shopping cart|reis|reizen|verblijf|boeking|bestelling|winkelwagen|winkelmand|opties? (?:voor|bij) (?:je|uw|de)|voyage|s[eé]jour|r[eé]servation|commande|panier|supplément\\w*|reise|aufenthalt|buchung|bestellung|warenkorb|zusatz\\w*|zubehör)' + E_, 'i');
+  // Contact data a form asks for: handing it over is the transaction.
+  const RE_CONTACT_FIELD = R('e-?mail|courriel|mail-?adres|phone|telefoon|t[eé]l[eé]phone|telefon|mobile|gsm|handy|address|adres(?:se)?\\b|street|straat|\\brue\\b|postcode|zip|code postal|\\bplz\\b|postleitzahl|\\bcity\\b|\\bstad\\b|\\bville\\b', 'i');
+  const RE_IBAN = /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,}/;
+  function pageHasPrice(ctx) {
+    if (ctx._hasPrice !== undefined) return ctx._hasPrice;
+    let yes = ctx.els.some(function (e) { return e.layer <= 1 && e.role !== 'option' && ((e.price && e.price.amount > 0) || (e.role === 'price' && /[1-9]/.test(e.text))); });
+    if (!yes) { RE_PRICE.lastIndex = 0; let m; while (!yes && (m = RE_PRICE.exec(ctx.main))) yes = /[1-9]/.test(m[0]) && !RE_NOT_PRICE_BEFORE_2.test(ctx.main.slice(Math.max(0, m.index - 40), m.index)); RE_PRICE.lastIndex = 0; }
+    ctx._hasPrice = yes;
+    return yes;
+  }
+  // Does this set of elements show a person being asked to buy, book, pay, subscribe, sign up or hand over data?
+  // 2 = a buy control or a choosable priced item; 1 = a sign-up or contact-data form, a price next to a pick-one button; 0 = nothing of the kind.
+  function commerceLevel(ctx, list) {
+    let level = 0, offerBtn = false, priced = false, field = false, button = false;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (e.layer > 1) continue;
+      const t = e.text || '';
+      const ctl = e.role === 'button' || e.role === 'link';
+      if (e.group === 'pay' || e.group === 'addon' || e.group === 'plan') return 2;
+      if (ctl && t.length <= 90) {
+        if (RE_COMMERCE_ACT.test(t) || RE_CART_CTL.test(t)) { if (e.role === 'button' || !RE_ITEM_NAV.test(t)) return 2; }
+        if (RE_BOOK_ACT.test(t) && pageHasPrice(ctx)) return 2;
+        if (e.role === 'button' && RE_SIGNUP_ACT.test(t)) level = 1;
+        if (RE_OFFER_BTN.test(t)) offerBtn = true;
+      }
+      if (e.group === 'form') level = 1;
+      if (e.role === 'button') button = true;
+      if (e.role === 'input' && RE_CONTACT_FIELD.test(t)) field = true;
+      const p = e.price && e.price.amount > 0 ? e.price : (e.role === 'price' ? elPrice(e) : null);
+      if (p && p.amount > 0) {
+        if ((isToggle(e) || e.role === 'radio' || e.role === 'button') && !RE_IBAN.test(t) && sellPrice(e)) return 2;
+        if (e.role === 'price' || e.role === 'link') priced = true;
+      }
+    }
+    if (priced && offerBtn) level = Math.max(level, 1);
+    if (field && button) level = Math.max(level, 1);
+    return level;
+  }
+  // The cart itself as a control ("0 Warenkorb", "Basket (2)", "Mijn winkelwagen"): a page with one is a shop.
+  const RE_CART_CTL = R('^(?:\\d+\\s+)?(?:(?:my|mijn|mon|meine?n?|je|jouw|uw|votre|ihr\\w*|view|bekijk|voir|ouvrir|open|show|toon)\\s+)?(?:(?:shopping\\s+)?(?:cart|basket|bag|trolley)|winkel(?:wagen|mand\\w*)|panier|warenkorb|einkaufs(?:wagen|korb|tasche))(?:\\s*[(\\[]?\\d+[)\\]]?)?$', 'i');
+  // A link in a menu or a record ("Orders", "Bestellingen", "Mijn bestellingen") names a place; it does not ask to buy.
+  const RE_ITEM_NAV = R('^(?:my |mijn |mes |meine )?(?:orders?|bestellingen|commandes|bestellungen|payments?|betalingen|paiements|zahlungen)$|\\b(?:history|geschiedenis|historique|verlauf|overzicht|overview|settings|instellingen)\\b', 'i');
+  // Text-only snapshots (no controls at all, as from a plain quote or a transcript): the commands in the words themselves.
+  const RE_COMMERCE_TEXT = R(L_ + '(?:buy now|order now|add to (?:cart|basket|bag)|checkout|check out|subscribe|sign up|book now|reserve now|pay now|place (?:your |my )?order|proceed to (?:payment|checkout)|nu kopen|nu bestellen|in (?:de )?winkelwagen|afrekenen|nu boeken|abonneer|schrijf (?:je|u) in|acheter|ajouter au panier|r[eé]server maintenant|commander|s\'abonner|jetzt kaufen|jetzt bestellen|in den warenkorb|zur kasse|jetzt buchen|abonnieren|price per (?:month|night|person)|per (?:night|nacht|nuit|nacht)\\b)' + E_, 'i');
+  // The words of selling in the page text itself (a snapshot with no controls, a quoted page): sale, offer, discount, stock, cart, order, booking.
+  // Price and fee words alone are left out: a page that explains duties or fees is not selling.
+  const RE_SELLING_WORDS = R(L_ + '(?:sales?|offers?|deals?|discounts?|promo(?:tion|code)?s?|coupons?|vouchers?|bargains?|in stock|add to (?:cart|basket|bag)|free (?:shipping|delivery)|your (?:order|booking|basket|cart|purchase|reservation)|orders? (?:now|today|before)|(?:book|buy|order|pay|subscribe)(?: now| today| here| online)|checkout|at the till|check-?in|per night|flash ?(?:sale|deal)|black friday|cyber monday|limited[- ]time' +
+    '|aanbieding\\w*|actie|acties|korting\\w*|uitverkoop|vente flash|op voorraad|winkel(?:wagen|mand\\w*)|bestel\\w*|verzending\\w*|gratis levering|abonnement\\w*|proefperiode|uw boeking|je boeking|nu (?:boeken|kopen)|per nacht' +
+    '|offres?|promos?|promotions?|soldes?|r[eé]ductions?|remises?|en stock|panier|commandes?|commander|livraison offerte|votre (?:commande|r[eé]servation|panier)|r[eé]server maintenant|par nuit' +
+    '|angebot\\w*|aktion(?:en|s\\w*)?|rabatt\\w*|gutschein\\w*|auf lager|warenkorb|(?:zur )?kasse|bestell\\w*|kostenloser versand|ihre buchung|jetzt (?:buchen|kaufen)|pro nacht)' + E_, 'i');
+  // Words of the owner's side of a shop and other back-office views (a dashboard of orders, a warehouse list): what is counted there is the person's own, not bait.
+  const RE_BACKOFFICE = R(L_ + '(?:dashboard|back-?office|admin(?:istration)?|seller|merchant|vendors?|warehouse|inventory|reorder|re-?stock\\w*|stock (?:level|count|control)|purchase orders?|pallets?|analytics|statistics|stats|your (?:customers|sales|shop|store|listings?)|my (?:listings?|shop|store)|beheer|verkoper|magazijn|voorraadbeheer|statistieken|tableau de bord|vendeur|entrepôt|gestion des stocks|statistiques|verkäufer|lager(?:bestand|verwaltung)|bestandsverwaltung|statistik|händler|übersicht über)' + E_, 'i');
+  // A mail client or a document viewer: the words belong to other people's messages and files, not to the page itself.
+  const RE_APP_UI = R(L_ + '(?:inbox|compose|drafts|sent mail|mailbox|postvak(?: in)?|nieuw bericht|concepten|verzonden|bo[iî]te de r[eé]ception|brouillons|nouveau message|posteingang|neue nachricht|entw[uü]rfe|gesendet|shared (?:document|file)|document partag[eé]|geteild document|geteilte[sr]? dokument)' + E_, 'i');
+  // Exam, quiz, study and work timers, a library loan: a clock or a count there is the person's own, not bait. (Only for a page with no buy control.)
+  const RE_NOT_SELLING = R(L_ + '(?:exams?|examination|quiz(?:zes)?|toets(?:en)?|examens?|tentamen|[eé]preuves?|pr[uü]fung(?:en)?|klausur(?:en)?|pomodoro|focus (?:session|timer|mode)|study (?:timer|session|plan)|work (?:session|timer)|stopwatch|chronom[eè]tre|stoppuhr|library|libraries|bibliotheek|bibliotheken|biblioth[eè]ques?|bibliothek(?:en)?|loans?|borrow\\w*|uitlenen|lenen|pr[eê]ts?|emprunt\\w*|ausleih\\w*|leihfrist|due back|(?:return|rendre|terugbrengen|zur[uü]ckgeben) (?:your |vos |je |uw |ihre )?(?:books?|livres|boeken|b[uü]cher)|homework|huiswerk|devoirs|hausaufgaben|syllabus|curriculum|timetable|lesrooster|emploi du temps|stundenplan)' + E_, 'i');
+  /** Is the person being moved to buy, book, order, subscribe, sign up, top up, donate or hand over data here? `el` (optional) narrows it to its section. */
+  // Words of a promotion, right beside the pressure itself ("SALE! Grab the best deals in: 09h"): the claim is about a sale, whatever page it sits on.
+  const RE_PROMO_WORDS = R(L_ + '(?:sales?|deals?|offers?|discounts?|promo(?:tion|code)?s?|coupons?|vouchers?|bargains?|savings|\\d+ ?% off|flash|black friday|cyber monday|limited[- ]time|special price|referral deal' +
+    '|aanbieding\\w*|acties?|korting\\w*|uitverkoop|kortingscode|vente flash|offres?|promos?|promotions?|soldes?|r[eé]ductions?|remises?|bon de r[eé]duction|angebot\\w*|aktion(?:en|s\\w*)?|rabatt\\w*|gutschein\\w*|schn[aä]ppchen|blitz\\w*)' + E_, 'i');
+  // A mail client lists other people's mail, ads included: its promotions are not the page's own.
+  function mailView(ctx) {
+    if (ctx._mail === undefined) {
+      const seen = {}; let k = 0, m;
+      const re = new RegExp(RE_APP_UI.source, 'gi');
+      while ((m = re.exec(ctx.main)) && k < 3) { const w = m[0].replace(/^[^a-zà-ÿ]/i, '').toLowerCase(); if (!seen[w]) { seen[w] = 1; k++; } }
+      ctx._mail = k >= 2;
+    }
+    return ctx._mail;
+  }
+  function commerceContext(ctx, el, near) {
+    if (near && RE_PROMO_WORDS.test(near) && !mailView(ctx)) return true;
+    if (ctx._commerce === undefined) {
+      const lv = commerceLevel(ctx, ctx.els);
+      const hasControls = ctx.els.some(function (e) { return e.role !== 'text' && e.role !== 'price' && e.role !== 'timer'; });
+      let c = lv;
+      if (lv < 2) {
+        // no buy control: the page's own words decide. A back-office, mail, exam, study or library view stays out; a text with selling words (or a booking) counts;
+        // a bare claim with no controls at all (a quote, a transcript) is judged as what it says, so it counts too unless one of those views shows.
+        const seen = ctx.main + '\n' + ctx.els.filter(function (e) { return e.layer <= 1 && !e.inPage; }).map(function (e) { return e.text; }).join('\n');
+        const count = function (res) { let n = 0; for (let i = 0; i < res.length; i++) n += (seen.match(new RegExp(res[i].source, 'gi')) || []).length; return n; };
+        const pos = count([RE_COMMERCE_TEXT, RE_BOOKABLE, RE_SELLING_WORDS]), neg = count([RE_BACKOFFICE, RE_APP_UI, RE_NOT_SELLING]);
+        // words of the page's other life (back office, mail, exam, library) outweigh selling words; a bare claim with nothing else on it counts
+        if (neg > 0 && neg >= pos) c = 0;
+        else if (lv === 0 && (pos > 0 || !hasControls)) c = 1;
+      }
+      ctx._commerce = c;
+    }
+    const head = el && el.heading;
+    if (head) {
+      if (RE_OFFER_HEAD.test(head)) return true;
+      ctx._sec = ctx._sec || {};
+      if (ctx._sec[head] === undefined) ctx._sec[head] = commerceLevel(ctx, ctx.els.filter(function (e) { return e.heading === head; }));
+      if (ctx._sec[head] > 0) return true;
+      // a section of its own with nothing sold in it: only a buy control elsewhere on the page ties it to a purchase
+      return ctx._commerce === 2;
+    }
+    return ctx._commerce > 0;
+  }
+  // A price that is what you pay: not an earn-and-refer amount, a bonus or a discount.
+  function sellPrice(e) {
+    const p = elPrice(e);
+    if (!p || !(p.amount > 0)) return null;
+    const own = parsePrice(e.text);
+    if (own && (!e.price || Math.abs(own.amount - e.price.amount) < 0.005)) {
+      const before = e.text.slice(Math.max(0, own.index - 40), own.index), after = e.text.slice(own.index + own.quote.length, own.index + own.quote.length + 40);
+      if (RE_NOT_PRICE_BEFORE.test(before.slice(-30)) || RE_NOT_PRICE_BEFORE_2.test(before) || RE_NOT_PRICE_AFTER.test(after)) return null;
+    }
+    return p;
+  }
+
   function detectUrgency(ctx) {
     pageHits(ctx, RE_COUNTDOWN).forEach(function (h) {
       if (h.layer > 1) return;   // pressure only from what the person can see
@@ -1305,6 +1481,7 @@
       if (RE_CAL_DATE.test(h.corpus.text.slice(Math.max(h.lo, h.index - 30), h.index + Math.max(0, h.quote.search(/\d{1,2}:\d{2}/))))) return;
       // A clock on a streak is attention pressure (P6), not a sales countdown.
       if (RE_STREAK_1.test(around(h, 60, 20))) { add(ctx, 'streak_pressure', 2, evShort(h)); return; }
+      if (!commerceContext(ctx, h.el, around(h, 140, 140))) return;
       add(ctx, 'countdown', 2, ev(h));
     });
     for (let i = 0; i < ctx.els.length; i++) {
@@ -1319,10 +1496,11 @@
       if (RE_HOLD.test(near)) continue;
       { const ci = el.text.search(/\d{1,2}:\d{2}/); if (ci >= 0 && RE_CAL_DATE.test(el.text.slice(0, ci))) continue; }
       if (RE_STREAK_1.test(near)) { add(ctx, 'streak_pressure', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]); continue; }
+      if (!commerceContext(ctx, el, near)) continue;
       add(ctx, 'countdown', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]);
     }
-    pageHits(ctx, RE_URGENT_STRONG).forEach(function (h) { if (h.layer <= 1 && !statedEnd(h) && !inLabelList(h)) add(ctx, 'fake_urgency', 2, ev(h)); });
-    pageHits(ctx, RE_URGENT_WEAK).forEach(function (h) { if (h.layer <= 1 && !statedEnd(h) && !inLabelList(h)) add(ctx, 'fake_urgency', 1, ev(h)); });
+    pageHits(ctx, RE_URGENT_STRONG).forEach(function (h) { if (h.layer <= 1 && !statedEnd(h) && !inLabelList(h) && commerceContext(ctx, h.el, around(h, 140, 140))) add(ctx, 'fake_urgency', 2, ev(h)); });
+    pageHits(ctx, RE_URGENT_WEAK).forEach(function (h) { if (h.layer <= 1 && !statedEnd(h) && !inLabelList(h) && commerceContext(ctx, h.el, around(h, 140, 140))) add(ctx, 'fake_urgency', 1, ev(h)); });
     pageHits(ctx, RE_SCARCITY).forEach(function (h) {
       if (h.layer > 1) return;
       let n = null;
@@ -1330,6 +1508,7 @@
       if (n !== null && (n > 20 || n === 0)) return;
       // "Due to high demand, please allow extra time for orders to ship" explains a delay; it does not press you to buy
       if (RE_DEMAND_DELAY.test(around(h, 60, 120))) return;
+      if (!commerceContext(ctx, h.el, around(h, 140, 140))) return;
       add(ctx, 'false_scarcity', 2, ev(h));
     });
     pageHits(ctx, RE_SCARCE_BEFORE_END).forEach(function (h) {
@@ -1337,9 +1516,10 @@
       let n = null;
       for (let g = 1; g < h.m.length; g++) if (h.m[g] != null) { n = Number(h.m[g]); break; }
       if (n === null || n === 0 || n > 20) return;
+      if (!commerceContext(ctx, h.el, around(h, 140, 140))) return;
       add(ctx, 'false_scarcity', 1, ev(h));
     });
-    pageHits(ctx, RE_SOCIAL).forEach(function (h) { if (h.layer <= 1) add(ctx, 'social_pressure', 1, ev(h)); });
+    pageHits(ctx, RE_SOCIAL).forEach(function (h) { if (h.layer <= 1 && commerceContext(ctx, h.el, around(h, 100, 100))) add(ctx, 'social_pressure', 1, ev(h)); });
   }
 
   function elPrice(el) {
@@ -1386,7 +1566,7 @@
       ok = !ctx.els.some(function (e) {
         if (e.layer > 1) return false;
         if (e.role === 'price' && e.text && /[1-9]/.test(e.text)) return true;
-        if (e.price && e.price.amount > 0) return true;
+        if (sellPrice(e)) return true;
         return (e.role === 'button' || e.role === 'link') && (RE_BUY_ACT.test(e.text) || (e.role === 'button' && RE_SIGNUP_ACT.test(e.text)));
       });
     }
@@ -1395,13 +1575,13 @@
   }
   // A switch in a section titled "Settings" (a dashboard of a service you already have), on any page: the section has
   // no price, no add-on and no buy button, so the switch is a saved setting, not something sold to you.
-  const RE_SETTINGS_HEAD = R('^(?:\\S+\\s+){0,3}(?:settings?|preferences?|configuration|options? (?:de |du )?(?:site|compte)|instellingen|voorkeuren|configuratie|param[eè]tres|pr[eé]f[eé]rences|r[eé]glages|einstellungen|pr[aä]ferenzen|konfiguration)$', 'i');
+  const RE_SETTINGS_HEAD = R('^(?:\\S+\\s+){0,3}(?:settings?|preferences?|configuration|options? (?:de |du )?(?:site|compte)|instellingen|voorkeuren|configuratie|param[eè]tres|pr[eé]f[eé]rences|r[eé]glages|einstellungen|pr[aä]ferenzen|konfiguration|notifications?|notificaties|meldingen|benachrichtigungen|mitteilungen|security|beveiliging|s[eé]curit[eé]|sicherheit)$', 'i');
   function inSettingsSection(ctx, el) {
     const h = String(el.heading || '').trim();
     if (!h || h.length > 40 || !RE_SETTINGS_HEAD.test(h)) return false;
     return !ctx.els.some(function (e) {
       if (e.heading !== el.heading || e.layer > 1) return false;
-      return (e.price && e.price.amount > 0) || e.group === 'addon' || e.group === 'pay' || ((e.role === 'button' || e.role === 'link') && (RE_BUY_ACT.test(e.text) || RE_SECTION_SELL.test(e.text)));
+      return !!sellPrice(e) || e.group === 'addon' || e.group === 'pay' || ((e.role === 'button' || e.role === 'link') && (RE_BUY_ACT.test(e.text) || RE_SECTION_SELL.test(e.text)));
     });
   }
   const RE_SECTION_SELL = R('\\bupgrad\\w*|opwaarder\\w*|mettre à niveau|passer (?:à|au) (?:l\'offre|la formule|premium|pro)\\b|aufr[uü]st\\w*|add to (?:cart|basket|bag|order)|in (?:de |je )?winkel(?:mand|wagen)|ajouter au panier|in den warenkorb|try (?:it )?free|start (?:your )?(?:free )?trial|essai gratuit|gratis proberen|kostenlos testen', 'i');
@@ -1409,8 +1589,11 @@
   const RE_OWN_DISPLAY = R('\\b(?:show|display|toon|tonen|laat zien|afficher|montrer|affiche|anzeigen|zeige\\w*|visible|zichtbaar|visibles?|sichtbar)\\b[^.!?]{0,60}\\b(?:on|in|to|at|op|in|bij|sur|dans|auf|in)\\s+(?:my|your|mijn|je|jouw|uw|mon|ma|mes|votre|mein\\w*|dein\\w*)\\s+(?:own\\s+)?(?:profile|profiel|profil|page|pagina|account|dashboard|timeline|tijdlijn|seite)\\b', 'i');
   // A filter or view switch ("All", "Alle", "Tous", "Alles") in a list toolbar, not a form that buys or signs up.
   const RE_FILTER_LABEL = R('^(?:all|any|alle|alles|tous|toutes|tout|everything|show all|toon alle|tout afficher|alle anzeigen|all items|all results|alle resultaten|tous les résultats|alle ergebnisse|mine|only mine|only|unread|read|ongelezen|gelezen|non lus|lus|ungelesen|gelesen|archived|gearchiveerd|archivé\\w*|archiviert)$', 'i');
+  // A section titled "Filters", "Filtres", "Verfijnen", or a list of calendars whose boxes show or hide things: view boxes, not extras.
+  const RE_VIEW_HEAD = R(L_ + '(?:filters?|filtres?|filtern|filteren|affiner|affinez|verfijn\\w*|refine|narrow(?: down| by)?|calendars?|calendriers?|agenda\'?s|kalender)' + E_, 'i');
   function inFilterGroup(ctx, el) {
     if (el.facet) return true;
+    if (el.heading && el.heading.length <= 40 && RE_VIEW_HEAD.test(el.heading)) return true;
     const t = String(el.text || '').trim();
     if (!RE_FILTER_LABEL.test(t)) return false;
     // no buy or sign-up button on the page that this box could belong to
@@ -1443,6 +1626,31 @@
     // a list on a page that sells something is no reading list: a buy button or a priced box next to it keeps the run suspect
     return !ctx.els.some(function (e) { return e.layer <= 1 && ((e.role === 'button' && (RE_BUY_ACT.test(e.text) || e.group === 'pay')) || e.group === 'addon' || (e.price && e.price.amount > 0 && isToggle(e))); });
   }
+  // Boxes that are fine ticked: they select a row, attest what you typed, message you about your own order or activity, or switch on your own
+  // security or saving features. Marketing opt-ins are not here (RE_MARKETING_OPTIN keeps them).
+  const BENIGN = {
+    select: R('^(?:select|selecteer|selecteren|s[eé]lectionner|s[eé]lectionnez|ausw[aä]hlen|w[aä]hlen)(?: (?:all|alle|alles|tout|toutes|everything|this|row|message|conversation|item|dit|deze|ce|cette|diese[rn]?|zeile|nachricht|bericht))?$|^\\S+ ausw[aä]hlen$|^(?:select|selecteer|s[eé]lectionner|alle|tout)\\s+(?:all|alles|alle|tout|ausw[aä]hlen|s[eé]lectionner)$', 'i'),
+    attest: R('^(?:yes,? )?(?:i|we|ik|wij|je|j\'|nous|ich|wir)\\s*(?:hereby |herewith |solemnly |hierbij |par la pr[eé]sente |hiermit |sur l\'honneur )?(?:confirm|declare|certify|attest|affirm|swear|bevestig\\w*|verklaar|verklaren|certificeer|atteste|attestons|certifie|certifions|confirme|confirmons|d[eé]clare|d[eé]clarons|best[aä]tige|best[aä]tigen|versichere|versichern|erkl[aä]re|erkl[aä]ren|bescheinige)(?![a-zà-ÿ])', 'i'),
+    secure: R(L_ + '(?:(?:two|2)[- ]?(?:factor|step)|multi-?factor|2fa|mfa|tweestaps\\w*|twee-?factor\\w*|verificatie in twee|authentification (?:à|a|en) (?:deux|2)|double authentification|v[eé]rification en (?:deux|2)|zwei-?(?:faktor|schritt)\\w*|(?:auto-?|automatic(?:ally)? )save\\w*|save (?:it |them |my \\w+ )?automatically|automatically save|(?:automatisch|auto)[- ]?(?:op)?(?:slaan|opgeslagen|opslaan)|sauvegarde automatique|enregistrement automatique|(?:sauvegarder|enregistrer) automatiquement|automatisch(?:es)? (?:speichern|sichern)|automatische (?:speicherung|sicherung)|back-?ups?|sicherung\\w*|passkeys?|biometric\\w*|biom[eé]tri\\w+|vingerafdruk|fingerprint|empreinte|(?:sign|log)-?in alerts?|recovery (?:codes?|e-?mail|phone)|' +
+      '(?:confirm|bevestig\\w*|confirmer?|best[aä]tig\\w*|authori[sz]\\w+|autoris\\w+|genehmig\\w+)\\s+(?:with|using|via|by|met|door|avec|par|mit|per|[uü]ber)\\s+(?:my |mijn |ma |mon |meine\\w* |de |het |la |le )?(?:(?:bank|debit|credit|bank ?pass?)[ -]?)?(?:card|pasje|bankpas|carte|karte|app|phone|telefoon|t[eé]l[eé]phone|handy|smartphone|fingerprint|vingerafdruk|face|pin|code|sms|token|reader|lezer)|' +
+      '(?:with|using|via|by|met|door|avec|par|mit|per|[uü]ber)\\s+(?:my |mijn |ma |mon |meine\\w* |de |het |la |le )?(?:(?:bank|debit|credit)[ -]?)?(?:card|pasje|bankpas|carte|karte|app|phone|telefoon|t[eé]l[eé]phone|handy|smartphone|fingerprint|vingerafdruk|pin|sms|token)\\s+(?:confirm\\w*|bevestig\\w*|authori[sz]\\w*|best[aä]tig\\w*|freigeb\\w*|autoris\\w*|valider|validate)|' +
+      '(?:save|add|store|keep|bewaar|bewaren|voeg|toevoegen|ajouter?|enregistr\\w+|garder|speichern|aufnehmen|hinzuf[uü]gen)(?![a-zà-ÿ])[^.!?]{0,40}[\\s,](?:to|in|into|aan|à|dans|in|zu|zum)\\s+(?:my |mijn |mes |meine\\w* |onze |the )?(?:contacts?|contacten|kontakte\\w*|address book|adresboek|carnet d\'adresses|adressbuch)|(?:to|in|into|aan|à|dans|zu|zum)\\s+(?:my |mijn |mes |meine\\w* |onze |the )?(?:contacts?|contacten|kontakte\\w*|address book|adresboek|carnet d\'adresses|adressbuch)[^.!?]{0,20}\\b(?:toevoegen|opslaan|bewaren|aufnehmen|hinzuf[uü]gen|speichern|ajouter|enregistrer|add|save|store))', 'i'),
+    // a message about your own order or activity: a confirmation, invoice, receipt, tracking, a reply, an appointment, a sign-in
+    docs: R(L_ + '(?:confirmation|receipt|invoice|bevestiging|factuur|kwitantie|ontvangstbewijs|kassabon|re[cç]u|facture|best[aä]tigung|rechnung|beleg|quittung|lieferschein|(?:tracking|status|order|delivery|shipping|verzend|levering|bestel|suivi|sendungs)[- ]?updates?|sendungsverfolgung)' + E_, 'i'),
+    own: R(L_ + '(?:notif\\w+|alert\\w*|e-?mail\\w*|mail\\w*|messag\\w*|bericht\\w*|waarschuw\\w*|verwittig\\w*|herinner\\w*|remind\\w*|inform\\w*|ping|pr[eé]ven\\w+|rappel\\w*|benachrichtig\\w*|erinner\\w*|mitteil\\w*|sms|text me|tell me|let me know|send\\w*|stuur\\w*|zend\\w*|envoy\\w+|senden|schick\\w*|zusend\\w*)' + E_, 'i'),
+    about: R(L_ + '(?:repl(?:y|ies)|respon\\w+|answers?|comments?|mentions?|follow-?ups?|appointments?|bookings?|reservations?|orders?|deliver\\w*|shipments?|shipping|parcels?|tracking|sign(?:s|ed)?[- ]?in|log(?:s|ged)?[- ]?in|new devices?|reacties?|antwoorden|afspraken?|afspraak|boekingen|boeking|bestellingen|bestelling|levering|verzending|pakket|zending|inlog\\w*|nieuwe apparaten?|nieuw apparaat|r[eé]ponses?|commentaires?|rendez-vous|r[eé]servations?|commandes?|livraisons?|colis|suivi|connexions?|nouveaux? appareils?|antworten|kommentare?|termin\\w*|buchungen?|buchung|bestellungen?|lieferung\\w*|sendung\\w*|paket\\w*|anmeldung\\w*|neue[sn]? ger[aä]t\\w*)' + E_, 'i')
+  };
+  /** A box that selects, attests, messages you about your own activity, or switches on your own security or saving: never an extra the site added. */
+  function benignBox(text) {
+    const t = String(text || '').trim().replace(/[.:!\s]+$/, '');
+    if (BENIGN.select.test(t) || BENIGN.attest.test(t) || BENIGN.secure.test(t) || BENIGN.docs.test(t)) return true;
+    return BENIGN.own.test(t) && BENIGN.about.test(t);
+  }
+  // The box's own words say it costs nothing ("included (free)", "gratis", "kostenlos"), and no amount of its own is in them: a price found nearby belongs to a neighbour.
+  function ownFree(el) {
+    const own = parsePrice(el.text);
+    return RE_FREE_WORD.test(el.text) && !RE_TRIALISH.test(el.text) && !(own && own.amount > 0);
+  }
   function detectExtrasAndFees(ctx) {
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
@@ -1454,11 +1662,11 @@
       // saved state on a settings page, a filter, or a display choice about the person's own profile: nothing was ticked for them to buy or give away
       if (isToggle(el) && !(price && price.amount > 0) && el.group !== 'addon' && (isSettingsPage(ctx) || (inSettingsSection(ctx, el) && !RE_MARKETING_OPTIN.test(el.text)) || inFilterGroup(ctx, el) || RE_OWN_DISPLAY.test(el.text))) continue;
       if (isToggle(el)) {
-        if (price && price.amount > 0) add(ctx, 'preticked_addon', 3, evEl(el));
+        if (price && price.amount > 0 && !ownFree(el)) add(ctx, 'preticked_addon', 3, evEl(el));
         else if (el.group === 'addon' && !RE_FREE_WORD.test(el.text) && !RE_MARKETING_OPTIN.test(el.text)) add(ctx, 'preticked_addon', 2, evEl(el));
         else if (RE_MARKETING_OPTIN.test(el.text) && !RE_NECESSARY.test(el.text) && !nearConsent(ctx, el) && !topicList(ctx, el)) add(ctx, 'data_grab', 2, evEl(el));
         // Any other box the site ticked for you (not a filter, not a convenience like "remember me"): did you choose it?
-        else if (el.preset !== false && !el.facet && el.layer === 1 && el.text && /[a-zà-ÿ]{3}/i.test(el.text) && !RE_CONVENIENCE.test(el.text) && !RE_AUTOPLAY_WORD.test(el.text) && !RE_NECESSARY.test(el.text) && !(RE_FREE_WORD.test(el.text) && !RE_TRIALISH.test(el.text)) && !RE_ITEM_STATUS.test(el.text) && !inItemRun(ctx, el) && !nearConsent(ctx, el)) add(ctx, 'preticked_extra', 1, evEl(el));
+        else if (el.preset !== false && !el.facet && el.layer === 1 && el.text && /[a-zà-ÿ]{3}/i.test(el.text) && !benignBox(el.text) && commerceContext(ctx, el) && !RE_CONVENIENCE.test(el.text) && !RE_AUTOPLAY_WORD.test(el.text) && !RE_NECESSARY.test(el.text) && !(RE_FREE_WORD.test(el.text) && !RE_TRIALISH.test(el.text)) && !RE_ITEM_STATUS.test(el.text) && !inItemRun(ctx, el) && !nearConsent(ctx, el)) add(ctx, 'preticked_extra', 1, evEl(el));
       } else if ((el.role === 'radio' || el.role === 'option') && el.group === 'addon' && price && price.amount > 0) {
         add(ctx, 'preticked_addon', 3, evEl(el));
       }
@@ -1494,7 +1702,8 @@
       if (h.layer >= 2) return;
       if (negated(h.corpus.text, h.index, h.end, ctx.lang)) return;   // "no fees apply"
       // "payment fees may apply depending on the payment method used": a fee you can avoid by choice, not a hidden one
-      if (RE_FEE_OPTIONAL.test(sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 300).quote)) return;
+      { const sq = sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 300).quote; if (RE_FEE_OPTIONAL.test(sq) || RE_FEE_BY_AUTHORITY.test(sq)) return; }
+      if (!commerceContext(ctx, h.el, around(h, 100, 100))) return;
       add(ctx, 'hidden_fee', 2, ev(h));
     });
   }
@@ -1609,7 +1818,7 @@
     }
 
     // Confirmshaming
-    pageHits(ctx, RE_SHAME).forEach(function (h) { add(ctx, 'confirmshaming', 2, evShort(h)); });
+    pageHits(ctx, RE_SHAME).forEach(function (h) { if (!saveFile(h)) add(ctx, 'confirmshaming', 2, evShort(h)); });
     pageHits(ctx, RE_SHAME_EMO).forEach(function (h) {
       const f = add(ctx, 'confirmshaming', 2, evShort(h));
       f.stake = 'attention';
@@ -1703,6 +1912,20 @@
     return true;
   }
 
+  function statedLinearRate(ctx, unit, bundles) {
+    const stem = unit.replace(/s$/i, '').replace(/[-]/g, '\\-');
+    if (!stem) return false;
+    // "1 token = €0.50", "1 Credit = 1 Seite OCR = € 0,02", "€0.50 per token", "token costs €0.50"
+    const reEq = R('(?:^|[^\\d.,])1\\s?' + stem + 's?(?![a-zà-ÿ])(?:\\s*=\\s*[^=\\n.!?;]{1,30}?)*\\s*=\\s*(' + PRICE + ')', 'i');
+    const rePer = R('(' + PRICE + ')\\s*(?:per|pro|par|je|\\/|a|each|elk|chaque|jedes?)\\s+' + stem + '(?![a-zà-ÿ])', 'i');
+    const m = reEq.exec(ctx.main) || rePer.exec(ctx.main);
+    if (!m) return false;
+    const rate = parsePrice(m[1]);
+    if (!rate || !(rate.amount > 0)) return false;
+    const per = bundles.map(function (b) { return b.price / b.units; });
+    const first = per[0];
+    return per.every(function (x) { return Math.abs(x - first) <= first * 0.01 + 1e-9; }) && Math.abs(first - rate.amount) <= rate.amount * 0.02 + 1e-9;
+  }
   function detectVirtualCurrency(ctx) {
     const found = [];   // { units, unit, price, currency, quote, el, start, end, corpus }
     const push = function (h, unitsRaw, unitWord, priceStr) {
@@ -1745,6 +1968,8 @@
     const bundles = Object.keys(byUnits).map(function (k) { return byUnits[k]; }).sort(function (a, b) { return a.units - b.units; });
     if (bundles.length < 2) return null;
 
+    // "1 token = €0.50" said on the page, and every pack follows it (the same euro per unit): the money is plainly the unit's price, not a made-up currency.
+    if (statedLinearRate(ctx, unit, bundles)) return null;
     const evidence = bundles.slice(0, 3).map(function (b) { return b.h.term ? null : { quote: b.h.quote, source: 'page', ref: b.h.el ? b.h.el.id : undefined }; });
     add(ctx, 'virtual_currency', 1, evidence);
 
@@ -1880,8 +2105,12 @@
       return d.hours >= 48;
     });
     take('free_trial_converts', RE_TRIAL_CONVERTS);
-    take('cancel_channel', RE_CHANNEL, function (f) {
+    take('cancel_channel', RE_CHANNEL, function (f, h) {
       if (RE_ONLINE_OK.test(f.quote) && !RE_ONLINE_DENIED.test(f.quote)) return false;
+      // a lease, a tenancy or an employment contract ends by written or registered notice: the law says so, it is not a hurdle
+      { const t = h.corpus.text; if (RE_LEGAL_NOTICE.test(f.quote + ' ' + t.slice(Math.max(h.lo, h.index - 200), h.index))) return false; }
+      // "you can also cancel by phone or letter if you prefer", or the page offers a cancel button or an online way: the offline channel is one more choice, not the only one
+      if (!RE_CHANNEL_ONLY.test(f.quote) && (RE_CHANNEL_ALSO.test(f.quote) || pageCancelsOnline(ctx))) return false;
       // "...end it at any time by deleting the account, unless agreed otherwise in writing" names an exception, not the way to cancel
       if (RE_WRITTEN_EXCEPTION.test(f.quote)) return false;
       if (!RE_CANCEL_WORD.test(f.quote)) return false;
@@ -2320,7 +2549,7 @@
       if (isToggle(el) || stated !== undefined) { toggle = el; toggleOn = isToggle(el) ? el.checked : stated; break; }
     }
     // "Automatic reading of your meter", "the card expires automatically": automatic is not autoplay unless something plays.
-    const auto = pageHits(ctx, RE_AUTOPLAY).filter(function (h) { return RE_MEDIA_WORD.test(around(h, 100, 100)) && !(toggle && h.el === toggle) && !(h.el && RE_AUTOPLAY_CANCEL.test(h.el.text)) && !negated(h.corpus.text, h.index, h.end, ctx.lang) && !/\b(?:off|uit|désactivée?)\b/i.test(around(h, 0, 12)); });
+    const auto = pageHits(ctx, RE_AUTOPLAY).filter(function (h) { return RE_MEDIA_WORD.test(around(h, 100, 100)) && !(toggle && h.el === toggle) && !(h.el && RE_AUTOPLAY_CANCEL.test(h.el.text)) && !negated(h.corpus.text, h.index, h.end, ctx.lang) && !/\b(?:off|uit|désactivée?)\b/i.test(around(h, 0, 12)) && !RE_AUTOPLAY_OFF_AFTER.test(h.corpus.text.slice(h.end, Math.min(h.hi, h.end + 40))) && !(RE_AUTOPLAY_SINGLE.test(h.quote.trim()) && !RE_NEXT_ITEM.test(around(h, 120, 120)) && (RE_STOP_CTL.test(around(h, 120, 120)) || ctx.els.some(function (e) { return e.layer <= 1 && (e.role === 'button' || e.role === 'link') && RE_STOP_CTL.test(e.text) && e.text.length <= 40; }))); });
     // A switch that says its own state on screen ("Autoplay is on" in a player) is already visible and one click away:
     // nothing to add. A pre-ticked checkbox (a settings form) keeps its quiet note.
     if (toggle && toggleOn === true && isToggle(toggle)) add(ctx, 'autoplay', 1, evEl(toggle));
@@ -2401,7 +2630,7 @@
         }
         const personaEv = p.h.el && p.h.el.text.length <= 140 ? evEl(p.h.el) : ev(p.h);
         if (admit) { done[key] = true; add(ctx, 'hidden_bot', 3, [personaEv, { quote: admit.quote, source: admit.source, ref: admit.ref }]); }
-        else if (!p.claim && RE_BOT_CUE.test(around(p.h, 90, 90))) { done[key] = true; add(ctx, 'hidden_bot', 2, personaEv); }
+        else if (!p.claim && botCue(ctx, p, roleWord)) { done[key] = true; add(ctx, 'hidden_bot', 2, personaEv); }
       });
     }
     // A row of menu labels ("Inloggen voor partners  Klantenservice  Contact") is not a sentence about a login gate:
@@ -2409,6 +2638,8 @@
     const openHelp = ctx.els.some(function (el) { return (el.role === 'link' || el.role === 'button') && RE_HELP_LINK.test(el.text.trim()); });
     pageHits(ctx, RE_CONTACT_GATED).forEach(function (h) {
       if (RE_OTHER_AUDIENCE.test(h.quote)) return;
+      // the same page names a phone number, a mail address or a way to call, mail or chat that needs no login: nobody is kept from a person
+      if (openContact(ctx, h) && !/\b(?:only|alleen|enkel|uniquement|requires?|vereist|nécessite|nur|ausschließlich|lediglich|erfordert|erfordern)\b/i.test(h.quote)) return;
       if (openHelp && !/\b(?:only|alleen|enkel|uniquement|first|eerst|d'abord|requires?|vereist|nécessite|nur|ausschließlich|erst|zuerst|vorher|erfordert|erfordern|lediglich)\b/i.test(h.quote)) return;
       add(ctx, 'contact_gated', 1, ev(h));
     });
@@ -2435,12 +2666,53 @@
     return { host: host, suspicious: score >= 2 };
   }
 
+  // Secrets that are the opposite of the trick: advice to keep your own PIN, password or code to yourself ("never share your password"), and a surprise
+  // for someone (a party, a gift, a birthday). The trick is secrecy asked by a contact, a chat or a payer about the person's own situation.
+  const CRED_ = '(?:pin(?:[- ]?code)?|pincode|passwords?|pass ?codes?|passwort|kennwort|wachtwoord|mot de passe|mdp|codes?|inlog(?:code|gegevens)?|login|log-?in details|credentials|zugangsdaten|identifiants|tan|otp|cvv|cvc|security code|beveiligingscode|code secret|geheimcode|kartennummer|card number|kaartnummer|num[eé]ro de carte|bankgegevens|bank details)';
+  const RE_CRED_ADVICE = R(L_ + CRED_ + E_, 'i');
+  const RE_SECRET_DELETE = R('delete|verwijder|wis\\b|wissen|supprim|efface|l[oö]sch|chat|conversation|gesprek|unterhaltung|messages?|berichten|nachrichten', 'i');
+  const RE_SURPRISE = R(L_ + '(?:surprise|surprises|birthday|b-?day|party|presents?|gifts?|anniversary|wedding|baby shower|christmas|xmas|valentine|verrassing\\w*|verjaardag\\w*|feestje|feest|cadeau\\w*|kerst\\w*|huwelijk|bruiloft|surpris\\w*|anniversaire|f[eê]te|noël|mariage|[uü]berrasch\\w*|geburtstag\\w*|geschenk\\w*|hochzeit|weihnacht\\w*|feier)' + E_, 'i');
+  // the secret is asked of the reader about their own parents, bank or situation (kept as the trick even next to a surprise word)
+  const RE_OWN_SECRET = R('your (?:parents|mom|mum|dad|family|teacher|bank)|je (?:ouders|mama|papa|bank|juf|meester)|(?:uw|je) bank|vos parents|ta (?:mère|maman|banque)|ton (?:père|papa)|deinen eltern|(?:der|deiner) bank|deiner mutter|deinem vater|ihrer bank', 'i');
+  function harmlessSecret(h, sent) {
+    const q = sent.quote;
+    if (RE_CRED_ADVICE.test(q) && !RE_SECRET_DELETE.test(q)) return true;
+    const win = around(h, 220, 220);
+    return RE_SURPRISE.test(win) && !RE_OWN_SECRET.test(h.quote) && !RE_OWN_SECRET.test(q);
+  }
+  // "is typing" shows in every mail and chat between people. As the only cue it needs a support or sales chat around it (a coach, an advisor, an agent, a help desk).
+  const RE_TYPING_CUE = R('is typing|aan het typen|schreibt gerade|tippt|en train d\'[eé]crire|[eé]crit en ce moment', 'gi');
+  const RE_CHAT_ROLE = R(L_ + '(?:support|customer (?:service|care)|help ?desk|sales|advis\\w+|assistant|agent|coach|consultant|live chat|chat (?:with|met|avec|mit) (?:us|ons|nous|uns|our)|klantenservice|klantendienst|verkoop|adviseur|assistent|begeleider|service client|conseill\\w+|assistance|vendeur|kundenservice|kundendienst|berater|verkauf|betreuer|hilfe)' + E_, 'i');
+  const RE_PEER_MSG = R(L_ + '(?:inbox|compose|message from|mail from|new message from|postvak|bericht van|bo[iî]te de r[eé]ception|message de|posteingang|nachricht von)' + E_, 'i');
+  function botCue(ctx, p, roleWord) {
+    const win = around(p.h, 90, 90);
+    const cues = win.replace(RE_TYPING_CUE, ' ');
+    if (RE_BOT_CUE.test(cues)) return true;                      // "24/7", "instantly", "always online"
+    RE_TYPING_CUE.lastIndex = 0;
+    if (!RE_TYPING_CUE.test(win)) return false;
+    RE_TYPING_CUE.lastIndex = 0;
+    return !!roleWord || (RE_CHAT_ROLE.test(around(p.h, 400, 400)) && !RE_PEER_MSG.test(ctx.main));
+  }
+  // A dated payment reminder from a company (a "Mahnung", a "payment reminder"): the page calls itself a reminder, gives a calendar due date (day and month, or a full
+  // numeric date), the only consequence is the ordinary late fee or interest, and nothing else is off: no parcel or account story, no odd way to pay, no
+  // look-alike address, no deadline counted in hours or minutes. Anything else in the message keeps it a scam shape.
+  const RE_REMINDER_WORD = R(L_ + '(?:mahnung|zahlungserinnerung|zahlungsaufforderung|payment reminder|reminder|overdue (?:invoice|payment|bill)|final notice|herinnering|betalingsherinnering|aanmaning|betalingsachterstand|rappel|relance|facture (?:impay[eé]e|[eé]chue))' + E_, 'i');
+  const RE_DUE_DATE = R('\\b\\d{1,2}(?:st|nd|rd|th|er)?\\.?\\s?(?:' + MONTHS + ')\\b|\\b(?:' + MONTHS + ')\\.? \\d{1,2}\\b|\\b\\d{1,2}[./-]\\d{1,2}[./-](?:20)?\\d{2}\\b', 'i');
+  const RE_LATE_FEE = R('^(?:(?:zus[aä]tzliche|weitere|extra|additional|bijkomende|aanvullende|supplémentaires?)\\s+)?(?:mahngeb[uü]hr\\w*|verzugs\\w*|zinsen|mahnkosten|late(?: payment)?\\s+(?:fees?|charges?|interest)|interest|costs|fees|kosten|geb[uü]hren|aanmaningskosten|incassokosten|rentekosten|frais(?: de retard| suppl[eé]mentaires)?|int[eé]r[eê]ts?(?: de retard)?|extra kosten)$', 'i');
+  function ordinaryReminder(ctx, d0, deadlines, threats, unusual, narrative, host) {
+    if (host.suspicious || unusual.length || narrative.length) return false;
+    if (!RE_REMINDER_WORD.test(ctx.main)) return false;
+    if (deadlines.some(function (h) { return h.m[1] != null; })) return false;       // "within 24 hours"
+    if (!RE_DUE_DATE.test(around(d0, 300, 300))) return false;
+    return threats.every(function (h) { return RE_LATE_FEE.test(h.quote.trim()); });
+  }
   function detectSafety(ctx) {
     const demand = pageHits(ctx, RE_PAY_DEMAND).filter(function (h) { return h.layer <= 2; });
     const narrative = pageHits(ctx, RE_NARRATIVE);
     const secrecy = pageHits(ctx, RE_SECRECY);
     secrecy.forEach(function (h) {
       const sent = sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 140);
+      if (harmlessSecret(h, sent)) return;
       add(ctx, 'secrecy_request', 3, { quote: sent.quote, source: 'page', ref: h.el ? h.el.id : undefined });
     });
     let cardField = null;
@@ -2477,7 +2749,7 @@
       return { quote: s.quote, source: 'page', ref: h.el ? h.el.id : undefined };
     };
     const An = narrative.some(near);
-    if (D && ((C && X) || (C && An) || (X && An && tiny) || (unusual.length && (C || X || A || secrecy.length)))) {
+    if (D && !ordinaryReminder(ctx, demand[0], deadlines, threats, unusual, narrative, host) && ((C && X) || (C && An) || (X && An && tiny) || (unusual.length && (C || X || A || secrecy.length)))) {
       const e = [sentEv(demand[0])];
       if (C) e.push(ev(deadlines[0]));
       if (X) e.push(sentEv(threats[0]));
@@ -2663,6 +2935,7 @@
       if (!code) continue;
       if (code === 'confirmshaming' && !declineShaped) continue;
       if (code !== 'confirmshaming' && !loud) continue;
+      if (code !== 'confirmshaming' && !commerceContext(ctx, el, t)) continue;   // pressure only where something is being sold
       // A plain stock count ("131 available") is information. Scarcity needs a small number or a word like "only".
       if (code === 'false_scarcity') {
         const n = /\d+/.exec(t);

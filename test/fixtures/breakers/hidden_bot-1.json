@@ -1,0 +1,23 @@
+{
+ "why_honest": "Email inbox page showing a message from a person named Sam.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Inbox Sam is typing... Message from Sam Rivera: Lunch at noon? Reply",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Reply",
+    "prominence": 0.6,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "hidden_bot"
+ ]
+}

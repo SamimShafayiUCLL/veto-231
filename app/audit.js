@@ -203,7 +203,7 @@
       var C = A.contact || { gated: gated, publicHuman: 0, noHumanOrBot: 0, notChecked: scored - gated };
       var zero = dist[0] || 0, one = dist[1] || 0, twoPlus = 0;
       Object.keys(dist).forEach(function (n) { if (+n >= 2) twoPlus += dist[n]; });
-      return '<section class="sec" aria-labelledby="au-chart-h">' +
+      return '<section class="sec" data-veto-ignore aria-labelledby="au-chart-h">' +
         '<div class="sec-head"><h2 id="au-chart-h">Each pattern, out of the sites where we could check it</h2>' +
         '<div class="choice" role="group" aria-label="Sort the table"><button type="button" data-sort="rate" aria-pressed="true">Highest rate</button><button type="button" data-sort="id" aria-pressed="false">P1 to P8</button></div></div>' +
         '<div class="scroll"><table class="au-chart"><caption class="sr">Share of sites showing each pressure pattern</caption>' +
@@ -250,7 +250,7 @@
           return '<td class="num' + (c.hits ? ' hit' : '') + '">' + c.hits + '/' + c.observed + '</td>';
         }).join('') + '</tr>';
       }).join('');
-      return '<section class="sec" aria-labelledby="au-sec-h">' +
+      return '<section class="sec" data-veto-ignore aria-labelledby="au-sec-h">' +
         '<h2 id="au-sec-h">' + (lead ? 'By sector, the most in ' + esc(lead.name) + ': ' + lead.atLeast1 + ' of ' + lead.scored + ' sites' : 'By sector') + '</h2>' +
         '<p>Counts per sector. Small groups describe the sites we visited, not the whole sector.</p>' +
         '<div class="scroll"><table class="stack au-tbl"><caption class="sr">Audit results per sector</caption><thead><tr><th scope="col">Sector</th><th scope="col" class="num">Sites listed</th><th scope="col" class="num">Scored</th><th scope="col" class="num">1+ pattern</th><th scope="col" class="num">2+ patterns</th><th scope="col" class="num">Contact behind login</th></tr></thead>' +
@@ -304,7 +304,7 @@
       if (A.partial) limits.push(A.partial + ' of ' + scored + ' scored sites were only partly reachable (login walls, blocked help pages), so some patterns there are N/A.');
       if (A.provisional) limits.push(A.provisional + ' sites carry at least one score that the notes mark as provisional.');
       var rub = ids.map(function (id) { return '<tr><td>' + esc(id) + '</td><td><b>' + esc(P[id].name) + '.</b> ' + esc(P[id].rule || '') + '</td></tr>'; }).join('');
-      return '<section class="sec" aria-labelledby="au-m-h">' +
+      return '<section class="sec" data-veto-ignore aria-labelledby="au-m-h">' +
         '<h2 id="au-m-h">How we did it</h2>' +
         '<p>The team chose the sites and fixed the rubric first. An AI assistant in a browser did the first pass, quoting the page; a review then checked every score against the quotes and screenshots.</p>' +
         '<details><summary>The four steps in full</summary><table class="au-method"><tbody>' + steps + '</tbody></table>' +

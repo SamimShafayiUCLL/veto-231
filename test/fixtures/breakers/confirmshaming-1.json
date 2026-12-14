@@ -1,0 +1,30 @@
+{
+ "why_honest": "Document editor close dialog: decline button says No, I will save later.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Unsaved changes Save your draft before closing? Save draft No, I'll save it later",
+  "elements": [
+   {
+    "id": "button-1",
+    "role": "button",
+    "text": "Save draft",
+    "prominence": 0.95,
+    "layer": 1
+   },
+   {
+    "id": "link-1",
+    "role": "link",
+    "text": "No, I'll save it later",
+    "prominence": 0.3,
+    "layer": 1
+   }
+  ],
+  "terms": []
+ },
+ "fired": [
+  "confirmshaming"
+ ]
+}

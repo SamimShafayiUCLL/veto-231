@@ -1,0 +1,15 @@
+{
+ "why_honest": "Government page about customs duties, informational.",
+ "lang": "en",
+ "snapshot": {
+  "url": "https://shop.example.test/page",
+  "title": "",
+  "lang": "en",
+  "text": "Importing goods Customs duties are calculated by the customs office on the declared value of your parcel.",
+  "elements": [],
+  "terms": []
+ },
+ "fired": [
+  "hidden_fee"
+ ]
+}
