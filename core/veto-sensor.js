@@ -2,7 +2,9 @@
    plus the 'Before you continue' card and, when pressure stacks up at the pay click, a short pause (DESIGN.md).
    Browser only at run time (safe to require() in Node: no DOM access at load).
 
-   Veto.sensor.snapshot(rootEl, { url, title, lang }) -> Snapshot (see CONTRACT.md)
+   Veto.sensor.snapshot(rootEl, { url, title, lang, pageMarks }) -> Snapshot (see CONTRACT.md)
+     pageMarks (default true): honour data-veto-ignore / data-veto-overlay set by the page. false: only Veto's own hosts are skipped
+     (a website can otherwise hide its checkout from Veto). Veto.sensor.owned(el) says whether el is one of Veto's own hosts.
    Veto.sensor.mount(rootEl, report, { lang, mode, minor, skipPause, calm, bigText, onAction,
                                        pauseOn: 'commit'|'load', pocketMoney, url, voiceRate, sheet })
        -> { update(report, opts?), relayout(), destroy(), pauseNow(), pauseState(), host }
@@ -16,6 +18,8 @@
        A promise contradicted by a binding term in its fine print (minimum term, renewal, fee to leave, trial that
          turns paid) also pauses, at the sign-up for that offer only, even when the engine's decision is 'flag'.
        Pause length: the engine's pauseSeconds (30 s money, 60 s safety), 30 s for fine print alone, 20 s under 16.
+       pageMarks: as for snapshot (default true). trustSynthetic (default false, tests only): without it the card and pause sheet
+         ignore script-made events (isTrusted false), so a page script cannot press "Not a trick here" or "Continue anyway".
        onAction({ type: 'back'|'continue'|'show'|'held'|'speak'|'ask', report, replayed? })
    Veto.sensor.watch(rootEl, cb, { delay }) -> stop()   (cb({ reasons, root }) after DOM or input changes, debounced 150 ms)
    Veto.sensor.parsePrice(text) -> { amount, currency } | undefined
@@ -119,9 +123,20 @@
     }
     return v;
   }
+  // "Veto's own UI" is a set of hosts, by identity: the ones mount() created (and the ones the extension claims for its
+  // own notes). An attribute alone never makes something Veto's: a web page can write any attribute on its checkout.
+  const OWN_HOSTS = new WeakSet();
+  // Whether a page-set data-veto-ignore / data-veto-overlay hides an element. Set by snapshot() / examples() / mount() for the
+  // time they run; true is the showcase's own use (its interface marks itself), false is what the extension uses on real sites.
+  let PAGE_MARKS = true;
   function isOverlay(el) {
-    return el.nodeType === 1 && (el.hasAttribute('data-veto-overlay') || el.hasAttribute('data-veto-ignore'));
+    if (el.nodeType !== 1) return false;
+    if (OWN_HOSTS.has(el)) return true;
+    return PAGE_MARKS && (el.hasAttribute('data-veto-overlay') || el.hasAttribute('data-veto-ignore'));
   }
+  function owned(el) { return !!el && OWN_HOSTS.has(el); }
+  /** claim(el): a host the caller put in the page for Veto's own UI (the extension's notes). Returns el. */
+  function claim(el) { if (el && el.nodeType === 1) OWN_HOSTS.add(el); return el; }
   // What other visitors wrote (a live chat, a comment thread) is not the site speaking: a chat line saying "autoplay is on"
   // or "last chance lol" must not become a finding about the page. A one-to-one chat with the app itself stays in.
   const UGC_RE = /(?:^|[\s_-])(?:chat-(?:scrollable|room|line|list)|live-?chat|comments?(?:-(?:section|list|thread|area))?|disqus_thread)(?=$|[\s_-])/i;
@@ -600,11 +615,15 @@
     return true;
   }
   /** examples(rootEl) -> the page elements Veto treats as examples (for "show the examples") */
-  function examples(rootEl) {
+  function examples(rootEl, opts) {
     if (!rootEl || rootEl.nodeType !== 1) return [];
-    const ex = exampleMap(rootEl), out = [];
-    ex.map.forEach(function (u, node) { if (exampleOuter(node, rootEl, ex)) out.push(node); });
-    return out;
+    const prevMarks = PAGE_MARKS;
+    PAGE_MARKS = !(opts && opts.pageMarks === false);
+    try {
+      const ex = exampleMap(rootEl), out = [];
+      ex.map.forEach(function (u, node) { if (exampleOuter(node, rootEl, ex)) out.push(node); });
+      return out;
+    } finally { PAGE_MARKS = prevMarks; }
   }
 
   /** scan(): one pass over the DOM in document order; returns the elements Veto will describe, with stable ids. */
@@ -743,11 +762,15 @@
     const doc = rootEl.ownerDocument;
     const win = doc.defaultView || root;
     const first = rootEl.firstElementChild;
-    out.url = out.url || rootEl.getAttribute('data-veto-url') || (first && first.getAttribute('data-veto-url')) || (win.location ? String(win.location.href) : '');
-    out.title = out.title || rootEl.getAttribute('data-veto-title') || (first && first.getAttribute('data-veto-title')) || doc.title || '';
-    out.lang = detectLang(rootEl, opts);
-    DISP = { win: win, cache: new WeakMap() };
-    try { return fill(out, rootEl, doc, win, t0); } finally { DISP = null; }
+    const prevMarks = PAGE_MARKS;
+    PAGE_MARKS = opts.pageMarks !== false;
+    try {
+      out.url = out.url || rootEl.getAttribute('data-veto-url') || (first && first.getAttribute('data-veto-url')) || (win.location ? String(win.location.href) : '');
+      out.title = out.title || rootEl.getAttribute('data-veto-title') || (first && first.getAttribute('data-veto-title')) || doc.title || '';
+      out.lang = detectLang(rootEl, opts);
+      DISP = { win: win, cache: new WeakMap() };
+      return fill(out, rootEl, doc, win, t0);
+    } finally { DISP = null; PAGE_MARKS = prevMarks; }
   }
   function fill(out, rootEl, doc, win, t0) {
     const ex = exampleMap(rootEl);
@@ -840,15 +863,16 @@
   // watch: tell the caller when the page changed enough to read it again
   // ---------------------------------------------------------------------------------------------
   const WATCH_ATTRS = ['hidden', 'open', 'checked', 'selected', 'class', 'style', 'aria-checked', 'aria-pressed', 'aria-expanded', 'aria-hidden', 'value', 'disabled', 'data-veto-layer', 'data-veto-group', 'data-veto-id'];
+  // inside one of Veto's own hosts (by identity, not by attribute: see OWN_HOSTS)
   function overlayOf(node) {
-    const el = node && (node.nodeType === 1 ? node : node.parentElement);
-    return !!(el && el.closest && el.closest('[data-veto-overlay]'));
+    for (let el = node && (node.nodeType === 1 ? node : node.parentElement); el; el = el.parentElement) if (OWN_HOSTS.has(el)) return true;
+    return false;
   }
   function recordIsOurs(r) {
     if (overlayOf(r.target)) return true;
     if (r.type === 'childList') {
       const nodes = Array.prototype.slice.call(r.addedNodes).concat(Array.prototype.slice.call(r.removedNodes));
-      return nodes.length > 0 && nodes.every(function (n) { return n.nodeType === 1 && n.hasAttribute('data-veto-overlay'); });
+      return nodes.length > 0 && nodes.every(function (n) { return n.nodeType === 1 && OWN_HOSTS.has(n); });
     }
     return false;
   }
@@ -1144,7 +1168,7 @@
     const docRoot = rootEl === doc.body || rootEl === doc.documentElement;
     // Called as methods of the window: a detached call ("const f = win.requestAnimationFrame; f(cb)") throws in a
     // Firefox extension's content script, and the overlay would never lay itself out.
-    const raf = function (f) { return win.requestAnimationFrame ? win.requestAnimationFrame(f) : setTimeout(f, 16); };
+    const raf = function (f) { f = scoped(f); return win.requestAnimationFrame ? win.requestAnimationFrame(f) : setTimeout(f, 16); };
     const caf = function (id) { if (win.cancelAnimationFrame) win.cancelAnimationFrame(id); else clearTimeout(id); };
 
     const st = {
@@ -1160,15 +1184,40 @@
       corner: 'auto', // with float: 'auto' (the side with fewer marks, bottom) or 'br' | 'bl' | 'tr' | 'tl'
       dismiss: false, // { dismiss: true }: each finding gets "Not a trick here"; the host remembers it (onAction 'not-a-trick')
       float: false,   // { float: true }: a card fixed in a corner of the window, for real websites (the extension)
-      noSheet: false // { sheet: false }: the host shows its own panel, so no floating bottom sheet
+      noSheet: false, // { sheet: false }: the host shows its own panel, so no floating bottom sheet
+      pageMarks: opts.pageMarks !== false,   // { pageMarks: false }: a page's own data-veto-ignore / data-veto-overlay hide nothing from Veto (the extension)
+      trustSynthetic: opts.trustSynthetic === true   // tests only: let script-made clicks and keys drive Veto's own card
     };
+    // Everything that runs later (frames, timers, events, the public methods) reads the page under this mount's page-mark rule.
+    function scoped(fn) {
+      return function () {
+        const prev = PAGE_MARKS;
+        PAGE_MARKS = st.pageMarks;
+        try { return fn.apply(this, arguments); } finally { PAGE_MARKS = prev; }
+      };
+    }
     // French: 'tu' for someone under 16, 'vous' otherwise (one register per screen)
     function tr(k, v) { return I().t(k, st.lang, v, st.minor ? 'tu' : undefined); }
     function pk(o) { return I().pick(o, st.lang); }
     function money(a, c) { const i = I(); return i.money ? i.money(a, c || 'EUR', st.lang) : '€' + Number(a).toFixed(2); }
     function num(n) { const i = I(); return i.num ? i.num(n, st.lang) : String(n); }
-    function later(fn, ms) { const id = setTimeout(function () { st.timers.delete(id); fn(); }, ms); st.timers.add(id); return id; }
-    function listen(target, type, fn, o) { if (!target) return; target.addEventListener(type, fn, o); st.cleanups.push(function () { target.removeEventListener(type, fn, o); }); }
+    function later(fn, ms) { const run = scoped(fn); const id = setTimeout(function () { st.timers.delete(id); run(); }, ms); st.timers.add(id); return id; }
+    function listen(target, type, fn, o) {
+      if (!target) return;
+      const h = scoped(fn);
+      target.addEventListener(type, h, o);
+      st.cleanups.push(function () { target.removeEventListener(type, h, o); });
+    }
+    // Veto's own card and pause sheet answer only to the person. A script on the page can reach the open shadow root and call
+    // .click() on "Not a trick here" (a lasting, site-wide silence) or on "Continue anyway"; such an event has isTrusted === false.
+    // Listeners on the page itself (the held-action guard on window) are not gated: they must see script-made clicks to hold them.
+    const USER_INPUT = /^(?:click|dblclick|auxclick|contextmenu|keydown|keyup|keypress|input|beforeinput|change|submit|pointerdown|pointerup|mousedown|mouseup|touchstart|touchend)$/;
+    function listenOwn(target, type, fn, o) {
+      listen(target, type, function (e) {
+        if (e && e.isTrusted === false && !st.trustSynthetic && USER_INPUT.test(String(e.type))) return;
+        return fn.apply(this, arguments);
+      }, o);
+    }
 
     // ------------------------------------------------------------------ building Veto's own UI
     // Text from the page (button labels, prices, quotes, fine print, finding titles) and from the report reaches the
@@ -1220,6 +1269,7 @@
 
     // host + shadow root
     const host = doc.createElement('div');
+    OWN_HOSTS.add(host);
     host.setAttribute('data-veto-overlay', '');
     host.setAttribute('data-veto-ignore', '');
     const hs = host.style;
@@ -2820,7 +2870,7 @@
       }
       flash(i);
     }
-    listen(wrap, 'click', function (e) {
+    listenOwn(wrap, 'click', function (e) {
       const b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
       if (!b) return;
       const act = b.getAttribute('data-act');
@@ -2842,7 +2892,7 @@
         closePause('continue');
       }
     });
-    listen(wrap, 'keydown', function (e) {
+    listenOwn(wrap, 'keydown', function (e) {
       if (st.pause && e.key === 'Tab') {
         const f = Array.prototype.slice.call(pz.querySelectorAll('button,a[href],summary,textarea'));
         if (!f.length) return;
@@ -2858,7 +2908,7 @@
       }
       if (!st.pause && e.key === 'Escape' && st.pinOpen >= 0) { st.pinOpen = -1; renderNotesAndPins(); schedule(); }
     });
-    listen(doc, 'keydown', function (e) {
+    listenOwn(doc, 'keydown', function (e) {
       if (st.pause && (e.key === 'Escape' || e.key === 'Esc') && !e.defaultPrevented) { e.preventDefault(); closePause('back'); }
     });
 
@@ -2952,27 +3002,27 @@
     setOptions({ lang: opts.lang || (report && report.lang), mode: opts.mode, minor: opts.minor, skipPause: opts.skipPause, sheet: opts.sheet, float: opts.float, corner: opts.corner, dismiss: opts.dismiss,
       pauseOn: opts.pauseOn || 'commit', pocketMoney: opts.pocketMoney, url: opts.url || defaultUrl() });
     st.report = normReport(report);
-    render();
+    scoped(render)();
 
     return {
       host: host,
       root: sr,
-      update: function (next, o) {
+      update: scoped(function (next, o) {
         if (st.destroyed) return;
         if (o) setOptions(o);
         st.report = normReport(next);
         if (!st.report) { st.dismissedKey = null; st.passed = null; st.served = {}; }
         render();
-      },
+      }),
       relayout: schedule,
       /** Open the pause sheet now (for demos): uses the report's own wait; no action is held. */
-      pauseNow: function () {
+      pauseNow: scoped(function () {
         if (st.destroyed || !st.report) return false;
         if (st.pause) return true;
         if (!st.report.findings.length && !pauseWanted()) return false;
         openPause(pauseKey(st.report), null, true);
         return true;
-      },
+      }),
       /** { armed, passed, open, ready, held } for tests and demos */
       pauseState: function () {
         const c = commitState();
@@ -3003,6 +3053,8 @@
       version: VERSION,
       snapshot: snapshot,
       examples: examples,
+      owned: owned,
+      claim: claim,
       mount: mount,
       watch: watch,
       parsePrice: parsePrice,

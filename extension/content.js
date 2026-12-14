@@ -40,6 +40,20 @@
   var own = new WeakSet();   // nodes Veto itself put in the page: their mutations are not page changes
   var mo = null;
 
+  // Veto's own home: its website, and a local dev server (loopback). Only there does a page's own data-veto-ignore /
+  // data-veto-overlay hide anything from the sensor (the showcase marks its own interface that way). On every other site a
+  // page could wrap its checkout in the attribute and Veto would never see it. This is not a detection list.
+  var VETO_HOME = { origin: 'https://samimshafayiucll.github.io', path: '/veto-231/' };
+  function pageMarksFor(loc) {
+    if (!loc) return false;
+    var host = String(loc.hostname || '').toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host === '::1') return true;
+    return loc.origin === VETO_HOME.origin && String(loc.pathname || '').indexOf(VETO_HOME.path) === 0;
+  }
+  var PAGE_MARKS = pageMarksFor(location);
+  function sensorOwns(n) { return !!(V.sensor && typeof V.sensor.owned === 'function' && V.sensor.owned(n)); }
+  function claim(el) { if (V.sensor && typeof V.sensor.claim === 'function') V.sensor.claim(el); own.add(el); return el; }
+
   function pageKey() { return location.origin + location.pathname; }
   function sitePaused() { return S.isPaused(st.settings, location.hostname); }
   function active() {
@@ -49,8 +63,9 @@
   function now() { return performance.now(); }
 
   // ---------- own DOM operations: remember what we add, swallow the mutations we cause ----------
+  // By identity only (what we added, or a host the sensor made), never by an attribute a page could write itself.
   function isOwn(n) {
-    for (var x = n; x; x = x.parentNode || x.host) if (own.has(x)) return true;
+    for (var x = n; x; x = x.parentNode || x.host) if (own.has(x) || sensorOwns(x)) return true;
     return false;
   }
   function ownOp(fn) {
@@ -72,32 +87,50 @@
     for (var i = 0; i < list.length; i++) { if (list[i].nodeType !== 3) return null; s += list[i].data; }
     return s;
   }
-  // A countdown that ticks is not a new page: changes that only swap digits are ignored.
-  function meaningful(records) {
+  // A countdown that ticks is not a new page. But a total that goes from 10 to 90 is: a digits-only change counts as noise only
+  // when the same text node (or its parent element) already changed digits-only in the last few seconds. A clock is therefore
+  // looked at on its first tick and ignored after that; a one-off price change triggers a re-check.
+  var DIGIT_NOISE_MS = 5000;
+  var digitTick = new WeakMap();   // text node or element -> time of its last digits-only change
+  function digitsNoise(keys, t) {
+    var seen = false, i, last;
+    for (i = 0; i < keys.length; i++) {
+      if (!keys[i]) continue;
+      last = digitTick.get(keys[i]);
+      if (last !== undefined && t - last < DIGIT_NOISE_MS) seen = true;
+    }
+    for (i = 0; i < keys.length; i++) if (keys[i]) digitTick.set(keys[i], t);   // a clock that keeps ticking keeps being noise
+    return seen;
+  }
+  function meaningful(records, at) {
+    var t = typeof at === 'number' ? at : now(), hit = false;
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
       if (isOwn(r.target)) continue;
       if (r.type === 'characterData') {
-        if (!sameButDigits(r.oldValue, r.target.data)) return true;
+        if (!sameButDigits(r.oldValue, r.target.data)) hit = true;
+        else if (!digitsNoise([r.target, r.target.parentNode], t)) hit = true;
         continue;
       }
-      if (r.type === 'attributes') return true;
+      if (r.type === 'attributes') { hit = true; continue; }
       var added = textOf(r.addedNodes), removed = textOf(r.removedNodes);
       if (added !== null && removed !== null) {
-        if (!sameButDigits(added, removed)) return true;
+        if (!sameButDigits(added, removed)) hit = true;
+        else if (!digitsNoise([r.target], t)) hit = true;
         continue;
       }
+      if (hit) continue;   // already decided; only the digit-only records above still need to be noted
       var lists = [r.addedNodes, r.removedNodes];
-      for (var l = 0; l < 2; l++) {
+      for (var l = 0; l < 2 && !hit; l++) {
         for (var j = 0; j < lists[l].length; j++) {
           var n = lists[l][j];
           if (own.has(n)) continue;
-          if (n.nodeType === 1 && !/^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/.test(n.nodeName)) return true;
-          if (n.nodeType === 3 && n.data.trim()) return true;
+          if (n.nodeType === 1 && !/^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE)$/.test(n.nodeName)) { hit = true; break; }
+          if (n.nodeType === 3 && n.data.trim()) { hit = true; break; }
         }
       }
     }
-    return false;
+    return hit;
   }
 
   // The observer only watches while Veto is on and checking by itself: paused, switched off or slow pages cost nothing.
@@ -162,7 +195,7 @@
     if (st.timer) { clearTimeout(st.timer); st.timer = 0; }
     var t0 = now();
     try {
-      var snap = V.sensor.snapshot(document.body, { url: location.href, title: document.title });
+      var snap = V.sensor.snapshot(document.body, { url: location.href, title: document.title, pageMarks: PAGE_MARKS });
       var t1 = now();
       // example regions (a quoted scam SMS, a mock-up, a lesson) are not the page's own controls: the commit moment is read without them
       var split = typeof V.splitExamples === 'function' ? V.splitExamples(snap) : null;
@@ -292,7 +325,7 @@
       try {
         st.mount = ownOp(function () {
           return V.sensor.mount(document.body, eff, {
-            lang: s.lang, mode: mode, minor: s.minor, float: true, dismiss: true, corner: s.dock, calm: !s.motion,
+            lang: s.lang, mode: mode, minor: s.minor, float: true, dismiss: true, corner: s.dock, calm: !s.motion, pageMarks: PAGE_MARKS,
             skipPause: !s.pauseScreen, commit: st.commit && st.commit.kind, onAction: onAction
           });
         });
@@ -347,11 +380,12 @@
     try { ownOp(function () { if (m.host && m.host.parentNode) m.host.parentNode.removeChild(m.host); }); } catch (e) { /* ignore */ }
   }
   // Leftover overlays (a remount that lost track of an old one): when Veto is off here, nothing of it may stay on the page.
+  // Only hosts the sensor made are removed; an element a page marked with data-veto-overlay is the page's own.
   function sweep() {
     try {
       ownOp(function () {
         var left = document.querySelectorAll('[data-veto-overlay]');
-        for (var i = 0; i < left.length; i++) if (left[i].parentNode) left[i].parentNode.removeChild(left[i]);
+        for (var i = 0; i < left.length; i++) if (sensorOwns(left[i]) && left[i].parentNode) left[i].parentNode.removeChild(left[i]);
       });
     } catch (e) { /* ignore */ }
   }
@@ -440,7 +474,8 @@
     hidePill();
 
     var host = doc.createElement('veto-note');
-    host.setAttribute('data-veto-ignore', '');   // the sensor never reads Veto's own UI
+    host.setAttribute('data-veto-ignore', '');
+    claim(host);   // the sensor never reads Veto's own UI (by identity: the attribute alone counts only where pageMarks is on)
     var shadow = host.attachShadow({ mode: 'closed' });
     adoptCss(shadow, doc);
     var details, toggle;
@@ -544,12 +579,13 @@
   // "Show the examples": outline the parts of the page Veto treats as examples, in the ink colour (red is for real findings).
   function showExamples() {
     var list = [];
-    try { list = V.sensor && typeof V.sensor.examples === 'function' ? V.sensor.examples(document.body) : []; } catch (e) { list = []; }
+    try { list = V.sensor && typeof V.sensor.examples === 'function' ? V.sensor.examples(document.body, { pageMarks: PAGE_MARKS }) : []; } catch (e) { list = []; }
     list = list.filter(function (el) { var b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !isOwn(el); }).slice(0, 12);
     if (!list.length) return 0;
     var doc = document;
     var host = doc.createElement('veto-note');
     host.setAttribute('data-veto-ignore', '');
+    claim(host);
     var shadow = host.attachShadow({ mode: 'closed' });
     var css = '.ex{position:fixed;pointer-events:none;border:2px dashed #1b1b1b;outline:2px solid #fff;border-radius:3px;z-index:2147483647}';
     try { var sheet = new CSSStyleSheet(); sheet.replaceSync(css); shadow.adoptedStyleSheets = [sheet]; }
@@ -691,6 +727,11 @@
         schedule('settings');
       }
     });
+  }
+
+  // Test hook: only when a test page set G.__vetoTest before this file ran (a web page cannot reach this isolated world).
+  if (G.__vetoTest && Object.prototype.toString.call(G.__vetoTest) === '[object Object]' && Object.getPrototypeOf(G.__vetoTest) === Object.prototype) {
+    G.__vetoTest.content = { pageMarksFor: pageMarksFor, meaningful: meaningful, sweep: sweep, isOwn: isOwn, claim: claim, state: st, pageMarks: PAGE_MARKS };
   }
 
   // ---------- start: after load, when the main thread is idle, and only once the tab is visible ----------

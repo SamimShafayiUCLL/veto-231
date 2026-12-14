@@ -1833,17 +1833,16 @@
   function parseUnits(s) { return Number(String(s).replace(/[.,\s\u00a0\u202f]/g, '')); }
   function gcd(a, b) { while (b) { const t = a % b; a = b; b = t; } return a; }
 
-  /** Cheapest multiset of bundles reaching at least `target` units (unbounded knapsack, min cost, then min leftover). */
   /** What N units of game money cost in real money with the packs on the page: the cheapest mix, the spend, what is
       left over. Pure; used by the report and by the "how many do you need?" box in the card and the screenshot check.
       bundles: [{ units, price, currency? }], units: what the person wants, balance: what they already have. */
   function trueCostFor(bundles, units, balance) {
-    const bs = (Array.isArray(bundles) ? bundles : []).filter(function (b) { return b && b.units > 0 && b.price > 0; })
-      .slice().sort(function (a, b) { return a.units - b.units; });
+    let bs = (Array.isArray(bundles) ? bundles : []).filter(function (b) { return b && b.units > 0 && b.price > 0; });
+    const currency = mainCurrency(bs);
+    bs = inCurrency(bs, currency).slice().sort(function (a, b) { return a.units - b.units; });
     const want = Math.round(Number(units));
     if (!bs.length || !(want > 0) || want > 1e7) return null;
     const have = balance > 0 ? Math.round(balance) : 0;
-    const currency = bs[0].currency || 'EUR';
     const need = Math.max(0, want - have);
     if (!need) return { units: want, balance: have, plan: [], spend: { amount: 0, currency: currency }, leftoverUnits: have - want, leftoverValue: null };
     const plan = cheapestPlan(bs, need);
@@ -1853,7 +1852,7 @@
     const left = plan.units + have - want;
     return {
       units: want, balance: have,
-      plan: bs.map(function (b, i) { return { units: b.units, price: b.price, count: plan.counts[i] }; }).filter(function (p) { return p.count > 0; }),
+      plan: bs.map(function (b, i) { return { units: b.units, price: b.price, currency: currency, count: plan.counts[i] }; }).filter(function (p) { return p.count > 0; }),
       spend: { amount: Math.round(spend * 100) / 100, currency: currency },
       leftoverUnits: left,
       leftoverValue: { amount: Math.round(left * per * 100) / 100, currency: currency },
@@ -1861,35 +1860,68 @@
     };
   }
 
+  /** The currency a set of packs is priced in: the most common one, EUR on a tie. Packs in other currencies cannot be
+      mixed into one plan (a price in euro plus a price in dollar is not a sum), so callers keep only these. */
+  function mainCurrency(bundles) {
+    const tally = {};
+    let best = null;
+    bundles.forEach(function (b) { const c = b.currency || 'EUR'; tally[c] = (tally[c] || 0) + 1; });
+    Object.keys(tally).forEach(function (c) {
+      if (best === null || tally[c] > tally[best] || (tally[c] === tally[best] && c === 'EUR')) best = c;
+    });
+    return best || 'EUR';
+  }
+  function inCurrency(bundles, currency) { return bundles.filter(function (b) { return (b.currency || 'EUR') === currency; }); }
+
+  /** Cheapest multiset of packs reaching at least `target` units. Exact: unbounded knapsack over the capped state
+      x = min(need, units so far), so a pack bigger than the need is just one more option. Ties: least cost, then
+      fewest leftover units, then fewest packs. Cost O(need x packs); above DP_MAX states the unit grid is coarsened
+      (after dividing by the packs' gcd), which can miss the optimum by a little but never returns a plan that falls short. */
+  const DP_MAX = 2e6;
   function cheapestPlan(bundles, target) {
     if (!bundles.length || !(target > 0)) return null;
     let g = 0;
     for (let i = 0; i < bundles.length; i++) g = gcd(g, bundles[i].units);
-    const need = Math.ceil(target / g);
-    const u = bundles.map(function (b) { return b.units / g; });
+    if (!(g > 0)) return null;
+    const n = bundles.length;
     const c = bundles.map(function (b) { return Math.round(b.price * 100); });
-    const maxU = Math.max.apply(null, u);
-    const size = need + maxU;
-    if (size > 400000) {   // absurd targets: fall back to multiples of the best-value bundle
-      let bi = 0;
-      for (let i = 1; i < bundles.length; i++) if (c[i] / u[i] < c[bi] / u[bi]) bi = i;
-      const count = Math.ceil(need / u[bi]);
-      return { counts: bundles.map(function (_, i) { return i === bi ? count : 0; }), cents: count * c[bi], units: count * bundles[bi].units };
+    let need = Math.ceil(target / g);
+    let u = bundles.map(function (b) { return b.units / g; });
+    let step = 1;
+    if (need > DP_MAX) {   // approximation: coarser grid, packs rounded down so the plan is never short
+      step = Math.ceil(need / DP_MAX);
+      need = Math.ceil(need / step);
+      u = u.map(function (x) { return Math.floor(x / step); });
     }
-    const cost = new Float64Array(size).fill(Infinity);
-    const from = new Int32Array(size).fill(-1);
+    const cost = new Float64Array(need + 1).fill(Infinity);
+    const packs = new Int32Array(need + 1);
+    const from = new Int32Array(need + 1).fill(-1);
     cost[0] = 0;
-    for (let j = 1; j < size; j++) {
-      for (let i = 0; i < u.length; i++) {
-        if (u[i] <= j && cost[j - u[i]] + c[i] < cost[j]) { cost[j] = cost[j - u[i]] + c[i]; from[j] = i; }
+    // best way to land on the capped state `need` (several x can reach it; units overshoot differs)
+    let bCost = Infinity, bTot = Infinity, bPacks = Infinity, bFrom = -1, bPrev = -1;
+    for (let x = 0; x < need; x++) {
+      if (cost[x] === Infinity) continue;
+      for (let i = 0; i < n; i++) {
+        if (!(u[i] > 0)) continue;
+        const nc = cost[x] + c[i], np = packs[x] + 1, nx = x + u[i];
+        if (nx >= need) {
+          if (nc < bCost || (nc === bCost && (nx < bTot || (nx === bTot && np < bPacks)))) { bCost = nc; bTot = nx; bPacks = np; bFrom = i; bPrev = x; }
+        } else if (nc < cost[nx] || (nc === cost[nx] && np < packs[nx])) { cost[nx] = nc; packs[nx] = np; from[nx] = i; }
       }
     }
-    let best = -1;
-    for (let j = need; j < size; j++) if (cost[j] < Infinity && (best < 0 || cost[j] < cost[best])) best = j;
-    if (best < 0) return null;
+    if (bFrom < 0) return null;
     const counts = bundles.map(function () { return 0; });
-    for (let j = best; j > 0; j -= u[from[j]]) counts[from[j]]++;
-    return { counts: counts, cents: cost[best], units: best * g };
+    counts[bFrom]++;
+    for (let x = bPrev; x > 0; x -= u[from[x]]) counts[from[x]]++;
+    let units = 0, cents = 0;
+    for (let i = 0; i < n; i++) { units += counts[i] * bundles[i].units; cents += counts[i] * c[i]; }
+    if (units < target) {   // only possible on the coarse grid: top up with the best-value pack
+      let bi = 0;
+      for (let i = 1; i < n; i++) if (c[i] / bundles[i].units < c[bi] / bundles[bi].units) bi = i;
+      const extra = Math.ceil((target - units) / bundles[bi].units);
+      counts[bi] += extra; units += extra * bundles[bi].units; cents += extra * c[bi];
+    }
+    return { counts: counts, cents: cents, units: units };
   }
 
   const RE_BUY_UNITS_TAIL = /\b(?:buy|purchase|kopen|koop|acheter|ach[eè]te[sz]?|kaufen|kaufe|kauf)[:\s]{0,3}$/i;
@@ -2028,17 +2060,18 @@
     }
 
     const need = Math.max(0, item.units - balance);
-    const plan = need > 0 ? cheapestPlan(bundles, need) : null;
+    const currency = mainCurrency(bundles);
+    const pb = inCurrency(bundles, currency);   // one currency only: packs priced in another are left out of the plan
+    const plan = need > 0 && pb.length ? cheapestPlan(pb, need) : null;
     if (!plan) return { unit: unit, bundles: bundles, item: null };
     const spend = plan.cents / 100;
     const leftover = plan.units + balance - item.units;
     const eurPerUnit = spend / plan.units;
-    const currency = bundles[0].currency;
     const trueCost = {
       unit: unit,
       item: { name: name, units: item.units, elementId: item.h.el ? item.h.el.id : undefined },
-      bundles: bundles.map(function (b) { return { units: b.units, price: b.price, elementId: b.h.el ? b.h.el.id : undefined }; }),
-      plan: bundles.map(function (b, i) { return { units: b.units, price: b.price, count: plan.counts[i], elementId: b.h.el ? b.h.el.id : undefined }; }).filter(function (p) { return p.count > 0; }),
+      bundles: bundles.map(function (b) { return { units: b.units, price: b.price, currency: b.currency || 'EUR', elementId: b.h.el ? b.h.el.id : undefined }; }),
+      plan: pb.map(function (b, i) { return { units: b.units, price: b.price, currency: currency, count: plan.counts[i], elementId: b.h.el ? b.h.el.id : undefined }; }).filter(function (p) { return p.count > 0; }),
       spend: { amount: round2(spend), currency: currency },
       leftoverUnits: leftover,
       leftoverValue: { amount: round2(leftover * eurPerUnit), currency: currency },
@@ -2049,7 +2082,7 @@
     // The pack the page has picked for the visitor (a ticked bundle), against the cheapest plan.
     for (let i = 0; i < bundles.length; i++) {
       const el = bundles[i].h.el;
-      if (!el || el.checked !== true) continue;
+      if (!el || el.checked !== true || (bundles[i].currency || 'EUR') !== currency) continue;
       const inPlan = trueCost.plan.length === 1 && trueCost.plan[0].units === bundles[i].units && trueCost.plan[0].count === 1;
       const covers = bundles[i].units + balance >= item.units;
       trueCost.picked = {

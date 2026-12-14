@@ -80,3 +80,75 @@ test('item pick: "Buy 650 gems" is a pack being bought, the outfit price is the 
     assert.equal(r.trueCost.spend.amount, 13.93, lang + ' (7 x 120 is the cheapest way to 800)');
   }
 });
+
+// ---- Audit fixes: exact cheapest plan for any pack size, one currency per plan ----
+const tc = (b, u, bal = 0) => core.util.trueCostFor(b, u, bal);
+
+test('cheapest plan: a huge pack does not beat a small exact one', () => {
+  const r = tc([{ units: 99, price: 1, currency: 'EUR' }, { units: 500000, price: 99, currency: 'EUR' }], 99);
+  assert.equal(r.spend.amount, 1);
+  assert.deepEqual(r.plan.map((p) => [p.units, p.count]), [[99, 1]]);
+  assert.equal(r.leftoverUnits, 0);
+});
+
+test('cheapest plan: a pack bigger than the need is still an option', () => {
+  const r = tc([{ units: 100, price: 5 }, { units: 100000, price: 6 }], 150);
+  assert.equal(r.spend.amount, 6);
+  assert.deepEqual(r.plan.map((p) => [p.units, p.count]), [[100000, 1]]);
+});
+
+test('cheapest plan: matches exhaustive search on 200 seeded random pack sets (1..300 units)', () => {
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+  for (let t = 0; t < 200; t++) {
+    const n = ri(2, 4);
+    const bundles = [];
+    const used = new Set();
+    while (bundles.length < n) { const u = ri(5, 400); if (!used.has(u)) { used.add(u); bundles.push({ units: u, price: ri(1, 60) / 4 + 0.25, currency: 'EUR' }); } }
+    // exhaustive: best (cost, leftover, packs) over all counts, each count up to ceil(300/units)+1
+    const cents = bundles.map((b) => Math.round(b.price * 100));
+    for (let want = 1; want <= 300; want += 1 + (want > 40 ? ri(0, 6) : 0)) {
+      let best = null;
+      const rec = (i, units, cost, packs) => {
+        if (i === bundles.length) {
+          if (units < want) return;
+          const key = [cost, units - want, packs];
+          if (!best || key[0] < best[0] || (key[0] === best[0] && (key[1] < best[1] || (key[1] === best[1] && key[2] < best[2])))) best = key;
+          return;
+        }
+        const max = Math.ceil(want / bundles[i].units) + 1;
+        for (let k = 0; k <= max; k++) rec(i + 1, units + k * bundles[i].units, cost + k * cents[i], packs + k);
+      };
+      rec(0, 0, 0, 0);
+      const r = tc(bundles, want);
+      const packs = r.plan.reduce((a, p) => a + p.count, 0);
+      assert.equal(Math.round(r.spend.amount * 100), best[0], `case ${t} want ${want}: cost`);
+      assert.equal(r.leftoverUnits, best[1], `case ${t} want ${want}: leftover`);
+      assert.equal(packs, best[2], `case ${t} want ${want}: packs`);
+    }
+  }
+});
+
+test('cheapest plan: mixed currencies are never summed (main currency wins, EUR on a tie)', () => {
+  const mixed = [{ units: 100, price: 2, currency: 'EUR' }, { units: 200, price: 3, currency: 'USD' }];
+  const r = tc(mixed, 200);
+  assert.equal(r.spend.currency, 'EUR');
+  assert.deepEqual(r.plan.map((p) => [p.units, p.count, p.currency]), [[100, 2, 'EUR']]);
+  assert.equal(r.spend.amount, 4);
+  const usdMajor = [{ units: 100, price: 2, currency: 'USD' }, { units: 300, price: 5, currency: 'USD' }, { units: 100, price: 1.5, currency: 'EUR' }];
+  const r2 = tc(usdMajor, 300);
+  assert.equal(r2.spend.currency, 'USD');
+  assert.equal(r2.spend.amount, 5);
+});
+
+test('report: packs in two currencies give a one-currency plan and keep each bundle currency', () => {
+  const txt = 'Top up shards: 500 shards €4.99. 1,100 shards €9.99. 2,800 shards $24.99. Mythic Skin 1,000 shards.';
+  const r = core.analyze({ url: 'https://shop.game.example.test/', title: '', lang: 'en', text: txt, elements: [{ id: 't', role: 'text', text: txt, layer: 1 }], terms: [] }, { useTiny: false, context: {} });
+  assert.ok(r.gameMoney);
+  assert.deepEqual(r.gameMoney.bundles.map((b) => b.currency), ['EUR', 'EUR', 'USD']);
+  if (r.trueCost) {
+    assert.equal(r.trueCost.spend.currency, 'EUR');
+    assert.ok(r.trueCost.plan.every((p) => p.currency === 'EUR'));
+  }
+});

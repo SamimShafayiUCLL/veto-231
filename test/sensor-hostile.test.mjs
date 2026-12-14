@@ -103,7 +103,7 @@ function pageScript() {
     var injected = inject(site, payload, mode);
     var snap = Veto.sensor.snapshot(site, { url: 'https://hostile.example/checkout', title: 'Checkout ' + payload });
     var report = Veto.analyze(snap, { useTiny: true, context: { minor: true, country: 'BE', lang: lang } });
-    var m = Veto.sensor.mount(site, report, { lang: lang, mode: 'both', minor: true, dismiss: true, pocketMoney: 10, calm: true, pauseOn: 'commit', url: 'https://hostile.example/checkout', onAction: function () {} });
+    var m = Veto.sensor.mount(site, report, { lang: lang, mode: 'both', minor: true, dismiss: true, pocketMoney: 10, calm: true, pauseOn: 'commit', url: 'https://hostile.example/checkout', trustSynthetic: true /* this test drives the card with script clicks */, onAction: function () {} });
     await pump(300);
     var host = site.querySelector('[data-veto-overlay]'), sr = host.shadowRoot;
     var c = { scene: sceneId, mode: mode, payload: payload, injected: injected, findings: report.findings.length, gaps: (report.truthGaps || []).length };
