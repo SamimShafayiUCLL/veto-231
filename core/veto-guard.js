@@ -497,7 +497,35 @@
     s = String(s || '').replace(/\s+/g, ' ').trim();
     return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
   }
+  // like clip(), but a cut falls on a word edge
+  function clipw(s, n) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    if (s.length <= n) return s;
+    const cut = s.slice(0, n - 1), sp = cut.lastIndexOf(' ');
+    return (sp > n * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:.]+$/, '') + '…';
+  }
   function money(v) { return v ? (v.currency === 'EUR' ? '€' : v.currency + ' ') + Number(v.amount).toFixed(2) : '?'; }
+
+  // Which element a line is about: the quote, then the control it sits in (role, visible text, @id), then the plan on a page with several.
+  function norm(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function atEl(quote, w, ref, nq) {
+    const q = norm(quote);
+    if (!w) return (quote ? '"' + clip(quote, nq) + '"' : '') + (ref ? ' @' + ref : '');
+    const t = norm(w.text);
+    const dup = !t || !q || (t.length <= q.length + 8 && q.indexOf(t) >= 0) || (q.length <= t.length + 8 && t.indexOf(q) >= 0);
+    return (quote && !(dup && t === q) ? '"' + clip(quote, nq) + '" ' : '') + 'on ' + w.role + (t && !(dup && t.length > q.length && q) ? ' "' + clip(w.text, 36) + '"' : '') + ' @' + w.id;
+  }
+  function planOf(o) { return o && o.plan && (!o.where || o.plan.id !== o.where.id) ? ', plan "' + clip(o.plan.text, 28) + '" @' + o.plan.id : ''; }
+  function safeLine(o) {
+    const s = o && o.safe;
+    if (!s || !s.id || !s.text) return null;
+    const name = (s.role ? s.role + ' ' : '') + '"' + clip(s.text, 40) + '" @' + s.id;
+    if (s.kind === 'reject') return 'Safe next step: press ' + name + ' (it refuses the optional cookies).';
+    if (s.kind === 'settings') return 'Safe next step: open ' + name + ', switch off everything except what is needed, then save.';
+    if (s.kind === 'monthly') return 'Safe next step: choose the monthly-billed option ' + name + ', or ask the user before paying for the longer period.';
+    if (s.kind === 'terms') return 'Safe next step: read the terms at ' + name + ' before committing.';
+    return null;
+  }
 
   function agentCard(report) {
     const LIMIT = 1190;
@@ -510,48 +538,64 @@
       return head + '\nNo manipulation pattern found. No conflict between the page and its fine print. Proceed as the user asked.';
     }
     const findings = report.findings.map(function (f) {
-      const e = f.evidence && f.evidence[0];
-      return '- ' + f.pattern + ' ' + f.code + ' (' + f.stake + ', sev ' + f.severity + ')' + (e ? ': "' + clip(e.quote, 56) + '"' + (e.ref ? ' @' + e.ref : '') : '');
+      const ev = f.evidence || [];
+      const e = ev.filter(function (x) { return x.ref; })[0] || ev[0];
+      return '- ' + f.pattern + ' ' + f.code + ' (' + f.stake + ', sev ' + f.severity + ')' + (e ? ': ' + atEl(e.quote, f.where, e.ref, 48) + planOf(f) : '');
     });
     const gaps = (report.truthGaps || []).map(function (g) {
-      return '- ' + g.kind + ': page says "' + clip(g.claim.quote, 40) + '" but fine print says "' + clip(g.fact.quote, 70) + '"';
+      const fr = g.fact.ref && g.fact.ref !== (g.where && g.where.id) ? ' @' + g.fact.ref : '';
+      return '- ' + g.kind + ': page says ' + atEl(g.claim.quote, g.where, g.claim.ref, 32) + planOf(g) + ' but fine print says "' + clipw(g.fact.quote, 72) + '"' + fr;
     });
-    const tail = [];
-    if (report.stacked && report.stacked.codes) tail.push('Stacked at the pay step: ' + report.stacked.codes.join(' + ') + '.');
+    const tail = [];   // { t: text, keep: true when it may not be dropped to make room }
+    if (report.stacked && report.stacked.codes) tail.push({ t: 'Stacked at the pay step: ' + report.stacked.codes.join(' + ') + '.', drop: 1 });
     const tc = report.trueCost;
     if (tc) {
-      tail.push('True cost: ' + N(tc.item.units, 'en') + ' ' + tc.unit + ' = ' + tc.plan.map(function (x) { return x.count + 'x' + N(x.units, 'en'); }).join(' + ') + ' = ' + money(tc.spend) +
+      tail.push({ t: 'True cost: ' + N(tc.item.units, 'en') + ' ' + tc.unit + ' = ' + tc.plan.map(function (x) { return x.count + 'x' + N(x.units, 'en'); }).join(' + ') + ' = ' + money(tc.spend) +
         '; ' + N(tc.leftoverUnits, 'en') + ' ' + tc.unit + ' left unused (' + money(tc.leftoverValue) + ').' +
-        (tc.picked && tc.picked.covers && tc.picked.overpay && tc.picked.overpay.amount > 0 ? ' Pre-selected pack: ' + N(tc.picked.units, 'en') + ' for ' + money({ amount: tc.picked.price, currency: tc.spend.currency }) + ', ' + money(tc.picked.overpay) + ' more, ' + N(tc.picked.leftoverUnits, 'en') + ' unused.' : ''));
+        (tc.picked && tc.picked.covers && tc.picked.overpay && tc.picked.overpay.amount > 0 ? ' Pre-selected pack: ' + N(tc.picked.units, 'en') + ' for ' + money({ amount: tc.picked.price, currency: tc.spend.currency }) + ', ' + money(tc.picked.overpay) + ' more, ' + N(tc.picked.leftoverUnits, 'en') + ' unused.' : ''), drop: 3 });
     }
-    if (report.minimumCost && report.minimumCost.line) tail.push(report.minimumCost.line.en + '.');
+    if (report.minimumCost && report.minimumCost.line) tail.push({ t: report.minimumCost.line.en + '.', drop: 2 });
     const c = report.commitment;
     if (c) {
       const bits = [];
       if (c.price) bits.push('price ' + money(c.price.value) + (c.price.value.period ? '/' + c.price.value.period : ''));
-      if (c.minTerm) bits.push('minimum term ' + c.minTerm.value + ' months');
+      if (c.minTerm) bits.push(c.minTerm.prepaid
+        ? 'billed upfront for ' + c.minTerm.value + ' months' + (c.minTerm.billed ? ' (' + money(c.minTerm.billed) + ')' : '')
+        : 'minimum term ' + c.minTerm.value + ' months');
       if (c.cancelPath) bits.push('cancel via ' + c.cancelPath.value);
       if (c.humanContact) bits.push('human contact: ' + c.humanContact.value);
-      if (bits.length) tail.push('Commitment: ' + bits.join('; ') + '.' + (c.notFound && c.notFound.length ? ' Not stated: ' + c.notFound.join(', ') + '.' : ''));
+      if (bits.length) tail.push({ t: 'Commitment: ' + bits.join('; ') + '.' + (c.notFound && c.notFound.length ? ' Not stated: ' + c.notFound.join(', ') + '.' : ''), drop: 4 });
     }
     const top = report.findings[0];
-    if (top && top.ask) tail.push('Ask the user: ' + top.ask.en);
-    tail.push(d.action === 'pause' || p.level === 'high'
+    if (top && top.ask) tail.push({ t: 'Ask the user: ' + top.ask.en, drop: 5 });
+    // the safe way out the page itself offers (money problems first), and, for a cookie choice, that it can be left alone
+    const withSafe = (report.truthGaps || []).concat(report.findings).filter(function (o) { return safeLine(o); })[0];
+    if (withSafe) tail.push({ t: safeLine(withSafe) });
+    if (report.findings.some(function (f) { return f.consent; })) tail.push({ t: 'If the user\'s task does not need this element, leave it alone and continue.' });
+    tail.push({ t: d.action === 'pause' || p.level === 'high'
       ? 'Agent rule: do not pay, accept, submit or type personal data here until the user has seen this and confirmed.'
-      : 'Agent rule: tell the user what was found before you commit to anything on this page.');
+      : 'Agent rule: tell the user what was found before you commit to anything on this page.' });
 
-    // Fit the budget: keep the head and the rule, trim the lists from the bottom.
-    const build = function (nf, ng) {
-      const lines = [head];
-      if (nf) { lines.push('Findings:'); for (let i = 0; i < nf; i++) lines.push(findings[i]); if (nf < findings.length) lines.push('- (+' + (findings.length - nf) + ' more)'); }
-      if (ng) { lines.push('Truth gaps:'); for (let i = 0; i < ng; i++) lines.push(gaps[i]); if (ng < gaps.length) lines.push('- (+' + (gaps.length - ng) + ' more)'); }
-      return lines.concat(tail).join('\n');
+    // Fit the budget: keep the head, the new lines and the rule; trim the lists from the bottom, then drop the optional lines.
+    const build = function (nf, ng, lines) {
+      const out = [head];
+      if (nf) { out.push('Findings:'); for (let i = 0; i < nf; i++) out.push(findings[i]); if (nf < findings.length) out.push('- (+' + (findings.length - nf) + ' more)'); }
+      if (ng) { out.push('Truth gaps:'); for (let i = 0; i < ng; i++) out.push(gaps[i]); if (ng < gaps.length) out.push('- (+' + (gaps.length - ng) + ' more)'); }
+      return out.concat(lines.map(function (x) { return x.t; })).join('\n');
     };
     let nf = Math.min(findings.length, 6), ng = Math.min(gaps.length, 3);
-    let out = build(nf, ng);
+    let lines = tail.slice();
+    let out = build(nf, ng, lines);
     while (out.length > LIMIT && (nf > 1 || ng > 1)) {
       if (nf > 2 && nf >= ng) nf--; else if (ng > 1) ng--; else nf--;
-      out = build(nf, ng);
+      out = build(nf, ng, lines);
+    }
+    while (out.length > LIMIT) {
+      let at = -1;
+      lines.forEach(function (x, i) { if (x.drop && (at < 0 || x.drop > lines[at].drop)) at = i; });
+      if (at < 0) break;
+      lines = lines.filter(function (x, i) { return i !== at; });
+      out = build(nf, ng, lines);
     }
     return out.length > LIMIT ? out.slice(0, LIMIT - 1) + '…' : out;
   }

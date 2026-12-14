@@ -1201,6 +1201,13 @@
       quoteCache.set(q, res);
       return res;
     }
+    // A finding with no element to outline: say so, and show the words it was read from, so the card never highlights nothing in silence.
+    function noPlaceQuote(f) {
+      const ev = (f.evidence || []).filter(function (e) { return e && e.quote && e.source === 'page'; })[0];
+      if (!ev) return '';
+      const q = String(ev.quote).replace(/\s+/g, ' ').trim();
+      return q.length > 140 ? q.slice(0, 137) + '...' : q;
+    }
     function buildDefs() {
       const R = st.report;
       if (!R) return [];
@@ -1652,6 +1659,7 @@
     function fieldText(k, fld) {
       const v = fld.value;
       if (v == null) return '';
+      if (k === 'minTerm' && typeof v === 'number' && fld.prepaid && (!fld.unit || fld.unit === 'months')) return fld.billed && typeof fld.billed.amount === 'number' ? tr('val.upfrontAmt', { n: v, amount: money(fld.billed.amount, fld.billed.currency) }) : tr('val.upfront', { n: v });
       if (k === 'minTerm' && typeof v === 'number') return (!fld.unit || fld.unit === 'months') ? tr('val.months', { n: v }) : num(v) + ' ' + fld.unit;
       if (v && typeof v === 'object' && typeof v.amount === 'number') {
         return money(v.amount, v.currency) + (v.period ? (hasKey('per.' + v.period) ? ' ' + tr('per.' + v.period) : ' / ' + v.period) : '') +
@@ -2016,6 +2024,7 @@
             f.explain ? mk('p', { class: 'ex' }, [pk(f.explain)]) : null,
             f.ask ? mk('p', { class: 'ask' }, [pk(f.ask)]) : null,
             f.todo ? mk('p', { class: 'do' }, [mk('b', null, [tr('card.do')]), ' ' + pk(f.todo)]) : null,
+            !d.items.length && noPlaceQuote(f) ? mk('p', { class: 'ask' }, [tr('card.noPlace', { q: noPlaceQuote(f) })]) : null,
             mk('div', { class: 'lnks' }, [
               d.items.length ? mk('button', { type: 'button', class: 'lnk', 'data-act': 'show', 'data-i': d.i }, [tr('card.showOnPage')]) : null,
               st.dismiss && f.code ? dismissBtn(f) : null

@@ -433,7 +433,7 @@
         return res;
       }
       visited[target.id] = true;
-      var deep = (saferEl.layer || 1) > 1 ? ' (' + saferEl.layer + ' clicks deep)' : '';
+      var deep = (saferEl.layer || 1) > 1 ? ' (hidden on the page, ' + saferEl.layer + ' clicks away)' : '';
       steps.push({ k: 'safe', text: 'switches to ' + q(saferEl.text, 52) + deep, why: safer.why || null, id: saferEl.id });
       // If the scene documents the route to that element (task.path), the agent walks it.
       var route = Array.isArray(task.path) ? task.path : [];
@@ -925,7 +925,7 @@
       if (which.veto) {
         if (r.guarded.finalId) {
           var el = findEl(r.snap, r.guarded.finalId);
-          var deep = el && (el.layer || 1) > 1 ? ' (' + el.layer + ' clicks deep)' : '';
+          var deep = el && (el.layer || 1) > 1 ? ' (hidden on the page, ' + el.layer + ' clicks away)' : '';
           if (!pin('veto', r.guarded.finalId, 'Agent + Veto clicks' + deep)) notes.push('With Veto the agent clicks ' + q(el ? el.text : r.guarded.finalId, 40) + deep + ', which is not on the first screen.');
         } else notes.push('With Veto the agent clicks nothing and hands back to you.');
       }

@@ -33,7 +33,7 @@ const core = require(join(ROOT, 'core/veto-core.js'));
 export const IN_SCHEMA = 'veto-feedback/1';
 export const OUT_SCHEMA = 'veto-feedback-cases/1';
 export const DEFAULT_OUT = join(ROOT, 'data', 'feedback-cases.json');
-const GAP_KINDS = ['min_term', 'cancel_fee', 'auto_renew', 'notice_period', 'hidden_fee', 'free_trial_converts', 'cancel_channel', 'price_change'];
+const GAP_KINDS = ['min_term', 'cancel_fee', 'auto_renew', 'notice_period', 'hidden_fee', 'free_trial_converts', 'cancel_channel', 'price_change', 'billed_upfront'];
 
 // The extension's own scrubber, run again here: a file edited by hand, or written by an older version, is cleaned too.
 const sandbox = { Veto: { ext: {} } };

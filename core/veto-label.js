@@ -356,7 +356,7 @@
   /* ------------------------------------------------------------------ */
   /* fromReport                                                         */
   /* ------------------------------------------------------------------ */
-  const GAP_LINE = { min_term: 'minimumTerm', cancel_fee: 'earlyCancelFee', auto_renew: 'autoRenew', notice_period: 'noticePeriod', cancel_channel: 'cancel', hidden_fee: 'price', free_trial_converts: 'billingPeriod', price_change: 'price' };
+  const GAP_LINE = { min_term: 'minimumTerm', billed_upfront: 'price', cancel_fee: 'earlyCancelFee', auto_renew: 'autoRenew', notice_period: 'noticePeriod', cancel_channel: 'cancel', hidden_fee: 'price', free_trial_converts: 'billingPeriod', price_change: 'price' };
   const CODE_LINE = { preticked_addon: 'price', drip_pricing: 'price', hidden_fee: 'price', cancel_friction: 'cancel', hidden_bot: 'humanContact', contact_gated: 'humanContact', virtual_currency: 'virtualCurrency', odd_bundles: 'virtualCurrency', payment_pressure: 'general', impersonation: 'general', secrecy_request: 'general', scam_signs: 'general' };
 
   function blankLine(id) { return { id: id, status: 'not_stated', value: null, quote: null, finePrintOnly: false, warnings: [] }; }
@@ -420,7 +420,7 @@
 
     // 4. Minimum term
     const gMin = gapOf('min_term');
-    if (c.minTerm && typeof c.minTerm.value === 'number') set('minimumTerm', { months: c.minTerm.value }, c.minTerm.quote, c.minTerm.source);
+    if (c.minTerm && typeof c.minTerm.value === 'number' && !c.minTerm.prepaid) set('minimumTerm', { months: c.minTerm.value }, c.minTerm.quote, c.minTerm.source);
     else if (gMin && gMin.fact) set('minimumTerm', { months: durationMonths(gMin.fact.quote) }, gMin.fact.quote, gMin.fact.source);
     else if (C.has) {
       const none = C.find(RE_MIN_NONE, function (s) { return RE_CANCEL.test(s.quote) || /engagement|commitment|looptijd|durée|term\b|contract/i.test(s.quote); });

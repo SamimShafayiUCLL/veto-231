@@ -79,6 +79,8 @@
       if (CART_RE.test(norm(el.text))) out.cart = true;
       for (var j = 0; j < kinds.length; j++) {
         var k = kinds[j];
+        // A quiet link to a sign-up page (footer newsletter, menu entry) leads somewhere; it is not the sign-up moment itself.
+        if (k === 'signup' && el.role === 'link' && (el.prominence || 0) < 0.25) continue;
         if (matchButton(el.text, k)) {
           if (ids[k].length === 0) {
             score[k] += 2 + ((el.prominence || 0) >= 0.66 ? 1 : 0);

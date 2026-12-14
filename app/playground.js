@@ -24,7 +24,7 @@
   var GAP_WORD = {
     min_term: 'Minimum term', cancel_fee: 'Cancellation fee', auto_renew: 'Auto-renewal',
     notice_period: 'Notice period', hidden_fee: 'Hidden fee', free_trial_converts: 'Free trial turns paid',
-    cancel_channel: 'Cancel channel', price_change: 'Price change'
+    cancel_channel: 'Cancel channel', price_change: 'Price change', billed_upfront: 'Billed up front'
   };
   var COMMIT_FIELDS = [['price', 'Price'], ['recurring', 'Recurring'], ['minTerm', 'Minimum term'],
     ['cancelPath', 'How to cancel'], ['humanContact', 'Human contact']];

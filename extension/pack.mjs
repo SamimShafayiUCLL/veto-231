@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { crc32 } from './build.mjs';
+import { crc32, encodePNG, drawIcon } from './build.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -65,7 +65,9 @@ const read = (p) => readFileSync(p);
 // ---------- store package: what the extension needs at run time, nothing else ----------
 // Left out on purpose: test/ (developer test pages), build.mjs, verify.mjs, pack.mjs, dist/, README.md (developer notes),
 // vendor/veto-guard.js (agent-only, nothing in the extension loads it), icons/veto-mark.svg (source art, not referenced).
-const EXCLUDE = (f) => f.startsWith('test/') || f.startsWith('dist/') || f.startsWith('node_modules/') ||
+// lab/ and lib/lab.js are the internal Veto Lab (see lab/build-lab.mjs): never in a store or source package.
+const isLab = (f) => f === 'lib/lab.js' || f.startsWith('lab/');
+const EXCLUDE = (f) => isLab(f) || f.startsWith('test/') || f.startsWith('dist/') || f.startsWith('node_modules/') ||
   ['build.mjs', 'verify.mjs', 'pack.mjs', 'BUILD.md', 'README.md', 'STORE-CHECKLIST-dev.md', 'vendor/veto-guard.js', 'icons/veto-mark.svg'].includes(f) ||
   /(^|\/)(\.|Thumbs\.db)/.test(f) || /\.(map|log|tmp)$/.test(f);
 const packageFiles = walk(HERE).map((p) => rel(HERE, p)).filter((f) => !EXCLUDE(f));
@@ -87,7 +89,7 @@ const MODEL_FILES = ['train.mjs', 'split.mjs', 'build-corpus.mjs', 'corpus.jsonl
 function sourceEntries() {
   const out = [];
   const add = (base, f, prefix) => out.push({ name: prefix + rel(base, f), data: read(f) });
-  const extFiles = walk(HERE).filter((p) => { const f = rel(HERE, p); return !f.startsWith('dist/') && !f.startsWith('node_modules/') && f !== 'STORE-CHECKLIST-dev.md' && f !== 'BUILD.md'; });
+  const extFiles = walk(HERE).filter((p) => { const f = rel(HERE, p); return !f.startsWith('dist/') && !f.startsWith('node_modules/') && !isLab(f) && f !== 'STORE-CHECKLIST-dev.md' && f !== 'BUILD.md'; });
   for (const f of extFiles) add(HERE, f, 'veto-source/extension/');
   for (const f of walk(join(ROOT, 'core'))) add(ROOT, f, 'veto-source/');
   for (const n of MODEL_FILES) { const f = join(ROOT, 'model', n); if (existsSync(f)) add(ROOT, f, 'veto-source/'); else throw new Error('missing model file ' + n); }
@@ -117,3 +119,8 @@ for (const [dir, chrome] of [['firefox', false], ['chrome', true]]) {
   }
 }
 console.log('unpacked copies: dist/firefox, dist/chrome');
+// pack wipes dist/, so the internal lab variant is written again (only where its builder exists).
+if (existsSync(join(HERE, 'lab', 'build-lab.mjs'))) {
+  const { buildLab } = await import('./lab/build-lab.mjs');
+  buildLab({ HERE, encodePNG, drawIcon, log: console.log });
+}

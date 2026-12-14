@@ -29,7 +29,9 @@ function walk(dir, out = []) {
   }
   return out;
 }
-const files = walk(HERE).map((p) => relative(HERE, p).replace(/\\/g, '/')).filter((f) => !f.startsWith('dist/'));
+// The internal Veto Lab (lab/, lib/lab.js) is not part of the store extension: it is checked by test/lab.test.mjs, not here.
+const isLab = (f) => f === 'lib/lab.js' || f.startsWith('lab/');
+const files = walk(HERE).map((p) => relative(HERE, p).replace(/\\/g, '/')).filter((f) => !f.startsWith('dist/') && !isLab(f));
 const ownJs = files.filter((f) => /\.(js|mjs)$/.test(f) && !f.startsWith('vendor/'));
 const vendorJs = files.filter((f) => f.startsWith('vendor/') && f.endsWith('.js'));
 

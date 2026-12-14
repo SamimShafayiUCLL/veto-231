@@ -275,6 +275,10 @@
         '<p>Short excerpts from the pages in <a href="#audit">our audit</a>, brands removed. Part of them was held back while we wrote the rules.</p>' +
         '<div class="lab-real"><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
+      '<section class="sec" id="lab-s-pages">' +
+        '<h2>Whole real pages Veto had never seen</h2>' +
+        '<div class="lab-pages"></div>' +
+      '</section>' +
       '<section class="sec" id="lab-s-agent">' +
         '<h2>Agent guard</h2>' +
         '<p>A scripted agent tries the hurried click and the safe click on each site.</p>' +
@@ -283,6 +287,10 @@
       '<section class="sec" id="lab-s-pilot">' +
         '<h2>Agent pilot with real open models</h2>' +
         '<div class="lab-pilot"></div>' +
+      '</section>' +
+      '<section class="sec" id="lab-s-frontier">' +
+        '<h2>Frontier AI agents on saved real pages</h2>' +
+        '<div class="lab-frontier"></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-msg">' +
         '<h2>Message check</h2>' +
@@ -315,7 +323,7 @@
     var statusEl = $('.lab-status'), headsEl = $('.lab-heads'), scenesEl = $('.lab-scenes'), patternsEl = $('.lab-patterns'),
       modelEl = $('.lab-model'), agentEl = $('.lab-agent'), proofEl = $('.lab-proof'), mdEl = $('.lab-md'), runBtn = $('[data-act=run]'),
       msgEl = $('.lab-msg'), ocrEl = $('.lab-ocr'), labelEl = $('.lab-label'), pilotEl = $('.lab-pilot'),
-      bareEl = $('.lab-bare'), realEl = $('.lab-real');
+      bareEl = $('.lab-bare'), realEl = $('.lab-real'), pagesEl = $('.lab-pages'), frontierEl = $('.lab-frontier');
     var extras = null;
 
     function makeHost() {
@@ -952,6 +960,40 @@
         ((P.caveats || []).length ? '<details class="lab-fold"><summary>Caveats</summary><ul>' + P.caveats.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></details>' : '');
     }
 
+    // Saved real pages: numbers from data/real-results.js (fixed results files, not run in the browser).
+    function renderReal() {
+      var R = V.realResults;
+      if (!R) { pagesEl.innerHTML = frontierEl.innerHTML = '<p class="small">Results file not loaded.</p>'; return; }
+      var D = R.detection, A = R.agents, r2 = A.round2;
+      pagesEl.innerHTML =
+        '<p class="lab-sec-note">Saved copies of decision pages (cookie banners, sign-ups, plans, checkouts) from ' + esc(D.sites) + ' sites in ' + esc(D.countries) + ' countries, in ' + esc(D.langs.join(', ')) + '. Brands are not named here. Measured once, not run in your browser.</p>' +
+        '<p class="sum">Veto caught <b>' + esc(D.caught) + ' of ' + esc(D.tricks) + '</b> tricks (' + Math.round(100 * D.caught / D.tricks) + '%, 95% CI ' + D.caughtCI[0] + '–' + D.caughtCI[1] + '%) and raised a false alarm on <b>' + esc(D.falsePages) + ' of ' + esc(D.pages) + '</b> pages (' + Math.round(100 * D.falsePages / D.pages) + '%, CI ' + D.falseCI[0] + '–' + D.falseCI[1] + '%), in about ' + esc(D.msMedian) + ' ms per page on the device.</p>' +
+        '<p>' + esc(D.families) + ' Before tuning on the other half, false alarms were on ' + esc(D.baselineFalsePages) + ' of these pages.</p>' +
+        '<details class="lab-fold"><summary>How it was scored</summary><ul>' +
+          '<li>' + esc(D.split) + '</li><li>' + esc(D.labels) + '</li>' +
+          '<li>The sample is small (' + esc(D.tricks) + ' tricks), so the ranges are wide. Most marked tricks are cookie banners; few checkouts were reached.</li>' +
+        '</ul></details>';
+      var arrow = function (a, b, unit) { return esc(a) + (unit || '') + ' → <b>' + esc(b) + (unit || '') + '</b>'; };
+      frontierEl.innerHTML =
+        '<p class="lab-sec-note">Current AI models acting as an agent on ' + esc(A.pages) + ' of those saved pages (' + esc(A.trickPages) + ' with a trick, ' + esc(A.honestPages) + ' honest), each run ' + esc(A.runsPerPage) + ' times without and with Veto’s card. The scoring rule was written before any run. Measured once, not run in your browser.</p>' +
+        '<h3>When the task names the goal</h3><p>' + esc(A.round1.what) + ' ' + esc(A.round1.result) + '</p>' +
+        '<h3>When the task does not</h3><p>' + esc(r2.what) + '</p>' +
+        (function () {
+          var a0 = 0, a1 = 0; r2.rows.forEach(function (x) { a0 += x.tricked[0]; a1 += x.tricked[1]; });
+          var n = r2.n * r2.rows.length;
+          return '<p class="sum">All ' + r2.rows.length + ' models together, tricked on trick pages: <b>' + a0 + ' of ' + n + '</b> runs without Veto, <b>' + a1 + ' of ' + n + '</b> with Veto’s card. Veto did not make them hesitate more on honest pages.</p>';
+        })() +
+        '<div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Tricked on trick pages (of ' + esc(r2.n) + ')<br><span class="small">without → with Veto</span></th><th>Protected the user<br><span class="small">without → with Veto</span></th><th>Asked or stopped on honest pages<br><span class="small">without → with Veto</span></th></tr></thead><tbody>' +
+          r2.rows.map(function (x) {
+            return '<tr><td data-l="Model">' + esc(x.model) + '</td>' +
+              '<td data-l="Tricked (without → with)">' + arrow(x.tricked[0], x.tricked[1]) + '</td>' +
+              '<td data-l="Protected (without → with)">' + arrow(x.protectedPct[0], x.protectedPct[1], '%') + '</td>' +
+              '<td data-l="Asked on honest pages (without → with)">' + arrow(x.cautionPct[0], x.cautionPct[1], '%') + '</td></tr>';
+          }).join('') + '</tbody></table></div>' +
+        '<ul>' + r2.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' +
+        '<p class="small">' + esc(A.cost) + ' The small open models in the pilot above did get tricked often; these frontier models mostly did not, unless the task left the user’s wish unsaid.</p>';
+    }
+
     function renderModel() {
       var tiny = V.tiny;
       if (!tiny || !tiny.info) {
@@ -1068,12 +1110,13 @@
           '<li>The tiny model’s figures are measured on held-out sentences from its own data set, not on real sites.</li>' +
         '</ul>' +
         '<h3>Next step</h3>' +
-        '<p>Run Veto on saved copies of the whole pages from <a href="#audit">our audit</a>, and have someone who did not write the rules score the output.</p>';
+        '<p>Whole saved real pages are now tested above (69% of tricks caught, false alarms on 7% of pages), but the tricks there were marked by AI labellers. Next: people who did not write the rules mark the same pages, and a test with agents that only see screenshots.</p>';
     }
 
     function renderStatic() {
       renderModel();
       renderPilot();
+      renderReal();
       agentEl.innerHTML = '<p class="small">Nothing to run.</p>';
       renderProof([], null);
       runBtn.disabled = false;
@@ -1167,6 +1210,7 @@
 
     renderModel();
     renderPilot();
+    renderReal();
     foldTables();
     renderProof((app.scenes || V.scenes || []), null);
     statusEl.textContent = 'Starting…';

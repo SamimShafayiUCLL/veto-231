@@ -118,7 +118,8 @@
       free_trial_converts: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'],
       cancel_channel: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'],
       hidden_fee: ['ucpd_6_7', 'crd_6_1_e'],
-      price_change: ['ucpd_6_7', 'be_cel']
+      price_change: ['ucpd_6_7', 'be_cel'],
+      billed_upfront: ['ucpd_6_7', 'crd_6_1_e']
     };
 
     const FIXES = {
@@ -165,11 +166,12 @@
       free_trial_converts: 'Say on the trial button what it becomes, when, and at what price. Remind before the first charge.',
       cancel_channel: 'Offer the same channel for cancelling as for signing up, and name it where the claim is made.',
       hidden_fee: 'Move the fee from the fine print into the price the customer sees first.',
-      price_change: 'Name the conditions for price changes on the plan page and give a free way out when prices rise.'
+      price_change: 'Name the conditions for price changes on the plan page and give a free way out when prices rise.',
+      billed_upfront: 'Show the amount charged up front, and for how many months, next to the per-month price, in the same size.'
     };
     const GAP_LABEL = {
       min_term: 'Minimum term', cancel_fee: 'Early-cancel fee', auto_renew: 'Auto-renewal', notice_period: 'Notice period',
-      hidden_fee: 'Fee in the fine print', free_trial_converts: 'Trial turns paid', cancel_channel: 'Cancel channel', price_change: 'Price can change'
+      hidden_fee: 'Fee in the fine print', free_trial_converts: 'Trial turns paid', cancel_channel: 'Cancel channel', price_change: 'Price can change', billed_upfront: 'Billed up front'
     };
 
     const STAKES = ['money', 'data', 'safety', 'attention'];
@@ -416,7 +418,7 @@
       asymmetric_choice: 2, buried_reject: 2, data_grab: 2, confirmshaming: 1, no_opt_out_loop: 2, streak_pressure: 2, autoplay: 1,
       virtual_currency: 2, odd_bundles: 3, cancel_friction: 3, contact_gated: 1, hidden_bot: 1, stacked_pressure: 2
     };
-    const GAP_EFFORT = { min_term: 1, cancel_fee: 1, auto_renew: 1, notice_period: 1, free_trial_converts: 1, cancel_channel: 3, hidden_fee: 1, price_change: 1 };
+    const GAP_EFFORT = { min_term: 1, cancel_fee: 1, auto_renew: 1, notice_period: 1, free_trial_converts: 1, cancel_channel: 3, hidden_fee: 1, price_change: 1, billed_upfront: 1 };
     const EFFORT_LABEL = { 1: 'Wording', 2: 'Design', 3: 'Process' };
     const EFFORT_HINT = { 1: 'change the words on the page', 2: 'change the page layout or its defaults', 3: 'change how the service works' };
     const SCAM_CODES = { payment_pressure: 1, impersonation: 1, secrecy_request: 1, scam_signs: 1 };

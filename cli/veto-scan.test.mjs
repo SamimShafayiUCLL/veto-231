@@ -73,7 +73,7 @@ test('kit: every code and gap kind maps to known rules with a fix', () => {
     for (const r of rules) { assert.ok(r.act && r.what && r.short && kit.STATUS_LABEL[r.status], `${code} -> ${r.id}`); if (r.url) assert.match(r.url, /^https:\/\//); }
     assert.ok(kit.FIXES[code], `fix for ${code}`);
   }
-  for (const kind of ['min_term', 'cancel_fee', 'auto_renew', 'notice_period', 'hidden_fee', 'free_trial_converts', 'cancel_channel', 'price_change']) {
+  for (const kind of ['min_term', 'cancel_fee', 'auto_renew', 'notice_period', 'hidden_fee', 'free_trial_converts', 'cancel_channel', 'price_change', 'billed_upfront']) {
     assert.ok(kit.gapRulesFor({ kind }).length > 0, kind); assert.ok(kit.GAP_FIXES[kind], kind); assert.ok(kit.GAP_LABEL[kind], kind);
   }
   assert.equal(kit.rulesFor({ code: 'virtual_currency' }, { minor: true })[0].id, 'ucpd_a1_28');

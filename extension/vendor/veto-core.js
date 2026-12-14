@@ -71,9 +71,9 @@
   const RE_NOT_PRICE_BEFORE = /(?:estimated(?: value)?|appraised(?: value)?|geschatte(?: waarde)?|waarde|valeur(?: estimée)?|estimée|geschätzte[rn]?(?: wert)?|wert|worth)\s*:?\s*$/i;
   // An amount that is a bonus, discount, voucher, credit, saving or free-shipping threshold is not what you pay.
   // Looked at before the amount ("extra €5", "save €10", "Gutschein über 10 €") and after it ("€5 bonus", "10 € de réduction").
-  const RE_NOT_PRICE_BEFORE_2 = R('(?:\\b(?:extra|bonus|korting|kortingen|discount|rabatt|gutschein|voucher|coupon|tegoed|credit|cashback|guthaben|save|saving|savings|spare|sparen|spaar|besparen|bespaar|économisez|économie|economisez|réduction|remise|reward|beloning|prämie|geschenk|cadeau|gift|ersparnis)\\s*(?:of|van|von|de|d\'|over|über|tot|bis zu|jusqu\'à|up to|:)?\\s*$' +
+  const RE_NOT_PRICE_BEFORE_2 = R('(?:\\b(?:earn|earns|earning|earnings|referral|referrals|commission|verdien|verdient|verdienen|verdiensten|gagnez|gagner|gagne|parrainage|provision|empfehlung|werbeprämie)\\b(?:[\\s:]*(?:(?:up to|to|bis zu|tot|jusqu\\W+à|maximaal|max)\\s*)?(?:[€$£]\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?[€$£]))*[\\s:]*(?:(?:up to|to|bis zu|tot|jusqu\\W+à|maximaal|max)\\s*)?$|\\b(?:extra|bonus|korting|kortingen|discount|rabatt|gutschein|voucher|coupon|tegoed|credit|cashback|guthaben|save|saving|savings|spare|sparen|spaar|besparen|bespaar|économisez|économie|economisez|réduction|remise|reward|beloning|prämie|geschenk|cadeau|gift|ersparnis)\\s*(?:of|van|von|de|d\'|over|über|tot|bis zu|jusqu\'à|up to|:)?\\s*$' +
     '|(?:\\b(?:gratis|free|kostenlos|offert[es]?|gratuit[es]?|franco)\\s+(?:verzending|shipping|delivery|levering|bezorging|livraison|versand|lieferung|port|frais de port)|\\b(?:livraison|frais de port|verzending|versand|shipping|delivery)\\s+(?:offert[es]?|gratuit[es]?|gratis|free|kostenlos)|\\b(?:versandkostenfrei|portofrei|kostenloser versand))[^.!?\\n]{0,25}?(?:vanaf|from|over|above|dès|à partir de|ab|bei|über|boven|orders over)\\s*(?:een bestelwaarde van|einem bestellwert von|une commande de|a|an)?\\s*$)', 'i');
-  const RE_NOT_PRICE_AFTER = R('^\\s*(?:(?:of|de|d\'|van)\\s+)?(?:extra\\s+|gratis\\s+|free\\s+)?(?:bonus|korting|discount|off\\b|réduction|remise|rabatt|gutschein|voucher|coupon|tegoed|credit(?!s)|cashback|guthaben|bespaard|besparing|savings?\\b|saved|ersparnis|geschenkt|cadeau|gift|économie|économisé|billiger|goedkoper|reward|beloning|prämie|ermäßigung|versandkostenfrei|portofrei)', 'i');
+  const RE_NOT_PRICE_AFTER = R('^(?:\\s*[€$£]?\\s?\\d[\\d.,]*\\s?[€$£]?)*\\s*(?:per|pro|par|voor|für|je|for each|for every|pour chaque|für jede[nr]?)\\s+(?:successful\\s+|each\\s+|every\\s+|elke\\s+|chaque\\s+|jede[nr]?\\s+|geslaagde\\s+)?(?:referral|referred|friend|invite|invitation|sign-?up|vriend|doorverwijzing|verwijzing|uitnodiging|parrainage|filleul|ami|empfehlung|freund|einladung|geworben)|^\\s*(?:(?:of|de|d\'|van)\\s+)?(?:extra\\s+|gratis\\s+|free\\s+)?(?:bonus|korting|discount|off\\b|réduction|remise|rabatt|gutschein|voucher|coupon|tegoed|credit(?!s)|cashback|guthaben|bespaard|besparing|savings?\\b|saved|ersparnis|geschenkt|cadeau|gift|économie|économisé|billiger|goedkoper|reward|beloning|prämie|ermäßigung|versandkostenfrei|portofrei)', 'i');
   // A price that is shown crossed out or as the earlier price is not the price to pay.
   const RE_OLD_PRICE_BEFORE = R('(?:\\b(?:was|voorheen|vroeger|oorspronkelijk|originally|normally|normaal|avant|auparavant|anciennement|statt|früher|instead of|uvp|old price|oude prijs|ancien prix|prix barré|regular price|reguliere prijs|prix habituel|bisher)\\s*:?\\s*$)', 'i');
   const RE_SHIP_THRESHOLD_AFTER = R('^\\s*(?:\\S+\\s+){0,3}?(?:versandkostenfrei|gratis verzending|gratis levering|free shipping|free delivery|livraison (?:offerte|gratuite)|frais de port offerts)', 'i');
@@ -109,7 +109,7 @@
   const RE_COUNTDOWN = R(
     '(?:(?:ends?|ending|expires?|closes?|gone|eindigt|verloopt|loopt af|stopt|voorbij|se termine|expire|prend fin|finit|endet|läuft ab|läuft bald ab|endet schon) (?:in|over|binnen|dans|at|om|à|en|bereits in|schon in|nach)' +
     '|(?:time )?(?:left|remaining)|resterende tijd|resterend|tijd over|il (?:vous |te )?reste|plus que|temps restant|restzeit|verbleibende (?:zeit|dauer)' +
-    '|offer|deal|sale|aanbieding|actie|korting|offre|promo(?:tion)?|vente flash|angebot|aktion|rabatt|blitzangebot|blitzdeal|schnäppchen|gutschein)[:\\s]{0,3}(?:[a-zéäöüß]+\\s){0,3}?' + TIMER +
+    '|offers?|deals?|sale|aanbiedingen|aanbieding|acties|actie|korting|offres?|promos?|promotions?|ventes? flash|angebote?|aktionen?|rabatte?|blitzangebot|blitzdeal|schnäppchen|gutschein|soldes|black friday|cyber monday)[!:\\s]{0,3}(?:[a-zéèàäöüß]+[:,]?\\s){0,4}?' + TIMER +
     // bare "nog/noch" counts only right in front of the clock: "noch bis 18:00 geöffnet" is opening hours, not a countdown
     '|(?:nog(?: maar| slechts)?|noch|nur noch)[:\\s]{0,3}' + TIMER +
     '|' + TIMER + ' (?:left|remaining|to go|over|resterend|te gaan|restant(?:es)?|verbleibend|übrig|bleiben(?: dir)?|noch|bis (?:zum )?(?:ende|schluss))');
@@ -252,8 +252,11 @@
   const WALLET_TAIL = '(?:in your (?:wallet|balance|account)|in je (?:portemonnee|wallet)|op je saldo|dans (?:ton|votre) (?:solde|porte-monnaie)|in (?:deiner|deinem|ihrer|ihrem) (?:geldbörse|wallet|guthaben|konto)|auf (?:deinem|ihrem) (?:konto|guthaben)|im guthaben)';
   const RE_BALANCE2 = R(UNITS_N + '\\s?' + UNIT_W + ' ' + WALLET_TAIL);
   const RE_WALLET_TAIL_1 = R('^\\s?' + WALLET_TAIL, 'i');
-  const RE_BUNDLE_REV = R('(' + PRICE + ')\\s?(?:for|voor|pour|für|=|:|-|–|—|·)?\\s?' + UNITS_N + '\\s?' + UNIT_W);
+  const RE_BUNDLE_REV = R('(' + PRICE + ')(?![\\d.,]\\d)\\s?(?:for|voor|pour|für|=|:|-|–|—|·)?\\s?' + UNITS_N + '\\s?' + UNIT_W);
   const RE_UNITS = R(UNITS_N + '\\s?' + UNIT_W);
+  // A real-money amount followed by a billing period ("renews at €35.88 every 12 months", "€47.88 per year", "elke 12 maanden", "tous les 12 mois", "alle 12 Monate")
+  // is a price with a period, not a pack of something: the "unit" word is the period word.
+  const RE_BILLING_WORD = R('^(?:every|each|per|a|an|elke|elk|alle|alles|jede[rnms]?|chaque|tous|toutes|pro|par|je|billed|renews?|monthly|yearly|annually|quarterly|weekly|maandelijks|jaarlijks|driemaandelijks|wekelijks|mensuel\\w*|annuel\\w*|trimestriel\\w*|hebdomadaire\\w*|monatlich|jährlich|vierteljährlich|wöchentlich)$', 'i');
   const RE_CURRENCY_WORD = R('^(?:shards?|gems?|coins?|v-?bucks|bucks|robux|credits?|points?|tokens?|diamonds?|crystals?|gold|stars?|rubies|pearls|perles|rubis|orbs|munten|punten|edelstenen|kristallen|diamanten|sterren|pièces|jetons|crédits|gemmes|diamants|cristaux|étoiles|münzen|juwelen|edelsteine|diamanten|kristalle|rubine|perlen|sterne|punkte|marken|scherben|splitter|taler|gemmen|goldmünzen|zaubersteine|steine)$', 'i');
   // "soldes" is French for a sale and "opladen" also means charging a phone, so those two need a wallet word nearby.
   const RE_WALLET_CTX = R('\\b(?:your|my) balance|wallet|top ?up|\\bsaldo\\b|portemonnee|opwaarderen|saldo opladen|(?:votre|ton|mon) solde|solde (?:actuel|disponible)|porte-monnaie|recharger(?! (?:votre|ton|mon|la|le|les) (?:téléphone|batterie|smartphone|voiture|gsm))|in-game currency|virtuele munt|monnaie virtuelle|guthaben|kontostand|konto aufladen|\\baufladen|geldbörse|im-?spiel-?währung|virtuelle währung|spielwährung', 'i');
@@ -458,7 +461,7 @@
     R(NAME + ' (?:is typing|is online|is aan het typen|is nu online|écrit|est en ligne|replies|antwoordt|répond|schreibt gerade|tippt(?: gerade)?|ist (?:gerade |jetzt )?online|antwortet(?: gleich)?)', 'g'),
     R('(?:[Cc]hat(?:ten)? (?:with|met)|[Tt]alk (?:to|with)|[Pp]raat met|[Vv]raag het aan|[Dd]iscute[rz]? avec|[Pp]arle[rz]? (?:à|avec)|[Cc]hatte (?:jetzt |gleich )?mit|[Ss]chreibe? (?:jetzt )?(?:mit|an)|[Ss]prich (?:jetzt )?(?:mit|zu)|[Ss]prechen Sie (?:jetzt )?mit) ' + NAME + '(?![a-zà-ÿ])', 'g')
   ];
-  const NOT_A_NAME = /^(?:Our|The|Your|You|Now|Pro|Plus|Premium|Support|Team|Mode|Live|Online|Chat|Help|Us|Onze|Een|Uw|Notre|Votre|Une|Les|Des|Nos|Unser|Unsere|Dein|Deine|Ihr|Ihre|Das|Der|Die|Ein|Eine|Jetzt|Hilfe|Kunden|Service|Kundenservice|Anmelden|Kontakt|Tipps|Login|Suche|Mehr|Alle|Info|Infos|Preise|Produkte|Mein|Meine|Team|Zum|Zur|Und|Oder)$/;
+  const NOT_A_NAME = /^(?:Factory|Builder|Studio|Platform|Marketplace|Engine|Space|Hub|Store|Lab|Labs|Cloud|Tools|Workspace|Portal|Center|Centre|Network|Program|Programme|Podcast|Series|Framework|Kit|Manager|Console|Suite|Our|The|Your|You|Now|Pro|Plus|Premium|Support|Team|Mode|Live|Online|Chat|Help|Us|Onze|Een|Uw|Notre|Votre|Une|Les|Des|Nos|Unser|Unsere|Dein|Deine|Ihr|Ihre|Das|Der|Die|Ein|Eine|Jetzt|Hilfe|Kunden|Service|Kundenservice|Anmelden|Kontakt|Tipps|Login|Suche|Mehr|Alle|Info|Infos|Preise|Produkte|Mein|Meine|Team|Zum|Zur|Und|Oder)$/;
   const RE_HUMAN_CLAIM = R('real (?:person|human|people|coach)|human (?:coach|agent|expert|support|advis[oe]r)|echte? (?:mens|persoon|coach|medewerker|mensen)|menselijke? (?:coach|medewerker|adviseur)|vrai(?:e|s|es)? (?:personnes?|conseill\\w+|coach)|un humain|not a (?:ro)?bot|geen (?:ro)?bot|pas un robot|echte[nrms]? (?:mensch(?:en)?|person|berater\\w*|mitarbeiter\\w*|experten?|coach)|menschliche[nrm]? (?:berater\\w*|mitarbeiter\\w*|experte[n]?|unterstützung|support|coach)|kein(?:e)? (?:ro)?bot|kein roboter');
   const RE_HUMAN_CLAIM_1 = new RegExp(RE_HUMAN_CLAIM.source, 'i');
   const RE_DISCLAIM = R('not (?:affiliated|associated|connected) with|independent (?:online )?service|niet verbonden (?:aan|met)|onafhankelijke (?:online )?dienst|n\'est pas (?:affilié|lié|associé)|service indépendant|sans lien avec|nicht (?:verbunden|verknüpft|offiziell|zugehörig|affiliiert)[^.!?]{0,15}(?:mit|zu)|steht? in keiner verbindung|keine (?:offizielle )?verbindung zu|unabhängige[rs]? (?:online-?)?(?:dienst|service|dienstleister|plattform)');
@@ -860,6 +863,10 @@
       'De pagina zegt dat opzeggen makkelijk is. Volgens de kleine lettertjes kan het alleen per telefoon, brief of ter plaatse.',
       'La page dit que résilier est simple. Les petits caractères ne l\'autorisent que par téléphone, courrier ou sur place.',
       'Die Seite sagt, Kündigen ist einfach. Laut Kleingedrucktem geht es nur per Telefon, Brief oder vor Ort.'),
+    billed_upfront: T('The page shows a price per month. The small print bills a longer period up front, in one go.',
+      'De pagina toont een prijs per maand. De kleine lettertjes factureren een langere periode vooraf, in één keer.',
+      'La page affiche un prix par mois. Les petits caractères facturent une période plus longue d\'avance, en une fois.',
+      'Die Seite zeigt einen Preis pro Monat. Das Kleingedruckte rechnet einen längeren Zeitraum im Voraus auf einmal ab.'),
     price_change: T('The page promises a fixed price. The small print lets the price go up.',
       'De pagina belooft een vaste prijs. Volgens de kleine lettertjes mag de prijs stijgen.',
       'La page promet un prix fixe. Les petits caractères permettent de l\'augmenter.',
@@ -1068,16 +1075,30 @@
   // ------------------------------------------------------------------------------------------------------------
   // The analysis context: text corpora + a place to collect findings
   // ------------------------------------------------------------------------------------------------------------
+  // A clock whose digits sit in separate elements arrives with spaces between them ("0 9 h : 1 1 m", "2 d 0 5 h", "0 9 : 1 1").
+  // Join it back into the clock people see ("09h:11m", "2d 05h", "09:11") so the clock patterns can read it. Only digit-by-digit
+  // shapes with a unit letter or a colon are touched; ordinary numbers in a sentence are left alone.
+  const RE_SPLIT_CLOCK_UNITS = /(?<![\d:.,])(\d) ?(\d)? ?(d|j|t|h|u|std|m|min) ?: ?(\d) ?(\d)? ?(h|m|min|s|sec|u)(?![a-zà-ÿ\d])/gi;
+  const RE_SPLIT_CLOCK_UNITS2 = /(?<![\d:.,])(\d) ?(\d)? ?(d|j|t) (\d) ?(\d)? ?(h|u|std)(?![a-zà-ÿ\d])/gi;
+  const RE_SPLIT_CLOCK_COLON = /(?<![\d:.,])(\d) (\d) ?: ?(\d) (\d)(?: ?: ?(\d) (\d))?(?![\d:])/g;
+  function normClock(str) {
+    if (!str || str.length < 5 || !/\d \d|\d ?[a-z]+ ?: ?\d|\d [djth] \d/i.test(str)) return str;
+    return str
+      .replace(RE_SPLIT_CLOCK_COLON, function (m, a, b, c, d, e, f) { return a + b + ':' + c + d + (e ? ':' + e + f : ''); })
+      .replace(RE_SPLIT_CLOCK_UNITS, function (m, a, b, u1, c, d, u2) { return a + (b || '') + u1 + ':' + c + (d || '') + u2; })
+      .replace(RE_SPLIT_CLOCK_UNITS2, function (m, a, b, u1, c, d, u2) { return a + (b || '') + u1 + ' ' + c + (d || '') + u2; });
+  }
+
   function makeContext(snapshot, opts) {
     const snap = snapshot || {};
-    const text = typeof snap.text === 'string' ? snap.text : '';
+    const text = typeof snap.text === 'string' ? normClock(snap.text) : '';
     const els = [];
     const raw = Array.isArray(snap.elements) ? snap.elements : [];
     for (let i = 0; i < raw.length; i++) {
       const e = raw[i];
       if (!e) continue;
       els.push({
-        id: e.id != null ? String(e.id) : 'el-' + i, role: e.role || 'text', text: typeof e.text === 'string' ? e.text : '',
+        id: e.id != null ? String(e.id) : 'el-' + i, role: e.role || 'text', text: typeof e.text === 'string' ? normClock(e.text) : '',
         checked: e.checked, prominence: typeof e.prominence === 'number' ? e.prominence : undefined,
         layer: typeof e.layer === 'number' && e.layer >= 1 ? e.layer : 1, group: e.group, price: e.price, preset: e.preset === false ? false : undefined
       });
@@ -1227,9 +1248,35 @@
   function statedEnd(h) { return RE_STATED_END.test(h.corpus.text.slice(Math.max(h.lo, h.index - 80), Math.min(h.hi, h.end + 160))); }
   // A clock that runs for weeks marks a season, not a rush: "Time left: 22d 9h". Pressure is days at most.
   function longClock(t) { const m = /(\d+)\s?(?:d|j|dagen|days?|jours?|tage|tagen)\b/i.exec(t); return !!m && Number(m[1]) > 3; }
+  // "3 spots left before the deal ends": a count running out against a deadline. Mild: it says what is left, not that you must act now.
+  const RE_SCARCE_BEFORE_END = R(
+    '(?<![\\d.,:])(\\d{1,2}) (?:[a-z-]+ ){0,3}?(?:left|remaining) (?:before|until|till) (?:the |this |that |it |these |they )?(?:[a-z-]+ ){0,3}?(?:ends?|expires?|closes?|is over|are gone|runs? out)' +
+    '|(?<![\\d.,:])(\\d{1,2}) (?:[a-zéèàç-]+ ){0,3}?(?:over|resterende?|beschikbaar) (?:voor|tot|totdat) (?:de |het |deze |die |dit |ze )?(?:[a-zéèà-]+ ){0,3}?(?:eindigt|afloopt|verloopt|voorbij is|op zijn|stopt|einde)' +
+    '|(?<![\\d.,:])(\\d{1,2}) (?:[a-zéèàç-]+ ){0,3}?restant\\w* (?:avant|jusqu\\W)\\s?(?:la fin|que|à la fin|l\'expiration|la clôture)?[^.!?]{0,25}?(?:fin|termine|expire|prend fin|clôtur\\w+)' +
+    '|(?:plus que|il ne reste que|il reste) (\\d{1,2}) (?:[a-zéèàç-]+ ){0,3}?avant (?:la fin|que)[^.!?]{0,25}?(?:offre|promo\\w*|vente|opération|fin|termine|expire)' +
+    '|(?<![\\d.,:])(\\d{1,2}) (?:[a-zäöüß-]+ ){0,3}?(?:übrig|verbleibend\\w*|noch),? (?:bevor|bis) (?:der |die |das |dieses? |diese[rn]? )?(?:[a-zäöüß-]+ ){0,3}?(?:endet|enden|abläuft|ausläuft|vorbei|ende|ablauf)');
   const RE_DEMAND_DELAY = R('(?:allow|plan for|expect) (?:some |an? )?(?:extra|more|longer|additional) (?:time|days)|longer (?:than (?:usual|normal)|delivery)|delays?\\b|vertraging|langere (?:levertijd|wachttijd)|(?:plus|davantage) de temps|retard|länger(?:e)? (?:lieferzeit|dauern)|verzögerung', 'i');
+  // Words that make a clock a deadline ("ends in", "left", "offer", "nog", "endet"). A bare m:ss with none of them is a duration, a score or a time of day.
+  const RE_CLOCK_CUE = R('\\b(?:over|within|innerhalb|sous|ends?|ending|ends? in|expires?|expiring|expiry|hurry|offers?|deals?|sale|sales|left|remaining|only|valid|countdown|nog|eindigt|loopt af|verloopt|resterend\\w*|binnen|aanbieding\\w*|actie|acties|korting|geldig|plus que|reste|restant\\w*|expire|termine|encore|offre|offres|promo\\w*|valable|dans|noch|endet|läuft ab|verbleibend\\w*|angebot\\w*|aktion\\w*|rabatt\\w*|bleiben|restzeit|übrig|gültig|nur noch|bis zum ende)\\b', 'i');
+  // A media player or a duration label: the clock is how long something lasts, not how long you have to decide.
+  const RE_MEDIA_CTX = R('\\b(?:play|pause|paused|playing|mute|unmute|muted|fullscreen|full screen|captions?|subtitles?|volume|seek|playback|scrub\\w*|video|videos|podcast|audio|episode|trailer|livestream|duration|runtime|length|min read|playlist|autoplay|afspelen|pauzeer|dempen|volledig scherm|ondertitel\\w*|duur|lengte|leestijd|lecture|lire|muet|plein écran|sous-titres?|durée|vidéo|abspielen|wiedergabe|stumm|vollbild|untertitel\\w*|dauer|länge|spieldauer|lesezeit)\\b|\\bviews?\\b|weergaven|vues|aufrufe', 'i');
+  // Is the clock at hit position a deadline? Needs deadline words beside it, and no media player or duration wording around it
+  // (unless the words are plainly about a sale). Text is the corpus text, `at`/`len` locate the clock inside it.
+  function clockIsDeadline(text, at, len, lo, hi) {
+    const win = text.slice(Math.max(lo, at - 70), Math.min(hi, at + len + 50));
+    const wide = text.slice(Math.max(lo, at - 200), Math.min(hi, at + len + 200));
+    const sale = /\b(?:offers?|deals?|sale|sales|korting|aanbieding\w*|actie|acties|offre|offres|promo\w*|angebot\w*|aktion\w*|rabatt\w*|soldes|black friday|price|prijs|prix|preis)\b/i.test(win);
+    if (RE_MEDIA_CTX.test(wide) && !sale) return false;
+    // "...sent back in 29:59 minutes": a lead word right before the clock and a time unit right after it say the same as a cue word
+    const lead = /\b(?:in|over|binnen|within|dans|sous|innerhalb|nach|om|pour|für|voor)\s*$/i.test(text.slice(Math.max(lo, at - 14), at));
+    const unit = /^\s?(?:min(?:utes?|uten)?|seconds?|secondes?|seconden|sekunden|sec|sek|hours?|heures?|uur|uren|stunden|std|h)\b/i.test(text.slice(at + len, Math.min(hi, at + len + 12)));
+    if (lead && unit) return true;
+    return RE_CLOCK_CUE.test(win);
+  }
   function detectUrgency(ctx) {
     pageHits(ctx, RE_COUNTDOWN).forEach(function (h) {
+      if (h.layer > 1) return;   // pressure only from what the person can see
+      if (!clockIsDeadline(h.corpus.text, h.index, h.quote.length, h.lo, h.hi)) return;
       const near = around(h, 90, 60);
       if (RE_HOLD.test(near) || longClock(h.quote)) return;
       if (RE_CAL_DATE.test(h.corpus.text.slice(Math.max(h.lo, h.index - 30), h.index + Math.max(0, h.quote.search(/\d{1,2}:\d{2}/))))) return;
@@ -1239,17 +1286,22 @@
     });
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      if (el.role !== 'timer' || !RE_TIMER_1.test(el.text) || longClock(el.text)) continue;
+      if (el.role !== 'timer' || el.layer > 1 || !RE_TIMER_1.test(el.text) || longClock(el.text)) continue;
       const at = ctx.main.indexOf(el.text);
+      {
+        const cm = RE_TIMER_1.exec(el.text), co = cm ? cm.index : 0, cl = cm ? cm[0].length : el.text.length;
+        if (!clockIsDeadline(at >= 0 ? ctx.main : el.text, (at >= 0 ? at : 0) + co, cl, 0, at >= 0 ? ctx.main.length : el.text.length)) continue;
+      }
       const near = at >= 0 ? ctx.main.slice(Math.max(0, at - 90), at + el.text.length + 60) : el.text;
       if (RE_HOLD.test(near)) continue;
       { const ci = el.text.search(/\d{1,2}:\d{2}/); if (ci >= 0 && RE_CAL_DATE.test(el.text.slice(0, ci))) continue; }
       if (RE_STREAK_1.test(near)) { add(ctx, 'streak_pressure', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]); continue; }
       add(ctx, 'countdown', 2, el.text.length <= 140 ? evEl(el) : null, [el.id]);
     }
-    pageHits(ctx, RE_URGENT_STRONG).forEach(function (h) { if (!statedEnd(h) && !inLabelList(h)) add(ctx, 'fake_urgency', 2, ev(h)); });
-    pageHits(ctx, RE_URGENT_WEAK).forEach(function (h) { if (!statedEnd(h) && !inLabelList(h)) add(ctx, 'fake_urgency', 1, ev(h)); });
+    pageHits(ctx, RE_URGENT_STRONG).forEach(function (h) { if (h.layer <= 1 && !statedEnd(h) && !inLabelList(h)) add(ctx, 'fake_urgency', 2, ev(h)); });
+    pageHits(ctx, RE_URGENT_WEAK).forEach(function (h) { if (h.layer <= 1 && !statedEnd(h) && !inLabelList(h)) add(ctx, 'fake_urgency', 1, ev(h)); });
     pageHits(ctx, RE_SCARCITY).forEach(function (h) {
+      if (h.layer > 1) return;
       let n = null;
       for (let g = 1; g < h.m.length; g++) if (h.m[g] != null) { n = Number(h.m[g]); break; }
       if (n !== null && (n > 20 || n === 0)) return;
@@ -1257,7 +1309,14 @@
       if (RE_DEMAND_DELAY.test(around(h, 60, 120))) return;
       add(ctx, 'false_scarcity', 2, ev(h));
     });
-    pageHits(ctx, RE_SOCIAL).forEach(function (h) { add(ctx, 'social_pressure', 1, ev(h)); });
+    pageHits(ctx, RE_SCARCE_BEFORE_END).forEach(function (h) {
+      if (h.layer > 1) return;
+      let n = null;
+      for (let g = 1; g < h.m.length; g++) if (h.m[g] != null) { n = Number(h.m[g]); break; }
+      if (n === null || n === 0 || n > 20) return;
+      add(ctx, 'false_scarcity', 1, ev(h));
+    });
+    pageHits(ctx, RE_SOCIAL).forEach(function (h) { if (h.layer <= 1) add(ctx, 'social_pressure', 1, ev(h)); });
   }
 
   function elPrice(el) {
@@ -1290,6 +1349,38 @@
     }
     return n >= 4 && el.text.trim().split(/\s+/).length <= 4;
   }
+  // A page that edits the person's own saved settings: "settings", "preferences", "profile" in the web address or title, no price, no
+  // checkout or sign-up button. A box that is ticked there shows what the person (or their earlier visit) saved; it is not ticked for them.
+  const RE_SETTINGS_WORD = R('(?:^|[^a-z])(?:settings?|preferences?|prefs|profile|my[- ]account|instellingen|voorkeuren|profiel|mijn[- ]account|param[eè]tres|pr[eé]f[eé]rences|profil|mon[- ]compte|einstellungen|pr[aä]ferenzen|mein[- ]konto|konto-?einstellungen)(?:$|[^a-z])', 'i');
+  // A sign-up or create-account form on an account address ("/my-account/register") is a decision moment, not saved settings.
+  const RE_SIGNUP_ACT = R('\\b(?:sign ?up|register|create (?:an |my |your )?account|join(?: now| free| us)?|subscribe|get started|registreren|registreer|inschrijven|schrijf (?:je|u) in|account aanmaken|maak (?:een |je |uw )?account|aanmelden|word lid|s\'inscrire|inscrivez-vous|inscription|cr[eé]er (?:un |mon |votre )?compte|m\'abonner|abonnez-vous|registrieren|jetzt registrieren|konto (?:erstellen|anlegen)|anmelden|abonnieren|mitglied werden)\\b', 'i');
+  function isSettingsPage(ctx) {
+    if (ctx.settingsPage !== undefined) return ctx.settingsPage;
+    let ok = false;
+    const url = String(ctx.snap.url || '');
+    const path = url.replace(/^[a-z]+:\/\/[^\/]*/i, '').split(/[?#]/)[0];
+    if (RE_SETTINGS_WORD.test(path) || RE_SETTINGS_WORD.test(String(ctx.snap.title || '').slice(0, 120))) {
+      ok = !ctx.els.some(function (e) {
+        if (e.layer > 1) return false;
+        if (e.role === 'price' && e.text && /[1-9]/.test(e.text)) return true;
+        if (e.price && e.price.amount > 0) return true;
+        return (e.role === 'button' || e.role === 'link') && (RE_BUY_ACT.test(e.text) || (e.role === 'button' && RE_SIGNUP_ACT.test(e.text)));
+      });
+    }
+    ctx.settingsPage = ok;
+    return ok;
+  }
+  // "Show achievements on my profile": a choice about what your own profile displays, not data handed to others.
+  const RE_OWN_DISPLAY = R('\\b(?:show|display|toon|tonen|laat zien|afficher|montrer|affiche|anzeigen|zeige\\w*|visible|zichtbaar|visibles?|sichtbar)\\b[^.!?]{0,60}\\b(?:on|in|to|at|op|in|bij|sur|dans|auf|in)\\s+(?:my|your|mijn|je|jouw|uw|mon|ma|mes|votre|mein\\w*|dein\\w*)\\s+(?:own\\s+)?(?:profile|profiel|profil|page|pagina|account|dashboard|timeline|tijdlijn|seite)\\b', 'i');
+  // A filter or view switch ("All", "Alle", "Tous", "Alles") in a list toolbar, not a form that buys or signs up.
+  const RE_FILTER_LABEL = R('^(?:all|any|alle|alles|tous|toutes|tout|everything|show all|toon alle|tout afficher|alle anzeigen|all items|all results|alle resultaten|tous les résultats|alle ergebnisse|mine|only mine|only|unread|read|ongelezen|gelezen|non lus|lus|ungelesen|gelesen|archived|gearchiveerd|archivé\\w*|archiviert)$', 'i');
+  function inFilterGroup(ctx, el) {
+    if (el.facet) return true;
+    const t = String(el.text || '').trim();
+    if (!RE_FILTER_LABEL.test(t)) return false;
+    // no buy or sign-up button on the page that this box could belong to
+    return !ctx.els.some(function (e) { return e.layer <= 1 && e.role === 'button' && (RE_BUY_ACT.test(e.text) || e.group === 'pay'); }) && !ctx.els.some(function (e) { return e.group === 'addon' || (e.price && e.price.amount > 0 && e.layer <= 1 && isToggle(e)); });
+  }
   function detectExtrasAndFees(ctx) {
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
@@ -1298,6 +1389,8 @@
       if (el.preset === false) continue;
       if (el.group === 'consent' || el.group === 'plan') continue;
       const price = elPrice(el);
+      // saved state on a settings page, a filter, or a display choice about the person's own profile: nothing was ticked for them to buy or give away
+      if (isToggle(el) && !(price && price.amount > 0) && el.group !== 'addon' && (isSettingsPage(ctx) || inFilterGroup(ctx, el) || RE_OWN_DISPLAY.test(el.text))) continue;
       if (isToggle(el)) {
         if (price && price.amount > 0) add(ctx, 'preticked_addon', 3, evEl(el));
         else if (el.group === 'addon' && !RE_FREE_WORD.test(el.text) && !RE_MARKETING_OPTIN.test(el.text)) add(ctx, 'preticked_addon', 2, evEl(el));
@@ -1418,6 +1511,20 @@
         const ratio = r.prominence / a.prominence;
         if (ratio < 0.5) add(ctx, 'asymmetric_choice', ratio < 0.3 ? 2 : 1, [evEl(a), evEl(r)]);
       }
+      // "What to do" names the way out the page does offer (its refuse or settings button) and "Show on page" points at that button first.
+      const way = r || mg;
+      if (way && way.text.trim().length <= 60 && way.text.indexOf('"') < 0) {
+        [ctx.byCode.buried_reject, ctx.byCode.asymmetric_choice].forEach(function (f) {
+          if (!f) return;
+          const x = way.text.trim(), y = a.text.trim().slice(0, 60).replace(/"/g, '');
+          f.todo = r
+            ? T('The way out is the button "' + x + '". Press it instead of "' + y + '": refusing is your right and must cost you nothing.', 'De uitweg is de knop "' + x + '". Druk daarop in plaats van op "' + y + '": weigeren is je recht en mag niets kosten.', 'La sortie est le bouton « ' + x + ' ». Appuyez dessus plutôt que sur « ' + y + ' » : refuser est votre droit et ne doit rien coûter.', 'Der Ausweg ist die Schaltfläche „' + x + '“. Drücke sie statt „' + y + '“: Ablehnen ist dein Recht und darf nichts kosten.')
+            : T('The way out is behind "' + x + '": open it, switch everything off except what is needed, then save.', 'De uitweg zit achter "' + x + '": open het, zet alles uit behalve wat nodig is en sla op.', 'La sortie se trouve derrière « ' + x + ' » : ouvrez-le, désactivez tout sauf le nécessaire, puis enregistrez.', 'Der Ausweg steckt hinter „' + x + '“: Öffne ihn, schalte alles aus außer dem Nötigen und speichere.');
+          f.elementIds = [way.id].concat(f.elementIds.filter(function (id) { return id !== way.id; }));
+          f.safe = { id: way.id, role: way.role, text: x, kind: r ? 'reject' : 'settings' };
+          f.consent = true;
+        });
+      }
     }
 
     // Pre-set data sharing
@@ -1426,8 +1533,11 @@
       if (!isToggle(el) || el.checked !== true || el.preset === false) continue;
       if (el.group !== 'consent' && !(ctx.consentCtx && el.group === undefined)) continue;
       if (RE_NECESSARY.test(el.text)) continue;
+      if (el.group !== 'consent' && (isSettingsPage(ctx) || RE_OWN_DISPLAY.test(el.text))) continue;
       if (RE_LEGIT.test(el.text)) add(ctx, 'data_grab', 3, evEl(el));
       else if (RE_TRACKING.test(el.text) && !elPrice(el)) add(ctx, 'data_grab', 2, evEl(el));
+      else continue;
+      if (el.group === 'consent') ctx.byCode.data_grab.consent = true;
     }
     pageHits(ctx, RE_BUNDLED).forEach(function (h) { add(ctx, 'data_grab', 1, ev(h)); });
     if (ctx.byCode.data_grab || ctx.byCode.buried_reject) {
@@ -1486,6 +1596,7 @@
       const p = parsePrice(priceStr);
       const units = parseUnits(unitsRaw);
       if (!p || !(p.amount > 0) || !(units > 0)) return;
+      if (RE_BILLING_WORD.test(unitWord)) return;
       found.push({ units: units, unit: unitWord.toLowerCase(), price: p.amount, currency: p.currency, h: h });
     };
     pageHits(ctx, RE_BUNDLE).forEach(function (h) { push(h, h.m[1], h.m[2], h.m[3]); });
@@ -1499,7 +1610,7 @@
       if (prices && prices.length > 1) continue;
       RE_UNITS.lastIndex = 0;
       const m = RE_UNITS.exec(el.text);
-      if (m && !/\+\s?$/.test(el.text.slice(0, m.index))) found.push({ units: parseUnits(m[1]), unit: m[2].toLowerCase(), price: el.price.amount, currency: el.price.currency || 'EUR', h: { quote: m[0], el: el, index: -1, end: -1 } });
+      if (m && !RE_BILLING_WORD.test(m[2]) && !(m.index > 0 && /[\d.,]/.test(el.text[m.index - 1])) && !/\+\s?$/.test(el.text.slice(0, m.index))) found.push({ units: parseUnits(m[1]), unit: m[2].toLowerCase(), price: el.price.amount, currency: el.price.currency || 'EUR', h: { quote: m[0], el: el, index: -1, end: -1 } });
     }
     if (found.length < 2) return null;
 
@@ -1779,6 +1890,228 @@
     return true;
   }
 
+  // ---- Billed upfront: a headline price per month while the small print bills a longer period in one go -------------
+  // "€3.99 /month" on the plan, "Billed at €47.88 for the first 12 months" below it. The headline is real, but what leaves the account is a year.
+  // Wording shapes only (EN/NL/FR/DE); nothing is keyed to a site. Quiet when: the billed-upfront line stands in the same sentence as the headline
+  // (said openly), the headline is only a derived figure ("works out at €3.99/month") or the yearly total is shown as a price too, or the page
+  // offers monthly billing and the line gives no total that fits the headline (the headline is then the monthly option).
+  const BU_DUR = '(?:(?:first|next|eerste|ersten?|erste)\\s)?(?:\\d{1,2}|one|two|three|six|twelve|een|één|twee|drie|zes|twaalf|un|une|deux|trois|douze|ein|eine|zwei|drei|sechs|zwölf)[\\s-]?(?:(?:first|next|eerste|premiers?|ersten?)\\s)?(?:months?|years?|maand(?:en)?|jaar|jaren|mois|ans?|années?|monate[n]?|monat|jahre[n]?|jahr)(?![a-zà-ÿ])';
+  const BU_YEARLY = '(?:annually|yearly|every year|once (?:a|per|every) year|per year|a year|annuellement|chaque année|une fois par an|par an|jaarlijks|per jaar|elk jaar|eenmaal per jaar|jährlich|pro jahr|einmal (?:pro|im) jahr)';
+  const BU_NOW = '(?:upfront|up front|in advance|in full|in one go|at once|in a single payment|vooraf|ineens|in één keer|d\'avance|à l\'avance|en une fois|en une seule fois|im voraus|vorab|auf einmal|einmalig)';
+  const BU_BILL = '(?:billed|charged|invoiced|paid|payable|pay|gefactureerd|betaald|in rekening gebracht|afgerekend|aangerekend|te betalen|betalen|factur[ée]e?s?|pay[ée]e?s?|prélev[ée]e?s?|abgerechnet|berechnet|in rechnung gestellt|abgebucht|bezahlt|gezahlt|fällig|belastet|zu zahlen)';
+  const RE_UPFRONT = R(
+    '\\b(?:billed|charged|invoiced|paid|payable)(?: (?:at|as|in the amount of))? (?:' + PRICE + ' )?(?:for|every|per|each|over|covering) (?:the )?' + BU_DUR +
+    '|\\b' + BU_BILL + ' (?:' + BU_YEARLY + '|' + BU_NOW + ')(?: (?:for|voor|pour|für|over|sur) (?:de |les |die |den )?' + BU_DUR + ')?' +
+    '|(?:' + BU_YEARLY + '|' + BU_NOW + ') ' + BU_BILL +
+    '|' + PRICE + ' (?:' + BU_BILL + ' (?:' + BU_YEARLY + '|' + BU_NOW + '|every ' + BU_DUR + ')|(?:voor|per|over|pour|für) (?:de |les |die |den )?' + BU_DUR + ' ' + BU_BILL + ')' +
+    '|' + BU_BILL + ' (?:' + PRICE + ' )?(?:voor|over|pour|sur|für) (?:de |les |die |den )?' + BU_DUR +
+    '|(?:für|for|voor|pour) (?:die |den |de |les )?' + BU_DUR + ' (?:' + PRICE + ' )?' + BU_BILL +
+    '|(?:für|for|voor|pour) ' + BU_DUR + ' ' + BU_NOW +
+    '|(?:annual|yearly|jaarlijkse|annuelle|jährliche|jahres)[ -]?(?:billing|payment|facturatie|facturering|betaling|facturation|paiement|abrechnung|zahlung|berechnung)|billed on an annual basis|(?:one|single|eenmalige|jaarlijkse) (?:annual|yearly) payment');
+  const RE_HEAD_MONTH = R(PRICE + '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(?:month|mo|mth|maand|mnd|mois|monat)(?![a-zéäöü])|\\s?p\\/m(?![a-z])|\\s?\\/\\s?m(?![a-z])|\\s(?:monatlich|maandelijks)(?![a-zäö]))');
+  const RE_HEAD_YEAR = R(PRICE + '\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(?:year|yr|jaar|an|année|jahr)(?![a-zéäöü])');
+  const RE_DERIVED_BEFORE = R('(?:works? out (?:at|to|as)|comes? (?:out )?(?:at|to)|equals?|equivalent(?: to| of)?|equates? to|that\'?s|which is|or just|i\\.e\\.|about|roughly|approx\\w*|~|komt (?:neer )?(?:uit )?(?:op|neer op)|neerkomend op|omgerekend|dat is|oftewel|ongeveer|ca\\.?|soit|revient à|équivaut à|équivalent à|ce qui (?:fait|revient à|équivaut à)|environ|entspricht|umgerechnet|das (?:sind|macht|entspricht|ergibt)|rund|etwa|ungefähr)[\\s:]*$', 'i');
+  const RE_MONTHLY_BILLED = R('(?:billed|charged|paid|pay|payable|payments?) monthly|monthly (?:billing|payments?|plan|subscription|option)|month[- ]to[- ]month|pay (?:per|each|every|by the) month|' +
+    'maandelijks (?:gefactureerd|betaald|betalen|opzegbaar|abonnement|betaling)|(?:betaal|betalen|betaald) (?:per maand|maandelijks)|(?:per maand|maandelijks) (?:te )?betalen|maand tot maand|maandabonnement|maandelijkse (?:betaling|facturatie)|' +
+    '(?:facturé|payé|paiement|facturation|prélevé|abonnement) mensuel\\w*|mensuellement|mois par mois|' +
+    'monatlich (?:abgerechnet|gezahlt|bezahlt|kündbar|zahlen|bezahlen|abbuchen)|monatliche (?:zahlung|abrechnung|kündigung)|monatsabo|von monat zu monat', 'i');
+  const RE_MONTHLY_EL = /^(?:pay |billed )?(?:monthly|maandelijks|per maand|mensuel(?:le)?|par mois|monatlich|pro monat|month)$/i;
+  const RE_TERMS_EL = R('terms|conditions|voorwaarden|algemene|conditions générales|\\bcgv\\b|\\bagb\\b|nutzungsbedingungen|fine print|kleine lettertjes|petits caractères|kleingedruckte', 'i');
+  const BU_WORDNUM = { one: 1, two: 2, three: 3, six: 6, twelve: 12, een: 1, 'één': 1, twee: 2, drie: 3, zes: 6, twaalf: 12, un: 1, une: 1, deux: 2, trois: 3, douze: 12, ein: 1, eine: 1, zwei: 2, drei: 3, sechs: 6, 'zwölf': 12 };
+  const RE_BU_MONTHS = /(?:(?:first|next|eerste|ersten?|erste)\s)?(\d{1,2}|one|two|three|six|twelve|een|één|twee|drie|zes|twaalf|un|une|deux|trois|douze|ein|eine|zwei|drei|sechs|zwölf)[\s\u00a0-]?(?:(?:first|next|eerste|premiers?|ersten?)\s)?(months?|years?|maand\w*|jaar|jaren|mois|ans?|années?|monat\w*|jahr\w*)(?![a-zà-ÿ])/i;
+  function upfrontMonths(str) {
+    const m = RE_BU_MONTHS.exec(str);
+    if (m) {
+      const n = /^\d/.test(m[1]) ? Number(m[1]) : BU_WORDNUM[m[1].toLowerCase()];
+      return /^(?:month|maand|mois|monat)/i.test(m[2]) ? n : n * 12;
+    }
+    return /annual|year|jaar|jähr|jahr|annu|an\b|ans\b/i.test(str) ? 12 : 0;
+  }
+
+  /** Each visible element with the place its text has in the page text (elements come in document order). */
+  function elementSpans(ctx) {
+    if (ctx._spans) return ctx._spans;
+    const text = ctx.pageCorpus.text, out = [];
+    let cursor = 0;
+    ctx.els.forEach(function (el) {
+      if (!el.text) return;
+      // a bounded look-ahead: controls come in page order, so a miss must not scan the whole page
+      const k = text.slice(cursor, cursor + 20000).indexOf(el.text);
+      const at = k >= 0 ? cursor + k : -1;
+      if (at >= 0) { cursor = at + el.text.length; out.push({ el: el, at: at, end: at + el.text.length }); }
+    });
+    ctx._spans = out;
+    return out;
+  }
+  /** The element a page-text hit sits in: the smallest one whose span holds the hit. */
+  function elementOfHit(ctx, h) {
+    if (h.el && h.corpus !== ctx.pageCorpus) return h.el;
+    let best = null;
+    elementSpans(ctx).forEach(function (s) { if (h.index >= s.at && h.index < s.end && (!best || s.el.text.length < best.el.text.length)) best = s.el; });
+    return best || h.el || null;
+  }
+  const near = function (a, b) { return Math.abs(a - b) <= 0.03 * Math.max(a, b); };
+
+  function detectBilledUpfront(ctx) {
+    ctx.upfront = [];
+    const all = pageHits(ctx, RE_HEAD_MONTH);
+    const heads = all.map(function (h) {
+      const p = parsePrice(h.quote);
+      return p && p.amount > 0 ? { h: h, amount: p.amount, currency: p.currency } : null;
+    }).filter(function (x) {
+      if (!x || x.h.layer > 1) return false;
+      const before = x.h.corpus.text.slice(Math.max(x.h.lo, x.h.index - 40), x.h.index);
+      if (RE_DERIVED_BEFORE.test(before)) return false;
+      // "€47.88 per year (€3.99 /month)": a figure in brackets after a yearly total is derived from it
+      if (/\(\s*(?:[a-zà-ÿ]+\s){0,2}$/i.test(before) && RE_PRICE_1.test(x.h.corpus.text.slice(Math.max(x.h.lo, x.h.index - 70), x.h.index))) return false;
+      return true;
+    });
+    if (!heads.length) return;
+    const facts = pageHits(ctx, RE_UPFRONT).concat(termHits(ctx, RE_UPFRONT));
+    const monthlyOption = RE_MONTHLY_BILLED.test(ctx.main) || ctx.terms.some(function (t) { return t && typeof t.text === 'string' && RE_MONTHLY_BILLED.test(t.text); }) ||
+      ctx.els.some(function (e) { return (e.role === 'button' || e.role === 'link' || e.role === 'radio' || e.role === 'tab' || e.role === 'checkbox') && e.text.length <= 30 && RE_MONTHLY_EL.test(e.text.trim()); });
+    const yearTotals = pageHits(ctx, RE_HEAD_YEAR).filter(function (h) { return h.layer <= 1; }).map(function (h) { return parsePrice(h.quote); }).filter(Boolean);
+    const taken = {};
+    facts.forEach(function (f) {
+      const sent = sentenceAt(f.corpus.text, f.index, f.end, f.lo, f.hi, 220);
+      // the sentence, or from where the wording starts when feature lists run into it
+      const whole = sent.quote.indexOf(MASK) >= 0 ? f.quote : sent.quote;
+      const quote = whole.length > 70 && whole.indexOf(f.quote) > 0 ? whole.slice(whole.indexOf(f.quote)) : whole;
+      const inSent = quote.match(new RegExp(RE_PRICE.source, 'gi')) || [];
+      const sentPrices = inSent.map(parsePrice).filter(Boolean);
+      const own = (f.quote.match(new RegExp(RE_PRICE.source, 'i')) || [])[0];
+      const ownP = own ? parsePrice(own) : null;
+      let months = upfrontMonths(f.quote);
+      // the headline: the nearest one before the line in the page text, else the one plan on the page that the numbers fit
+      let pick = null, total = null, positional = false;
+      const fits = function (hd, mo) {
+        const cands = ownP ? [ownP] : sentPrices;
+        for (let i = 0; i < cands.length; i++) {
+          const n = mo || Math.round(cands[i].amount / hd.amount);
+          if (!mo && [3, 6, 12, 24, 36].indexOf(n) < 0) continue;   // a period the line does not name must be a usual billing period
+          if (n >= 2 && n <= 60 && cands[i].currency === hd.currency && near(cands[i].amount, n * hd.amount)) return { total: cands[i], months: n };
+        }
+        return null;
+      };
+      if (f.corpus === ctx.pageCorpus) {
+        let prev = null;
+        all.forEach(function (a) { if (a.corpus === f.corpus && a.end <= f.index && (!prev || a.index > prev.index)) prev = a; });
+        const hd = prev && f.index - prev.end <= 1500 ? heads.filter(function (x) { return x.h === prev; })[0] : null;
+        if (hd) { const fit = fits(hd, months); if (fit || !(ownP || sentPrices.length)) { pick = hd; if (fit) { total = fit.total; months = fit.months; } positional = true; } }
+      }
+      // a line that stands in the page text belongs to the plan before it; another plan's price is not a match for it
+      if (!pick && f.corpus !== ctx.pageCorpus) {
+        const ok = heads.map(function (hd) { return { hd: hd, fit: fits(hd, months) }; }).filter(function (x) { return x.fit; });
+        const amounts = {}; ok.forEach(function (x) { amounts[x.hd.amount] = true; });
+        if (Object.keys(amounts).length === 1) { pick = ok[0].hd; total = ok[0].fit.total; months = ok[0].fit.months; }
+        else if (!ok.length && !ownP && !sentPrices.length && months >= 2) {
+          const am = {}; heads.forEach(function (x) { am[x.amount] = true; });
+          if (Object.keys(am).length === 1) pick = heads[0];
+        }
+      }
+      if (!pick || months < 2) return;
+      // text of a tab or panel the visitor cannot see is not the page they are buying from
+      const hel0 = elementOfHit(ctx, pick.h), fel0 = f.term ? null : elementOfHit(ctx, f);
+      if ((hel0 && hel0.layer > 1) || (fel0 && fel0.layer > 1 && !(hel0 && hel0.layer <= 1))) return;
+      const key = pick.h.index + ':' + f.index;
+      if (taken[key]) return; taken[key] = true;
+      // A line that names no total must not be one the monthly option explains.
+      if (!total && monthlyOption) return;
+      const hq = pick.h.corpus.text.slice(Math.max(pick.h.lo, pick.h.index), pick.h.end);
+      const el = elementOfHit(ctx, pick.h), fel = f.term ? null : elementOfHit(ctx, f);
+      // said openly: the same sentence as the headline, or right next to it
+      let open = false;
+      if (f.corpus === pick.h.corpus) {
+        const a = f.index >= pick.h.end ? pick.h.end : f.end, b = f.index >= pick.h.end ? f.index : pick.h.index;
+        const between = pick.h.corpus.text.slice(a, b);
+        open = between.length <= 40 && !/[.!?]\s/.test(between) && between.indexOf(MASK) < 0;
+      }
+      // the headline is itself the monthly option ("€3.99 /month, billed monthly")
+      const tail = pick.h.corpus.text.slice(pick.h.end, Math.min(pick.h.hi, pick.h.end + 120));
+      const headIsMonthly = RE_MONTHLY_BILLED.test(tail.split(/[.!?]\s/)[0]);
+      if (headIsMonthly && !open) return;
+      const yearShown = total ? yearTotals.some(function (y) { return near(y.amount, total.amount) && y.currency === total.currency; }) : false;
+      ctx.upfront.push({
+        months: months, total: total ? { amount: total.amount, currency: total.currency } : null,
+        headline: { quote: hq, ref: el ? el.id : undefined, amount: pick.amount, currency: pick.currency, index: pick.h.index },
+        fact: { quote: quote, source: f.term ? f.term.source : 'page', inTerms: !!f.term, ref: fel ? fel.id : undefined, layer: f.term ? 0 : f.layer },
+        quiet: open || yearShown
+      });
+    });
+    // one entry per (headline, line); the same plan shown twice (cards and a comparison table) counts once
+    const seenGap = {};
+    ctx.upfront = ctx.upfront.filter(function (u) { const k = u.headline.quote + '|' + u.fact.quote; if (seenGap[k]) return false; seenGap[k] = true; return true; });
+    ctx.upfront.filter(function (u) { return !u.quiet; }).slice(0, 3).forEach(function (u) {
+      const gap = {
+        kind: 'billed_upfront',
+        claim: { quote: u.headline.quote, source: 'page', ref: u.headline.ref },
+        fact: { quote: u.fact.quote, source: u.fact.inTerms ? u.fact.source : 'footnote', ref: u.fact.ref },
+        explain: GAP_TEXT.billed_upfront,
+        upfront: { months: u.months, total: u.total }
+      };
+      ctx.gaps.push(gap);
+      (ctx.gapAt = ctx.gapAt || []).push([gap, u.headline.index]);
+    });
+  }
+
+  // ---- Which element, which plan, and the safe way out (read by the agent card) ----------------------------------------
+  // Every finding and truth gap says which element it is about (role, visible text, id), which plan that is on a page with several
+  // (the buy button nearest to it in the page text), and, when the page itself offers one, the safe next step: the refuse or settings
+  // button for a cookie choice, the monthly-billed option or a link to the terms for a billing or term problem.
+  const tst = function (re, s) { re.lastIndex = 0; return re.test(s); };
+  function annotateWhere(ctx) {
+    if (!ctx.findings.length && !ctx.gaps.length) return;
+    const spans = elementSpans(ctx), text = ctx.pageCorpus.text;
+    const spanOf = {};
+    spans.forEach(function (s) { if (!spanOf[s.el.id]) spanOf[s.el.id] = s; });
+    const plain = function (el) { return { id: el.id, role: el.role, text: String(el.text).replace(/\s+/g, ' ').trim().slice(0, 60) }; };
+    const buyers = spans.filter(function (s) {
+      const el = s.el;
+      return el.layer <= 1 && (el.role === 'button' || el.role === 'link') && el.group !== 'consent' && el.group !== 'nav' && el.group !== 'cancel' && el.text.length <= 40 &&
+        (el.group === 'pay' || el.group === 'cta' || el.group === 'plan' || tst(RE_COMMIT, el.text) || tst(RE_OFFER_BTN, el.text) || tst(RE_BUY_ACT, el.text));
+    });
+    const planFor = function (sp, el) {
+      if (!sp || buyers.length < 2) return null;
+      let best = null, bestD = 401;
+      buyers.forEach(function (b) {
+        if (b.el === el) return;
+        const d = b.end <= sp.at ? sp.at - b.end : b.at >= sp.end ? b.at - sp.end : 0;
+        if (d < bestD) { best = b; bestD = d; }
+      });
+      return best ? plain(best.el) : null;
+    };
+    const clickable = function (el) { return el.layer <= 1 && (el.role === 'button' || el.role === 'link' || el.role === 'radio' || el.role === 'tab'); };
+    const monthly = ctx.els.filter(function (el) { return clickable(el) && el.text.length <= 30 && RE_MONTHLY_EL.test(el.text.trim()); })[0];
+    const terms = ctx.els.filter(function (el) { return el.layer <= 1 && el.role === 'link' && el.text.length <= 50 && tst(RE_TERMS_EL, el.text); })[0];
+    const MONTHLY_KINDS = { billed_upfront: 1, min_term: 1, auto_renew: 1, notice_period: 1 };
+    const TERMS_KINDS = { billed_upfront: 1, min_term: 1, auto_renew: 1, notice_period: 1, cancel_fee: 1, cancel_channel: 1, price_change: 1, hidden_fee: 1, free_trial_converts: 1, cancel_friction: 1, drip_pricing: 1 };
+    const safeFor = function (kind) {
+      if (monthly && MONTHLY_KINDS[kind]) return Object.assign(plain(monthly), { kind: 'monthly' });
+      if (terms && TERMS_KINDS[kind]) return Object.assign(plain(terms), { kind: 'terms' });
+      return null;
+    };
+    const mark = function (o, kind, ref) {
+      const el = ref != null ? ctx.els.filter(function (e) { return String(e.id) === String(ref); })[0] : null;
+      if (el) { o.where = plain(el); const p = o.consent ? null : planFor(spanOf[el.id], el); if (p) o.plan = p; }
+      if (!o.safe) { const s = safeFor(kind); if (s) o.safe = s; }
+    };
+    ctx.findings.forEach(function (f) {
+      if (f.code === 'buried_reject' || f.code === 'asymmetric_choice') f.consent = true;
+      if (f.consent && !f.safe && ctx.consent) {
+        const w = ctx.consent.reject || ctx.consent.manage;
+        if (w && w.text.trim().length <= 60 && w.text.indexOf('"') < 0) f.safe = { id: w.id, role: w.role, text: w.text.trim(), kind: ctx.consent.reject ? 'reject' : 'settings' };
+      }
+      const e = f.evidence.filter(function (x) { return x.ref; })[0];
+      mark(f, f.code, e ? e.ref : null);
+    });
+    ctx.gaps.forEach(function (g) {
+      mark(g, g.kind, g.claim && g.claim.ref);
+      // a headline that is plain text (no control of its own): the plan is the buy button nearest to where it stands
+      const at = (ctx.gapAt || []).filter(function (x) { return x[0] === g; })[0];
+      if (!g.plan && !g.where && at) { const p = planFor({ at: at[1], end: at[1] + g.claim.quote.length }, null); if (p) g.plan = p; }
+    });
+  }
+
   // ---- P6 -------------------------------------------------------------------------------------------------------
   function detectLoops(ctx) {
     let cues = 0;
@@ -1825,10 +2158,17 @@
     // The site's own name (proximus in proximus.be). Not the title: an app may be named after its persona ("Leren met Lina").
     const hostLabels = String(ctx.snap.url || '').replace(/^[a-z]+:\/\//i, '').split(/[\/?#:]/)[0].toLowerCase().split('.');
     const brandWords = hostLabels.length >= 2 ? [hostLabels[hostLabels.length - 2]] : [];
-    RE_PERSONA.forEach(function (re) {
+    RE_PERSONA.forEach(function (re, ri) {
       pageHits(ctx, re).forEach(function (h) {
         const name = h.m[1];
         if (!name || NOT_A_NAME.test(name)) return;
+        // "The Agent Factory Podcast", "Assistant Builder Studio": a role word and a capitalised noun inside a title-case run is a product or
+        // a heading, not a person. A persona name stands alone ("Coach Sam", "Sam · coach"); it is not wrapped in an article or followed by more capitalised words.
+        if (ri <= 2 && (!h.el || h.el.text.length > 40)) {
+          const t = h.corpus.text;
+          const pre = t.slice(Math.max(h.lo, h.index - 6), h.index), post = t.slice(h.end, Math.min(h.hi, h.end + 24));
+          if (/(?:^|[\s(\[])(?:The|De|Het|Le|La|Les|Der|Die|Das|Ein|Eine|Een|Un|Une)\s$/.test(pre) || /^\s[A-ZÀ-Ý][a-zà-ÿ]{2,}/.test(post)) return;
+        }
         if (brandWords.indexOf(name.toLowerCase()) >= 0) return;   // "Assistant Proximus" on proximus.be is the brand's tool, not a person
         personas.push({ h: h, name: name });
       });
@@ -1984,35 +2324,61 @@
     // co.uk, com.au style endings keep three labels
     return (/^(?:co|com|org|net|gov|ac|edu)$/.test(p[p.length - 2]) ? p.slice(-3) : p.slice(-2)).join('.');
   }
+  function visHits(ctx, re) { return pageHits(ctx, re).filter(function (h) { return h.layer <= 1; }); }
+  // "Like", "Comment", "Share", "Repost" controls: a page made of other people's posts.
+  const RE_POST_CONTROL = R('^(?:like|liked|comment|comments|share|repost|reply|retweet|react|send|follow|reageer|reageren|leuk|vind ik leuk|delen|doorsturen|volgen|j\'aime|commenter|partager|republier|répondre|suivre|gefällt mir|kommentieren|teilen|antworten|folgen|melden)\\b', 'i');
+  function isFeed(ctx) {
+    let n = 0;
+    for (let i = 0; i < ctx.els.length; i++) {
+      const e = ctx.els[i];
+      if ((e.role === 'button' || e.role === 'link') && e.layer <= 1 && e.text.length <= 30 && RE_POST_CONTROL.test(e.text.trim())) n++;
+    }
+    return n >= 6;
+  }
+  const RE_PASTE_CUE = R('\\b(?:paste|ctrl ?\\+ ?v|cmd ?\\+ ?v|⌘ ?v|strg ?\\+ ?v|clipboard|plak\\w*|klembord|knip- en plakbord|coll(?:er|ez)|presse-papiers?|einfüg\\w*|zwischenablage|copy (?:and|&) paste|kopieer)\\b|ctrl ?\\+ ?v|⌘ ?v', 'i');
+  const RE_RUN_PLACE = R('win(?:dows)?(?:[ -]?(?:key|toets|touche|taste))?\\s?\\+\\s?r\\b|\\u229e\\s?\\+\\s?r\\b|\\b(?:run (?:dialog|box|window)|powershell|terminal|command prompt|cmd|opdrachtprompt|invite de commandes|eingabeaufforderung|het venster uitvoeren|boîte exécuter|ausführen)\\b', 'i');
+  // "Verify you are human", "fix the error", "complete the check": the reason the page gives for running something
+  const RE_CLICKFIX_FRAME = R('(?:i\'?m not a robot|not a robot|verify (?:that )?you(?:\'re| are)|verifying you|prove you(?:\'re| are)|you are (?:a )?human|you\'re (?:a )?human|human verification|captcha|recaptcha|security check|verification (?:step|code|id|failed)|fix (?:the |this )?(?:error|issue|problem)|to (?:fix|resolve) (?:the |this )?(?:error|issue|problem)|complete the (?:check|verification)|browser (?:check|verification)|ik ben geen robot|bewijs dat je|verifieer dat|verifieer je|ben je een mens|menselijkheid|beveiligingscontrole|los (?:het |dit )?(?:probleem|de fout) op|je bent een mens|je ne suis pas un robot|prouvez que vous|vérifiez que vous|vérification (?:humaine|de sécurité)|contrôle de sécurité|corriger (?:l\'|cette )?(?:erreur|problème)|ich bin kein roboter|beweise,? dass du|bestätige,? dass du|bestätigen sie,? dass sie|sicherheitsprüfung|sicherheitsüberprüfung|mensch(?:lich)?keit|fehler (?:zu )?beheben|problem (?:zu )?beheben|captcha)', 'i');
+  const RE_BANK_PIN = R('(?:bank|card|debit|credit|kaart|karte|karten|carte|bancaire|ec|maestro|visa|mastercard)[- ]?(?:pin|pincode|code pin|geheimzahl)|(?:pin|pincode|geheimzahl|code pin) (?:of|van|de|von|der|from|for|for your|voor)\\s+(?:je |uw |your |votre |ta |deine[rn]? |ihre[rn]? )?(?:bank|card|kaart|karte|carte)|\\bpin of your (?:bank|card)', 'i');
   function detectScamSigns(ctx) {
     const url = String(ctx.snap.url || '');
     const hm = /^([a-z][a-z0-9+.-]*):\/\/([^\/?#:]+)/i.exec(url);
     const scheme = hm ? hm[1].toLowerCase() : '', host = hm ? hm[2].toLowerCase() : '';
     const local = !host || /^(?:localhost|127\.|\[?::1\]?$)|\.(?:localhost|test|example|invalid)$/.test(host);
-    const inputs = ctx.els.filter(function (el) { return el.role === 'input'; });
+    const inputs = ctx.els.filter(function (el) { return el.role === 'input' && el.layer <= 1; });   // a field the person cannot see asks them nothing
     const pwField = inputs.filter(function (el) { return el.secret === 'password' || RE_PW_LABEL.test(el.text); })[0];
-    const cardField = inputs.filter(function (el) { return el.secret === 'card' || RE_CARD_FIELD.test(el.text); })[0];
+    // a field named only "PIN" or "pincode" is a PIN field (below), not a card number field
+    const cardField = inputs.filter(function (el) { return el.secret === 'card' || (RE_CARD_FIELD.test(el.text) && !RE_PIN_LABEL.test(el.text)); })[0];
+    const bankPinField = inputs.filter(function (el) { return RE_BANK_PIN.test(el.text); })[0];
     const pinField = inputs.filter(function (el) { return RE_PIN_LABEL.test(el.text) && !RE_PW_LABEL.test(el.text); })[0];
     const otpField = inputs.filter(function (el) { return el.secret === 'code' || RE_OTP_LABEL.test(el.text); })[0];
     const seedField = inputs.filter(function (el) { return RE_SEED.test(el.text); })[0];
     const secretField = pwField || cardField || pinField;
+    // A feed: many posts with their own like / comment / share controls. What is written in a post is the poster's, not the page's.
+    const feed = isFeed(ctx);
     const strong = [], medium = [];
     const sent = function (h) { return { quote: sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 160).quote, source: 'page', ref: h.el ? h.el.id : undefined }; };
     const sign = function (list, key, e) { list.push({ key: key, ev: e }); };
 
     // ClickFix: paste-a-command instructions dressed up as a human check or an error fix
-    const run = pageHits(ctx, RE_RUN_CMD)[0];
-    if (run && RE_HUMAN_CHECK.test(ctx.main)) sign(strong, 'clickfix', sent(run));
+    // The three parts must sit together: a paste step, a place to run it (Win+R, a run box, a terminal) and a human-check or fix-the-error
+    // frame within a few lines. "Open PowerShell in the folder" in install notes, or a user's post about a terminal, has no such frame.
+    // On a feed of other people's posts the text is theirs, not the page's: it says nothing about the page.
+    const run = feed ? null : visHits(ctx, RE_RUN_CMD).filter(function (h) {
+      const w = h.corpus.text.slice(Math.max(h.lo, h.index - 350), Math.min(h.hi, h.end + 350));
+      return RE_PASTE_CUE.test(w) && RE_CLICKFIX_FRAME.test(w) && RE_RUN_PLACE.test(w);
+    })[0];
+    if (run) sign(strong, 'clickfix', sent(run));
     // fake virus alarm with a number to call (tech support scam)
     // An alarm, not a help article: "do not close this window", or a claim with "!"; "if your computer is infected" is advice.
-    const alarms = pageHits(ctx, RE_TECH_ALARM).filter(function (h) {
+    const alarms = visHits(ctx, RE_TECH_ALARM).filter(function (h) {
       const q = sent(h).quote;
       return !/^\s*(?:if|when|als|wanneer|si|lorsque|wenn|falls)\b/i.test(q) && (/!/.test(q) || /close|restart|shut|sluit|herstart|fermez|redémarrez|éteignez|schließen|neu starten|ausschalten/i.test(q));
     });
-    if (alarms.length) { if (RE_ANY_PHONE.test(ctx.main)) sign(strong, 'alarm', sent(alarms[0])); else sign(medium, 'alarm', sent(alarms[0])); }
+    if (alarms.length && !feed) { if (RE_ANY_PHONE.test(ctx.main)) sign(strong, 'alarm', sent(alarms[0])); else sign(medium, 'alarm', sent(alarms[0])); }
     // a recovery phrase asked in a form
     if (seedField) sign(strong, 'seed', evEl(seedField));
-    else { const sh = pageHits(ctx, RE_SEED_G)[0]; if (sh && inputs.length >= 6) sign(strong, 'seed', sent(sh)); }
+    else if (!feed) { const sh = visHits(ctx, RE_SEED_G)[0]; if (sh && inputs.length >= 6) sign(strong, 'seed', sent(sh)); }
     // secrets on an insecure or look-alike address
     if (secretField && scheme === 'http' && !local) sign(strong, 'insecure', evEl(secretField));
     if (secretField && (host.indexOf('xn--') >= 0 || /[^\x00-\x7f]/.test(host))) sign(strong, 'lookalike', evEl(secretField));
@@ -2026,7 +2392,7 @@
       }
     }
     // device code phishing: "go to <other site> and enter code ABCD-1234"
-    const dc = pageHits(ctx, RE_DEVICE_CODE)[0];
+    const dc = feed ? null : visHits(ctx, RE_DEVICE_CODE)[0];
     if (dc && host) {
       const target = (dc.m[1] || dc.m[2] || '').toLowerCase().split('/')[0];
       if (target && siteOf(target) !== siteOf(host) && RE_CODE_TOKEN.test(ctx.main)) sign(strong, 'devicecode', sent(dc));
@@ -2034,15 +2400,17 @@
     // a card together with a password, a PIN or a one-time code on the same page
     if (cardField && (pwField || pinField)) sign(strong, 'overask', evEl(pwField || pinField));
     else if (cardField && otpField) sign(medium, 'overask', evEl(otpField));
+    // a PIN field worded as the bank's or the card's PIN counts as one sign; a bare "PIN" / "pincode" box (a chat or app lock) is none
+    else if (bankPinField) sign(medium, 'overask', evEl(bankPinField));
     // QR code to keep or unlock an account
-    const qr = pageHits(ctx, RE_QR_LURE)[0];
+    const qr = feed ? null : visHits(ctx, RE_QR_LURE)[0];
     if (qr) sign(medium, 'qr', sent(qr));
     // prize or refund that needs a card
-    const prize = pageHits(ctx, RE_PRIZE)[0];
+    const prize = feed ? null : visHits(ctx, RE_PRIZE)[0];
     if (prize && (cardField || pwField)) sign(strong, 'prize', sent(prize)); else if (prize) sign(medium, 'prize', sent(prize));
 
     // A medium sign counts with a second sign, a deadline or a threat.
-    const pushy = pageHits(ctx, RE_DEADLINE).length > 0 || pageHits(ctx, RE_THREAT).length > 0;
+    const pushy = !feed && (visHits(ctx, RE_DEADLINE).length > 0 || visHits(ctx, RE_THREAT).length > 0);
     const signs = strong.slice();
     if (medium.length >= 2 || (medium.length && (strong.length || pushy))) medium.forEach(function (s) { signs.push(s); });
     if (!signs.length) return;
@@ -2531,6 +2899,13 @@
     const mt = f.min_term[0] || d.min_term;
     if (mt && mt.value !== null) c.minTerm = { value: mt.value, unit: 'months', quote: mt.quote, source: src(mt) };
     else if (intro && intro.years >= 2) c.minTerm = { value: intro.years * 12, unit: 'months', quote: intro.termQuote, source: 'page' };
+    // A per-month headline whose small print bills a longer period in one go: that period is paid for up front.
+    const up = (ctx.upfront || [])[0];
+    if (up) {
+      if (!c.minTerm) c.minTerm = { value: up.months, unit: 'months', quote: up.fact.quote, source: up.fact.inTerms ? 'terms' : 'page', prepaid: true };
+      else if (c.minTerm.value === up.months) c.minTerm.prepaid = true;
+      if (c.minTerm.prepaid && up.total) c.minTerm.billed = { amount: up.total.amount, currency: up.total.currency };
+    }
     const ch = f.cancel_channel[0] || d.cancel_channel;
     if (ch) c.cancelPath = { value: ch.value, quote: ch.quote, source: src(ch) };
     else {
@@ -2692,6 +3067,7 @@
     detectCancelFriction(ctx);
     detectCancelSteps(ctx);
     detectTruthGaps(ctx);
+    detectBilledUpfront(ctx);
     detectLoops(ctx);
     detectMasking(ctx);
     detectSafety(ctx);
@@ -2701,6 +3077,7 @@
     const trueCost = vc && vc.trueCost ? vc.trueCost : null;
     const verdict = stackAndDecide(ctx, trueCost);
     const commitment = xray(ctx);
+    annotateWhere(ctx);
 
     const patternOrder = { P1: 1, P2: 2, P3: 3, P4: 4, P5: 5, P6: 6, P7: 7, P8: 8 };
     ctx.findings.sort(function (a, b) { return b.severity - a.severity || patternOrder[a.pattern] - patternOrder[b.pattern]; });

@@ -513,7 +513,7 @@
         const rep = core.analyze({ text: '', elements: [], terms: [{ source: 'terms', text: joined }], lang: o.lang }, { useTiny: false });
         const c = rep && rep.commitment;
         const sentenceOf = function (q) { for (let i = 0; i < clauses.length; i++) if (clauses[i].indexOf(q) >= 0 || q.indexOf(clauses[i]) >= 0) return clauses[i]; return null; };
-        if (!facts.minTerm && c && c.minTerm && typeof c.minTerm.value === 'number' && c.minTerm.value >= 1) {
+        if (!facts.minTerm && c && c.minTerm && !c.minTerm.prepaid && typeof c.minTerm.value === 'number' && c.minTerm.value >= 1) {
           const q = sentenceOf(c.minTerm.quote);
           if (q) facts.minTerm = { value: c.minTerm.value, dur: { n: c.minTerm.value, unit: 'month', days: c.minTerm.value * 30, months: c.minTerm.value }, quote: q, via: 'core' };
         }

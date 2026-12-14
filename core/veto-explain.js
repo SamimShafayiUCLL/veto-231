@@ -366,7 +366,7 @@
     const mc = report && report.minimumCost;
     if (mc && mc.line && mc.line[lang]) parts.push(fill(T.minimum, { line: mc.line[lang] }));
     const c = (report && report.commitment) || {};
-    if (c.minTerm && typeof c.minTerm.value === 'number' && !(gap && gap.kind === 'min_term')) {
+    if (c.minTerm && typeof c.minTerm.value === 'number' && !c.minTerm.prepaid && !(gap && gap.kind === 'min_term')) {
       parts.push(fill(T.minTerm, { v: c.minTerm.value, unit: unitWord(c.minTerm.unit || 'months', c.minTerm.value, lang) }));
     }
     // 4. help first when safety is at stake, then a second trick

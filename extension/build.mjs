@@ -99,7 +99,7 @@ function colourAt(x, y, size) {
   return dv <= vStroke / 2 ? PAPER : BRAND;
 }
 
-function drawIcon(size) {
+export function drawIcon(size) {
   const SS = 6;                       // 6x6 samples per pixel
   const px = Buffer.alloc(size * size * 4);
   for (let j = 0; j < size; j++) {
@@ -182,6 +182,11 @@ if (isMain) {
   const { sources, missing } = vendor();
   const js = syncManifest(sources);
   icons();
+  // The internal Veto Lab variant (dist/lab-*): only when its builder is present (it is not part of the store or source packages).
+  if (existsSync(join(HERE, 'lab', 'build-lab.mjs'))) {
+    const { buildLab } = await import('./lab/build-lab.mjs');
+    buildLab({ HERE, encodePNG, drawIcon, log });
+  }
   let total = 0;
   for (const f of js) total += statSync(join(HERE, f)).size;
   log(`  content script: ${js.length} files, ${(total / 1024).toFixed(1)} KB per page (unminified)`);
