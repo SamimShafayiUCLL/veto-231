@@ -37,3 +37,21 @@ test('install throws when an essential file fails', () => {
   assert.match(sw, /essential file missing/);
   assert.match(sw, /if \(fatal\.length\) throw/);
 });
+test('activate deletes only this app\'s own old caches (scope-namespaced), never other apps or the share cache', async () => {
+  const run = async (scope, names) => {
+    const deleted = [];
+    let handler;
+    const c = {
+      self: { location: new URL(scope + 'sw.js', 'https://u.example/'), registration: { scope: 'https://u.example' + scope }, addEventListener: (t, f) => { if (t === 'activate') handler = f; }, clients: { claim: async () => {} }, skipWaiting: async () => {} },
+      caches: { keys: async () => names, delete: async (n) => { deleted.push(n); return true; } },
+      URL, Request, Response, console
+    };
+    vm.runInNewContext(sw, c);
+    let p; handler({ waitUntil: (x) => { p = x; } }); await p;
+    return { deleted, ver: /const VERSION = '([0-9a-f]+)'/.exec(sw)[1] };
+  };
+  const ver = /const VERSION = '([0-9a-f]+)'/.exec(sw)[1];
+  const names = ['veto-app-veto-231-' + 'a'.repeat(12), 'veto-app-veto-231-' + ver, 'veto-runtime-veto-231-' + 'b'.repeat(12), 'veto-share', 'veto-app-other-' + 'c'.repeat(12), 'veto-app-veto-231-x-' + 'd'.repeat(12), 'veto-other-thing', 'unrelated'];
+  const { deleted } = await run('/veto-231/', names);
+  assert.deepEqual(deleted.sort(), ['veto-app-veto-231-' + 'a'.repeat(12), 'veto-runtime-veto-231-' + 'b'.repeat(12)].sort());
+});

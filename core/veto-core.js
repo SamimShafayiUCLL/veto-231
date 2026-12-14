@@ -1850,7 +1850,7 @@
     const spend = plan.cents / 100;
     const per = spend / plan.units;
     const left = plan.units + have - want;
-    return {
+    const res = {
       units: want, balance: have,
       plan: bs.map(function (b, i) { return { units: b.units, price: b.price, currency: currency, count: plan.counts[i] }; }).filter(function (p) { return p.count > 0; }),
       spend: { amount: Math.round(spend * 100) / 100, currency: currency },
@@ -1858,6 +1858,9 @@
       leftoverValue: { amount: Math.round(left * per * 100) / 100, currency: currency },
       eurPerUnit: Math.round(per * 1e5) / 1e5
     };
+    // approx: the plan is not guaranteed cheapest (huge need or very many packs). The UI may ignore it for now.
+    if (plan.approx) res.approx = true;
+    return res;
   }
 
   /** The currency a set of packs is priced in: the most common one, EUR on a tie. Packs in other currencies cannot be
@@ -1879,25 +1882,58 @@
   /** Cheapest multiset of packs reaching at least `target` units. Exact: unbounded knapsack over the capped state
       x = min(need, units so far), so a pack bigger than the need is just one more option. Ties: least cost, then
       fewest leftover units, then fewest packs. Cost O(need x packs). Packs with a bad price or unit count are ignored.
-      Large needs (above DP_MAX states, after dividing by the packs' gcd) are reduced exactly: let b be the pack with the
+      Work is bounded: dominated packs (no more units and a higher price than another pack) are dropped, then only the
+      PACK_CAP best by price per unit plus the smallest pack are kept, and states x packs stays within WORK_MAX.
+      Large needs (above the state limit, after dividing by the packs' gcd) are reduced exactly: let b be the pack with the
       lowest price per unit (tie: more units) and m the biggest pack. An optimal plan has fewer than b.units packs outside b
       (any b.units of them hold a subset whose units sum to a multiple of b.units, and b-packs replace it at no higher
       cost), so they cover less than b.units * m units. Beyond B = b.units * m + m we take k b-packs up front and run the
-      DP on the rest. Same cost as the full DP; on a tie the leftover can differ. If B itself is over DP_MAX, the plan is
-      ceil(need / b.units) b-packs: an approximation that is never short but can cost more than the optimum. */
+      DP on the rest. Same cost as the full DP; on a tie the leftover can differ.
+      If B does not fit, the result is the cheapest of: (k+1) b-packs; k b-packs plus the exact plan for the remainder
+      (when it fits the state limit); k b-packs plus the cheapest single pack covering the remainder (k = floor(need / b.units)).
+      Never short, but not guaranteed optimal.
+      Result: { counts, cents, units, approx? }. approx is true only when the plan is not guaranteed to be the optimum
+      (the exact reduction was not used, or packs were dropped by the cap). The UI may ignore it for now. */
   const DP_MAX = 2e6;
+  const WORK_MAX = 2e7;
+  const PACK_CAP = 24;
   function cheapestPlan(bundles, target) {
     if (!Array.isArray(bundles) || !(target > 0)) return null;
-    const idx = [];
+    let idx = [];
     for (let i = 0; i < bundles.length; i++) if (validPack(bundles[i])) idx.push(i);
     if (!idx.length) return null;
+    const cOf = function (i) { return Math.round(bundles[i].price * 100); };
+    // drop dominated packs: another pack has at least the units for a strictly lower price (or the same units and price: keep the first).
+    // Same price with more units is NOT dropped: the smaller pack can still win the leftover tie-break.
+    idx = idx.filter(function (i, p) {
+      for (let q = 0; q < idx.length; q++) {
+        const j = idx[q];
+        if (j === i) continue;
+        const bu = bundles[j].units, au = bundles[i].units, bc = cOf(j), ac = cOf(i);
+        if (bu >= au && (bc < ac || (bc === ac && bu === au && q < p))) return false;
+      }
+      return true;
+    });
+    let capped = false;
+    if (idx.length > PACK_CAP + 1) {
+      const smallest = idx.reduce(function (m, i) { return bundles[i].units < bundles[m].units ? i : m; }, idx[0]);
+      const ranked = idx.slice().sort(function (x, y) {
+        const l = cOf(x) * bundles[y].units, r = cOf(y) * bundles[x].units;
+        return l - r || bundles[y].units - bundles[x].units;
+      });
+      const keep = ranked.slice(0, PACK_CAP);
+      if (keep.indexOf(smallest) < 0) keep.push(smallest);
+      idx = idx.filter(function (i) { return keep.indexOf(i) >= 0; });
+      capped = true;
+    }
     let g = 0;
     for (let i = 0; i < idx.length; i++) g = gcd(g, bundles[idx[i]].units);
     if (!(g > 0)) return null;
     const n = idx.length;
-    const c = idx.map(function (i) { return Math.round(bundles[i].price * 100); });
+    const c = idx.map(cOf);
     const u = idx.map(function (i) { return bundles[i].units / g; });
     const total = Math.ceil(target / g);
+    const limit = Math.min(DP_MAX, Math.floor(WORK_MAX / n));
     // b: lowest price per unit (cross-multiplied, exact), tie: more units
     let bi = 0, maxU = u[0];
     for (let i = 1; i < n; i++) {
@@ -1905,19 +1941,10 @@
       const lhs = c[i] * u[bi], rhs = c[bi] * u[i];
       if (lhs < rhs || (lhs === rhs && u[i] > u[bi])) bi = i;
     }
-    let need = total, k = 0;
-    if (total > DP_MAX) {
-      const B = u[bi] * maxU + maxU;
-      if (B + u[bi] > DP_MAX) {   // approximation: b-packs only, never short
-        k = Math.ceil(total / u[bi]);
-        need = 0;
-      } else if (total > B) {
-        k = Math.floor((total - B) / u[bi]);
-        need = total - k * u[bi];
-      }
-    }
-    const cnt = n ? new Array(n).fill(0) : [];
-    if (need > 0) {
+    // exact DP over capped state for `need` units; returns { cnt, cost, units } or null
+    function dp(need) {
+      const cnt = new Array(n).fill(0);
+      if (need <= 0) return { cnt: cnt, cost: 0, units: 0 };
       const cost = new Float64Array(need + 1).fill(Infinity);
       const packs = new Int32Array(need + 1);
       const from = new Int32Array(need + 1).fill(-1);
@@ -1935,13 +1962,53 @@
       }
       if (bFrom < 0) return null;
       cnt[bFrom]++;
-      for (let x = bPrev; x > 0; x -= u[from[x]]) cnt[from[x]]++;
+      let units = u[bFrom];
+      for (let x = bPrev; x > 0; x -= u[from[x]]) { cnt[from[x]]++; units += u[from[x]]; }
+      return { cnt: cnt, cost: bCost, units: units };
     }
-    cnt[bi] += k;
+    let cnt, approx = capped;
+    const B = u[bi] * maxU + maxU;
+    if (total <= limit) {
+      const r = dp(total);
+      if (!r) return null;
+      cnt = r.cnt;
+    } else if (B + u[bi] <= limit) {
+      const k = Math.floor((total - B) / u[bi]);
+      const r = dp(total - k * u[bi]);
+      if (!r) return null;
+      cnt = r.cnt;
+      cnt[bi] += k;
+    } else {
+      approx = true;
+      const k = Math.floor(total / u[bi]), rem = total - k * u[bi];
+      const cands = [];
+      const plain = new Array(n).fill(0); plain[bi] = k + 1;
+      cands.push({ cnt: plain, cost: (k + 1) * c[bi], units: (k + 1) * u[bi] });
+      if (rem === 0) {
+        const exact = new Array(n).fill(0); exact[bi] = k;
+        cands.push({ cnt: exact, cost: k * c[bi], units: k * u[bi] });
+      } else {
+        if (rem <= limit) {
+          const r = dp(rem);
+          if (r) { r.cnt[bi] += k; cands.push({ cnt: r.cnt, cost: r.cost + k * c[bi], units: r.units + k * u[bi] }); }
+        }
+        let sj = -1;
+        for (let i = 0; i < n; i++) if (u[i] >= rem && (sj < 0 || c[i] < c[sj] || (c[i] === c[sj] && u[i] < u[sj]))) sj = i;
+        if (sj >= 0) {
+          const one = new Array(n).fill(0); one[bi] += k; one[sj]++;
+          cands.push({ cnt: one, cost: k * c[bi] + c[sj], units: k * u[bi] + u[sj] });
+        }
+      }
+      let best = cands[0];
+      for (let i = 1; i < cands.length; i++) if (cands[i].cost < best.cost || (cands[i].cost === best.cost && cands[i].units < best.units)) best = cands[i];
+      cnt = best.cnt;
+    }
     const counts = bundles.map(function () { return 0; });
     let units = 0, cents = 0;
     for (let j = 0; j < n; j++) { counts[idx[j]] = cnt[j]; units += cnt[j] * bundles[idx[j]].units; cents += cnt[j] * c[j]; }
-    return { counts: counts, cents: cents, units: units };
+    const out = { counts: counts, cents: cents, units: units };
+    if (approx) out.approx = true;
+    return out;
   }
 
   const RE_BUY_UNITS_TAIL = /\b(?:buy|purchase|kopen|koop|acheter|ach[eè]te[sz]?|kaufen|kaufe|kauf)[:\s]{0,3}$/i;
@@ -2073,7 +2140,7 @@
     if (cands.some(function (c) { return !c.sized; })) {
       for (let i = cands.length - 1; i >= 0; i--) if (cands[i].sized) cands.splice(i, 1);
     }
-    if (!cands.length) return { unit: unit, bundles: bundles, item: null };
+    if (!cands.length) return { unit: unit, bundles: bundles, item: null, balance: balance };
     cands.sort(function (a, b) { return b.score - a.score || a.h.index - b.h.index; });
     const item = cands[0];
     let name = '';
@@ -2087,7 +2154,7 @@
     const currency = packCurrency;
     const pb = inCurrency(bundles, currency);   // one currency only: packs priced in another are left out of the plan
     const plan = need > 0 && pb.length ? cheapestPlan(pb, need) : null;
-    if (!plan) return { unit: unit, bundles: bundles, item: null };
+    if (!plan) return { unit: unit, bundles: bundles, item: null, balance: balance };
     const spend = plan.cents / 100;
     const leftover = plan.units + balance - item.units;
     const eurPerUnit = spend / plan.units;
@@ -2119,7 +2186,7 @@
     if (leftover > 0) {
       add(ctx, 'odd_bundles', 3, [{ quote: item.h.quote, source: 'page', ref: item.h.el ? item.h.el.id : undefined }].concat(evidence));
     }
-    return { unit: unit, bundles: bundles, item: item, trueCost: trueCost };
+    return { unit: unit, bundles: bundles, item: item, trueCost: trueCost, balance: balance };
   }
 
   // ---- Facts in the fine print (shared by P5, the truth gaps and the commitment X-ray) ----------------------------
@@ -3621,7 +3688,7 @@
       gameMoney: vc && vc.bundles && vc.bundles.length >= 2 ? {
         unit: vc.unit,
         bundles: vc.bundles.map(function (b) { return { units: b.units, price: b.price, currency: b.currency || 'EUR' }; }),
-        balance: trueCost && trueCost.balance ? trueCost.balance : 0
+        balance: vc && vc.balance > 0 ? vc.balance : (trueCost && trueCost.balance ? trueCost.balance : 0)
       } : null,
       commitment: commitment,
       minimumCost: null,

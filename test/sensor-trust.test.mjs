@@ -121,7 +121,7 @@ function read(site, o) {
 (async function () {
   var out = { errors: [] };
   try {
-    var plain = mkScene(''); out.plain = read(plain); plain.remove();
+    var plain = mkScene(''); out.plain = read(plain); out.plainOff = read(plain, { pageMarks: false }); plain.remove();
     ['data-veto-ignore', 'data-veto-overlay'].forEach(function (attr) {
       var site = mkScene(attr);
       out[attr] = { dflt: read(site), marksOn: read(site, { pageMarks: true }), marksOff: read(site, { pageMarks: false }) };
@@ -191,7 +191,7 @@ test('page-set data-veto-ignore / data-veto-overlay: honoured by default, ignore
       assert.equal(r.dflt.elements, 0, 'default: the showcase\'s own marks still hide it');
       assert.deepEqual(r.dflt.codes, []);
       assert.equal(r.marksOn.elements, 0);
-      assert.deepEqual(r.marksOff, res.plain, 'pageMarks:false reads the checkout as if it was not wrapped');
+      assert.deepEqual(r.marksOff, res.plainOff, 'pageMarks:false reads the checkout as if it was not wrapped');
     });
   }
   await t.test('Veto\'s own host', () => {
@@ -337,6 +337,17 @@ var C = window.__vetoTest && window.__vetoTest.content;
       C.meaningful([textRec(cd, 'Ends in 09:58 ', 'Ends in 09:57 ')], 81000),
       C.meaningful([textRec(pr, 'Total: EUR 10.00', 'Total: EUR 90.00')], 82000)
     ];
+    // the same, but every change replaces the text node (the parent stays): the countdown must not hide the price
+    var shared2 = document.createElement('div'); document.body.appendChild(shared2);
+    var cd2 = document.createTextNode('Ends in 09:59 '), pr2 = document.createTextNode('Total: EUR 10.00');
+    shared2.appendChild(cd2); shared2.appendChild(pr2);
+    function replaceRec(oldN, text) {
+      var nn = document.createTextNode(text), prev = oldN.previousSibling, next = oldN.nextSibling;
+      shared2.replaceChild(nn, oldN);
+      return { rec: { type: 'childList', target: shared2, addedNodes: [nn], removedNodes: [oldN], previousSibling: prev, nextSibling: next }, node: nn };
+    }
+    var rc1 = replaceRec(cd2, 'Ends in 09:58 '), rc2 = replaceRec(rc1.node, 'Ends in 09:57 '), rp = replaceRec(pr2, 'Total: EUR 90.00');
+    out.replaced = [C.meaningful([rc1.rec], 90000), C.meaningful([rc2.rec], 91000), C.meaningful([rp.rec], 92000)];
     // a real text change is meaningful at once, digits or not
     var words = document.createTextNode('Only 3 left'); host.appendChild(words);
     out.words = C.meaningful([textRec(words, 'Only 3 left', 'Sold out')], 60000);
@@ -401,6 +412,7 @@ test('extension content script: page marks only at home, sweep removes only Veto
     assert.deepEqual(res.clock, [true, ...Array(11).fill(false)], 'first tick looked at, the rest ignored (even past 5 s of ticking)');
     assert.deepEqual(res.swaps, [true, ...Array(5).fill(false)], 'a clock that replaces its text node is noise through its parent element');
     assert.deepEqual(res.sibling, [true, false, true], 'a ticking sibling text node does not hide a price change under the same parent');
+    assert.deepEqual(res.replaced, [true, false, true], 'replaced text nodes: a ticking countdown does not hide a replaced price under the same parent');
     assert.equal(res.words, true);
     assert.equal(res.added, true);
     assert.equal(res.attr, true);

@@ -229,3 +229,32 @@ test('report: a cheaper dollar pack does not replace the same-size euro pack bef
   assert.ok(eur1100 && eur1100.price === 9.99, 'the euro 1,100 pack keeps its own price');
   assert.ok(r.trueCost.bundles.some((b) => b.units === 1100 && b.currency === 'USD'));
 });
+
+// ---- Audit fixes: bounded work, a fallback close to the optimum, the balance survives a missing trueCost ----
+
+test('cheapest plan: {2,000,000 for 100, 1 for 1} for 2,000,001 units costs 101 (not 200), marked approx or exact', () => {
+  const r = tc([{ units: 1, price: 1, currency: 'EUR' }, { units: 2000000, price: 100, currency: 'EUR' }], 2000001);
+  assert.equal(r.spend.amount, 101);
+  assert.equal(r.leftoverUnits, 0);
+});
+
+test('cheapest plan: 120 random packs and a need of 2e6 finish in under 300 ms and are never short', () => {
+  let seed = 777;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+  const packs = [];
+  for (let i = 0; i < 120; i++) packs.push({ units: 50 + Math.floor(rnd() * 5000), price: Math.round((1 + rnd() * 200) * 100) / 100, currency: 'EUR' });
+  const t0 = Date.now();
+  const p = core.util.cheapestPlan(packs, 2e6);
+  const ms = Date.now() - t0;
+  assert.ok(p && p.units >= 2e6, 'never short');
+  assert.ok(ms < 300, 'took ' + ms + ' ms');
+});
+
+test('report.gameMoney.balance: a balance that already covers the item is kept although there is no trueCost', () => {
+  const txt = ['Coral Crown. 120 gems.', 'You have 150 gems.', 'Top up gems: 120 gems €1.99. 650 gems €9.99. 1,400 gems €19.99.', 'Buy now'].join('\n');
+  const els = [{ id: 'a', role: 'text', text: 'Coral Crown. 120 gems.', layer: 1 }, { id: 'b', role: 'text', text: 'You have 150 gems.', layer: 1 }, { id: 'c', role: 'text', text: 'Top up gems: 120 gems €1.99. 650 gems €9.99. 1,400 gems €19.99.', layer: 1 }, { id: 'd', role: 'button', group: 'cta', text: 'Buy now', layer: 1, prominence: 1 }];
+  const r = core.analyze({ url: 'https://shop.game.example.test/', title: '', lang: 'en', text: txt, elements: els, terms: [] }, { useTiny: false, context: {} });
+  assert.ok(r.gameMoney, 'gameMoney');
+  assert.equal(r.trueCost, null);
+  assert.equal(r.gameMoney.balance, 150);
+});

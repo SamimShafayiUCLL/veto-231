@@ -88,7 +88,7 @@
     return s;
   }
   // A countdown that ticks is not a new page. But a total that goes from 10 to 90 is: a digits-only change counts as noise only
-  // when the same text node (a replaced text node: its parent element) already changed digits-only in the last few seconds. A clock is therefore
+  // when the same text node (a replaced text node: its slot, see slotKey) already changed digits-only in the last few seconds. A clock is therefore
   // looked at on its first tick and ignored after that; a one-off price change triggers a re-check.
   var DIGIT_NOISE_MS = 5000;
   var digitTick = new WeakMap();   // text node or element -> time of its last digits-only change
@@ -102,6 +102,9 @@
     for (i = 0; i < keys.length; i++) if (keys[i]) digitTick.set(keys[i], t);   // a clock that keeps ticking keeps being noise
     return seen;
   }
+  // A replaced text node has no identity of its own, so it is keyed by its slot: the stable neighbour (previous sibling, else next
+  // sibling, else the parent). Two text nodes under one parent (a countdown and a price) then do not mask each other.
+  function slotKey(r) { return r.previousSibling || r.nextSibling || r.target; }
   function meaningful(records, at) {
     var t = typeof at === 'number' ? at : now(), hit = false;
     for (var i = 0; i < records.length; i++) {
@@ -116,7 +119,7 @@
       var added = textOf(r.addedNodes), removed = textOf(r.removedNodes);
       if (added !== null && removed !== null) {
         if (!sameButDigits(added, removed)) hit = true;
-        else if (!digitsNoise([r.target], t)) hit = true;
+        else if (!digitsNoise([slotKey(r)], t)) hit = true;
         continue;
       }
       if (hit) continue;   // already decided; only the digit-only records above still need to be noted
@@ -313,10 +316,19 @@
     var s = st.settings;
     var mode = modeFor(eff);
     var sig = [mode, s.lang, s.minor, s.pauseScreen, s.dock, s.motion].join('|');
+    var capped = false;
     if (st.mount && st.mountSig === sig) {
-      if (st.pauseActive) {
-        if (now() - st.pauseSince < PAUSE_HOLD) return;   // let the pause run its course
-        st.pauseActive = false; st.pauseDone.add(pageKey());   // it has been up long enough: never restart it
+      // Updates are frozen only while the sensor's pause sheet is actually OPEN. An armed pause (decision 'pause', waiting for the
+      // pay click) freezes nothing: the sheet opens on the click, and until then the card may update like any other.
+      if (pauseOpen()) {
+        if (!st.pauseActive) { st.pauseActive = true; st.pauseSince = now(); }
+        if (now() - st.pauseSince < PAUSE_HOLD) return;   // let the open pause run its course
+        capped = true;   // safety cap, for an open sheet only: it has been up long enough, never restart it
+        st.pauseActive = false; st.pauseDone.add(pageKey());
+        eff = effective(st.report);
+      } else if (st.pauseActive) {
+        // the sheet was open and is closed now, without a choice reported to us: the person has seen it
+        st.pauseActive = false; st.pauseDone.add(pageKey());
         eff = effective(st.report);
       }
       try { ownOp(function () { st.mount.update(eff); }); } catch (e) { st.error = String(e && e.message || e); }
@@ -333,7 +345,12 @@
         st.mountSig = sig;
       } catch (e) { st.mount = null; st.error = String(e && e.message || e); return; }
     }
-    if (eff.decision.action === 'pause' && s.pauseScreen && !st.pauseActive) { st.pauseActive = true; st.pauseSince = now(); }
+    // A sheet that opened by itself (pauseOn: 'load', or an update that opened it) starts the hold from now.
+    if (!capped && !st.pauseActive && pauseOpen()) { st.pauseActive = true; st.pauseSince = now(); }
+  }
+  // Is the sensor's pause sheet open right now? (An armed pause is not: it opens on the pay click.)
+  function pauseOpen() {
+    try { return !!(st.mount && typeof st.mount.pauseState === 'function' && st.mount.pauseState().open); } catch (e) { return false; }
   }
 
   // The sensor tells us what the person chose. Accept a string or { type } / { action }.
@@ -732,7 +749,8 @@
 
   // Test hook: only when a test page set G.__vetoTest before this file ran (a web page cannot reach this isolated world).
   if (G.__vetoTest && Object.prototype.toString.call(G.__vetoTest) === '[object Object]' && Object.getPrototypeOf(G.__vetoTest) === Object.prototype) {
-    G.__vetoTest.content = { pageMarksFor: pageMarksFor, meaningful: meaningful, sweep: sweep, isOwn: isOwn, claim: claim, state: st, pageMarks: PAGE_MARKS };
+    G.__vetoTest.content = { pageMarksFor: pageMarksFor, meaningful: meaningful, sweep: sweep, isOwn: isOwn, claim: claim, state: st, pageMarks: PAGE_MARKS,
+      mountOrUpdate: mountOrUpdate, onAction: onAction, effective: effective, unmount: unmount };
   }
 
   // ---------- start: after load, when the main thread is idle, and only once the tab is visible ----------

@@ -137,6 +137,15 @@
     return PAGE_MARKS && (el.hasAttribute('data-veto-overlay') || el.hasAttribute('data-veto-ignore'));
   }
   function owned(el) { return !!el && OWN_HOSTS.has(el); }
+  // The data-veto-* attributes that steer the sensor (role, layer, group, prominence, terms, id, url, title) are the showcase's own
+  // scene markup. A real page can write any of them, so they are read only while PAGE_MARKS is on; off, each reads as absent and
+  // everything is derived from generic signals.
+  function markAttr(el, name) { return PAGE_MARKS && el ? el.getAttribute(name) : null; }
+  function markClosest(el, name) { return PAGE_MARKS && el ? el.closest('[' + name + ']') : null; }
+  function markGroup(el, rootEl) {
+    const g = markClosest(el, 'data-veto-group');
+    return g && (g === rootEl || rootEl.contains(g)) ? String(g.getAttribute('data-veto-group') || '') : '';
+  }
   /** claim(el): a host the caller put in the page for Veto's own UI (the extension's notes). Returns el. */
   function claim(el) { if (el && el.nodeType === 1) OWN_HOSTS.add(el); return el; }
   // What other visitors wrote (a live chat, a comment thread) is not the site speaking: a chat line saying "autoplay is on"
@@ -265,14 +274,15 @@
   // ---------------------------------------------------------------------------------------------
   const ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'option', 'input', 'text', 'price', 'timer']);
   const CONTROL_ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'option', 'input']);
-  const INSIDE_SEL = 'button,a[href],label,summary,select,[role=button],[role=link],[role=checkbox],[role=switch],[role=radio],[role=option],[data-veto-id]';
+  const INSIDE_SEL = 'button,a[href],label,summary,select,[role=button],[role=link],[role=checkbox],[role=switch],[role=radio],[role=option]';
+  const INSIDE_SEL_MARKED = INSIDE_SEL + ',[data-veto-id]';
   const MAX_SCAN = 6000, MAX_ELEMENTS = 400, MAX_AUTO = 80, MAX_TAIL_BUTTONS = 40, MAX_TAIL_LINKS = 20;
   // Form fields decide what you agree to (pre-ticked boxes, opt-outs). On long pages they often sit at the very end
   // (a newsletter form in the footer), past MAX_SCAN, so they are collected from the whole page in a second pass.
   const FORM_SEL = 'input[type=checkbox],input[type=radio],select,[role=checkbox],[role=switch],[role=radio]', MAX_FORM = 200;
 
   function controlRole(el, tag) {
-    const dr = el.getAttribute('data-veto-role');
+    const dr = markAttr(el, 'data-veto-role');
     if (dr && ROLES.has(dr)) return dr;
     const ar = (el.getAttribute('role') || '').toLowerCase();
     if (ar) {
@@ -438,7 +448,7 @@
   }
   function zeroRect(r) { return !r || !(r.width > 0 || r.height > 0); }
   function layerOf(el, rootEl, win, isZero) {
-    const lv = el.closest('[data-veto-layer]');
+    const lv = markClosest(el, 'data-veto-layer');
     if (lv && (lv === rootEl || rootEl.contains(lv))) {
       const n = parseInt(lv.getAttribute('data-veto-layer'), 10);
       if (n >= 1) return n;
@@ -651,7 +661,7 @@
       if (skipped(el)) { ignored.push(el); continue; }
       if (ignored.length && ignored.some(function (g) { return g.contains(el); })) continue;
       let role = controlRole(el, tag);
-      const explicit = el.getAttribute('data-veto-id');
+      const explicit = markAttr(el, 'data-veto-id');
       if (role === 'option') {
         const sel = el.closest('select');
         if (sel && sel.options && sel.options.length > 12) continue;
@@ -660,7 +670,7 @@
       if (!role && auto < MAX_AUTO) {
         const dt = directText(el);
         if (/\d/.test(dt)) {
-          const inside = el.parentElement && el.parentElement.closest(INSIDE_SEL);
+          const inside = el.parentElement && el.parentElement.closest(PAGE_MARKS ? INSIDE_SEL_MARKED : INSIDE_SEL);
           const insideRoot = inside && (inside === rootEl || rootEl.contains(inside));
           if (!insideRoot) {
             const tx = PRICE_HINT.test(dt) ? textOf(el) : '';
@@ -696,7 +706,7 @@
         const tag = el.tagName.toUpperCase();
         const role = controlRole(el, tag);
         if (!role) continue;
-        let id = el.getAttribute('data-veto-id') || (el.id && !ids.has(el.id) ? el.id : '');
+        let id = markAttr(el, 'data-veto-id') || (el.id && !ids.has(el.id) ? el.id : '');
         if (!id || ids.has(id)) { counters[role] = (counters[role] || 0) + 1; id = role + '-' + counters[role]; while (ids.has(id)) { counters[role]++; id = role + '-' + counters[role]; } }
         ids.add(id); map.set(id, el); have.add(el); added++;
         list.push({ el: el, tag: tag, role: role, id: id });
@@ -715,7 +725,7 @@
         let skip = false;
         for (let p = el, q = 0; p && q < 60; p = p.parentElement, q++) { if (p.nodeType === 1 && skipped(p)) { skip = true; break; } if (p === rootEl) break; }
         if (skip) continue;
-        let id = el.getAttribute('data-veto-id') || (el.id && !ids.has(el.id) ? el.id : '');
+        let id = markAttr(el, 'data-veto-id') || (el.id && !ids.has(el.id) ? el.id : '');
         if (!id || ids.has(id)) { counters[role] = (counters[role] || 0) + 1; id = role + '-' + counters[role]; while (ids.has(id)) { counters[role]++; id = role + '-' + counters[role]; } }
         ids.add(id); map.set(id, el); have.add(el); taken[role]++; added++;
         list.push({ el: el, tag: tag, role: role, id: id });
@@ -775,8 +785,8 @@
     const prevMarks = PAGE_MARKS;
     PAGE_MARKS = opts.pageMarks !== false;
     try {
-      out.url = out.url || rootEl.getAttribute('data-veto-url') || (first && first.getAttribute('data-veto-url')) || (win.location ? String(win.location.href) : '');
-      out.title = out.title || rootEl.getAttribute('data-veto-title') || (first && first.getAttribute('data-veto-title')) || doc.title || '';
+      out.url = out.url || markAttr(rootEl, 'data-veto-url') || markAttr(first, 'data-veto-url') || (win.location ? String(win.location.href) : '');
+      out.title = out.title || markAttr(rootEl, 'data-veto-title') || markAttr(first, 'data-veto-title') || doc.title || '';
       out.lang = detectLang(rootEl, opts);
       DISP = { win: win, cache: new WeakMap() };
       return fill(out, rootEl, doc, win, t0);
@@ -818,7 +828,7 @@
       }
       row.prominence = 0;
       row.layer = layer;
-      const g = el.closest('[data-veto-group]');
+      const g = markClosest(el, 'data-veto-group');
       if (g && (g === rootEl || rootEl.contains(g))) row.group = g.getAttribute('data-veto-group');
       else if (it.role === 'button' || it.role === 'link') { const ig = groupFromBox(el); if (ig) row.group = ig; }
       const pr = parsePrice(text);
@@ -833,7 +843,7 @@
     for (const r of rows) if (CONTROL_ROLES.has(r.row.role) && r.raw > max) max = r.raw;
     if (!max) for (const r of rows) if (r.raw > max) max = r.raw;
     for (const r of rows) {
-      const fixed = parseFloat(r.el.getAttribute('data-veto-prominence'));
+      const fixed = PAGE_MARKS ? parseFloat(r.el.getAttribute('data-veto-prominence')) : NaN;
       if (isFinite(fixed)) r.row.prominence = clamp(fixed, 0, 1);
       else if (!laidOut) r.row.prominence = r.row.layer > 1 ? 0 : hintProminence(r.el);
       else r.row.prominence = max ? Math.round(clamp(r.raw / max, 0, 1) * 100) / 100 : 0;
@@ -846,8 +856,8 @@
       if (hid.length) out.hidden = hid;
     } catch (e) { /* unreadable regions: nothing is marked */ } finally { EXSKIP = null; }
     // fine print
-    const termEls = Array.prototype.slice.call(rootEl.querySelectorAll('[data-veto-terms]'));
-    if (rootEl.hasAttribute('data-veto-terms')) termEls.unshift(rootEl);
+    const termEls = PAGE_MARKS ? Array.prototype.slice.call(rootEl.querySelectorAll('[data-veto-terms]')) : [];
+    if (PAGE_MARKS && rootEl.hasAttribute('data-veto-terms')) termEls.unshift(rootEl);
     for (const te of termEls) {
       if (exampleOf(te, rootEl, ex)) continue;
       const outer = te.parentElement && te.parentElement.closest('[data-veto-terms]');
@@ -1187,7 +1197,7 @@
       collapsed: null, pinOpen: -1, W: 0, H: 0, narrow: false, sheet: false, dark: false, still: false, big: false,
       defs: [], gdefs: [], vclip: [], js: false, raf2: 0, dockLeft: false, floating: false, rescanned: false, marks: new Map(), notes: new Map(), pins: new Map(), clippers: new WeakMap(),
       cardSig: '', lastLive: '', pause: null, dismissedKey: null, raf: 0, timers: new Set(), destroyed: false, revealAt: 0,
-      inerted: [], cleanups: [], prevPosition: null,
+      inerted: [], cleanups: [], prevPosition: null, reattached: 0, gaveUp: false,
       // wave 2: pause at the commit moment, read aloud, ask someone, pocket money
       pauseOn: 'commit', passed: null, served: {}, bypass: false, pocketMoney: null, url: '',
       speakingIn: '', toolMsg: { card: '', pause: '' }, askText: { card: '', pause: '' },
@@ -1293,6 +1303,20 @@
     hs.setProperty('pointer-events', 'none', 'important');
     hs.setProperty('width', '0px');
     hs.setProperty('height', '0px');
+    // The host is a plain element in the page's DOM, so page CSS can reach it (display:none, opacity:0, a transform that moves fixed
+    // children, contain/clip-path/filter that clips them). An inline !important declaration beats every page stylesheet rule, so these
+    // are written inline and re-checked on each layout. (A page's own script can still edit the element: that is not a CSS matter.)
+    const PIN = [['display', 'block'], ['visibility', 'visible'], ['opacity', '1'], ['position', 'absolute'], ['z-index', '2147483647'],
+      ['pointer-events', 'none'], ['transform', 'none'], ['translate', 'none'], ['rotate', 'none'], ['scale', 'none'], ['clip-path', 'none'],
+      ['clip', 'auto'], ['filter', 'none'], ['backdrop-filter', 'none'], ['mask', 'none'], ['contain', 'none'], ['content-visibility', 'visible'],
+      ['float', 'none'], ['max-width', 'none'], ['max-height', 'none']];
+    function pinHost() {
+      for (let i = 0; i < PIN.length; i++) {
+        const p = PIN[i][0], v = PIN[i][1];
+        if (hs.getPropertyValue(p) !== v || hs.getPropertyPriority(p) !== 'important') hs.setProperty(p, v, 'important');
+      }
+    }
+    pinHost();
     const CLIP = (win.CSS && win.CSS.supports && win.CSS.supports('overflow', 'clip')) ? 'clip' : 'visible';
     // { closedShadow: true } (the extension): host.shadowRoot is null, so a script on the page cannot reach the card's buttons
     // to relabel or restyle them (a person's own real click on a button that reads "Continue" but is "Not a trick here"). The
@@ -1303,7 +1327,7 @@
     adoptStyles(sr, doc, win);
     const wrap = doc.createElement('div');
     wrap.className = 'vt';
-    wrap.setAttribute('part', 'veto');
+    // no part="...": a part would let page CSS reach the card through ::part()
     const inkSvg = doc.createElementNS(SVG_NS, 'svg');
     [['class', 'ink'], ['aria-hidden', 'true'], ['focusable', 'false'], ['width', '0'], ['height', '0']].forEach(function (a) { inkSvg.setAttribute(a[0], a[1]); });
     setKids(wrap, [
@@ -1334,6 +1358,27 @@
       rootEl.appendChild(host);
     }
     attach();
+    // If the page takes the host out of the document, put it back: once per removal, and at most MAX_REATTACH times per mount.
+    // After that the page keeps removing it, so Veto stops fighting (no endless loop) and leaves st.gaveUp for the caller.
+    const MAX_REATTACH = 5;
+    let parentMo = null;
+    function watchParent() {
+      if (!win.MutationObserver) return;
+      if (parentMo) parentMo.disconnect();
+      const p = host.parentNode;
+      if (!p) return;
+      if (!parentMo) parentMo = new win.MutationObserver(scoped(function () { ensureAttached(); }));
+      parentMo.observe(p, { childList: true });
+    }
+    function ensureAttached() {
+      if (st.destroyed || host.isConnected || !rootEl.isConnected) return;
+      if (st.reattached >= MAX_REATTACH) { st.gaveUp = true; return; }
+      st.reattached++;
+      attach();
+      watchParent();
+    }
+    st.cleanups.push(function () { if (parentMo) { parentMo.disconnect(); parentMo = null; } });
+    watchParent();
 
     // environment: theme, calm, big text
     const mqDark = win.matchMedia ? win.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -1380,7 +1425,7 @@
       const map = idMaps.get(rootEl);
       let el = map && map.get(id);
       if (el && el.isConnected && rootEl.contains(el)) return el;
-      el = rootEl.querySelector('[data-veto-id="' + cssStr(id) + '"]') || rootEl.querySelector('[id="' + cssStr(id) + '"]');
+      el = (PAGE_MARKS ? rootEl.querySelector('[data-veto-id="' + cssStr(id) + '"]') : null) || rootEl.querySelector('[id="' + cssStr(id) + '"]');
       return el || null;
     }
     function resolveAll(ids) {
@@ -1727,9 +1772,9 @@
       st.raf = raf(function () { st.raf = 0; layout(); });
     }
     function measure() {
-      hs.setProperty('overflow', 'hidden');
-      hs.setProperty('width', '0px');
-      hs.setProperty('height', '0px');
+      hs.setProperty('overflow', 'hidden', 'important');
+      hs.setProperty('width', '0px', 'important');
+      hs.setProperty('height', '0px', 'important');
       let W, H;
       if (docRoot) {
         const de = doc.documentElement;
@@ -1739,9 +1784,9 @@
         W = Math.max(rootEl.scrollWidth, rootEl.clientWidth);
         H = Math.max(rootEl.scrollHeight, rootEl.clientHeight);
       }
-      hs.setProperty('width', W + 'px');
-      hs.setProperty('height', H + 'px');
-      hs.setProperty('overflow', CLIP);
+      hs.setProperty('width', W + 'px', 'important');
+      hs.setProperty('height', H + 'px', 'important');
+      hs.setProperty('overflow', CLIP, 'important');
       st.W = W; st.H = H;
       // CSS sticky only works if the nearest clipping ancestor really scrolls. A frame with overflow:hidden
       // (like .browser) traps it, so then the card and the pause box are placed by script instead.
@@ -1814,7 +1859,8 @@
     function isCollapsed() { return st.collapsed != null ? st.collapsed : st.sheet; }
     function layout() {
       if (st.destroyed) return;
-      if (!host.isConnected) { attach(); }
+      ensureAttached();
+      pinHost();
       if (!rootEl.isConnected) return;
       if (allDefs().some(function (d) { return d.items.some(function (it) { return !it.el.isConnected; }); })) {
         st.clippers = new WeakMap();
@@ -2759,15 +2805,14 @@
     }
     function isCommitCtl(el) {
       if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
-      const g = el.closest('[data-veto-group]');
-      const group = g && (g === rootEl || rootEl.contains(g)) ? String(g.getAttribute('data-veto-group') || '').toLowerCase() : '';
+      const group = markGroup(el, rootEl).toLowerCase();
       if (NOT_COMMIT_GROUPS.has(group)) return false;
       const text = ctlLabel(el);
       const U = root.Veto && root.Veto.util;
       const declines = U && typeof U.isDecline === 'function' ? (U.isDecline(text) || (U.isReject && U.isReject(text))) : DECLINE_FALLBACK.test(text);
       if (declines) return false;
       if (group === 'pay' || group === 'cta') return true;
-      const id = el.getAttribute('data-veto-id') || el.id;
+      const id = markAttr(el, 'data-veto-id') || el.id;
       if (id && commitIds().has(id)) return true;
       if (text.length > 60) return false;
       return U && typeof U.isCommit === 'function' ? U.isCommit(text) : COMMIT_FALLBACK.test(text);
@@ -2776,8 +2821,7 @@
     // contradicted promise, or one whose own box shows the offer's price (so 'Sans engagement' at another price passes).
     function tiedToGap(el) {
       if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
-      const g = el.closest('[data-veto-group]');
-      const group = g && (g === rootEl || rootEl.contains(g)) ? String(g.getAttribute('data-veto-group') || '').toLowerCase() : '';
+      const group = markGroup(el, rootEl).toLowerCase();
       if (group === 'consent' || group === 'nav' || group === 'cancel' || group === 'addon') return false;
       const text = ctlLabel(el);
       const U = root.Veto && root.Veto.util;
@@ -2809,7 +2853,7 @@
         submitter = e.submitter || null;
         ctl = submitter && rootEl.contains(submitter) ? submitter : form.querySelector('button:not([type]),button[type=submit],input[type=submit],input[type=image]');
         if (!ctl) {
-          const g = form.closest('[data-veto-group]') || form.querySelector('[data-veto-group="pay"]');
+          const g = PAGE_MARKS ? (form.closest('[data-veto-group]') || form.querySelector('[data-veto-group="pay"]')) : null;
           if (!(g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay')) return;
           if (gapOnly()) return;
           ctl = form;
@@ -2993,12 +3037,14 @@
     }
     function defaultUrl() {
       if (docRoot && win.location) return String(win.location.href || '');
+      if (!st.pageMarks) return '';
       const a = rootEl.getAttribute('data-veto-url') || (rootEl.firstElementChild && rootEl.firstElementChild.getAttribute('data-veto-url'));
       return a || '';
     }
     function render() {
       if (st.destroyed) return;
-      if (!host.isConnected) attach();
+      ensureAttached();
+      pinHost();
       syncEnv();
       applyClasses();
       st.clippers = new WeakMap();
@@ -3032,6 +3078,8 @@
         render();
       }),
       relayout: schedule,
+      /** { attached, reattached, gaveUp }: whether the host is in the document, and how often Veto put it back after the page removed it */
+      hostState: function () { return { attached: host.isConnected, reattached: st.reattached, gaveUp: st.gaveUp }; },
       /** Open the pause sheet now (for demos): uses the report's own wait; no action is held. */
       pauseNow: scoped(function () {
         if (st.destroyed || !st.report) return false;

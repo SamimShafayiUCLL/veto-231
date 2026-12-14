@@ -147,7 +147,8 @@
     try {
       nav.serviceWorker.ready.then(function () {
         return root.caches.keys().then(function (names) {
-          var app = names.filter(function (n) { return n.indexOf('veto-app-') === 0; });
+          var slug = (new URL('./', BASE).pathname.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')) || 'root';   // same slug as sw.js
+          var app = names.filter(function (n) { return n.indexOf('veto-app-' + slug + '-') === 0; });
           if (!app.length) return false;
           return root.caches.open(app[app.length - 1]).then(function (c) { return c.match(new URL('index.html', BASE).href); })
             .then(function (hit) { return !!hit; });

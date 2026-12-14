@@ -6,8 +6,11 @@
      veto-chrome-<version>.zip    same files, manifest without browser_specific_settings (Chrome warns on unknown keys)
      veto-source-<version>.zip    source upload for reviewers: extension + ../core + the files that make the tiny-model weights + BUILD.md
      firefox/ and chrome/         the same two packages unpacked, for web-ext lint and "Load unpacked"
+   Writes the website download (repo root downloads/, replaced each run, nothing else in downloads/ is touched):
+     downloads/veto-extension/      unpacked copy of dist/firefox/
+     downloads/veto-extension.zip   the same files, entries named veto-extension/<path>
    Deterministic: sorted file order, fixed timestamps, fixed compression, so two runs give byte-identical zips. */
-import { readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, cpSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { dirname, join, relative } from 'node:path';
@@ -119,6 +122,14 @@ for (const [dir, chrome] of [['firefox', false], ['chrome', true]]) {
   }
 }
 console.log('unpacked copies: dist/firefox, dist/chrome');
+// website download: the Firefox package, unpacked and zipped. Only these two paths in downloads/ are ever replaced.
+const SITE_DIR = join(ROOT, 'downloads', 'veto-extension');
+const SITE_ZIP = join(ROOT, 'downloads', 'veto-extension.zip');
+rmSync(SITE_DIR, { recursive: true, force: true });
+cpSync(join(DIST, 'firefox'), SITE_DIR, { recursive: true });
+const siteFiles = walk(join(DIST, 'firefox'));
+writeFileSync(SITE_ZIP, zip(siteFiles.map((p) => ({ name: 'veto-extension/' + rel(join(DIST, 'firefox'), p), data: read(p) }))));
+console.log(`site  ${rel(ROOT, SITE_ZIP)} (${siteFiles.length} files, version ${VERSION})`);
 // pack wipes dist/, so the internal lab variant is written again (only where its builder exists).
 if (existsSync(join(HERE, 'lab', 'build-lab.mjs'))) {
   const { buildLab } = await import('./lab/build-lab.mjs');
