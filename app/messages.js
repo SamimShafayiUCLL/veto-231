@@ -224,7 +224,7 @@
     const ready = typeof V.checkMessage === 'function';
     let disposed = false, timer = 0;
 
-    el.innerHTML = '<div class="mc"><style>' + CSS + '</style><p class="sr" role="status" aria-live="polite" id="mc-live"></p><div class="wrap">' +
+    el.innerHTML = '<div class="mc"><style>' + CSS + '</style><p class="sr" role="status" aria-live="polite" id="mc-live" data-veto-ignore></p><div class="wrap">' +
       '<header class="page-head">' +
         '<h1 data-t="h1"></h1>' +
         '<p class="lede" data-t="lede"></p>' +
@@ -242,7 +242,7 @@
             '<p class="small mc-note"><span data-t="privacy"></span></p>' +
             '<p class="small mc-note" id="mc-share-hint" hidden></p>' +
           '</form>' +
-          '<div class="mc-langrow">' +
+          '<div class="mc-langrow" data-veto-ignore>' +
             '<span class="lbl" id="mc-lang-l" data-t="lang"></span>' +
             '<div class="choice" role="group" aria-labelledby="mc-lang-l" id="mc-langs">' +
               LANGS.map(function (l) { return '<button type="button" data-lang="' + l + '" lang="' + l + '" aria-pressed="' + (l === state.lang) + '">' + esc(ENDONYM[l]) + '</button>'; }).join('') +
@@ -252,7 +252,7 @@
           '<ul class="mc-samples" id="mc-samples" aria-labelledby="mc-samples-h"></ul>' +
           '<p class="small mc-note" data-t="samplesNote"></p>' +
         '</div>' +
-        '<div class="mc-res" id="mc-res" tabindex="-1" aria-labelledby="mc-res-h">' +
+        '<div class="mc-res" id="mc-res" data-veto-ignore tabindex="-1"aria-labelledby="mc-res-h">' +
           '<h2 class="sr" id="mc-res-h" data-t="resultH"></h2>' +
           '<div id="mc-out" class="mc-out" data-veto-example></div>' +
         '</div>' +

@@ -462,7 +462,7 @@
     var xray = xd
       ? '<div class="hm-xwrap">' +
           '<p class="hm-xlabels" aria-hidden="true"><span>As the shop shows it</span><span>What Veto sees</span></p>' +
-          '<div class="choice hm-xtoggle" role="group" aria-label="Sample checkout">' +
+          '<div class="choice hm-xtoggle" data-veto-ignore role="group" aria-label="Sample checkout">' +
             '<button type="button" data-show="page" aria-pressed="false">As the shop shows it</button>' +
             '<button type="button" data-show="veto" aria-pressed="true">What Veto sees</button>' +
           '</div>' +
@@ -540,17 +540,17 @@
       '<div class="cols3">' +
         '<div>' +
           '<p class="hm-frag sms" data-veto-example>' + esc(SMS) + '</p>' +
-          '<p class="hm-vline" id="hm-v-sms" data-veto-example></p>' +
+          '<p class="hm-vline" id="hm-v-sms" data-veto-example data-veto-ignore></p>' +
           '<h3>In messages</h3><p>Paste a text or DM that asks for money or a code, before you answer. <a class="go" href="#messages">Check a message</a></p>' +
         '</div>' +
         '<div>' +
           '<div class="hm-frag cookie" data-veto-example><span id="hm-ck-t">We value your privacy.</span><div class="b"><span id="hm-ck-a">Accept all</span><span id="hm-ck-m">Manage options</span></div></div>' +
-          '<p class="hm-vline" id="hm-v-cookie" data-veto-example></p>' +
+          '<p class="hm-vline" id="hm-v-cookie" data-veto-example data-veto-ignore></p>' +
           '<h3>On websites</h3><p>In your browser, or from a screenshot of any app or game. <a class="go" href="#playground:morning-ledger">Try a website</a> or <a class="go" href="#lens">a screenshot</a></p>' +
         '</div>' +
         '<div>' +
           '<p class="hm-frag log" id="hm-log" data-veto-example></p>' +
-          '<p class="hm-vline" id="hm-v-agent" data-veto-example></p>' +
+          '<p class="hm-vline" id="hm-v-agent" data-veto-example data-veto-ignore></p>' +
           '<h3>Inside AI agents</h3><p>Agents ask Veto before they click. Unfair steps are stopped, with the reason. <a class="go" href="#agent">See the agent shield</a></p>' +
         '</div>' +
       '</div>' +

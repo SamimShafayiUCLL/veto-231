@@ -49,7 +49,8 @@
   // small utilities
   // ---------------------------------------------------------------------------------------------
   function now() { return (root.performance && root.performance.now) ? root.performance.now() : Date.now(); }
-  function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  // private-use glyphs (U+E000-U+F8FF) are icon-font pictures: boxes to a reader, never words; they stand in for a gap
+  function clean(s) { return String(s == null ? '' : s).replace(/[\uE000-\uF8FF]/g, ' ').replace(/\s+/g, ' ').trim(); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function r1(n) { return Math.round(n * 10) / 10; }
   function cssStr(s) { return String(s).replace(/["\\]/g, '\\$&'); }
@@ -439,6 +440,58 @@
 
 
   // ---------------------------------------------------------------------------------------------
+  // regions the person cannot see: the text stays in `text`, but snapshot.hidden lists it so a quote is never taken from it
+  // ---------------------------------------------------------------------------------------------
+  // A tab panel of another tab, a hidden or display:none block, a collapsed <details> body, an aria-hidden panel that takes no room.
+  // Element rows carry `layer` for this; plain text has no row, so the region's own text is listed (outermost regions only, in page order).
+  const MAX_HIDDEN = 60, MAX_HIDDEN_CHARS = 4000;
+  function unseenNode(el, win, laidOut) {
+    if (el.hasAttribute('hidden')) return true;
+    let r = null;
+    try { r = el.getBoundingClientRect(); } catch (e) { r = null; }
+    if (zeroRect(r) && win.getComputedStyle(el).display === 'none') return true;
+    const role = (el.getAttribute('role') || '').toLowerCase();
+    const ah = el.getAttribute('aria-hidden') === 'true';
+    if (role !== 'tabpanel' && !ah) return false;
+    const cs = win.getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return true;
+    const empty = laidOut && !!r && !(r.width * r.height > 0);
+    if (role === 'tabpanel') {
+      if (ah || empty) return true;
+      const ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+      for (let i = 0; i < ids.length; i++) {
+        const rn = el.getRootNode ? el.getRootNode() : el.ownerDocument;
+        const tab = (rn && rn.getElementById ? rn.getElementById(ids[i]) : null) || el.ownerDocument.getElementById(ids[i]);
+        if (tab && tab.getAttribute('aria-selected') === 'false') return true;
+      }
+      return false;
+    }
+    return empty;   // aria-hidden that takes no room; an aria-hidden block that is on screen is decoration or a page behind a dialog
+  }
+  function hiddenRegions(rootEl, win, laidOut) {
+    const out = [];
+    let seen = 0, chars = 0;
+    const take = function (node) {
+      const t = textOf(node);
+      if (t.length >= 8 && out.length < MAX_HIDDEN && chars < MAX_HIDDEN_CHARS * 5) { out.push(t.length > MAX_HIDDEN_CHARS ? t.slice(0, MAX_HIDDEN_CHARS).trim() : t); chars += t.length; }
+    };
+    (function walk(node) {
+      for (let c = node.firstElementChild; c && seen < MAX_SCAN; c = c.nextElementSibling) {
+        seen++;
+        const tag = c.tagName.toUpperCase();
+        if (SKIP.has(tag) || skipped(c)) continue;
+        if (c !== rootEl && unseenNode(c, win, laidOut)) { take(c); continue; }
+        if (tag === 'DETAILS' && !c.open) {
+          for (let k = c.firstElementChild; k; k = k.nextElementSibling) { if (k.tagName.toUpperCase() === 'SUMMARY') walk(k); else if (!skipped(k)) take(k); }
+          continue;
+        }
+        walk(c.shadowRoot || c);
+      }
+    })(rootEl);
+    return out;
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // example regions: parts of a page that TEACH about tricks (a quoted scam SMS, a mock-up of a countdown, a lesson)
   // ---------------------------------------------------------------------------------------------
   // A quote, a figure, a code or sample block, role=img/figure, an element that says it is an example (data-veto-example, an
@@ -728,6 +781,12 @@
       else r.row.prominence = max ? Math.round(clamp(r.raw / max, 0, 1) * 100) / 100 : 0;
       out.elements.push(r.row);
     }
+    // text the person cannot see (another tab's panel, a hidden block, a closed <details> body)
+    try {
+      EXSKIP = ex.map.size ? ex.map : null;
+      const hid = hiddenRegions(rootEl, win, laidOut);
+      if (hid.length) out.hidden = hid;
+    } catch (e) { /* unreadable regions: nothing is marked */ } finally { EXSKIP = null; }
     // fine print
     const termEls = Array.prototype.slice.call(rootEl.querySelectorAll('[data-veto-terms]'));
     if (rootEl.hasAttribute('data-veto-terms')) termEls.unshift(rootEl);
@@ -952,7 +1011,15 @@
     '.xr dd{margin:0;font-weight:600;text-align:end;font-variant-numeric:tabular-nums}',
     '.nf{font-size:15px;color:var(--mute);margin-top:8px}',
     '.tot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:3px 0;font-variant-numeric:tabular-nums}',
-    '.tot b{white-space:nowrap;font-weight:600}',
+    '.tot>span{flex:1 1 auto;min-width:0}',
+    '.tot b{flex:0 0 auto;max-width:62%;font-weight:600;text-align:end;overflow-wrap:break-word}',
+    '.tot.main b{white-space:nowrap}',
+    '.calc{display:grid;gap:4px;margin:2px 0 8px}',
+    '.calc label{font-weight:600}',
+    '.calc .row{display:flex;align-items:center;gap:8px}',
+    '.calc input{width:9ch;font:inherit;font-variant-numeric:tabular-nums;padding:5px 8px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink)}',
+    '.calc input:focus-visible{outline:3px solid var(--act);outline-offset:1px}',
+    '.calc .hint{font-size:14px;color:var(--mute)}',
     '.tot.main{font-size:17px}',
     '.tot.main b{font-weight:700}',
     '.tot .sub{display:block;font-size:14px;color:var(--mute)}',
@@ -1295,6 +1362,7 @@
         findings: Array.isArray(R.findings) ? R.findings.filter(Boolean) : [],
         truthGaps: Array.isArray(R.truthGaps) ? R.truthGaps.filter(Boolean) : [],
         trueCost: R.trueCost || null,
+        gameMoney: R.gameMoney || null,
         commitment: R.commitment || null,
         pressure: R.pressure || null,
         decision: R.decision || { action: 'allow', pauseSeconds: 0, reasons: [], help: [] },
@@ -1800,7 +1868,7 @@
       }
       if (typeof v === 'string') {
         const pre = k === 'recurring' ? 'every.' : (k === 'cancelPath' || k === 'humanContact') ? 'via.' : '';
-        if (pre && hasKey(pre + v)) return tr(pre + v);
+        if (pre && hasKey(pre + v)) return tr(pre + v) + (k === 'recurring' && fld.upfront && hasKey('val.paidUpfront') ? ' (' + tr('val.paidUpfront') + ')' : '');
       }
       return valueText(v);
     }
@@ -2198,28 +2266,64 @@
           nf.length ? mk('p', { class: 'nf' }, [tr('card.notFound') + ': ' + nf.map(function (k) { return I().has && I().has('field.' + k) ? tr('field.' + k).toLowerCase() : k; }).join(', ') + '.']) : null
         ]));
       }
-      // 4. the true total
+      // 4. the true total. Game money: what the item costs in real money, and a box to try another amount.
       const T = R.trueCost;
+      const GM = R.gameMoney;
       const wx = withoutExtras();
-      if (T && T.spend) {
-        const cur = T.spend.currency || 'EUR';
-        const U = unitWord(T.unit || 'units', false);
-        const item = T.item || {};
-        const lines = [];
-        if (item.units != null) lines.push(totLine(tr('card.want'), (item.name ? pk(item.name) + ', ' : '') + num(item.units) + ' ' + U));
-        if (Array.isArray(T.plan) && T.plan.length) {
-          lines.push(totLine(tr('card.plan'), T.plan.map(function (p) {
-            return (p.count > 1 ? p.count + ' × ' : '') + num(p.units) + ' ' + U;
-          }).join(' + ')));
+      if ((T && T.spend) || (GM && GM.bundles && GM.bundles.length)) {
+        const cur = (T && T.spend && T.spend.currency) || (GM && GM.bundles[0].currency) || 'EUR';
+        const unitKey = (T && T.unit) || (GM && GM.unit) || 'units';
+        const U = unitWord(unitKey, false);
+        const item = (T && T.item) || {};
+        const linesFor = function (C, units) {
+          const out = [];
+          if (units != null) out.push(totLine(tr('card.want'), num(units) + ' ' + U));
+          if (!C) { out.push(mk('p', { class: 'nf' }, [tr('card.calcNone')])); return out; }
+          if (Array.isArray(C.plan) && C.plan.length) {
+            out.push(totLine(tr('card.plan'), C.plan.map(function (p) {
+              return (p.count > 1 ? p.count + ' × ' : '') + num(p.units) + ' ' + U;
+            }).join(' + ')));
+          }
+          out.push(totLine(tr('card.youPay'), money(C.spend.amount, C.spend.currency || cur), 'main'));
+          if (C.leftoverUnits != null && C.leftoverUnits > 0) {
+            const lv = C.leftoverValue && typeof C.leftoverValue.amount === 'number' ? ', ' + tr('card.worth', { v: money(C.leftoverValue.amount, C.leftoverValue.currency || cur) }) : '';
+            out.push(totLine(tr('card.leftover', { unit: U }), num(C.leftoverUnits) + lv, '', tr('card.leftoverNote')));
+          }
+          const pk4 = pocket(C.spend.amount, C.spend.currency || cur);
+          if (pk4) out.push(mk('p', { class: 'pm' }, pk4.nodes));
+          return out;
+        };
+        const outEl = mk('div', { class: 'calc-out', 'aria-live': 'polite' }, []);
+        const Ut = root.Veto && root.Veto.util;
+        const canCalc = !!(GM && GM.bundles && GM.bundles.length && Ut && typeof Ut.trueCostFor === 'function');
+        const calcKey = canCalc ? JSON.stringify([GM.unit, GM.bundles]) : '';
+        const typed = canCalc && st.calc && st.calc.key === calcKey ? st.calc.units : null;
+        const show = function (units) {
+          let C = null;
+          if (T && T.spend && item.units != null && units === item.units) C = T;
+          else if (units > 0 && canCalc) C = Ut.trueCostFor(GM.bundles, units, GM.balance || 0);
+          setKids(outEl, units > 0 ? linesFor(C, units) : null);
+        };
+        const kids = [mk('h3', null, [tr('card.trueCost')])];
+        if (canCalc) {
+          const inp = mk('input', { type: 'number', id: 'vt-calc', inputmode: 'numeric', min: '1', step: '1', 'data-act': 'calc',
+            value: String(typed != null ? typed : (item.units != null ? item.units : '')) });
+          inp.addEventListener('input', function () {
+            const n = Math.round(Number(inp.value));
+            st.calc = { key: calcKey, units: n > 0 ? n : null };
+            show(n > 0 ? n : 0);
+          });
+          // The page must not see the keys typed here (a game may use them as shortcuts).
+          ['keydown', 'keyup', 'keypress'].forEach(function (t) { inp.addEventListener(t, function (e) { e.stopPropagation(); }); });
+          kids.push(mk('div', { class: 'calc' }, [
+            mk('label', { for: 'vt-calc' }, [tr('card.calcAsk', { unit: U })]),
+            mk('div', { class: 'row' }, [inp, mk('span', null, [U])]),
+            mk('span', { class: 'hint' }, [tr('card.calcHint', { unit: U })])
+          ]));
         }
-        lines.push(totLine(tr('card.youPay'), money(T.spend.amount, cur), 'main'));
-        if (T.leftoverUnits != null && T.leftoverUnits > 0) {
-          const lv = T.leftoverValue && typeof T.leftoverValue.amount === 'number' ? ', ' + tr('card.worth', { v: money(T.leftoverValue.amount, T.leftoverValue.currency || cur) }) : '';
-          lines.push(totLine(tr('card.leftover', { unit: U }), num(T.leftoverUnits) + lv, '', tr('card.leftoverNote')));
-        }
-        const pk4 = pocket(T.spend.amount, cur);
-        if (pk4) lines.push(mk('p', { class: 'pm' }, pk4.nodes));
-        body.push(mk('section', { class: 'sec' }, [mk('h3', null, [tr('card.trueCost')]), lines]));
+        kids.push(outEl);
+        show(typed != null ? typed : (item.units != null ? item.units : 0));
+        body.push(mk('section', { class: 'sec' }, kids));
       } else if (wx) {
         const pk5 = pocket(wx.total, wx.currency);
         body.push(mk('section', { class: 'sec' }, [mk('h3', null, [tr('card.trueCost')]),
@@ -2245,7 +2349,7 @@
     function renderCard() {
       if (!hasCard()) { if (dock.firstChild) setKids(dock, null); st.cardSig = ''; return; }
       const R = st.report;
-      const sig = JSON.stringify([st.lang, st.mode, st.minor, st.skipPause, commitState(), st.pocketMoney, !!voiceApi(), R &&[R.engine, R.findings, R.truthGaps, R.trueCost, R.commitment, R.pressure, R.decision, R.quotesVerified],
+      const sig = JSON.stringify([st.lang, st.mode, st.minor, st.skipPause, commitState(), st.pocketMoney, !!voiceApi(), R &&[R.engine, R.findings, R.truthGaps, R.trueCost, R.gameMoney, R.commitment, R.pressure, R.decision, R.quotesVerified],
         allDefs().map(function (d) { return [d.key, d.items.length, d.deep, d.extra, d.no]; })]);
       if (sig === st.cardSig && dock.firstChild) {
         const msEl = dock.querySelector('.ms');

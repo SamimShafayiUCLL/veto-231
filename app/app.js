@@ -372,7 +372,7 @@
     }
     tools.innerHTML = '<button type="button" id="set-btn" aria-expanded="false" aria-controls="set-panel">Settings</button>';
     panel = doc.createElement('div');
-    panel.className = 'set-panel'; panel.id = 'set-panel'; panel.hidden = true;
+    panel.className = 'set-panel'; panel.id = 'set-panel'; panel.setAttribute('data-veto-ignore', ''); panel.hidden = true;
     panel.setAttribute('role', 'region'); panel.setAttribute('aria-labelledby', 'set-title');
     panel.innerHTML =
       '<div class="wrap">' +

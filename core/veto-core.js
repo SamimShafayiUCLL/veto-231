@@ -977,18 +977,20 @@
       /^\s?(?:is|are|:|ist|sind)?\s?(?:€\s?0(?![.,]?\d)|0\s?€|free|gratis|gratuit|none|geen|aucun|kostenlos|kostenfrei|keine?[nr]?)/i.test(right);
   }
 
+  /** An icon-font picture (private use area): a box to a reader, never part of a quote. */
+  const isGlyph = function (c) { return c >= '\ue000' && c <= '\uf8ff'; };
   /** The sentence around [s,e) inside [lo,hi), as an exact slice, capped in length. */
   function sentenceAt(text, s, e, lo, hi, max) {
     let a = s, b = e;
     while (a > lo) {
       const c = text[a - 1];
-      if (c === '\n' || c === MASK) break;
+      if (c === '\n' || c === MASK || isGlyph(c)) break;
       if ((c === ' ' || c === '\u00a0') && a - 2 >= lo && /[.!?]/.test(text[a - 2]) && !/\d/.test(text[a] || '')) break;
       a--;
     }
     while (b < hi) {
       const c = text[b];
-      if (c === '\n' || c === MASK) break;
+      if (c === '\n' || c === MASK || isGlyph(c)) break;
       if (/[.!?]/.test(c) && (b + 1 >= hi || /\s/.test(text[b + 1]))) { b++; break; }
       b++;
     }
@@ -1089,6 +1091,25 @@
       .replace(RE_SPLIT_CLOCK_UNITS2, function (m, a, b, u1, c, d, u2) { return a + (b || '') + u1 + ' ' + c + (d || '') + u2; });
   }
 
+  /** Where the text the person cannot see (snapshot.hidden: another tab's panel, a hidden block) lies in the page text, in page order. */
+  function hiddenRangesOf(snap, text) {
+    const out = [];
+    const list = Array.isArray(snap.hidden) ? snap.hidden : [];
+    let cursor = 0;
+    for (let i = 0; i < list.length && i < 200; i++) {
+      const t = typeof list[i] === 'string' ? normClock(list[i]) : '';
+      if (t.length < 8) continue;
+      const at = text.indexOf(t, cursor);      // regions come in document order: an earlier copy of the same words is somewhere else
+      if (at >= 0) { out.push({ at: at, end: at + t.length }); cursor = at + t.length; }
+    }
+    return out;
+  }
+  function inHiddenRange(ctx, a, b) {
+    const r = ctx.hiddenRanges || [];
+    for (let i = 0; i < r.length; i++) if (a < r[i].end && b > r[i].at) return true;
+    return false;
+  }
+
   function makeContext(snapshot, opts) {
     const snap = snapshot || {};
     const text = typeof snap.text === 'string' ? normClock(snap.text) : '';
@@ -1155,6 +1176,7 @@
       findings: [], byCode: {}, gaps: [], facts: null
     };
     ctx.lang = detectLang(snap, text || ctx.termsCorpus.text);
+    ctx.hiddenRanges = hiddenRangesOf(snap, text);
     return ctx;
   }
 
@@ -1381,6 +1403,33 @@
     // no buy or sign-up button on the page that this box could belong to
     return !ctx.els.some(function (e) { return e.layer <= 1 && e.role === 'button' && (RE_BUY_ACT.test(e.text) || e.group === 'pay'); }) && !ctx.els.some(function (e) { return e.group === 'addon' || (e.price && e.price.amount > 0 && e.layer <= 1 && isToggle(e)); });
   }
+  // A box that sets the state of an item in a list ("Mark as read", "Markeren als gelezen", "Marquer comme lu", "Als erledigt markieren"):
+  // what is ticked there is the person's own reading list, not an extra the site added. Gift wrap and the like are not status words.
+  const ST_WORD = '(?:read|unread|seen|unseen|done|complete[d]?|finished|resolved|favou?rites?|favou?rited|starred|pinned|gelezen|ongelezen|gezien|ongezien|voltooid|klaar|afgerond|afgewerkt|favoriet|favorieten|lu|non lu|lue?s|non lue?s?|vu|non vu|terminée?s?|fait|faite|traitée?s?|favori|favorite|gelesen|ungelesen|gesehen|ungesehen|erledigt|fertig|abgeschlossen|abgehakt|favorit)';
+  const ST_VERB = '(?:mark(?:ed)?|flag|markeer|markeren|gemarkeerd|aanvinken|marquer?|marquez|marqu[ée]e?s?|markier\\w*)';
+  const RE_ITEM_STATUS = R('(?:^|[^a-zà-ÿ])' + ST_VERB + '(?![a-zà-ÿ])[^.!?]{0,24}?(?:^|[^a-zà-ÿ])' + ST_WORD + '(?![a-zà-ÿ])|(?:^|[^a-zà-ÿ])(?:als|as|comme)' + SP + ST_WORD + '(?![a-zà-ÿ])[^.!?]{0,12}?' + ST_VERB + '(?![a-zà-ÿ])|^' + SP + '?' + ST_WORD + SP + '?$', 'i');
+  /** One box per list item, all worded alike ("Markeren als gelezen <title>"): a per-item state control, not an offer. */
+  function inItemRun(ctx, el) {
+    // the words of a label without single letters (the "l" of "l'article" is not a word of its own)
+    const wordsOf = function (t) { return t.toLowerCase().replace(/[^a-zà-ÿ0-9\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 2; }); };
+    if (!ctx._itemRuns) {
+      const leads = {};
+      ctx.els.forEach(function (e) {
+        if (e.role !== 'checkbox' || e.layer > 1 || !e.text) return;
+        const p = elPrice(e);
+        if (p && p.amount > 0) return;
+        const words = wordsOf(e.text);
+        if (words.length < 4) return;
+        (leads[words[0] + ' ' + words[1]] = leads[words[0] + ' ' + words[1]] || {})[words.slice(2).join(' ')] = 1;
+      });
+      ctx._itemRuns = {};
+      for (const k in leads) if (Object.keys(leads[k]).length >= 3) ctx._itemRuns[k] = true;
+    }
+    const w = wordsOf(el.text);
+    if (w.length < 4 || !ctx._itemRuns[w[0] + ' ' + w[1]]) return false;
+    // a list on a page that sells something is no reading list: a buy button or a priced box next to it keeps the run suspect
+    return !ctx.els.some(function (e) { return e.layer <= 1 && ((e.role === 'button' && (RE_BUY_ACT.test(e.text) || e.group === 'pay')) || e.group === 'addon' || (e.price && e.price.amount > 0 && isToggle(e))); });
+  }
   function detectExtrasAndFees(ctx) {
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
@@ -1396,7 +1445,7 @@
         else if (el.group === 'addon' && !RE_FREE_WORD.test(el.text) && !RE_MARKETING_OPTIN.test(el.text)) add(ctx, 'preticked_addon', 2, evEl(el));
         else if (RE_MARKETING_OPTIN.test(el.text) && !RE_NECESSARY.test(el.text) && !nearConsent(ctx, el) && !topicList(ctx, el)) add(ctx, 'data_grab', 2, evEl(el));
         // Any other box the site ticked for you (not a filter, not a convenience like "remember me"): did you choose it?
-        else if (el.preset !== false && !el.facet && el.layer === 1 && el.text && /[a-zà-ÿ]{3}/i.test(el.text) && !RE_CONVENIENCE.test(el.text) && !RE_AUTOPLAY_WORD.test(el.text) && !RE_NECESSARY.test(el.text) && !(RE_FREE_WORD.test(el.text) && !RE_TRIALISH.test(el.text)) && !nearConsent(ctx, el)) add(ctx, 'preticked_extra', 1, evEl(el));
+        else if (el.preset !== false && !el.facet && el.layer === 1 && el.text && /[a-zà-ÿ]{3}/i.test(el.text) && !RE_CONVENIENCE.test(el.text) && !RE_AUTOPLAY_WORD.test(el.text) && !RE_NECESSARY.test(el.text) && !(RE_FREE_WORD.test(el.text) && !RE_TRIALISH.test(el.text)) && !RE_ITEM_STATUS.test(el.text) && !inItemRun(ctx, el) && !nearConsent(ctx, el)) add(ctx, 'preticked_extra', 1, evEl(el));
       } else if ((el.role === 'radio' || el.role === 'option') && el.group === 'addon' && price && price.amount > 0) {
         add(ctx, 'preticked_addon', 3, evEl(el));
       }
@@ -1559,6 +1608,33 @@
   function gcd(a, b) { while (b) { const t = a % b; a = b; b = t; } return a; }
 
   /** Cheapest multiset of bundles reaching at least `target` units (unbounded knapsack, min cost, then min leftover). */
+  /** What N units of game money cost in real money with the packs on the page: the cheapest mix, the spend, what is
+      left over. Pure; used by the report and by the "how many do you need?" box in the card and the screenshot check.
+      bundles: [{ units, price, currency? }], units: what the person wants, balance: what they already have. */
+  function trueCostFor(bundles, units, balance) {
+    const bs = (Array.isArray(bundles) ? bundles : []).filter(function (b) { return b && b.units > 0 && b.price > 0; })
+      .slice().sort(function (a, b) { return a.units - b.units; });
+    const want = Math.round(Number(units));
+    if (!bs.length || !(want > 0) || want > 1e7) return null;
+    const have = balance > 0 ? Math.round(balance) : 0;
+    const currency = bs[0].currency || 'EUR';
+    const need = Math.max(0, want - have);
+    if (!need) return { units: want, balance: have, plan: [], spend: { amount: 0, currency: currency }, leftoverUnits: have - want, leftoverValue: null };
+    const plan = cheapestPlan(bs, need);
+    if (!plan) return null;
+    const spend = plan.cents / 100;
+    const per = spend / plan.units;
+    const left = plan.units + have - want;
+    return {
+      units: want, balance: have,
+      plan: bs.map(function (b, i) { return { units: b.units, price: b.price, count: plan.counts[i] }; }).filter(function (p) { return p.count > 0; }),
+      spend: { amount: Math.round(spend * 100) / 100, currency: currency },
+      leftoverUnits: left,
+      leftoverValue: { amount: Math.round(left * per * 100) / 100, currency: currency },
+      eurPerUnit: Math.round(per * 1e5) / 1e5
+    };
+  }
+
   function cheapestPlan(bundles, target) {
     if (!bundles.length || !(target > 0)) return null;
     let g = 0;
@@ -1590,6 +1666,7 @@
     return { counts: counts, cents: cost[best], units: best * g };
   }
 
+  const RE_BUY_UNITS_TAIL = /\b(?:buy|purchase|kopen|koop|acheter|ach[eè]te[sz]?|kaufen|kaufe|kauf)[:\s]{0,3}$/i;
   const RE_RECEIVE_TAIL = /(?:\byou(?:'ll| will| now)? (?:get|receive)|\byou(?:'ve)? got|\bje (?:krijgt|ontvangt)|\bkrijg je|\bontvang je|\bvous (?:recevez|obtenez)|\btu (?:re[cç]ois|obtiens)|\bdu (?:bekommst|erh[aä]ltst)|\bsie erhalten)[:\s]{0,3}$/i;
 
   // Does the element right after `el` (same row when boxes are known) carry a price?
@@ -1682,8 +1759,10 @@
       // "You get 2,400 shards": what a bundle gives, not what an item costs.
       if (RE_RECEIVE_TAIL.test(before)) return;
       // A bundle tile: its size matches a bundle and the bundle's price sits in the next element of the same row.
-      const sized = bundles.some(function (b) { return b.units === units; });
-      if (sized && h.el && priceBeside(ctx, h.el)) return;
+      const sized0 = bundles.some(function (b) { return b.units === units; });
+      if (sized0 && h.el && priceBeside(ctx, h.el)) return;
+      // "Buy 650 gems" names game money being bought (a pack), not the price of an item: kept only if nothing else is.
+      const sized = sized0 || RE_BUY_UNITS_TAIL.test(before);
       let score = 0;
       if (h.el && (h.el.group === 'cta' || h.el.group === 'pay')) score += 3;
       if (h.el && h.el.role === 'button') score += 2;
@@ -1983,6 +2062,68 @@
     return best || h.el || null;
   }
   const near = function (a, b) { return Math.abs(a - b) <= 0.03 * Math.max(a, b); };
+  // A button or box is its own element: a quote that starts at the line it is about stays inside its element and sentence.
+  const ACTION_ROLE = { button: 1, checkbox: 1, radio: 1, switch: 1, option: 1, input: 1 };
+  function actionSpans(ctx) {
+    if (!ctx._actionSpans) ctx._actionSpans = elementSpans(ctx).filter(function (s) { return ACTION_ROLE[s.el.role]; });
+    return ctx._actionSpans;
+  }
+  /** Cut a sentence slice of the page text at the buttons and boxes around the hit: "Billed annually at $47.88 | Start Free Trial | Secure your logins". */
+  function tightSentence(ctx, h, sent) {
+    if (h.corpus !== ctx.pageCorpus) return sent;
+    const text = h.corpus.text;
+    let a = sent.start, b = sent.end;
+    const spans = actionSpans(ctx);
+    for (let i = 0; i < spans.length; i++) {
+      const sp = spans[i];
+      if (sp.at <= h.index && sp.end >= h.end) { a = Math.max(a, sp.at); b = Math.min(b, sp.end); }   // the hit is the control's own label
+      else if (sp.at >= h.end && sp.at < b) b = sp.at;
+      else if (sp.end <= h.index && sp.end > a) a = sp.end;
+    }
+    while (a < h.index && /\s/.test(text[a])) a++;
+    while (b > h.end && /[\s,;:\-–|]/.test(text[b - 1])) b--;
+    if (a === sent.start && b === sent.end) return sent;
+    return { quote: text.slice(a, b), start: a, end: b, starred: sent.starred };
+  }
+
+  const RE_UPFRONT_1 = new RegExp(RE_UPFRONT.source, 'i');
+  /**
+   * Does the price's own block already say how it is billed? The block is the price line itself, the text that follows it in the same
+   * sentence and card (past at most one button, before the next price), or the words just before it. "$ 4 per month / per user billed annually".
+   */
+  function blockStatesBilling(ctx, h) {
+    const text = h.corpus.text;
+    const end = Math.min(h.hi, h.end + 130);
+    let fwd = text.slice(h.end, end);
+    const stops = [fwd.search(/[.!?](?:\s|$)/), fwd.indexOf(MASK)];
+    const nextPrice = new RegExp(RE_PRICE.source, 'i').exec(fwd);
+    if (nextPrice) stops.push(nextPrice.index);
+    if (h.corpus === ctx.pageCorpus) {
+      const later = actionSpans(ctx).filter(function (sp) { return sp.at >= h.end; });
+      if (later[1] && later[1].at - h.end < fwd.length) stops.push(later[1].at - h.end);
+    }
+    stops.forEach(function (k) { if (k >= 0 && k < fwd.length) fwd = fwd.slice(0, k); });
+    let back = text.slice(Math.max(h.lo, h.index - 70), h.index);
+    const bs = Math.max(back.search(/[.!?]\s[^.!?]*$/) >= 0 ? back.search(/[.!?]\s[^.!?]*$/) + 1 : -1, back.lastIndexOf(MASK));
+    if (bs >= 0) back = back.slice(bs + 1);
+    const prevPrice = new RegExp(RE_PRICE.source, 'gi');
+    let pm, cutAt = -1;
+    while ((pm = prevPrice.exec(back))) cutAt = pm.index + pm[0].length;
+    if (cutAt >= 0) back = back.slice(cutAt);
+    if (h.corpus === ctx.pageCorpus) {
+      const before = actionSpans(ctx).filter(function (sp) { return sp.end <= h.index && sp.end > h.index - back.length; });
+      if (before.length) back = text.slice(before[before.length - 1].end, h.index);
+    }
+    return RE_UPFRONT_1.test(h.quote + ' ' + fwd) || RE_UPFRONT_1.test(back + ' ' + h.quote);
+  }
+  /** Is the hit in text the person cannot see: another tab's panel, a hidden block, or a stretch made only of hidden elements? */
+  function factUnseen(ctx, f, a, b) {
+    if (f.corpus !== ctx.pageCorpus) return false;
+    if (inHiddenRange(ctx, f.index, f.end)) return true;
+    let hid = 0, vis = 0;
+    elementSpans(ctx).forEach(function (sp) { if (sp.at < b && sp.end > a) { if (sp.el.layer > 1) hid++; else vis++; } });
+    return hid > 0 && vis === 0;
+  }
 
   function detectBilledUpfront(ctx) {
     ctx.upfront = [];
@@ -2005,10 +2146,11 @@
     const yearTotals = pageHits(ctx, RE_HEAD_YEAR).filter(function (h) { return h.layer <= 1; }).map(function (h) { return parsePrice(h.quote); }).filter(Boolean);
     const taken = {};
     facts.forEach(function (f) {
-      const sent = sentenceAt(f.corpus.text, f.index, f.end, f.lo, f.hi, 220);
+      const sent = tightSentence(ctx, f, sentenceAt(f.corpus.text, f.index, f.end, f.lo, f.hi, 220));
       // the sentence, or from where the wording starts when feature lists run into it
       const whole = sent.quote.indexOf(MASK) >= 0 ? f.quote : sent.quote;
-      const quote = whole.length > 70 && whole.indexOf(f.quote) > 0 ? whole.slice(whole.indexOf(f.quote)) : whole;
+      // a capital where the wording starts means a new line or element began there ("Family Billed annually at ..."): the quote starts at it
+      const quote = whole.indexOf(f.quote) > 0 && (whole.length > 70 || /^[A-ZÀ-Ý]/.test(f.quote)) ? whole.slice(whole.indexOf(f.quote)) : whole;
       const inSent = quote.match(new RegExp(RE_PRICE.source, 'gi')) || [];
       const sentPrices = inSent.map(parsePrice).filter(Boolean);
       const own = (f.quote.match(new RegExp(RE_PRICE.source, 'i')) || [])[0];
@@ -2016,8 +2158,10 @@
       let months = upfrontMonths(f.quote);
       // the headline: the nearest one before the line in the page text, else the one plan on the page that the numbers fit
       let pick = null, total = null, positional = false;
+      // the amounts the line could be billing: its own, else those in its sentence, never the headline itself
+      const totalsFor = function (hd) { return (ownP ? [ownP] : sentPrices).filter(function (c) { return !(c.currency === hd.currency && c.amount === hd.amount); }); };
       const fits = function (hd, mo) {
-        const cands = ownP ? [ownP] : sentPrices;
+        const cands = totalsFor(hd);
         for (let i = 0; i < cands.length; i++) {
           const n = mo || Math.round(cands[i].amount / hd.amount);
           if (!mo && [3, 6, 12, 24, 36].indexOf(n) < 0) continue;   // a period the line does not name must be a usual billing period
@@ -2029,7 +2173,7 @@
         let prev = null;
         all.forEach(function (a) { if (a.corpus === f.corpus && a.end <= f.index && (!prev || a.index > prev.index)) prev = a; });
         const hd = prev && f.index - prev.end <= 1500 ? heads.filter(function (x) { return x.h === prev; })[0] : null;
-        if (hd) { const fit = fits(hd, months); if (fit || !(ownP || sentPrices.length)) { pick = hd; if (fit) { total = fit.total; months = fit.months; } positional = true; } }
+        if (hd) { const fit = fits(hd, months); if (fit || !totalsFor(hd).length) { pick = hd; if (fit) { total = fit.total; months = fit.months; } positional = true; } }
       }
       // a line that stands in the page text belongs to the plan before it; another plan's price is not a match for it
       if (!pick && f.corpus !== ctx.pageCorpus) {
@@ -2044,7 +2188,7 @@
       if (!pick || months < 2) return;
       // text of a tab or panel the visitor cannot see is not the page they are buying from
       const hel0 = elementOfHit(ctx, pick.h), fel0 = f.term ? null : elementOfHit(ctx, f);
-      if ((hel0 && hel0.layer > 1) || (fel0 && fel0.layer > 1 && !(hel0 && hel0.layer <= 1))) return;
+      if ((hel0 && hel0.layer > 1) || (fel0 && fel0.layer > 1) || (!f.term && factUnseen(ctx, f, sent.start, sent.end))) return;
       const key = pick.h.index + ':' + f.index;
       if (taken[key]) return; taken[key] = true;
       // A line that names no total must not be one the monthly option explains.
@@ -2067,7 +2211,7 @@
         months: months, total: total ? { amount: total.amount, currency: total.currency } : null,
         headline: { quote: hq, ref: el ? el.id : undefined, amount: pick.amount, currency: pick.currency, index: pick.h.index },
         fact: { quote: quote, source: f.term ? f.term.source : 'page', inTerms: !!f.term, ref: fel ? fel.id : undefined, layer: f.term ? 0 : f.layer },
-        quiet: open || yearShown
+        quiet: open || yearShown || blockStatesBilling(ctx, pick.h)
       });
     });
     // one entry per (headline, line); the same plan shown twice (cards and a comparison table) counts once
@@ -2937,6 +3081,13 @@
       if (!c.minTerm) c.minTerm = { value: up.months, unit: 'months', quote: up.fact.quote, source: up.fact.inTerms ? 'terms' : 'page', prepaid: true };
       else if (c.minTerm.value === up.months) c.minTerm.prepaid = true;
       if (c.minTerm.prepaid && up.total) c.minTerm.billed = { amount: up.total.amount, currency: up.total.currency };
+      // The money leaves the account once per billed period, not every month: "Every month" would contradict "billed upfront for 12 months".
+      // A period with no word of its own is left unstated rather than guessed.
+      const rec = c.recurring && c.recurring.value;
+      if (!rec || rec === 'month' || rec === 'week' || rec === 'day' || rec === '4 weeks' || rec === 'auto-renew') {
+        const per = up.months === 12 ? 'year' : up.months === 3 ? 'quarter' : null;
+        c.recurring = per ? { value: per, quote: up.fact.quote, source: up.fact.inTerms ? 'terms' : 'page', upfront: true } : null;
+      }
     }
     const ch = f.cancel_channel[0] || d.cancel_channel;
     if (ch) c.cancelPath = { value: ch.value, quote: ch.quote, source: src(ch) };
@@ -3119,6 +3270,12 @@
       findings: ctx.findings,
       truthGaps: ctx.gaps,
       trueCost: trueCost,
+      // The packs of game money found on the page, so a person can ask "what do N of them cost?" (trueCostFor).
+      gameMoney: vc && vc.bundles && vc.bundles.length >= 2 ? {
+        unit: vc.unit,
+        bundles: vc.bundles.map(function (b) { return { units: b.units, price: b.price, currency: b.currency || 'EUR' }; }),
+        balance: trueCost && trueCost.balance ? trueCost.balance : 0
+      } : null,
       commitment: commitment,
       minimumCost: null,
       pressure: verdict.pressure,
@@ -3246,6 +3403,6 @@
     HELP: HELP,
     version: ENGINE,
     // Small pure helpers, exported for the guard, the scanner and the tests.
-    util: { parsePrice: parsePrice, parseAmount: parseAmount, cheapestPlan: cheapestPlan, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: function (t) { return RE_COMMIT.test(t); }, isDecline: function (t) { return RE_DECLINE_START.test(t); }, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
+    util: { parsePrice: parsePrice, parseAmount: parseAmount, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: function (t) { return RE_COMMIT.test(t); }, isDecline: function (t) { return RE_DECLINE_START.test(t); }, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
   };
 });

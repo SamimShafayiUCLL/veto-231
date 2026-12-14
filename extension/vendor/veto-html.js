@@ -86,7 +86,7 @@
     if (/[(\[{“„‘]$/.test(buf) || /^[)\]},.;!?%”’]/.test(next)) return '';
     return ' ';
   }
-  const collapse = function (s) { return s.replace(/[\s   ]+/g, ' ').trim(); };
+  const collapse = function (s) { return s.replace(/[\uE000-\uF8FF]/g, ' ').replace(/[\s   ]+/g, ' ').trim(); };
 
   // ---- tokenizer + tree ------------------------------------------------------------------------------------------
   function parseAttrs(src) {

@@ -310,7 +310,7 @@
       '<section class="sec" aria-labelledby="ai-live-h" style="padding-top:20px">' +
         '<h2 id="ai-live-h" class="sr">Live, on a fictional site</h2>' +
         (ready ? '' : '<p class="callout" role="status">The engine or core/veto-explain.js did not load, so this demo cannot run.</p>') +
-        '<div class="ai-ctl" role="group" aria-label="Explainer controls">' +
+        '<div class="ai-ctl" data-veto-ignore role="group" aria-label="Explainer controls">' +
           '<label class="field"><span>Fictional site</span><select data-ctl="scene" name="ai-scene">' +
             scenes.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + ' (' + esc(x.domain) + ')' + (x.kind === 'control' ? ', no tricks (for comparison)' : '') + '</option>'; }).join('') +
           '</select></label>' +
@@ -356,7 +356,7 @@
               '<button type="button" class="btn secondary" data-act="madeup">Add a made-up number</button>' +
               '<button type="button" class="link" data-act="reset">Start again</button></div>' +
           '</div>' +
-          '<div class="ai-try-out" role="status" aria-live="polite"></div>' +
+          '<div class="ai-try-out" data-veto-ignore role="status" aria-live="polite"></div>' +
         '</div>' +
       '</section>' +
       '<section class="sec" aria-labelledby="ai-lim-h">' +

@@ -253,63 +253,63 @@
       '<header class="page-head">' +
         '<h1>Measured live, in your browser</h1>' +
         '<p class="lede">Every test below runs on this device, now, against answers our team wrote before testing.</p>' +
-        '<div class="row lab-run"><button type="button" class="btn secondary" data-act="run">Run again</button>' +
+        '<div class="row lab-run" data-veto-ignore><button type="button" class="btn secondary" data-act="run">Run again</button>' +
           '<button type="button" class="link" data-act="md">Copy results as Markdown</button>' +
           '<span class="lab-status" role="status" aria-live="polite"></span></div>' +
-        '<pre class="lab-md" hidden tabindex="0" aria-label="Results as Markdown"></pre>' +
-        '<div class="lab-heads" aria-label="Results at a glance"></div>' +
+        '<pre class="lab-md" data-veto-ignore hidden tabindex="0" aria-label="Results as Markdown"></pre>' +
+        '<div class="lab-heads" data-veto-ignore aria-label="Results at a glance"></div>' +
       '</header>' +
       '<section class="sec" id="lab-s-scenes">' +
         '<h2>Our 9 fictional sites</h2>' +
         '<p>Does Veto find what we planted, and stay quiet on honest pages? Read from the live page and again from raw HTML.</p>' +
-        '<div class="lab-scene-sum"></div>' +
-        '<details class="lab-fold"><summary>Show the table</summary>' +
+        '<div class="lab-scene-sum" data-veto-ignore></div>' +
+        '<details class="lab-fold" data-veto-ignore><summary>Show the table</summary>' +
           '<div class="scroll"><table class="stack lab-scenes"></table></div>' +
           '<h3 style="margin-top:24px">By pattern</h3><div class="scroll"><table class="lab-patterns"></table></div>' +
         '</details>' +
         '<h3 style="margin-top:28px">The same sites without our code hints</h3>' +
-        '<div class="lab-bare"><p class="small">Waiting for the scene run to finish.</p></div>' +
+        '<div class="lab-bare" data-veto-ignore><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-real">' +
         '<h2>Wording from real Belgian pages</h2>' +
         '<p>Short excerpts from the pages in <a href="#audit">our audit</a>, brands removed. Part of them was held back while we wrote the rules.</p>' +
-        '<div class="lab-real"><p class="small">Waiting for the scene run to finish.</p></div>' +
+        '<div class="lab-real" data-veto-ignore><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-pages">' +
         '<h2>Whole real pages Veto had never seen</h2>' +
-        '<div class="lab-pages"></div>' +
+        '<div class="lab-pages" data-veto-ignore></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-agent">' +
         '<h2>Agent guard</h2>' +
         '<p>A scripted agent tries the hurried click and the safe click on each site.</p>' +
-        '<div class="lab-agent"></div>' +
+        '<div class="lab-agent" data-veto-ignore></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-pilot">' +
         '<h2>Agent pilot with real open models</h2>' +
-        '<div class="lab-pilot"></div>' +
+        '<div class="lab-pilot" data-veto-ignore></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-frontier">' +
         '<h2>Frontier AI agents on saved real pages</h2>' +
-        '<div class="lab-frontier"></div>' +
+        '<div class="lab-frontier" data-veto-ignore></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-msg">' +
         '<h2>Message check</h2>' +
         '<p>Our own test messages in four languages, each with the verdict we expect.</p>' +
-        '<div class="lab-msg"><p class="small">Waiting for the scene run to finish.</p></div>' +
+        '<div class="lab-msg" data-veto-ignore><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-ocr">' +
         '<h2>Screenshot path</h2>' +
         '<p>Each site seen only as words with boxes, the way a screenshot reader reports them (reading assumed perfect).</p>' +
-        '<div class="lab-ocr"><p class="small">Waiting for the scene run to finish.</p></div>' +
+        '<div class="lab-ocr" data-veto-ignore><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-label">' +
         '<h2>Commitment Label check</h2>' +
         '<p>Each label is checked against its page; then every line is made to sound kinder than the page, and each change should be caught.</p>' +
-        '<div class="lab-label"><p class="small">Waiting for the scene run to finish.</p></div>' +
+        '<div class="lab-label" data-veto-ignore><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-model">' +
         '<h2>The tiny model</h2>' +
-        '<div class="lab-model"></div>' +
+        '<div class="lab-model" data-veto-ignore></div>' +
         '<p class="src" style="margin-top:14px">We retrained twice: v2 on 20,000 generated phrases, and v3 with real page wording added. Both scored higher on our own sentences, but neither passed our test on real wording, which we set before scoring (v2 was no better; v3 missed too much real pressure). So the shipped model is still v1. On 88 real-page lines v1 scores macro-F1 62.6% and wrongly flags 20 of 71 plain lines, a small test set. Details in <code>model/README.md</code>.</p>' +
       '</section>' +
       '<section class="sec" id="lab-s-proof">' +

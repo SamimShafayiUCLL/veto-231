@@ -159,6 +159,9 @@
     '.lens .ln-tc{margin:12px 0 10px;padding:10px 14px 10px 16px;background:var(--find-bg)}',
     '.lens .ln-tc .big{font-size:22px;line-height:1.25;font-weight:700;margin-bottom:4px;font-variant-numeric:tabular-nums}',
     '.lens .ln-tc p{margin:0 0 4px}',
+    '.lens .ln-calc{display:grid;gap:4px;margin-top:10px;padding-top:10px;border-top:1px solid var(--rule)}',
+    '.lens .ln-calc label{font-weight:600}',
+    '.lens .ln-calc input{width:9ch;font:inherit;font-variant-numeric:tabular-nums;padding:6px 8px;border:1px solid var(--mute);border-radius:6px;background:var(--bg);color:var(--ink)}',
     '.lens .ln-prog{display:grid;gap:8px;margin:4px 0 0}',
     '.lens .ln-prog .bar{height:4px}',
     '.lens .ln-prog .bar>i{background:var(--act)}',
@@ -503,7 +506,7 @@
               '<label for="ln-cam" class="btn secondary">Photo of a screen</label>' : '') +
           '</div>' +
           '<p class="small" id="ln-share-hint" hidden></p>' +
-          '<div class="ln-lang"><span class="lbl" id="ln-lbl-lang">Text in the image</span>' +
+          '<div class="ln-lang" data-veto-ignore><span class="lbl" id="ln-lbl-lang">Text in the image</span>' +
             '<div class="choice" role="group" aria-labelledby="ln-lbl-lang" data-ctl="tl">' +
               '<button type="button" data-v="auto">Auto</button>' +
               LANGS.map(function (l) { return '<button type="button" data-v="' + l + '" lang="' + l + '">' + LANG_OWN[l] + '</button>'; }).join('') +
@@ -516,15 +519,15 @@
           '<p class="small ln-demo">Showing Veto on a phone? Open the <a href="' + esc(at('demo/game.html')) + '" target="_blank" rel="noopener">fictional game Shardfall Arena</a>, take a screenshot with the phone’s buttons and share it to Veto.</p></div>' +
         '<div class="ln-main idle">' +
           '<div class="ln-stagewrap">' +
-            '<div class="ln-sum"></div>' +
+            '<div class="ln-sum" data-veto-ignore></div>' +
             '<div class="ln-stage" tabindex="-1" aria-label="Your image with Veto’s marks"></div>' +
-            '<div class="ln-capt" hidden>' +
+            '<div class="ln-capt" data-veto-ignore hidden>' +
               '<label class="check"><input type="checkbox" data-ctl="marks" checked> Veto’s marks</label>' +
               '<label class="check"><input type="checkbox" data-ctl="lines"> Every line Veto read</label>' +
               '<button type="button" class="link" data-act="clear">Clear</button>' +
             '</div>' +
           '</div>' +
-          '<aside class="ln-side" aria-label="What Veto found">' +
+          '<aside class="ln-side" aria-label="What Veto found" data-veto-ignore>' +
             '<h2>What Veto read</h2>' +
             '<div class="ln-live sr" aria-live="polite" aria-atomic="true"></div>' +
             '<div class="ln-body"><p class="ln-empty">Pick a screenshot to start. The first time, the text reader loads from this site’s own files (about 3 MB, plus 1 to 3 MB per language).</p></div>' +
@@ -758,8 +761,8 @@
       }
       stageEl.innerHTML = '<figure class="ln-fig" style="' + (portrait ? 'max-width:min(100%,430px)' : '') + '">' +
         '<img alt="' + esc(state.name || 'Your image') + '" width="' + W + '" height="' + H + '">' +
-        '<svg class="ln-ov" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true" focusable="false">' + rects + '</svg>' +
-        '<div class="ln-badges" aria-hidden="true">' + badges + '</div></figure>';
+        '<svg class="ln-ov" data-veto-ignore viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true" focusable="false">' + rects + '</svg>' +
+        '<div class="ln-badges" data-veto-ignore aria-hidden="true">' + badges + '</div></figure>';
       stageEl.querySelector('img').src = img.el.src;
       captEl.hidden = !state.snapshot;
     }
@@ -790,21 +793,47 @@
       try { return new Intl.NumberFormat({ en: 'en-IE', nl: 'nl-BE', fr: 'fr-BE', de: 'de-DE' }[lang] || 'en-IE').format(n); } catch (e) { return String(n); }
     }
     /* Game money in euros: what the item takes at the least, the cheapest mix of packs, what is left over. */
-    function trueCostHTML(tc) {
-      if (!tc || !tc.spend) return '';
+    /* Game money in euros: what the item takes at the least, the cheapest mix of packs, what is left over.
+       A box under it recalculates for any amount the person types (Veto.util.trueCostFor, same engine). */
+    function tcLines(tc, unit) {
+      if (!tc) return '<p>' + esc(vt('card.calcNone', lang, 'Veto cannot reach that amount with the packs on this image.')) + '</p>';
+      var h = '<p class="big">' + esc(tr('tcHead', lang, { units: fmtNum(tc.units), unit: unit, money: fmtMoney(tc.spend, lang) })) + '</p>';
+      if (tc.plan && tc.plan.length) {
+        var plan = tc.plan.map(function (p) { return (p.count > 1 ? p.count + ' × ' : '') + fmtNum(p.units) + ' ' + unit; }).join(' + ');
+        h += '<p>' + esc(tr('tcPlan', lang, { plan: plan + ' = ' + fmtMoney(tc.spend, lang) })) + '</p>';
+      }
+      if (tc.leftoverUnits > 0 && tc.leftoverValue) h += '<p>' + esc(tr('tcLeft', lang, { n: fmtNum(tc.leftoverUnits), unit: unit, money: fmtMoney(tc.leftoverValue, lang) })) + '</p>';
+      if (tc.picked && tc.picked.covers && !tc.picked.cheapest && tc.picked.overpay && tc.picked.overpay.amount > 0) h += '<p>' + esc(tr('tcPicked', lang, { money: fmtMoney(tc.picked.overpay, lang) })) + '</p>';
+      return h;
+    }
+    function calcFor(r, units) {
+      var tc = r.trueCost, gm = r.gameMoney, U = V.util;
+      if (tc && tc.item && tc.item.units === units) return { units: units, plan: tc.plan, spend: tc.spend, leftoverUnits: tc.leftoverUnits, leftoverValue: tc.leftoverValue, picked: tc.picked };
+      if (!gm || !U || typeof U.trueCostFor !== 'function') return null;
+      return U.trueCostFor(gm.bundles, units, gm.balance || 0);
+    }
+    function trueCostHTML(r) {
+      var tc = r.trueCost, gm = r.gameMoney;
+      if (!(tc && tc.spend) && !(gm && gm.bundles && gm.bundles.length)) return '';
+      var unit = (tc && tc.unit) || gm.unit;
+      var start = tc && tc.item && tc.item.units ? tc.item.units : null;
       var h = '<div class="ln-tc"><h3 class="sr">' + esc(tr('trueCost', lang)) + '</h3>';
-      if (tc.item && tc.item.units) {
-        h += '<p class="big">' + esc(tr('tcHead', lang, { units: fmtNum(tc.item.units), unit: tc.unit, money: fmtMoney(tc.spend, lang) })) + '</p>';
-        if (tc.plan && tc.plan.length) {
-          var plan = tc.plan.map(function (p) { return (p.count > 1 ? p.count + ' × ' : '') + fmtNum(p.units) + ' ' + tc.unit; }).join(' + ');
-          h += '<p>' + esc(tr('tcPlan', lang, { plan: plan + ' = ' + fmtMoney(tc.spend, lang) })) + '</p>';
-        }
-        if (tc.leftoverUnits > 0) h += '<p>' + esc(tr('tcLeft', lang, { n: fmtNum(tc.leftoverUnits), unit: tc.unit, money: fmtMoney(tc.leftoverValue, lang) })) + '</p>';
-        if (tc.picked && tc.picked.covers && !tc.picked.cheapest && tc.picked.overpay && tc.picked.overpay.amount > 0) h += '<p>' + esc(tr('tcPicked', lang, { money: fmtMoney(tc.picked.overpay, lang) })) + '</p>';
-      } else {
-        h += '<p class="big">' + esc(tr('youPay', lang)) + ' ' + esc(fmtMoney(tc.spend, lang)) + '</p>';
+      h += '<div class="ln-tc-out" aria-live="polite">' + (start ? tcLines(calcFor(r, start), unit) : '') + '</div>';
+      if (gm && gm.bundles && gm.bundles.length) {
+        h += '<div class="ln-calc"><label for="ln-calc-n">' + esc(vt('card.calcAsk', lang, 'How many {unit} do you need?').split('{unit}').join(unit)) + '</label>' +
+          '<span class="row"><input id="ln-calc-n" type="number" inputmode="numeric" min="1" step="1" value="' + (start || '') + '"> ' + esc(unit) + '</span>' +
+          '<span class="small">' + esc(vt('card.calcHint', lang, 'Type the price in {unit} of what you want.').split('{unit}').join(unit)) + '</span></div>';
       }
       return h + '</div>';
+    }
+    function bindCalc(r) {
+      var inp = sumEl.querySelector('#ln-calc-n'), out = sumEl.querySelector('.ln-tc-out');
+      if (!inp || !out) return;
+      var unit = (r.trueCost && r.trueCost.unit) || (r.gameMoney && r.gameMoney.unit) || '';
+      inp.addEventListener('input', function () {
+        var n = Math.round(Number(inp.value));
+        out.innerHTML = n > 0 ? tcLines(calcFor(r, n), unit) : '';
+      });
     }
     function quoteHTML(q, terms) {
       return '<span class="q">' + esc(q) + '</span>';
@@ -820,13 +849,14 @@
       sum += '<p>' + esc(nAll ? tr(nAll === 1 ? 'found1' : 'foundN', lang, { n: nAll }) : tr('none', lang)) + '</p>';
       var t = state.times || {};
       if (snap.text.length < 20) sum += '<p class="ln-err">' + esc(tr('noText', lang)) + '</p>';
-      sum += trueCostHTML(r.trueCost);
+      sum += trueCostHTML(r);
       if (r.decision && r.decision.action === 'pause' && r.decision.pauseSeconds) {
         /* the same length the live pause counts down: the engine's wait, at most 20 s under 16 (core/veto-sensor.js pauseSecs) */
         var ps = Math.round(r.decision.pauseSeconds); if (settings.minor && ps > 20) ps = 20;
         sum += '<p>' + esc(tr('pause', lang, { s: ps })) + '</p>';
       }
       sumEl.innerHTML = sum;
+      bindCalc(r);
       var h = '';
 
       if (nF) {

@@ -398,7 +398,7 @@
       if (T.every[c.recurring.value]) every = c.recurring.value;
       else every = periodOf(c.recurring.quote);
       everyQuote = c.recurring;
-    } else if (cp && cp.value && cp.value.period && T.every[cp.value.period]) { every = cp.value.period; everyQuote = cp; }
+    } else if (cp && cp.value && cp.value.period && T.every[cp.value.period] && !(c.minTerm && c.minTerm.prepaid)) { every = cp.value.period; everyQuote = cp; }   // a prepaid period is not billed every month
 
     // 3. Auto-renewal (needed to tell a one-off purchase from a plan)
     const gRenew = gapOf('auto_renew');
@@ -412,7 +412,7 @@
       else if (neg) renew = { renews: false, periodMonths: null, quote: neg.quote, source: neg.source };
     }
     if (!every && renew && renew.renews) { every = periodOf(renew.quote); if (every) everyQuote = renew; }
-    if (!every && cp && cp.value && typeof cp.value.amount === 'number' && !(renew && renew.renews)) { every = 'once'; everyQuote = cp; }
+    if (!every && cp && cp.value && typeof cp.value.amount === 'number' && !(renew && renew.renews) && !(c.minTerm && c.minTerm.prepaid)) { every = 'once'; everyQuote = cp; }
     if (every) set('billingPeriod', { every: every }, everyQuote && everyQuote.quote, everyQuote && everyQuote.source);
     const oneOff = every === 'once';
 

@@ -620,15 +620,15 @@
       <label class="vs-file">Open an .html file<input type="file" id="vs-file" accept=".html,.htm,text/html" aria-label="Open a local .html file"></label>
       <button type="button" class="link" id="vs-clear">Clear</button>
     </div>
-    <p class="vs-status small" id="vs-status" role="status" aria-live="polite"></p>
-    <details class="vs-opts">
+    <p class="vs-status small" id="vs-status" data-veto-ignore role="status" aria-live="polite"></p>
+    <details class="vs-opts" data-veto-ignore>
       <summary>Options</summary>
       <label class="check"><input type="checkbox" id="vs-minor" ${state.minor ? 'checked' : ''}> The audience includes children</label>
       <label class="check"><input type="checkbox" id="vs-platform"> This page is part of an online platform (marketplace, social network, app store), so the Digital Services Act applies</label>
       <div class="row" style="gap:0"><span class="small" id="vs-lang-l">Finding texts in</span>${langChoice('vs-lang', 'vs-lang-l')}</div>
     </details>
   </form>
-  <div class="vs-out" id="vs-out" tabindex="-1" aria-labelledby="vs-out-h">
+  <div class="vs-out" id="vs-out" data-veto-ignore tabindex="-1" aria-labelledby="vs-out-h">
     <h2 id="vs-out-h" class="sr">Scan report</h2>
     <div class="choice vs-tabs" role="group" aria-label="Show">
       <button type="button" id="vs-t-report" data-tab="report" aria-controls="vs-p-report" aria-pressed="true">Report</button>

@@ -963,7 +963,7 @@
       var c = TC[lang()];
       var body;
       if (!scenes.length) body = '<p class="panel">' + esc(t.noScenes) + '</p>';
-      else if (state.view === 'class') body = '<div class="ln-classwrap" id="ln-class"></div>' + (cls && cls.phase !== 'setup' ? '<div class="ln-play" id="ln-play"></div>' : '') +
+      else if (state.view === 'class') body = '<div class="ln-classwrap" id="ln-class" data-veto-ignore></div>' + (cls && cls.phase !== 'setup' ? '<div class="ln-play" id="ln-play"></div>' : '') +
         '<p class="ln-back"><button type="button" class="link" data-view="free">' + esc(c.free) + '</button></p>';
       else body = pickerHTML(scenes) + '<div class="ln-play" id="ln-play"></div>';
       el.innerHTML =
@@ -994,7 +994,7 @@
       var on = state.view === 'class';
       return '<details class="ln-classentry"' + (on ? ' open' : '') + '><summary>' + esc(c.cls) + '</summary>' +
         '<p>' + esc(c.clsLede) + '</p>' +
-        '<div class="choice ln-viewseg" role="group" aria-label="' + esc(c.viewLabel) + '">' +
+        '<div class="choice ln-viewseg" data-veto-ignore role="group" aria-label="' + esc(c.viewLabel) + '">' +
           '<button type="button" data-view="free" aria-pressed="' + !on + '">' + esc(c.free) + '</button>' +
           '<button type="button" data-view="class" aria-pressed="' + on + '">' + esc(c.cls) + '</button></div>' +
       '</details>';
@@ -1144,7 +1144,7 @@
 
     function pickerHTML(scenes) {
       var t = L();
-      return '<h2 class="sr" id="ln-pick-h">' + esc(t.pickH) + '</h2><ul class="ln-picker" aria-labelledby="ln-pick-h">' + scenes.map(function (s) {
+      return '<h2 class="sr" id="ln-pick-h">' + esc(t.pickH) + '</h2><ul class="ln-picker" data-veto-ignore aria-labelledby="ln-pick-h">' + scenes.map(function (s) {
         var on = s.id === state.sceneId;
         var done = tally[s.id];
         return '<li><button type="button" class="ln-pick" data-scene="' + esc(s.id) + '" aria-pressed="' + on + '" title="' + esc((s.domain || '') + ', ' + (t.siteLang[s.lang] || '')) + '">' +
@@ -1167,10 +1167,10 @@
             '<span class="url">' + esc(sc.domain || 'site.example') + '</span><span class="fict">' + esc(t.fictional) + '</span></div>' +
             '<div class="ln-stage' + (state.mode === 'mark' && !state.revealed ? ' marking' : '') + '">' +
               '<div class="site" lang="' + esc(sc.lang || 'en') + '"></div>' +
-              '<div class="ln-pins" aria-hidden="true"></div>' +
+              '<div class="ln-pins" data-veto-ignore aria-hidden="true"></div>' +
             '</div></div>' +
         '</div>' +
-        '<div class="ln-side">' +
+        '<div class="ln-side" data-veto-ignore>' +
           (goal ? '<p class="ln-mission"><b>' + esc(t.mission) + ':</b> ' + esc(goal) + '</p>' : '') +
           '<p class="ln-help" id="ln-help"></p>' +
           '<div class="ln-actions">' +

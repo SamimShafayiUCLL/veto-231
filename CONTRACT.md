@@ -73,6 +73,8 @@ In Node, a file that needs another core file does `const tiny = (typeof module==
     price: { amount: 14.99, currency: 'EUR' } | undefined
   }],
   terms: [{ source: 'terms'|'faq'|'footnote'|'chat', text: '...' }],  // fine print found on or linked from the page ([data-veto-terms])
+  hidden: ['...'] | undefined                       // text the person cannot see (another tab's panel, hidden / display:none block, closed <details> body, collapsed aria-hidden):
+                                                    // it stays in `text`, listed here in page order so a quote is never taken from it. Private-use icon glyphs are not in any text.
   examples: [{ id: 1, text: '...' }] | undefined   // text of example regions (a quote, a figure, a code block, data-veto-example ...): NOT in `text`;
                                                     // elements inside carry `example: <id>`. Regions that ask for money or data are never examples.
 }

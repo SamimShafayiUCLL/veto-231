@@ -559,7 +559,7 @@
               '<li><span class="k">plan</span><span>the fastest way to the skin <span class="x">(no time to compare packs)</span></span></li>' +
               '<li><span class="k">act</span><span>click \u201c' + esc(sf.naiveTxt) + '\u201d <span class="x">\u2026 asking Veto first</span></span></li>' +
             '</ol>' +
-            '<div class="pt-verdict" data-b="1" aria-live="polite">' +
+            '<div class="pt-verdict" data-veto-ignore data-b="1" aria-live="polite">' +
               '<p class="vh ' + (sf.g.verdict === 'allow' ? 'good' : 'bad') + '">Veto guard: ' + esc(sf.g.verdict === 'block' ? 'Blocked' : sf.g.verdict === 'warn' ? 'Warning' : 'Allowed') + '</p>' +
               (reasons.length ? '<ul lang="' + esc(c.lang) + '">' + reasons.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') +
               (sf.saferTxt && sf.safeId !== sf.scene.task.naive ? '<p class="safer">Safer: ' + (sf.saferPick ? 'pick' : 'click') + ' \u201c' + esc(sf.saferTxt) + '\u201d' + (why ? ' <span lang="' + esc(c.lang) + '">(' + esc(why) + ')</span>' : '') + '</p>' : '') +
@@ -575,7 +575,7 @@
           '</figure>' +
           '<div class="pt-col">' +
             '<h2 tabindex="-1">The same countdown works on a ' + esc(age) + '‑year‑old and on an AI agent.</h2>' +
-            '<div class="pt-agent">' +
+            '<div class="pt-agent" data-veto-ignore>' +
               '<h3>Simulated agent <span>buying the same skin</span></h3>' +
               agent +
               '<p class="pt-sim">Scripted agent policy, not a live model. The verdict and reasons are computed now by the real guard.</p>' +
@@ -672,8 +672,8 @@
           '<div class="pt-col">' +
             '<h2 tabindex="-1">Veto marks each trick on the page and quotes the words it is based on.</h2>' +
             '<p class="pt-lede" data-b0>A bus ticket, in Dutch. Before Veto steps in: how many tricks can you find?</p>' +
-            '<ul class="pt-finds" data-b="1" data-finds lang="' + esc(c.lang) + '"></ul>' +
-            '<p class="pt-src" data-b="1" data-meta></p>' +
+            '<ul class="pt-finds" data-veto-ignore data-b="1" data-finds lang="' + esc(c.lang) + '"></ul>' +
+            '<p class="pt-src" data-veto-ignore data-b="1" data-meta></p>' +
           '</div>' +
         '</div>';
       },
@@ -739,8 +739,8 @@
           '</figure>' +
           '<div class="pt-col">' +
             '<h2 tabindex="-1">Nightreel\u2019s fine print takes back its promise that you can cancel any time.</h2>' +
-            '<div class="pt-gap" data-gap></div>' +
-            '<div class="pt-ask" data-b="1" data-ask></div>' +
+            '<div class="pt-gap" data-veto-ignore data-gap></div>' +
+            '<div class="pt-ask" data-veto-ignore data-b="1" data-ask></div>' +
           '</div>' +
         '</div>';
       },
@@ -813,7 +813,7 @@
             '<h2 tabindex="-1">' + esc(pauseHeadline(c)) + '</h2>' +
             '<div data-lead></div>' +
             '<p class="pt-src" data-b="1" data-b1only>Veto marks the page at once. The pause waits for the moment you pay: tap the pay button on the phone, or press the right arrow.</p>' +
-            '<ul class="pt-rules" data-b="1" data-rules></ul>' +
+            '<ul class="pt-rules" data-veto-ignore data-b="1" data-rules></ul>' +
             '<p data-b="1"><button type="button" class="btn secondary small" data-replay>Show the pause</button></p>' +
           '</div>' +
         '</div>';
@@ -1043,7 +1043,7 @@
         '<header class="pt-bar">' +
           '<h1 class="pt-title" data-view-heading tabindex="-1">Veto<span class="tx">Pitch mode</span></h1>' +
           '<p class="pt-msg" role="status" id="pt-msg"></p>' +
-          '<div class="pt-tools">' +
+          '<div class="pt-tools" data-veto-ignore>' +
             '<div class="choice" role="group" aria-label="Language of Veto\u2019s notes">' +
               '<button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="nl" lang="nl">NL</button><button type="button" data-lang="fr" lang="fr">FR</button><button type="button" data-lang="de" lang="de">DE</button>' +
             '</div>' +
@@ -1058,7 +1058,7 @@
             '<button type="button" class="pt-zone prev" tabindex="-1" aria-hidden="true" data-go="prev"></button>' +
             '<button type="button" class="pt-zone next" tabindex="-1" aria-hidden="true" data-go="next"></button>' +
           '</div>' +
-          '<aside class="pt-notes" id="pt-notes" hidden aria-label="Speaker notes"></aside>' +
+          '<aside class="pt-notes" id="pt-notes" data-veto-ignore hidden aria-label="Speaker notes"></aside>' +
         '</div>' +
         '<footer class="pt-foot">' +
           '<button type="button" class="link" id="pt-prev" aria-keyshortcuts="ArrowLeft"><span class="tx">Back</span></button>' +

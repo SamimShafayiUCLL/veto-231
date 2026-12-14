@@ -263,7 +263,7 @@
           '<h1>Try Veto on a fictional site</h1>' +
           '<p class="lede">Use the page as you would. Veto reads it on this device and marks what is pushing you. Tick or untick things and the result changes with you.</p>' +
         '</header>' +
-        '<div class="pg-controls" role="group" aria-label="Playground controls">' +
+        '<div class="pg-controls" role="group" aria-label="Playground controls" data-veto-ignore>' +
           '<div class="pg-pick" role="group" aria-label="Fictional sites to try"></div>' +
           '<div class="pg-row">' +
             '<label class="check"><input type="checkbox" role="switch" data-ctl="veto"> Veto on</label>' +
@@ -281,11 +281,11 @@
         '</div>' +
         '<div class="pg-main">' +
           '<div class="pg-stage-wrap">' +
-            '<p class="pg-cap"></p>' +
-            '<p class="pg-jump" hidden><span class="pg-jump-t"></span><button type="button" data-act="jump">See what and why</button></p>' +
+            '<p class="pg-cap" data-veto-ignore></p>' +
+            '<p class="pg-jump" data-veto-ignore hidden><span class="pg-jump-t"></span><button type="button" data-act="jump">See what and why</button></p>' +
             '<div class="pg-stage"></div>' +
           '</div>' +
-          '<aside class="pg-side" aria-label="What Veto saw">' +
+          '<aside class="pg-side" aria-label="What Veto saw" data-veto-ignore>' +
             '<h2>What Veto saw</h2>' +
             '<div class="pg-live" aria-live="polite" aria-atomic="true"></div>' +
             '<div class="pg-body"></div>' +

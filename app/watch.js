@@ -203,12 +203,12 @@
       '<header class="page-head">' +
         '<h1 id="wt-h1" data-view-heading tabindex="-1">Terms change quietly. Veto keeps the proof.</h1>' +
         '<p class="lede">Pick a service and a date. Veto shows which of your commitments changed, quoting the clause.</p>' +
-        '<div class="row wt-modes"><span class="lbl" id="wt-modes-l">Service</span><div class="choice" role="group" aria-labelledby="wt-modes-l" id="wt-modes"></div></div>' +
+        '<div class="row wt-modes" data-veto-ignore><span class="lbl" id="wt-modes-l">Service</span><div class="choice" role="group" aria-labelledby="wt-modes-l" id="wt-modes"></div></div>' +
       '</header>' +
-      '<section class="sec" aria-labelledby="wt-res-h"><p class="sr" id="wt-live" aria-live="polite"></p>' +
-        '<div id="wt-res"></div><div class="wt-src" id="wt-src"></div><div class="wt-dbox" id="wt-dbox"></div>' +
+      '<section class="sec" aria-labelledby="wt-res-h"><p class="sr" id="wt-live" data-veto-ignore aria-live="polite"></p>' +
+        '<div id="wt-res" data-veto-ignore></div><div class="wt-src" id="wt-src"></div><div class="wt-dbox" id="wt-dbox" data-veto-ignore></div>' +
       '</section>' +
-      '<section class="sec" aria-labelledby="wt-proof-h"><div class="wt-proof" id="wt-proof"></div></section>' +
+      '<section class="sec" aria-labelledby="wt-proof-h"><div class="wt-proof" id="wt-proof" data-veto-ignore></div></section>' +
       '<section class="sec" aria-labelledby="wt-scale-h"><div id="wt-scale"></div></section>' +
       '</div></div>';
 

@@ -821,7 +821,7 @@
     } catch (e) { /* ignore */ }
 
     /* ---- arena: the page on the left (stays in view), the two agents' logs on the right ---- */
-    var sceneBtns = h('div', { class: 'choice ag-scenes', role: 'group', 'aria-label': 'Fictional site' });
+    var sceneBtns = h('div', { class: 'choice ag-scenes', 'data-veto-ignore': '', role: 'group', 'aria-label': 'Fictional site' });
     var runBtn = h('button', { type: 'button', class: 'btn' }, 'Run');
     var skipBtn = h('button', { type: 'button', class: 'btn secondary', disabled: true }, 'Skip to the end');
     var meta = h('div', { class: 'ag-task' });
@@ -835,7 +835,7 @@
     var outAlone = h('p', { class: 'ag-out' });
     var outVeto = h('p', { class: 'ag-out' });
     var msVeto = h('span', { class: 'ag-ms' });
-    var live = h('p', { class: 'sr', 'aria-live': 'polite', role: 'status' });
+    var live = h('p', { class: 'sr', 'data-veto-ignore': '', 'aria-live': 'polite', role: 'status' });
     var logs = null;
 
     var stage = h('div', { class: 'ag-stage' }, [
@@ -846,7 +846,7 @@
         ]),
         prevNote
       ]),
-      logs = h('div', { class: 'ag-right' }, [
+      logs = h('div', { class: 'ag-right', 'data-veto-ignore': '' }, [
         meta,
         h('div', { class: 'row ag-runrow' }, [runBtn, skipBtn]),
         h('div', { class: 'ag-col alone', 'data-veto-example': 'true' }, [h('h3', null, [h('span', { class: 'ag-key', 'aria-hidden': 'true' }), 'Agent alone']), olAlone, outAlone]),
@@ -1087,7 +1087,7 @@
     var tbody = h('tbody');
     var foot = h('p', { class: 'src' });
     var rerunBtn = h('button', { type: 'button', class: 'link' }, 'Run all again');
-    page.appendChild(h('section', { class: 'sec ag-score', 'aria-labelledby': 'ag-score-h' }, [
+    page.appendChild(h('section', { class: 'sec ag-score', 'data-veto-ignore': '', 'aria-labelledby': 'ag-score-h' }, [
       h('div', { class: 'ag-score-head' }, [h('h2', { id: 'ag-score-h', style: 'margin:0' }, 'Every site, both agents'), rerunBtn]),
       stats,
       statsMore,
@@ -1264,7 +1264,7 @@
     var devTabs = [
       { id: 'card', label: 'What the agent reads', body: h('div', null, [
         h('p', null, ['A language model cannot see a red outline, so Veto writes a short card into the agent’s context: the tricks with their exact quotes, and what to do. Output of ', h('code', null, 'Veto.guard.agentCard(report)'), ' for ', cardTitle, '; the MCP tool ', h('code', null, 'veto_check_page'), ' returns the same card.']),
-        h('div', { class: 'ag-card' }, [cardPre, h('div', { class: 'ag-copyrow' }, [cardCopy, cardLen, cardStatus])])
+        h('div', { class: 'ag-card', 'data-veto-ignore': '' }, [cardPre, h('div', { class: 'ag-copyrow' }, [cardCopy, cardLen, cardStatus])])
       ]) },
       { id: 'js', label: 'JavaScript API', body: h('div', null, [
         h('p', null, 'Ask Veto before every action. Runs in the browser or in Node, on your own machine.'),

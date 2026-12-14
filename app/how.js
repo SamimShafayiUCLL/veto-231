@@ -565,7 +565,7 @@
           '<div><h3>What is stored</h3>' +
             '<dl class="hw-kv" id="hw-store"></dl>' +
             '<p class="src">Your settings and a copy of Veto’s own files for offline use. No history, no account, no identifier.</p>' +
-            '<p><button type="button" class="btn secondary small" id="hw-forget">Forget my settings</button></p>' +
+            '<p data-veto-ignore><button type="button" class="btn secondary small" id="hw-forget">Forget my settings</button></p>' +
             '<p class="src" id="hw-forget-msg" aria-live="polite"></p></div>' +
         '</div>' +
       '</section>' +
@@ -574,12 +574,12 @@
         '<h2 id="hw-bench-h">Fast enough to sit on every page</h2>' +
         '<p>Runs the full analysis 200 times on every fictional site, here, on your device.</p>' +
         (canBench
-          ? '<div class="hw-bench-ctl"><button type="button" class="btn" id="hw-bench">Run the benchmark</button><span class="small" id="hw-bench-status" aria-live="polite"></span></div>'
+          ? '<div class="hw-bench-ctl" data-veto-ignore><button type="button" class="btn" id="hw-bench">Run the benchmark</button><span class="small" id="hw-bench-status" aria-live="polite"></span></div>'
           : '<p class="hw-missing">The benchmark needs the engine (<code>core/veto-core.js</code>, <code>core/veto-html.js</code>) and the scenes. ' +
             (typeof V.analyze !== 'function' ? 'Not loaded: <code>core/veto-core.js</code>. ' : '') +
             (typeof V.htmlToSnapshot !== 'function' ? 'Not loaded: <code>core/veto-html.js</code>. ' : '') +
             (!scenes.length ? 'No scenes loaded. ' : '') + '</p>') +
-        '<div id="hw-bench-out"></div>' +
+        '<div id="hw-bench-out" data-veto-ignore></div>' +
         '<h3 style="margin-top:32px">Size</h3>' +
         '<div id="hw-sizes"></div>' +
       '</section>' +

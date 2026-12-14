@@ -129,3 +129,91 @@ test('the gold and Try-it scenes keep their findings when read from a live DOM (
     else assert.equal(sc.findings, 0, sc.id + ' stays clean');
   }
 });
+
+/* ---- the showcase's own interface is not page content ----
+   The extension reads the whole document. On Try it > Websites it must flag the fictional trick site and must not flag
+   Veto's own controls ("Veto on" is a checkbox that is ticked) or Veto's own report text (the "What Veto saw" panel). */
+function selfPageScript() {
+  return `(function () {
+  var out = { errors: [], tries: 0 };
+  function norm(s) { return String(s || '').replace(/\\s+/g, ' ').trim().toLowerCase(); }
+  function resolve(id) {
+    if (!id) return null;
+    try { return document.querySelector('[data-veto-id="' + String(id).replace(/"/g, '\\\\"') + '"]') || document.getElementById(String(id)); } catch (e) { return null; }
+  }
+  function inIgnored(el) { return !!(el && el.closest && el.closest('[data-veto-ignore]')); }
+  function run() {
+    var site = document.querySelector('.pg-stage .site'), body = document.querySelector('.pg-body');
+    if ((!site || !site.children.length || !body || !body.textContent.trim()) && out.tries++ < 80) { setTimeout(run, 250); return; }
+    try {
+      out.scene = location.hash;
+      out.hasSide = !!document.querySelector('.pg-side');
+      out.ignoreCount = document.querySelectorAll('[data-veto-ignore]').length;
+      out.sideText = document.querySelector('.pg-side') ? document.querySelector('.pg-side').textContent : '';
+      out.vetoOnIgnored = inIgnored(document.querySelector('[data-ctl=veto]'));
+      out.settingsIgnored = inIgnored(document.getElementById('set-panel'));
+      var snap = Veto.sensor.snapshot(document.body, { url: 'https://nightreel.example/', title: 'Showcase', lang: 'fr' });
+      var r = Veto.analyze(snap, { useTiny: true });
+      out.elementTexts = (snap.elements || []).map(function (e) { return String(e.text || ''); });
+      var quotes = [], refs = [];
+      (r.findings || []).forEach(function (f) {
+        (f.elementIds || []).forEach(function (id) { refs.push(id); });
+        (f.evidence || []).forEach(function (e) { quotes.push(String(e.quote || '')); if (e.ref) refs.push(e.ref); });
+      });
+      (r.truthGaps || []).forEach(function (g) {
+        [g.claim, g.fact].forEach(function (x) { if (x) { quotes.push(String(x.quote || '')); if (x.ref) refs.push(x.ref); } });
+      });
+      out.findings = (r.findings || []).map(function (f) { return f.code; });
+      out.gaps = (r.truthGaps || []).map(function (g) { return { kind: g.kind, claim: g.claim && g.claim.quote, fact: g.fact && g.fact.quote }; });
+      out.refsInIgnored = refs.filter(function (id) { return inIgnored(resolve(id)); });
+      // The side panel quotes the scene, so a quote may appear there; what matters is that it also appears in the scene itself,
+      // and that nothing is read from text that only Veto's own panel and controls contain.
+      var siteText = norm(site.textContent), side = norm(out.sideText);
+      out.quotesOutsideScene = quotes.filter(function (q) { q = norm(q).replace(/\u2026$/, ''); return q.length >= 8 && siteText.indexOf(q) < 0; });
+      out.quotesOnlyInSide = quotes.filter(function (q) { q = norm(q); return q.length >= 8 && side.indexOf(q) >= 0 && siteText.indexOf(q) < 0; });
+      out.nQuotes = quotes.length;
+    } catch (e) { out.errors.push(String(e && e.stack || e)); }
+    var pre = document.createElement('pre'); pre.id = 'veto-result';
+    pre.textContent = btoa(unescape(encodeURIComponent(JSON.stringify(out))));
+    document.body.appendChild(pre);
+  }
+  setTimeout(run, 500);
+})();`;
+}
+function runShowcaseInBrowser(hash) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-self-'));
+  try {
+    const rootUrl = pathToFileURL(ROOT).href.replace(/\/?$/, '/');
+    let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    html = html.replace(/<meta[^>]*Content-Security-Policy[^>]*>/i, '')
+      .replace(/(\s(?:src|href))="(?!https?:|data:|#|\/\/|file:)([^"]*)"/g, (m, a, v) => a + '="' + rootUrl + v + '"')
+      .replace('</body>', '<script src="page.js"></script></body>');
+    fs.writeFileSync(path.join(dir, 'index.html'), html);
+    fs.writeFileSync(path.join(dir, 'page.js'), selfPageScript());
+    const r = spawnSync(BROWSER, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + path.join(dir, 'profile'),
+      '--window-size=1280,1000', '--virtual-time-budget=60000', '--allow-file-access-from-files', '--dump-dom', pathToFileURL(path.join(dir, 'index.html')).href + hash],
+      { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
+    const m = /<pre id="veto-result">([^<]*)<\/pre>/.exec(r.stdout || '');
+    assert.ok(m, 'the page produced no result (browser exit ' + r.status + ')\n' + String(r.stderr || '').slice(-500));
+    return JSON.parse(Buffer.from(m[1], 'base64').toString('utf8'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+test('the extension does not flag the showcase\'s own interface on Try it > Websites, only the fictional scene', { skip: BROWSER ? false : 'no Chrome or Edge found (set VETO_CHROME)' }, () => {
+  const res = runShowcaseInBrowser('#playground:nightreel');
+  assert.deepEqual(res.errors, []);
+  assert.ok(res.hasSide && res.sideText.includes('What Veto saw'), 'the playground rendered its side panel');
+  assert.ok(res.ignoreCount >= 3, 'ignore regions present: ' + res.ignoreCount);
+  assert.ok(res.vetoOnIgnored, 'the "Veto on" switch sits inside a data-veto-ignore region');
+  assert.ok(res.settingsIgnored, 'the settings panel is a data-veto-ignore region');
+  // (a) nothing the sensor read points into an ignored region
+  assert.deepEqual(res.refsInIgnored, [], 'evidence refs inside data-veto-ignore');
+  assert.ok(res.nQuotes > 0, 'the scene produced quotes');
+  assert.deepEqual(res.quotesOutsideScene, [], 'finding quotes that are not in the fictional scene');
+  assert.ok(!res.elementTexts.some((t) => /^\s*Veto on\s*$/.test(t) || /Veto speaks|I am under 16/.test(t)), 'the sensor read a showcase control');
+  // (b) nothing quotes the "What Veto saw" panel
+  assert.deepEqual(res.quotesOnlyInSide, [], 'quotes that only the pg-side panel contains');
+  // (c) the scene's own tricks are still found
+  assert.ok(res.findings.length + res.gaps.length > 0, 'the trick scene still fires');
+  assert.ok(res.gaps.some((g) => /r[ée]siliable/i.test(String(g.claim)) && /12/.test(String(g.fact))), 'Nightreel truth gap kept: ' + JSON.stringify(res.gaps));
+});

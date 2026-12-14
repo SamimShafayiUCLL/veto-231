@@ -61,12 +61,16 @@ function pageScript() {
     sr.querySelectorAll('*').forEach(function (el) {
       n++;
       var tag = el.tagName.toLowerCase();
-      if (BAD_TAGS.test(tag)) bad.push('element <' + tag + '>');
+      // The one form control Veto draws itself: the game-money calculator, a number box whose value is a number from the engine.
+      var calc = tag === 'input' && el.id === 'vt-calc' && el.type === 'number' && /^\\d*$/.test(el.getAttribute('value') || '');
+      if (BAD_TAGS.test(tag) && !calc) bad.push('element <' + tag + '>');
       var inSvg = el.namespaceURI === 'http://www.w3.org/2000/svg';
       if (tag === 'svg' && el !== ink && !ink.contains(el) && !el.closest('.ink')) bad.push('svg outside the ink layer');
       for (var i = 0; i < el.attributes.length; i++) {
         var a = el.attributes[i], name = a.name.toLowerCase();
         if (/^on/.test(name)) bad.push('attribute ' + name + ' on <' + tag + '>');
+        else if (calc && /^(?:inputmode|min|step|value)$/.test(name)) continue;
+        else if (tag === 'label' && name === 'for' && a.value === 'vt-calc') continue;
         else if (!inSvg && !HTML_OK.test(name)) bad.push('unexpected attribute ' + name + ' on <' + tag + '>');
         if ((name === 'href' || name === 'src' || name === 'action' || name === 'formaction' || name === 'xlink:href') && !/^(?:https?:\\/\\/|tel:|mailto:)/i.test(a.value)) bad.push(name + '=' + a.value);
         if (name === 'href' && /^\\s*(?:javascript|data|vbscript):/i.test(a.value)) bad.push('script url ' + a.value);
