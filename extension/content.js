@@ -151,6 +151,10 @@
     } catch (e) { return false; }
   }
 
+  function hasPasswordField() {
+    try { return !!document.querySelector('input[type="password"]:not([disabled])'); } catch (e) { return false; }
+  }
+
   // ---------- the analysis ----------
   function run(why) {
     if (!active()) { teardown(); return; }
@@ -160,12 +164,17 @@
     try {
       var snap = V.sensor.snapshot(document.body, { url: location.href, title: document.title });
       var t1 = now();
-      var commit = X.commit ? X.commit.detect(snap, { url: location.href, paymentField: hasPaymentField() }) : null;
-      if (commit && commit.kind) X.commit.tag(snap, commit);
+      // example regions (a quoted scam SMS, a mock-up, a lesson) are not the page's own controls: the commit moment is read without them
+      var split = typeof V.splitExamples === 'function' ? V.splitExamples(snap) : null;
+      var outerSnap = split ? split.outer : snap;
+      var commit = X.commit ? X.commit.detect(outerSnap, { url: location.href, paymentField: hasPaymentField() }) : null;
+      if (commit && commit.kind) X.commit.tag(outerSnap, commit);
       var report = quietGate(dropNotTricks(V.analyze(snap, { useTiny: true, context: { minor: st.settings.minor, agent: false, country: st.settings.country === 'auto' ? undefined : st.settings.country } })), snap, commit);
       st.snapMs = t1 - t0;
       st.report = report;
       st.commit = commit;
+      // "teaches": the page shows examples of tricks and nothing on it asks the person to pay or log in
+      st.teaches = !!(report && report.examples && report.kind === 'teaches' && !(commit && commit.kind) && !hasPaymentField() && !hasPasswordField());
       st.textLen = (snap.text || '').length;
       st.elCount = (snap.elements || []).length;
       st.error = null;
@@ -532,6 +541,41 @@
     })();
   }
 
+  // "Show the examples": outline the parts of the page Veto treats as examples, in the ink colour (red is for real findings).
+  function showExamples() {
+    var list = [];
+    try { list = V.sensor && typeof V.sensor.examples === 'function' ? V.sensor.examples(document.body) : []; } catch (e) { list = []; }
+    list = list.filter(function (el) { var b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && !isOwn(el); }).slice(0, 12);
+    if (!list.length) return 0;
+    var doc = document;
+    var host = doc.createElement('veto-note');
+    host.setAttribute('data-veto-ignore', '');
+    var shadow = host.attachShadow({ mode: 'closed' });
+    var css = '.ex{position:fixed;pointer-events:none;border:2px dashed #1b1b1b;outline:2px solid #fff;border-radius:3px;z-index:2147483647}';
+    try { var sheet = new CSSStyleSheet(); sheet.replaceSync(css); shadow.adoptedStyleSheets = [sheet]; }
+    catch (e) { var tag = doc.createElement('style'); tag.textContent = css; shadow.appendChild(tag); }
+    var rings = list.map(function (el) { var d = doc.createElement('div'); d.className = 'ex'; shadow.appendChild(d); return { el: el, d: d }; });
+    var place = function () {
+      rings.forEach(function (r) {
+        var b = r.el.getBoundingClientRect();
+        r.d.style.left = (b.left - 4) + 'px'; r.d.style.top = (b.top - 4) + 'px';
+        r.d.style.width = (b.width + 8) + 'px'; r.d.style.height = (b.height + 8) + 'px';
+        r.d.style.display = b.bottom < 0 || b.top > G.innerHeight ? 'none' : '';
+      });
+    };
+    ownOp(function () { (doc.body || doc.documentElement).appendChild(host); });
+    own.add(host);
+    var reduce = G.matchMedia && G.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try { list[0].scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }); } catch (e) { /* ignore */ }
+    place();
+    G.addEventListener('scroll', place, { capture: true, passive: true });
+    setTimeout(function () {
+      G.removeEventListener('scroll', place, true);
+      ownOp(function () { if (host.parentNode) host.parentNode.removeChild(host); });
+    }, 6000);
+    return list.length;
+  }
+
   // ---------- what the popup gets ----------
   function compact(r) {
     if (!r) return null;
@@ -552,7 +596,8 @@
       pressure: e.pressure || null,
       decision: e.decision || null,
       pauseSkipped: !!(e.decision && e.decision.action === 'pause' && !st.settings.pauseScreen),
-      trueCost: e.trueCost || null
+      trueCost: e.trueCost || null,
+      examples: e.examples ? { count: e.examples.count, codes: (e.examples.codes || []).slice(0, 12), teaches: !!st.teaches } : null
     };
   }
 
@@ -609,6 +654,10 @@
       } catch (e) { picked = ''; }
       var codes = st.report ? (st.report.findings || []).map(function (f) { return f.code; }) : [];
       sendResponse({ v: 1, text: picked, inField: inField, found: codes, lang: (st.report && st.report.lang) || '', host: location.hostname });
+      return false;
+    }
+    if (msg.type === 'veto:examples') {
+      sendResponse({ v: 1, shown: showExamples() });
       return false;
     }
     if (msg.type === 'veto:get') {

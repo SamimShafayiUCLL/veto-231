@@ -30,6 +30,19 @@ or click. When a page plays fair, Veto stays quiet.
    hidden. A ticking countdown is not a change (digit-only edits are ignored). Heavy pages are re-checked less
    often, and pages that take over 400 ms to read are checked once and then only when you ask.
 
+**Pages that teach about tricks.** A bank's "how to recognise fraud" page that quotes a scam SMS, a consumer article with a
+mock-up of a countdown, a lesson about pre-ticked boxes: what they quote is not what they do. The sensor reads an example region
+apart: `<blockquote>`, `<q>`, `<figure>`, `<pre>`/`<code>`/`<samp>`, `role="img"`/`"figure"`, an element whose `aria-label`, heading
+or caption names an example, sample, demo, screenshot or "how to recognise ..." (EN/NL/FR/DE), a decorative (`aria-hidden`)
+mock-up whose class says so, and anything with the open opt-in attribute `data-veto-example` ("for pages that teach about
+tricks; Veto still checks anything that asks you for money or data"; `data-veto-example="false"` switches a region off). Tricks
+found only in such regions are not page findings: the report gets `examples: { count, codes }`, and `kind: 'teaches'` when
+nothing outside them is a trick. The popup then shows one calm line ("This page shows examples of tricks (3). Nothing here asks
+you to pay or log in.") with "Show the examples", which outlines the regions in the ink colour. There is no card on the page.
+A page cannot hide behind this: a region that holds a card, password, IBAN, PIN or one-time-code field, a live pay or sign-in
+button or a live "Pay here" link is not an example, and when anything outside the regions asks for money or data (such a field,
+or a pay / buy / order / subscribe button) nothing is exempt at all.
+
 **Check a message.** The popup also has a "Check a message" box. Paste a text, chat or e-mail, or select text
 on the page before opening the popup: the content script hands over the selected text (at most 5,000
 characters) only when the popup asks. The popup runs `Veto.checkMessage` (`vendor/veto-msg.js`, the same file as

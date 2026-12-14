@@ -3053,7 +3053,7 @@
   const now = (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
     ? function () { return performance.now(); } : function () { return Date.now(); };
 
-  function analyze(snapshot, opts) {
+  function analyzeOne(snapshot, opts) {
     const t0 = now();
     const o = opts || {};
     const ctx = makeContext(snapshot, o);
@@ -3118,8 +3118,93 @@
     return report;
   }
 
+  // ------------------------------------------------------------------------------------------------------------
+  // Examples. A page that TEACHES about tricks quotes them: a scam SMS in a quote block, a mock-up of a countdown in a
+  // figure, a lesson about pre-ticked boxes. The sensor marks what sits in such a region (elements carry `example`, the
+  // region texts are in snapshot.examples, and snapshot.text no longer holds them). What a page says about a trick is not
+  // the page doing it, so findings whose only evidence is in an example are not page findings: they are counted in
+  // report.examples. Anything that ASKS the person for money or data (a card, password or IBAN field, a form, a pay button)
+  // voids its region in the sensor, so it never gets here as an example. Nothing outside the regions is changed.
+  // ------------------------------------------------------------------------------------------------------------
+  function splitExamples(snapshot) {
+    const snap = snapshot || {};
+    const raw = Array.isArray(snap.elements) ? snap.elements : [];
+    const regions = Array.isArray(snap.examples) ? snap.examples : [];
+    let any = regions.some(function (r) { return r && typeof r.text === 'string' && r.text; });
+    if (!any) for (let i = 0; i < raw.length && !any; i++) any = !!(raw[i] && raw[i].example);
+    if (!any) return { outer: snap, regions: [] };
+    const outer = {}, byId = {}, order = [];
+    Object.keys(snap).forEach(function (k) { if (k !== 'examples') outer[k] = snap[k]; });
+    outer.elements = raw.filter(function (e) { return !(e && e.example); });
+    const region = function (id) {
+      const k = String(id);
+      if (!byId[k]) { byId[k] = { text: [], elements: [] }; order.push(k); }
+      return byId[k];
+    };
+    regions.forEach(function (r) { if (r && typeof r.text === 'string' && r.text) region(r.id).text.push(r.text); });
+    raw.forEach(function (e) {
+      if (!e || !e.example) return;
+      const c = {};
+      Object.keys(e).forEach(function (k) { if (k !== 'example') c[k] = e[k]; });
+      region(e.example).elements.push(c);
+    });
+    // at most 12 regions are read one by one; the rest share the last
+    const list = order.map(function (k) { return byId[k]; });
+    while (list.length > 12) { const x = list.pop(); const l = list[list.length - 1]; l.text = l.text.concat(x.text); l.elements = l.elements.concat(x.elements); }
+    return { outer: outer, regions: list };
+  }
+
+  // Does the page itself, outside its examples, ask the person for money or data? A card, password, PIN, IBAN, code or recovery
+  // phrase field, or a button to pay / buy / order / subscribe. Then nothing is exempt: a scam page cannot put its pressure text in a
+  // quote and keep its form outside it.
+  // A control that starts with a pay word ("Pay now", "Buy 3", "Bestel nu", "Payer", "Jetzt kaufen" reads "kaufen" last, so the verb may also end it)
+  // or names the step ("Proceed to checkout", "Place order", "Zur Kasse"). "Try a sample checkout" is a link about a checkout, not the step.
+  const RE_PAY_ASK = R('^\\W*(?:buy|pay|purchase|order|checkout|subscribe|top ?up|koop|kopen|betaal|betalen|bestel|bestellen|afrekenen|abonneer|acheter|achetez|payer|payez|commander|commandez|abonnez|kaufen|kaufe|bezahlen|bezahle|bestelle|abonniere[n]?|aufladen|jetzt (?:kaufen|bezahlen|bestellen)|nu (?:betalen|kopen|bestellen))\\b|\\b(?:(?:proceed|continue|go) to (?:checkout|payment|pay)|place (?:your |my )?order|complete (?:your |my )?(?:order|purchase)|doorgaan naar betal\\w+|naar (?:de )?kassa|zur kasse|zahlungspflichtig\\w*|passer (?:la |ma )?commande|passer à la caisse)\\b|s\'abonner|je m\'abonne', 'i');
+  function outsideAsks(els) {
+    for (let i = 0; i < els.length; i++) {
+      const e = els[i];
+      if (!e || e.example || (typeof e.layer === 'number' && e.layer > 1)) continue;
+      const t = typeof e.text === 'string' ? e.text : '';
+      if (e.role === 'input') {
+        if (e.secret || RE_CARD_FIELD.test(t) || RE_PW_LABEL.test(t) || RE_PIN_LABEL.test(t) || RE_OTP_LABEL.test(t) || RE_SEED.test(t)) return true;
+      } else if ((e.role === 'button' || (e.role === 'link' && e.prominence >= 0.6)) && t.length <= 40 && RE_PAY_ASK.test(t)) return true;
+    }
+    return false;
+  }
+
+  function analyze(snapshot, opts) {
+    const sp = splitExamples(snapshot);
+    if (sp.regions.length && outsideAsks(sp.outer.elements)) {
+      // the page asks for money or data: its examples do not exempt anything, it is read whole
+      const all = {};
+      Object.keys(sp.outer).forEach(function (k) { all[k] = sp.outer[k]; });
+      all.text = [sp.outer.text].concat(sp.regions.map(function (r) { return r.text.join(' \n\n '); })).filter(Boolean).join(' \n\n ');
+      all.elements = (snapshot.elements || []).map(function (e) { if (!e || !e.example) return e; const c = {}; Object.keys(e).forEach(function (k) { if (k !== 'example') c[k] = e[k]; }); return c; });
+      return analyzeOne(all, opts);
+    }
+    const report = analyzeOne(sp.outer, opts);
+    if (!sp.regions.length) return report;
+    const o = Object.assign({}, opts || {}, { useTiny: false });
+    const codes = [];
+    let count = 0;
+    sp.regions.forEach(function (rg) {
+      const inner = { url: sp.outer.url, title: sp.outer.title, lang: sp.outer.lang || report.lang, text: rg.text.join(' \n\n '), elements: rg.elements, terms: [] };
+      let r;
+      try { r = analyzeOne(inner, o); } catch (e) { return; }
+      count += r.counts.total;
+      r.findings.forEach(function (f) { if (codes.indexOf(f.code) < 0) codes.push(f.code); });
+      r.truthGaps.forEach(function (g) { const c = 'gap:' + (g.kind || 'gap'); if (codes.indexOf(c) < 0) codes.push(c); });
+    });
+    if (!count) return report;
+    report.examples = { count: count, codes: codes, regions: sp.regions.length };
+    // nothing outside the examples is a trick: the page teaches about them
+    if (report.counts.total === 0) report.kind = 'teaches';
+    return report;
+  }
+
   return {
     analyze: analyze,
+    splitExamples: splitExamples,
     verifyQuotes: verifyQuotes,
     deviceCountry: deviceCountry,
     setCountry: setCountry,

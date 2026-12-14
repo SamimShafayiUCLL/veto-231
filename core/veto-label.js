@@ -749,7 +749,7 @@
     let snap = snapshotIn;
     if (typeof snap === 'string') {
       if (typeof E.htmlToSnapshot !== 'function') throw new Error('Veto.htmlToSnapshot is not loaded');
-      snap = E.htmlToSnapshot(snap, { url: label.offer && label.offer.url || 'page.html' });
+      snap = E.htmlToSnapshot(snap, { url: label.offer && label.offer.url || 'page.html', examples: false });   // a label reads the whole page; quotes on it are still its words
     }
     if (!snap || (!o.report && typeof E.analyze !== 'function')) throw new Error('verify needs a snapshot and the Veto engine (Veto.analyze)');
     const report = o.report || E.analyze(snap, { useTiny: false });

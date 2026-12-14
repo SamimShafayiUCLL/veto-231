@@ -466,7 +466,7 @@
             '<button type="button" data-show="page" aria-pressed="false">As the shop shows it</button>' +
             '<button type="button" data-show="veto" aria-pressed="true">What Veto sees</button>' +
           '</div>' +
-          '<div class="xray hm-x" id="hm-xray" data-show="veto" style="--cut:100%">' +
+          '<div class="xray hm-x" id="hm-xray" data-veto-example data-show="veto" style="--cut:100%">' +
             '<div class="layer" role="group" aria-label="The sample checkout as the shop shows it" aria-hidden="true">' + pageLayer(xd) + '</div>' +
             '<div class="layer veto" role="group" aria-label="The same checkout as Veto reads it">' + vetoLayer(xd, lang) + '</div>' +
             '<input type="range" min="0" max="100" step="any" value="100" aria-label="Move the split between the shop\u2019s page and what Veto sees">' +
@@ -539,18 +539,18 @@
       '<h2 id="hm-where-h">Where Veto works</h2>' +
       '<div class="cols3">' +
         '<div>' +
-          '<p class="hm-frag sms">' + esc(SMS) + '</p>' +
-          '<p class="hm-vline" id="hm-v-sms"></p>' +
+          '<p class="hm-frag sms" data-veto-example>' + esc(SMS) + '</p>' +
+          '<p class="hm-vline" id="hm-v-sms" data-veto-example></p>' +
           '<h3>In messages</h3><p>Paste a text or DM that asks for money or a code, before you answer. <a class="go" href="#messages">Check a message</a></p>' +
         '</div>' +
         '<div>' +
-          '<div class="hm-frag cookie"><span id="hm-ck-t">We value your privacy.</span><div class="b"><span id="hm-ck-a">Accept all</span><span id="hm-ck-m">Manage options</span></div></div>' +
-          '<p class="hm-vline" id="hm-v-cookie"></p>' +
+          '<div class="hm-frag cookie" data-veto-example><span id="hm-ck-t">We value your privacy.</span><div class="b"><span id="hm-ck-a">Accept all</span><span id="hm-ck-m">Manage options</span></div></div>' +
+          '<p class="hm-vline" id="hm-v-cookie" data-veto-example></p>' +
           '<h3>On websites</h3><p>In your browser, or from a screenshot of any app or game. <a class="go" href="#playground:morning-ledger">Try a website</a> or <a class="go" href="#lens">a screenshot</a></p>' +
         '</div>' +
         '<div>' +
-          '<p class="hm-frag log" id="hm-log"></p>' +
-          '<p class="hm-vline" id="hm-v-agent"></p>' +
+          '<p class="hm-frag log" id="hm-log" data-veto-example></p>' +
+          '<p class="hm-vline" id="hm-v-agent" data-veto-example></p>' +
           '<h3>Inside AI agents</h3><p>Agents ask Veto before they click. Unfair steps are stopped, with the reason. <a class="go" href="#agent">See the agent shield</a></p>' +
         '</div>' +
       '</div>' +

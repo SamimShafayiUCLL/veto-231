@@ -92,6 +92,23 @@
     return { el: sec, text: t('level.' + level) + '. ' + subs.join('. ') };
   }
 
+  // A page that teaches about tricks: one calm line in the ink colour (red is only for real findings), and a way to see which parts are examples.
+  function teachesBlock(sum) {
+    var ex = sum && sum.report && sum.report.examples;
+    if (!ex || !ex.teaches || sum.report.findings.length || sum.report.truthGaps.length) return null;
+    var line = t('teachesLine', { n: ex.count });
+    var sec = h('section', { class: 'p-sec' },
+      h('h1', { text: t('teachesHead') }),
+      h('p', { class: 'small', text: line }),
+      h('div', { class: 'row mt' },
+        h('button', { class: 'link', type: 'button', 'data-k': 'examples', on: { click: onExamples } }, t('showExamples')),
+        h('button', { class: 'link', type: 'button', 'data-k': 'recheck', on: { click: onRecheck } }, t('recheck'))));
+    return { el: sec, text: t('teachesHead') + '. ' + line };
+  }
+  function onExamples() {
+    ask('veto:examples').then(function () { try { globalThis.close(); } catch (e) { /* mobile popups stay open */ } });
+  }
+
   // numbered like the markers on the page: title, one sentence, the quote, the question in italic
   function findingsBlock(r) {
     if (!r.findings.length) return null;
@@ -370,7 +387,7 @@
       spoken = t(err ? 'errorHead' : 'pendingHead');
     } else {
       var r = sum.report;
-      var v = verdict(sum);
+      var v = teachesBlock(sum) || verdict(sum);
       app.appendChild(v.el);
       spoken = v.text;
       [findingsBlock(r), quietBlock(sum), gapsBlock(r), xrayBlock(r, sum.commit), costBlock(r), helpBlock(r), missBlock()].forEach(function (b) { if (b) app.appendChild(b); });

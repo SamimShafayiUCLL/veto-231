@@ -224,6 +224,15 @@
       de: 'Eile, Extras und Gebühren zählen nur auf Seiten mit einem Preis, einem Zahlungsfeld oder einem Kauf-, Anmelde- oder Kündigungsschritt. Eine Kalender- oder Schulseite mit „Frist“ bleibt also ruhig. Cookie-Auswahl, Betrugszeichen und Aufmerksamkeitsfallen zeigt Veto weiterhin überall.'
     },
     quietHere: { en: 'Nothing on this page costs money, so Veto left out {n} hurry or price signs.', nl: 'Niets op deze pagina kost geld, dus Veto liet {n} tekens van haast of prijs weg.', fr: 'Rien ne coûte sur cette page, alors Veto a laissé de côté {n} signe(s) d’urgence ou de prix.', de: 'Auf dieser Seite kostet nichts Geld, deshalb hat Veto {n} Eile- oder Preiszeichen weggelassen.' },
+    // ---- popup: a page that teaches about tricks (examples quoted or drawn; nothing asks the person for money or data)
+    teachesHead: { en: 'Examples only', nl: 'Alleen voorbeelden', fr: 'Seulement des exemples', de: 'Nur Beispiele' },
+    teachesLine: {
+      en: 'This page shows examples of tricks ({n}). Nothing here asks you to pay or log in.',
+      nl: 'Deze pagina toont voorbeelden van trucs ({n}). Niets hier vraagt je om te betalen of in te loggen.',
+      fr: 'Cette page montre des exemples de pièges ({n}). Rien ici ne vous demande de payer ou de vous connecter.',
+      de: 'Diese Seite zeigt Beispiele für Tricks ({n}). Nichts hier verlangt, dass du zahlst oder dich anmeldest.'
+    },
+    showExamples: { en: 'Show the examples', nl: 'Toon de voorbeelden', fr: 'Afficher les exemples', de: 'Beispiele zeigen' },
     quietShow: { en: 'Show them anyway', nl: 'Toch tonen', fr: 'Les afficher quand même', de: 'Trotzdem zeigen' },
     country: { en: 'Help lines for', nl: 'Hulplijnen voor', fr: 'Lignes d’aide pour', de: 'Hilfsnummern für' },
     countryAuto: { en: 'Automatic (from this device)', nl: 'Automatisch (van dit toestel)', fr: 'Automatique (depuis cet appareil)', de: 'Automatisch (von diesem Gerät)' },

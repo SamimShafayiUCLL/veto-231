@@ -319,7 +319,7 @@
           '</div></div>' +
           '<label class="check"><input type="checkbox" data-ctl="minor" name="ai-minor"> Reader is under 16</label>' +
         '</div>' +
-        '<div class="ai-cols">' +
+        '<div class="ai-cols" data-veto-example>' +
           '<section class="ai-col" aria-labelledby="ai-c1"><h3 id="ai-c1">What the rules found</h3><div class="ai-rep"></div>' +
             '<details><summary>Raw report (JSON)</summary><pre tabindex="0" class="ai-json"></pre></details></section>' +
           '<section class="ai-col" aria-labelledby="ai-c2"><h3 id="ai-c2">What the model gets</h3>' +

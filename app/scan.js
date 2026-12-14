@@ -636,7 +636,7 @@
       <button type="button" id="vs-t-verify" data-tab="verify" aria-controls="vs-p-verify" aria-pressed="false">Verify a label</button>
     </div>
     <div id="vs-p-report" role="region" aria-labelledby="vs-t-report">
-      <div id="vs-report"></div>
+      <div id="vs-report" data-veto-example></div>
       <div id="vs-fair"></div>
       <div id="vs-end"></div>
     </div>
@@ -647,7 +647,7 @@
           <input type="text" id="vs-biz" autocomplete="organization" spellcheck="false" placeholder="Your brand"></div>
         <div><span class="lbl" id="vs-llang-l" style="display:block">Label language</span>${langChoice('vs-llang', 'vs-llang-l')}</div>
       </div>
-      <div id="vs-lab-card"></div>
+      <div id="vs-lab-card" data-veto-example></div>
       <details id="vs-lab-code" class="vs-code" hidden>
         <summary>The JSON and HTML to publish</summary>
         <p class="small">Publish the JSON at <code>/.well-known/veto-label.json</code> so an AI agent can read your commitments; put the card next to your sign-up button. The CLI writes both: <code>node cli/veto-scan.mjs page.html --label</code>.</p>
@@ -672,7 +672,7 @@
         <button type="button" class="link" id="vs-vl-demo">Load a label written from the ad copy</button>
       </div>
       <p class="src">The example is made up: it copies the page’s headline promise instead of its terms. The CLI does the same check with <code>--verify-label label.json</code>.</p>
-      <div id="vs-vl-out" role="status" aria-live="polite"></div>
+      <div id="vs-vl-out" role="status" aria-live="polite" data-veto-example></div>
     </div>
   </div>
 </section>

@@ -840,7 +840,7 @@
 
     var stage = h('div', { class: 'ag-stage' }, [
       h('div', { class: 'ag-left' }, [
-        h('div', { class: 'frame' }, [
+        h('div', { class: 'frame', 'data-veto-example': 'true' }, [
           h('div', { class: 'frame-bar' }, [prevUrl, h('span', { class: 'fict' }, 'fictional site · snapshot')]),
           prevSite
         ]),
@@ -849,8 +849,8 @@
       logs = h('div', { class: 'ag-right' }, [
         meta,
         h('div', { class: 'row ag-runrow' }, [runBtn, skipBtn]),
-        h('div', { class: 'ag-col alone' }, [h('h3', null, [h('span', { class: 'ag-key', 'aria-hidden': 'true' }), 'Agent alone']), olAlone, outAlone]),
-        h('div', { class: 'ag-col veto' }, [h('h3', null, [h('span', { class: 'ag-key', 'aria-hidden': 'true' }), 'Agent + Veto', msVeto]), olVeto, outVeto])
+        h('div', { class: 'ag-col alone', 'data-veto-example': 'true' }, [h('h3', null, [h('span', { class: 'ag-key', 'aria-hidden': 'true' }), 'Agent alone']), olAlone, outAlone]),
+        h('div', { class: 'ag-col veto', 'data-veto-example': 'true' }, [h('h3', null, [h('span', { class: 'ag-key', 'aria-hidden': 'true' }), 'Agent + Veto', msVeto]), olVeto, outVeto])
       ])
     ]);
     var arena = h('section', { class: 'sec ag-arena', 'aria-labelledby': 'ag-arena-h', style: 'padding-top:12px' }, [

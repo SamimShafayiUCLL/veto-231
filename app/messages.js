@@ -254,7 +254,7 @@
         '</div>' +
         '<div class="mc-res" id="mc-res" tabindex="-1" aria-labelledby="mc-res-h">' +
           '<h2 class="sr" id="mc-res-h" data-t="resultH"></h2>' +
-          '<div id="mc-out" class="mc-out"></div>' +
+          '<div id="mc-out" class="mc-out" data-veto-example></div>' +
         '</div>' +
       '</div></section>' +
       '<section class="sec"><h2 data-t="limitsH"></h2>' +

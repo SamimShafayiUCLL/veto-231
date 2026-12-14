@@ -108,6 +108,7 @@
     'MARK', 'Q', 'S', 'SAMP', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'U', 'VAR', 'WBR', 'OUTPUT', 'IMG', 'ABBR']);
   const BTN_TYPES = new Set(['submit', 'button', 'reset']);
 
+  let EXSKIP = null;   // Map of example nodes while the page text is read: their text is not the page's own
   let DISP = null; // { win, cache } while a snapshot runs: computed display of inline tags
   function blockDisplay(el) {
     let v = DISP.cache.get(el);
@@ -137,6 +138,7 @@
     if (nt !== 1) return;
     const tag = c.tagName.toUpperCase();
     if (SKIP.has(tag) || skipped(c)) return;
+    if (EXSKIP && EXSKIP.has(c)) return;   // an example region is read apart (see exampleMap)
     if (tag === 'BR') { out.push(' '); return; }
     if (tag === 'INPUT') {
       const ty = (c.getAttribute('type') || '').toLowerCase();
@@ -435,6 +437,123 @@
     return n;
   }
 
+
+  // ---------------------------------------------------------------------------------------------
+  // example regions: parts of a page that TEACH about tricks (a quoted scam SMS, a mock-up of a countdown, a lesson)
+  // ---------------------------------------------------------------------------------------------
+  // A quote, a figure, a code or sample block, role=img/figure, an element that says it is an example (data-veto-example, an
+  // aria-label or a heading/caption naming an example, sample, demo, screenshot or "how to recognise ..."), or a decorative
+  // (aria-hidden) mock-up that is named like one, holds text ABOUT a trick, not the page doing it. The text of such a region
+  // goes to snapshot.examples (and not to snapshot.text); its controls carry `example`. A region that ASKS for money or data is
+  // never an example: a card, password, IBAN, PIN or code field, or a live pay / sign-in button, makes it ordinary again.
+  const EX_SEL = 'blockquote,q,figure,pre,code,samp,[role="img"],[role="figure"],[data-veto-example]';
+  const EX_LABELLED = EX_SEL + ',[aria-label],[aria-labelledby],[aria-hidden="true"],h1,h2,h3,h4,h5,h6,figcaption,caption';
+  const RE_EX_LABEL = /(?:^|[^a-zà-ÿ])(?:examples?|sample|demo|illustrations?|screenshots?|mock-?ups?|voorbeeld(?:en)?|schermafbeelding|illustratie|exemples?|capture d.écran|beispiel(?:e)?|abbildung|how to (?:spot|recogni[sz]e|identify|detect)|(?:spot|recogni[sz]e|identify) (?:an? |the |these |such )?(?:scams?|fraud|phishing|fakes?|tricks?|dark patterns?)|zo herken je|hoe herken je|herken (?:een |de |het )?(?:oplichting|fraude|phishing|vals\w*|trucs?|valse)|comment (?:reconnaître|repérer|identifier)|reconnaître (?:une |l.|la |les )?(?:arnaque|fraude|tentative|hameçonnage|phishing)|so erkennen sie|so erkennst du|erkennen sie (?:betrug|phishing|fälschungen|abzocke)|erkenne (?:betrug|phishing))(?![a-zà-ÿ])/i;
+  const RE_EX_CLASS = /(?:^|[\s_-])(?:mock-?up|screenshot|illustration|example|sample|demo)(?=$|[\s_-])/i;
+  const RE_ASK_FIELD = /(?:^|[^a-z])(?:card[\s_-]?(?:number|no|num|holder)|cc[\s_-]?(?:number|num|csc|exp|name)|(?:credit|debit|bank)[\s_-]?(?:card|code|pin)|cvc|cvv|csc|iban|bic|pass(?:word|wort|code|phrase)|wachtwoord|mot de passe|passwort|kennwort|pin(?:code)?|code pin|geheimzahl|one[\s_-]?time|otp|(?:security|verification|sms|bank) code|kaart(?:nummer|nr)?|bankkaart|carte|numéro de carte|kartennummer|kreditkarte|secret|seed|recovery|herstelzin)(?![a-z])/i;
+  const RE_PAY_BTN = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|confirm|log ?in|sign ?in|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|bevestig|abonneer|inloggen|aanmelden|payer|acheter|achat|commander|valider|confirmer|s.abonner|connexion|se connecter|bezahlen|kaufen|zahlungspflichtig|abonnieren|bestätigen|anmelden|einloggen)/i;
+  const NOT_TEXT_INPUT = new Set(['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset', 'image', 'range', 'color', 'file']);
+  function asksDom(n) {
+    const list = [n];
+    const found = n.querySelectorAll ? n.querySelectorAll('input,textarea,select,button,[role="button"],a') : [];
+    for (let i = 0; i < found.length && i < 300; i++) list.push(found[i]);
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (e.nodeType !== 1 || isOverlay(e) || e.disabled || (e.closest && e.closest('[inert]'))) continue;   // a disabled or inert control asks nothing
+      const tag = e.tagName.toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        const ty = (e.getAttribute('type') || 'text').toLowerCase();
+        if (ty === 'password' || /^(?:cc-|one-time-code)/i.test(e.getAttribute('autocomplete') || '')) return true;
+        if (!NOT_TEXT_INPUT.has(ty)) {
+          const t = [labelText(e), labelledBy(e), e.getAttribute('placeholder'), e.getAttribute('aria-label'), e.getAttribute('name'), e.id, e.getAttribute('autocomplete'), e.getAttribute('title')].filter(Boolean).join(' ');
+          if (RE_ASK_FIELD.test(t)) return true;
+        } else if ((ty === 'submit' || ty === 'button') && RE_PAY_BTN.test(e.value || e.getAttribute('aria-label') || '')) return true;
+      } else if (tag === 'A' && /^https?:/i.test(e.getAttribute('href') || '') && textOf(e).length <= 40 && RE_PAY_BTN.test(textOf(e))) {
+        return true;   // a live link worded "Pay here" is an ask, not a quoted message
+      } else if (tag === 'BUTTON' || (e.getAttribute('role') || '').toLowerCase() === 'button' || (tag === 'A' && /(?:^|[\s_-])(?:btn|button)(?=$|[\s_-])/i.test(typeof e.className === 'string' ? e.className : ''))) {
+        if (RE_PAY_BTN.test(textOf(e) || e.getAttribute('aria-label') || '')) return true;
+      }
+    }
+    return false;
+  }
+  const RANK = /^H([1-6])$/;
+  /** exampleMap(rootEl) -> { map: Map(node -> unit), units: [unit] }  (units that ask nothing; unit = { id, nodes }) */
+  function exampleMap(rootEl) {
+    const out = { map: new Map(), units: [] };
+    let list;
+    try { list = rootEl.querySelectorAll(EX_LABELLED); } catch (e) { return out; }
+    const units = [];
+    const take = new Set();
+    for (let i = 0; i < list.length && i < 4000; i++) {
+      const el = list[i];
+      if (isOverlay(el)) continue;
+      const tag = el.tagName.toUpperCase();
+      if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'A' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'LABEL' || tag === 'SVG') continue;
+      const exAttr = el.getAttribute('data-veto-example');
+      if (exAttr !== null && exAttr.toLowerCase() === 'false') continue;
+      const hm = RANK.exec(tag);
+      if (hm) {
+        const lt = textOf(el);
+        if (lt.length <= 90 && RE_EX_LABEL.test(lt)) {
+          const nodes = [el], rank = Number(hm[1]);
+          for (let sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) {
+            const sm = RANK.exec(sib.tagName.toUpperCase());
+            if (sm && Number(sm[1]) <= rank) break;
+            if (!isOverlay(sib)) nodes.push(sib);
+          }
+          units.push({ id: 0, nodes: nodes });
+        }
+        if (!el.matches(EX_SEL)) continue;
+      }
+      if (tag === 'FIGCAPTION' || tag === 'CAPTION') {
+        const lt = textOf(el);
+        if (el.parentElement && lt.length <= 120 && RE_EX_LABEL.test(lt) && !take.has(el.parentElement)) { take.add(el.parentElement); units.push({ id: 0, nodes: [el.parentElement] }); }
+        continue;
+      }
+      let yes = el.matches(EX_SEL);
+      if (!yes) {
+        const lab = clean(el.getAttribute('aria-label')) || labelledBy(el);
+        yes = lab.length > 0 && lab.length <= 90 && RE_EX_LABEL.test(lab);
+      }
+      if (!yes && el.getAttribute('aria-hidden') === 'true') {
+        const cls = typeof el.className === 'string' ? el.className : '';
+        yes = RE_EX_CLASS.test(cls) && textOf(el).length >= 12;   // a decorative mock-up named like one; not any hidden wrapper
+      }
+      if (yes && !take.has(el)) { take.add(el); units.push({ id: 0, nodes: [el] }); }
+    }
+    let n = 0;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (u.nodes.some(asksDom)) continue;
+      u.id = ++n;
+      out.units.push(u);
+      for (let k = 0; k < u.nodes.length; k++) if (!out.map.has(u.nodes[k])) out.map.set(u.nodes[k], u);
+    }
+    return out;
+  }
+  /** the outermost example unit an element sits in (or null) */
+  function exampleOf(el, rootEl, ex) {
+    if (!ex.map.size) return null;
+    let found = null;
+    for (let p = el, k = 0; p && k < 80; p = p.parentElement, k++) {
+      const u = ex.map.get(p);
+      if (u) found = u;
+      if (p === rootEl) break;
+    }
+    return found;
+  }
+  function exampleOuter(node, rootEl, ex) {
+    for (let p = node.parentElement, k = 0; p && k < 80; p = p.parentElement, k++) { if (ex.map.has(p)) return false; if (p === rootEl) break; }
+    return true;
+  }
+  /** examples(rootEl) -> the page elements Veto treats as examples (for "show the examples") */
+  function examples(rootEl) {
+    if (!rootEl || rootEl.nodeType !== 1) return [];
+    const ex = exampleMap(rootEl), out = [];
+    ex.map.forEach(function (u, node) { if (exampleOuter(node, rootEl, ex)) out.push(node); });
+    return out;
+  }
+
   /** scan(): one pass over the DOM in document order; returns the elements Veto will describe, with stable ids. */
   function scan(rootEl) {
     const all = rootEl.querySelectorAll('*');
@@ -554,7 +673,9 @@
     try { return fill(out, rootEl, doc, win, t0); } finally { DISP = null; }
   }
   function fill(out, rootEl, doc, win, t0) {
-    out.text = textOf(rootEl);
+    const ex = exampleMap(rootEl);
+    EXSKIP = ex.map.size ? ex.map : null;
+    try { out.text = textOf(rootEl); } finally { EXSKIP = null; }
 
     const sc = scan(rootEl);
     idMaps.set(rootEl, sc.map);
@@ -592,6 +713,8 @@
       else if (it.role === 'button' || it.role === 'link') { const ig = groupFromBox(el); if (ig) row.group = ig; }
       const pr = parsePrice(text);
       if (pr) row.price = pr;
+      const eu = exampleOf(el, rootEl, ex);
+      if (eu) row.example = eu.id;
       rows.push({ row: row, raw: raw, el: el });
     }
     // prominence: 1 = the most visually dominant control
@@ -609,11 +732,21 @@
     const termEls = Array.prototype.slice.call(rootEl.querySelectorAll('[data-veto-terms]'));
     if (rootEl.hasAttribute('data-veto-terms')) termEls.unshift(rootEl);
     for (const te of termEls) {
+      if (exampleOf(te, rootEl, ex)) continue;
       const outer = te.parentElement && te.parentElement.closest('[data-veto-terms]');
       if (outer && te !== rootEl && (outer === rootEl || rootEl.contains(outer))) continue;
       const src = (te.getAttribute('data-veto-terms') || '').toLowerCase();
       const text = textOf(te);
       if (text) out.terms.push({ source: (src === 'faq' || src === 'footnote' || src === 'chat') ? src : 'terms', text: text });
+    }
+    if (ex.units.length) {
+      const regions = [];
+      ex.units.forEach(function (u) {
+        const parts = [];
+        u.nodes.forEach(function (n) { if (exampleOuter(n, rootEl, ex)) { const t = textOf(n); if (t) parts.push(t); } });
+        if (parts.length) regions.push({ id: u.id, text: parts.join(' ') });
+      });
+      if (regions.length || out.elements.some(function (e) { return e.example; })) out.examples = regions;
     }
     out.sensor = { version: VERSION, ms: Math.round((now() - t0) * 100) / 100, scanned: sc.scanned };
     return out;
@@ -2740,6 +2873,7 @@
     sensor: {
       version: VERSION,
       snapshot: snapshot,
+      examples: examples,
       mount: mount,
       watch: watch,
       parsePrice: parsePrice,

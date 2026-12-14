@@ -72,7 +72,9 @@ In Node, a file that needs another core file does `const tiny = (typeof module==
     group: 'consent'|'addon'|'plan'|'cta'|'cancel'|'pay'|'nav'|undefined,  // data-veto-group if set
     price: { amount: 14.99, currency: 'EUR' } | undefined
   }],
-  terms: [{ source: 'terms'|'faq'|'footnote'|'chat', text: '...' }]   // fine print found on or linked from the page ([data-veto-terms])
+  terms: [{ source: 'terms'|'faq'|'footnote'|'chat', text: '...' }],  // fine print found on or linked from the page ([data-veto-terms])
+  examples: [{ id: 1, text: '...' }] | undefined   // text of example regions (a quote, a figure, a code block, data-veto-example ...): NOT in `text`;
+                                                    // elements inside carry `example: <id>`. Regions that ask for money or data are never examples.
 }
 ```
 
@@ -80,6 +82,8 @@ In Node, a file that needs another core file does `const tiny = (typeof module==
 ```js
 {
   engine: 'veto-core@1.0.0', ms: 1.4, lang: 'en',
+  examples: { count: 3, codes: ['payment_pressure', ...], regions: 1 } | undefined,   // tricks only quoted or drawn as examples; no page finding
+  kind: 'teaches' | undefined,        // examples exist and nothing outside them is a trick
   findings: [{
     pattern: 'P1'..'P8',
     code: 'fake_urgency'|'countdown'|'false_scarcity'|'social_pressure'|'preticked_addon'|'drip_pricing'|'hidden_fee'|
