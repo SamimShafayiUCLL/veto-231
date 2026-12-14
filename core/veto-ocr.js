@@ -6,6 +6,7 @@
    Veto.ocr.lines(words, { width, height })        -> the text lines in reading order, with boxes (for a pixel pass)
    Veto.ocr.locate(snapshot, quote, ref?)          -> [{ x, y, w, h }] where a quote sits in the image
    Veto.ocr.marks(report, snapshot)                -> numbered marks for an overlay: findings and truth gaps with boxes
+   Veto.ocr.pills(imageData, words)                -> unread labels on buttons and price pills, as crops for a one-line read
    Pure and deterministic: no DOM, no network, no clock. UMD: browser global (Veto.ocr) and Node require(). */
 (function (root, factory) {
   const api = factory(root);
@@ -528,5 +529,95 @@
     return out;
   }
 
-  return { ocr: { version: VERSION, toSnapshot: toSnapshot, lines: lines, locate: locate, marks: marks, _tidy: tidy, _actionLike: actionLike } };
+  /* ---------------------------------------------------------------- labels on buttons and price pills */
+  /* A page read often skips a short label on a coloured shape (white "9,99 €" on a green pill, "Buy" on a filled
+     button). pills() finds such shapes that no word covers: one flat colour, button-shaped, set off from what is
+     around it, with marks inside. For each it gives the inside as dark marks on white (rounded corners and the
+     outside left white), ready for a one-line read.
+     img = { width, height, data } RGBA (an ImageData); words as for toSnapshot, in the same pixels.
+     -> [{ box: { x, y, w, h }, fill: [r, g, b], ink: { width, height, data } }] top to bottom, at most opts.max (24). */
+  function pills(img, words, opts) {
+    opts = opts || {};
+    if (!img) return [];
+    const W = img.width, H = img.height, d = img.data, N = W * H;
+    if (!(W > 0 && H > 0) || !d || d.length < N * 4) return [];
+    const minH = Math.max(12, Math.round(0.02 * W)), maxH = Math.max(minH + 1, Math.round(0.16 * W));
+    const lab = new Int32Array(N), stack = new Int32Array(N);
+    const step = Math.max(3, Math.round(minH / 3));
+    const regions = [];
+    const covered = (words || []).filter(function (w) { return w && w.bbox && /[0-9a-zà-ÿ€$£]/i.test(w.text || '') && !(w.conf < 50); });
+    let id = 0;
+    for (let sy = 0; sy < H; sy += step) {
+      for (let sx = 0; sx < W; sx += step) {
+        const s0 = sy * W + sx;
+        if (lab[s0]) continue;
+        id++;
+        const r0 = d[s0 * 4], g0 = d[s0 * 4 + 1], b0 = d[s0 * 4 + 2];
+        let top = 0, x0 = sx, x1 = sx, y0 = sy, y1 = sy, n = 0, sr = 0, sg = 0, sb = 0;
+        lab[s0] = id; stack[top++] = s0;
+        while (top) {
+          const p = stack[--top], px = p % W, py = (p - px) / W, q = p * 4;
+          n++; sr += d[q]; sg += d[q + 1]; sb += d[q + 2];
+          if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+          // Neighbours of nearly the same colour (small steps, so a soft gradient stays one shape; text edges do not).
+          for (let k = 0; k < 4; k++) {
+            const nx = k === 0 ? px - 1 : k === 1 ? px + 1 : px, ny = k === 2 ? py - 1 : k === 3 ? py + 1 : py;
+            if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+            const o = ny * W + nx;
+            if (lab[o]) continue;
+            const u = o * 4;
+            const dr = d[u] - d[q], dg = d[u + 1] - d[q + 1], db = d[u + 2] - d[q + 2];
+            if (dr * dr + dg * dg + db * db > 196) continue;
+            const er = d[u] - r0, eg = d[u + 1] - g0, eb = d[u + 2] - b0;
+            if (er * er + eg * eg + eb * eb > 4900) continue;
+            lab[o] = id; stack[top++] = o;
+          }
+        }
+        const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+        if (bh < minH || bh > maxH || bw < 1.6 * bh || bw > 0.97 * W) continue;
+        if (n / (bw * bh) < 0.55) continue;
+        regions.push({ id: id, x: x0, y: y0, w: bw, h: bh, n: n, fill: [sr / n, sg / n, sb / n] });
+      }
+    }
+    const out = [];
+    regions.forEach(function (r) {
+      // Already read: a word sits inside.
+      if (covered.some(function (w) { const cx = (w.bbox.x0 + w.bbox.x1) / 2, cy = (w.bbox.y0 + w.bbox.y1) / 2; return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h; })) return;
+      // Set off from what is around it.
+      const ring = [];
+      const ok = function (x, y) { return x >= 0 && y >= 0 && x < W && y < H; };
+      const pad = 3;
+      for (let x = r.x; x < r.x + r.w; x += 4) { [r.y - pad, r.y + r.h - 1 + pad].forEach(function (y) { if (ok(x, y)) ring.push(y * W + x); }); }
+      for (let y = r.y; y < r.y + r.h; y += 4) { [r.x - pad, r.x + r.w - 1 + pad].forEach(function (x) { if (ok(x, y)) ring.push(y * W + x); }); }
+      const away = ring.filter(function (p) { const q = p * 4, a = d[q] - r.fill[0], b = d[q + 1] - r.fill[1], c = d[q + 2] - r.fill[2]; return a * a + b * b + c * c > 900; }).length;
+      if (ring.length < 8 || away / ring.length < 0.6) return;
+      // Marks inside: per row, what lies between the shape's own leftmost and rightmost pixel and is not the shape.
+      const ink = { width: r.w, height: r.h, data: new Uint8ClampedArray(r.w * r.h * 4) };
+      let marks = 0, inner = 0, my0 = Infinity, my1 = -Infinity;
+      for (let y = 0; y < r.h; y++) {
+        const row = (r.y + y) * W;
+        let lo = -1, hi = -1;
+        for (let x = 0; x < r.w; x++) if (lab[row + r.x + x] === r.id) { if (lo < 0) lo = x; hi = x; }
+        for (let x = 0; x < r.w; x++) {
+          const o = (y * r.w + x) * 4;
+          let v = 255;
+          if (lo >= 0 && x > lo && x < hi && lab[row + r.x + x] !== r.id) {
+            const q = (row + r.x + x) * 4, a = d[q] - r.fill[0], b = d[q + 1] - r.fill[1], c = d[q + 2] - r.fill[2];
+            const dist = Math.sqrt(a * a + b * b + c * c);
+            v = dist < 22 ? 255 : Math.max(0, Math.round(255 - dist * 2.2));
+            if (v < 160) { marks++; if (y < my0) my0 = y; if (y > my1) my1 = y; }
+          }
+          if (lo >= 0 && x > lo && x < hi) inner++;
+          ink.data[o] = ink.data[o + 1] = ink.data[o + 2] = v; ink.data[o + 3] = 255;
+        }
+      }
+      if (!inner || marks / inner < 0.02 || marks / inner > 0.5) return;
+      if (my1 - my0 + 1 < 0.25 * r.h) return;            // a thin line or a dot, not a label
+      out.push({ box: { x: r.x, y: r.y, w: r.w, h: r.h }, fill: r.fill.map(Math.round), ink: ink });
+    });
+    out.sort(function (a, b) { return a.box.y - b.box.y || a.box.x - b.box.x; });
+    return out.slice(0, opts.max || 24);
+  }
+
+  return { ocr: { version: VERSION, toSnapshot: toSnapshot, lines: lines, locate: locate, marks: marks, pills: pills, _tidy: tidy, _actionLike: actionLike } };
 });

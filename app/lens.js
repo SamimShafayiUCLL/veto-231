@@ -343,6 +343,63 @@
     return first.concat(add);
   }
 
+  /* Third look, for labels on buttons and price pills ("9,99 €" in white on a green pill): the page read often skips
+     them. Veto.ocr.pills finds the coloured shapes no word covers and gives their insides as dark marks on white;
+     they are stacked into one canvas, read once as a block of lines, and each word is put back where its shape is. */
+  function pillCanvas(ps) {
+    var M = 20, GAP = 28, items = ps.map(function (p) {
+      var k = Math.max(1, Math.min(3, 90 / p.box.h));
+      return { p: p, k: k, w: Math.round(p.box.w * k), h: Math.round(p.box.h * k), y: 0 };
+    });
+    var W = M * 2 + items.reduce(function (m, i) { return Math.max(m, i.w); }, 0);
+    var H = M + items.reduce(function (sum, i) { return sum + i.h + GAP; }, 0);
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.imageSmoothingQuality = 'high';
+    var y = M;
+    items.forEach(function (i) {
+      var tc = document.createElement('canvas');
+      tc.width = i.p.ink.width; tc.height = i.p.ink.height;
+      tc.getContext('2d').putImageData(new ImageData(i.p.ink.data, i.p.ink.width, i.p.ink.height), 0, 0);
+      g.drawImage(tc, M, y, i.w, i.h);
+      i.y = y; i.x = M;
+      y += i.h + GAP;
+    });
+    return { canvas: c, items: items };
+  }
+  function mergePills(first, read, items) {
+    var add = [];
+    read.forEach(function (w) {
+      if (!(w.conf >= 60) || !/[0-9a-zà-ÿ]|^[€$£]$/i.test(w.text)) return;
+      var cy = (w.bbox.y0 + w.bbox.y1) / 2, it = null;
+      for (var i = 0; i < items.length; i++) if (cy >= items[i].y && cy < items[i].y + items[i].h) { it = items[i]; break; }
+      if (!it) return;
+      var b = it.p.box, k = it.k;
+      add.push({ text: w.text, conf: w.conf, bbox: {
+        x0: b.x + Math.max(0, (w.bbox.x0 - it.x) / k), y0: b.y + Math.max(0, (w.bbox.y0 - it.y) / k),
+        x1: b.x + Math.min(b.w, (w.bbox.x1 - it.x) / k), y1: b.y + Math.min(b.h, (w.bbox.y1 - it.y) / k) } });
+    });
+    return first.concat(add);
+  }
+  function pillPass(w, prepared, all, t, t1) {
+    var ps = V.ocr && typeof V.ocr.pills === 'function' ? V.ocr.pills(prepared.rgba, all) : [];
+    if (!ps.length) { t.ocr = performance.now() - t1; return all; }
+    var pc = pillCanvas(ps);
+    return w.setParameters({ tessedit_pageseg_mode: '6' }).then(function () {
+      return w.recognize(pc.canvas, {}, { blocks: true, text: false });
+    }).then(function (res3) {
+      return w.setParameters({ tessedit_pageseg_mode: '3' }).then(function () {
+        t.ocr = performance.now() - t1;
+        var out = mergePills(all, wordsOf(res3), pc.items);
+        t.pills = ps.length;
+        t.pillWords = out.length - all.length;
+        return out;
+      });
+    });
+  }
+
   /* ------------------------------------------------------------------ pixel pass: checkboxes and filled buttons */
   function px(rgba, x, y) {
     var i = ((y | 0) * rgba.width + (x | 0)) * 4, d = rgba.data;
@@ -693,6 +750,9 @@
               t.added = all.length - first.length;
               return all;
             });
+          }).then(function (all) {
+            if (!all || !stillMine()) return null;
+            return pillPass(w, prepared, all, t, t1);
           });
         });
       }).then(function (scaledWords) {
@@ -710,7 +770,7 @@
         state.snapshot = snap; state.report = report;
         state.marks = V.ocr.marks(report, snap);
         state.times = t; state.words = words.length; state.dark = prepared.dark; state.controls = controls.length;
-        if (V.lensKit) V.lensKit.last = { snapshot: snap, report: report, times: t, controls: controls };
+        if (V.lensKit) V.lensKit.last = { snapshot: snap, report: report, times: t, controls: controls, words: words };
         prepared = null;
         state.running = false;
         renderStage();
@@ -904,6 +964,7 @@
       h += '<p class="src">Text recognition ' + fmtMs(t.ocr) + (t.load > 50 ? ' (plus ' + fmtMs(t.load) + ' to start the reader)' : '') +
         (t.sparse ? '; a sparse read for scattered labels added ' + (t.sparseAdded || 0) + ' words' : '') +
         (t.second ? '; a second look at ' + Math.round(t.second * 100) + '% of the image for small print added ' + (t.added || 0) + ' words' : '') +
+        (t.pills ? '; a look at ' + t.pills + ' button and price shapes added ' + (t.pillWords || 0) + ' words' : '') +
         '. Veto analysis ' + fmtMs(t.analyse) + ' (reading the layout: ' + fmtMs(t.snap) + '). ' +
         'Read ' + snap.elements.length + ' lines, ' + state.words + ' words, mean confidence ' + snap.ocr.meanConf + '%' + (state.dark ? ', dark screen inverted' : '') + '.</p>';
       h += '<details class="ln-raw"><summary>What the text reader read</summary><pre tabindex="0">' + esc(snap.text) + '</pre>' +
@@ -1039,5 +1100,5 @@
   (V.views = V.views || []).push({ id: 'lens', title: 'Screenshot check', order: 4, mount: mount });
   // For tests and the integrator: the pixel helpers (pure, given an ImageData-like object), the sample files,
   // and the last result while the view is mounted (in memory only; cleared when the view closes).
-  V.lensKit = { findCheckbox: findCheckbox, findFill: findFill, scaleFor: scaleFor, samples: SAMPLES.map(function (s) { return s.file; }), last: null };
+  V.lensKit = { findCheckbox: findCheckbox, findFill: findFill, scaleFor: scaleFor, prepare: prepare, emptyBands: emptyBands, smallPrintCanvas: smallPrintCanvas, samples: SAMPLES.map(function (s) { return s.file; }), last: null };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
