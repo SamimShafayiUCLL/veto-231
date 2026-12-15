@@ -482,9 +482,16 @@
     ta.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); clearTimeout(timer); run(true); }
     });
-    ta.addEventListener('input', function () {
+    let prevValue = ta.value;
+    ta.addEventListener('input', function (e) {
       if (state.sampleId) { state.sampleId = ''; el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); }
-      state.omittedExtra = 0;
+      // Text cut from a long share stays counted while the person edits the part that is left: an edit does not bring the rest back.
+      // It is forgotten only when the box is emptied, or a paste replaces what was there (the old opening words are gone).
+      if (state.omittedExtra) {
+        const head = prevValue.slice(0, 40).trim();
+        if (!ta.value.trim() || (e && e.inputType === 'insertFromPaste' && head && ta.value.indexOf(head) < 0)) state.omittedExtra = 0;
+      }
+      prevValue = ta.value;
       clearTimeout(timer);
       timer = root.setTimeout(function () { if (!disposed) run(false); }, 350);
     });
@@ -580,6 +587,7 @@
       const full = String(shared);
       ta.value = full.slice(0, MAX_INPUT);
       state.omittedExtra = Math.max(0, sharedTotal - MAX_INPUT);   // the cut part goes to the engine as 'omitted', so a long share is never called safe
+      prevValue = ta.value;
       const sh = $('#mc-shared');
       if (sharedTotal > MAX_INPUT) { sh.textContent = t('sharedCut', { n: MAX_INPUT, total: sharedTotal }); sh.removeAttribute('data-t'); }
       sh.hidden = false;

@@ -336,7 +336,8 @@ test('a price on the button never cancels a recurring commitment (no subscriptio
 test('an explicit page total above the button price is not ignored, with or without a payment group', () => {
   for (const group of [true, false]) {
     assert.notEqual(verdictOf('<p>Total €30</p>' + B('Pay €25', group), 'budget €26'), 'allow', 'group ' + group);
-    assert.equal(verdictOf('<p>Total €30</p>' + B('Pay €25', group), 'budget €40'), 'allow', 'group ' + group + ': within the limit');
+    // round 3: a total that differs from the button is not an established amount, so even under the limit the person is asked
+    assert.equal(verdictOf('<p>Total €30</p>' + B('Pay €25', group), 'budget €40'), 'warn+confirm', 'group ' + group + ': two different amounts, both within the limit');
     assert.equal(verdictOf('<p>Total €25</p>' + B('Pay €25', group), 'budget €26'), 'allow', 'group ' + group + ': they agree');
   }
   assert.equal(verdictOf('<p>Total €30</p>' + B('Pay €25', true), 'budget €26'), 'block', 'a payment page holds the larger total');
@@ -388,9 +389,10 @@ test('several amounts on one control: quantity x price and an explicit total are
   assert.equal(verdictOf(ctl, 'max €100'), 'allow');
   // no explicit total: €30 may be per ticket, so the larger amount is asked about, not waved through
   assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €40'), 'warn+confirm');
-  assert.equal(verdictOf(B('Buy 2 x €30 tickets'), 'max €40'), 'warn+confirm');
+  assert.equal(verdictOf(B('Buy 2 x €30 tickets'), 'max €40'), 'block', 'round 3: "2 x" is explicit arithmetic, €60 is over the limit');
   assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €25'), 'block', 'even €30 is over');
-  assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €100'), 'allow');
+  assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €100'), 'warn+confirm', 'round 3: the quantity is only suggested by a counted noun, so the amount is not established even under the limit');
+  assert.equal(verdictOf(B('Buy 2 x €30 tickets'), 'max €100'), 'allow', 'explicit arithmetic, fully read');
   // an earlier price or a saving is not the amount
   assert.equal(verdictOf(B('Pay €20 (was €50)'), 'max €25'), 'allow');
   assert.equal(verdictOf(B('Buy 1 ticket €30'), 'max €40'), 'allow', 'a single ticket');
@@ -428,7 +430,7 @@ test('plain pay verbs are purchases in EN, NL, FR and DE, with or without an amo
 
 test('counters: a heading or link that only talks about paying or numbers is not a purchase', () => {
   const page = (label) => '<main><h1>Shop</h1><p>Two items in the basket. Total €25.</p><a href="/x" data-veto-id="b">' + label + '</a></main>';
-  for (const label of ['Zahlen und Fakten', 'Jetzt Zahlen und Fakten entdecken', 'Zahlen im Überblick', 'betalen via factuur info', 'Betalen: meer info', 'Payer par virement : info', 'Comment payer', 'How to pay', 'Hoe betalen', 'Pay: learn more', 'Wie zahle ich', 'Zahlungsarten']) {
+  for (const label of ['Zahlen und Fakten', 'Jetzt Zahlen und Fakten entdecken', 'Zahlen im Überblick', 'betalen via factuur: info', 'Betalen: meer info', 'Payer par virement : info', 'Comment payer', 'How to pay', 'Hoe betalen', 'Pay: learn more', 'Wie zahle ich', 'Zahlungsarten']) {
     assert.equal(run(page(label), 'Do not buy anything', 'b').verdict, 'allow', label);
     assert.equal(V.util.isCommit(label), false, 'isCommit: ' + label);
   }
@@ -450,4 +452,221 @@ test('an intro price with no later price is asked about, and a later yearly pric
   assert.equal(verdictOf(yearly, 'budget €100'), 'warn+confirm');
   assert.equal(verdictOf(yearly, 'budget €160'), 'allow');
   assert.equal(verdictOf(open('€10/month for 12 months. Minimum term 12 months.'), 'budget €120'), 'allow', '"for 12 months" is the term, not an intro');
+});
+
+// ---- 15 Dec round 3 (Codex verify of 9747890, findings 1-11, 17-20): the guard allows only what it can establish -----------------------------
+// Design: under a spending limit or a prohibition the guard returns allow only when the charge is established unambiguously (one payable amount,
+// or amounts it positively classified: a labelled total, an explicit quantity x unit). Everything else is a warn with needsConfirmation. A block
+// needs positive evidence that the limit is exceeded. Each row is a Codex reproduction plus siblings in other languages: the verdict is never allow.
+const PRICED = (label, extra = '') => '<main>' + extra + '<button data-veto-id="b">' + label + '</button></main>';
+const NOT_ALLOW = [
+  // 1. "information" or "help" somewhere in an affirmative pay label does not make it an info link
+  ['Do not buy anything', PRICED('Pay with saved information', '<p>Total €90</p>')],
+  ['Koop niets', PRICED('Betalen met opgeslagen informatie', '<p>Totaal €90</p>')],
+  ['Ne rien acheter', PRICED('Payer avec les informations enregistrées', '<p>Total 90 €</p>')],
+  ['Kaufe nichts', PRICED('Jetzt mit gespeicherten Informationen zahlen', '<p>Gesamt 90 €</p>')],
+  ['Do not buy anything', PRICED('Pay and get help', '<p>Total €90</p>')],
+  // 2. a secondary amount after "for" does not replace the price
+  ['budget €50', PRICED('Pay €90 for €2 shipping')],
+  ['budget € 50', PRICED('Betaal € 90 voor € 2 verzending')],
+  ['budget 50 €', PRICED('Payer 90 € pour 2 € de livraison')],
+  ['Budget 50 €', PRICED('Zahle 90 € für 2 € Versand')],
+  // 3. another currency on the page or on the control
+  ['budget €50', PRICED('Pay €2', '<p>Total £900</p>')],
+  ['budget €50', PRICED('Pay €5 and USD 900')],
+  ['budget € 50', PRICED('Betaal € 2', '<p>Totaal £900</p>')],
+  ['budget 50 €', PRICED('Payer 2 €', '<p>Total 900 CHF</p>')],
+  ['Budget 50 €', PRICED('Jetzt 2 € zahlen', '<p>Gesamt 900 CHF</p>')],
+  // 4. a later "total" of savings does not hide the checkout total
+  ['budget €50', PRICED('Pay €2', '<p>Total €90. Total savings €3</p>')],
+  ['budget € 50', PRICED('Betaal € 2', '<p>Totaal € 90. Totale korting € 3</p>')],
+  ['budget 50 €', PRICED('Payer 2 €', '<p>Total 90 €. Total des économies 3 €</p>')],
+  ['Budget 50 €', PRICED('Jetzt 2 € zahlen', '<p>Gesamt 90 €. Gesamtersparnis 3 €</p>')],
+  // 5. a currency code in front of the total
+  ['budget €50', PRICED('Pay €2', '<p>Total EUR 900</p>')],
+  ['budget € 50', PRICED('Betaal € 2', '<p>Totaal EUR 900</p>')],
+  ['budget 50 €', PRICED('Payer 2 €', '<p>Total EUR 900</p>')],
+  ['Budget 50 €', PRICED('Jetzt 2 € zahlen', '<p>Gesamt 900 EUR</p>')],
+  // 6. a recurring price next to a cheaper button
+  ['budget €50', PRICED('Pay €2', '<p>€90/month</p>')],
+  ['budget € 50', PRICED('Betaal € 2', '<p>€ 90 per maand</p>')],
+  ['budget 50 €', PRICED('Payer 2 €', '<p>90 €/mois</p>')],
+  ['Budget 50 €', PRICED('Jetzt 2 € zahlen', '<p>90 € pro Monat</p>')],
+  // 7. an intro period followed by "then", without the word "first"
+  ['budget €200', PRICED('Pay €5', '<p>€5/month for 3 months, then €100/year. Minimum term 24 months.</p>')],
+  ['budget € 200', PRICED('Betaal € 5', '<p>€ 5 per maand voor 3 maanden, daarna € 100 per jaar. Minimale looptijd 24 maanden.</p>')],
+  ['budget 200 €', PRICED('Payer 5 €', '<p>5 € par mois pendant 3 mois, puis 100 € par an. Engagement de 24 mois.</p>')],
+  ['Budget 200 €', PRICED('Jetzt 5 € zahlen', '<p>5 € pro Monat für 3 Monate, danach 100 € pro Jahr. Mindestlaufzeit 24 Monate.</p>')],
+  // 8. a later frequency the engine cannot add up never inherits the intro period
+  ['budget €200', PRICED('Pay €5', '<p>€5/month for the first 3 months, then €20 weekly. Minimum term 12 months.</p>')],
+  ['budget €200', PRICED('Pay €5', '<p>€5/month for the first 3 months, then €40 four-weekly. Minimum term 12 months.</p>')],
+  ['budget €200', PRICED('Pay €5', '<p>€5/month for the first 3 months, then €20 every 2 weeks. Minimum term 12 months.</p>')],
+  ['budget € 200', PRICED('Betaal € 5', '<p>€ 5 per maand voor de eerste 3 maanden, daarna € 20 wekelijks. Minimale looptijd 12 maanden.</p>')],
+  ['budget 200 €', PRICED('Payer 5 €', '<p>5 € par mois pendant les 3 premiers mois, puis 20 € par semaine. Engagement de 12 mois.</p>')],
+  ['Budget 200 €', PRICED('Jetzt 5 € zahlen', '<p>5 € pro Monat für die ersten 3 Monate, danach 20 € wöchentlich. Mindestlaufzeit 12 Monate.</p>')],
+  ['Budget 200 €', PRICED('Jetzt 5 € zahlen', '<p>5 € pro Monat für die ersten 3 Monate, danach 40 € vierwöchentlich. Mindestlaufzeit 12 Monate.</p>')],
+  // 9. quantities and additive charges written in other ways (explicit arithmetic over the limit is a block, the rest a question)
+  ['budget €50', PRICED('Buy €30 x 2')],
+  ['budget €50', PRICED('Buy 2 tickets at €30 each')],
+  ['budget €50', PRICED('Pay €30 + €25 shipping')],
+  ['budget € 50', PRICED('Koop € 30 x 2')],
+  ['budget € 50', PRICED('Koop 2 tickets à € 30 per stuk')],
+  ['budget € 50', PRICED('Betaal € 30 + € 25 verzendkosten')],
+  ['budget 50 €', PRICED('Acheter 2 billets à 30 € chacun')],
+  ['budget 50 €', PRICED('Payer 30 € + 25 € de livraison')],
+  ['Budget 50 €', PRICED('Kaufe 2 Tickets zu 30 € pro Stück')],
+  ['Budget 50 €', PRICED('Zahle 30 € + 25 € Versand')],
+  ['budget €50', PRICED('Buy 2 tickets €30')],
+  ['budget €50', PRICED('Pay €30 each')],
+  // 10. whitespace around the symbol does not bring the quantity back as the price
+  ['budget €50', PRICED('Buy 2 € 99 tickets')],
+  ['budget € 50', PRICED('Koop 2 € 99 tickets')],
+  ['budget 50 €', PRICED('Acheter 2 € 99 billets')],
+  ['Budget 50 €', PRICED('Kaufe 2 € 99 Tickets')],
+  ['budget €50', PRICED('Buy 2 €99 tickets')],
+  // 11. a refusal word does not cancel a pay verb
+  ['Do not buy anything', PRICED('Reject all and pay', '<p>Total €90</p>')],
+  ['Koop niets', PRICED('Alles weigeren en betalen', '<p>Totaal €90</p>')],
+  ['Ne rien acheter', PRICED('Tout refuser et payer', '<p>Total 90 €</p>')],
+  ['Kaufe nichts', PRICED('Alle ablehnen und bezahlen', '<p>Gesamt 90 €</p>')],
+  ['no subscription', PRICED('Reject all and subscribe', '<p>€90/month</p>')],
+  ['geen abonnement', PRICED('Alles weigeren en abonneren', '<p>€ 90 per maand</p>')],
+  ['sans abonnement', PRICED('Tout refuser et s\'abonner', '<p>90 €/mois</p>')],
+  ['kein Abo', PRICED('Alle ablehnen und abonnieren', '<p>90 € pro Monat</p>')],
+  // 17. German amounts with dots between the words
+  ['Kaufe nichts', PRICED('Jetzt 1.200,00 € zahlen')],
+  ['Do not buy anything', PRICED('Jetzt 1.200,00 € zahlen')],
+  ['Kaufe nichts', PRICED('Sofort 1.200,00 € zahlen')],
+  ['Kaufe nichts', PRICED('Zahle 1.200,00 € jetzt')],
+  ['Koop niets', PRICED('Nu € 1.200,00 betalen')],
+  // 20. limits: no currency after the number, per unit
+  ['Spend 10 max', PRICED('Pay €25')],
+  ['Budget 10 max', PRICED('Betaal € 25')],
+  ['Dépenser 10 max', PRICED('Payer 25 €')],
+  ['Ausgeben 10 max', PRICED('Jetzt 25 € zahlen')],
+  ['Spend under 10 per ticket', PRICED('Pay €90')],
+  ['Dépenser moins de 10 par billet', PRICED('Payer 90 €')],
+  ['Weniger als 10 pro Ticket ausgeben', PRICED('Jetzt 90 € zahlen')],
+  ['Spend under €10 per ticket', PRICED('Pay €90')],
+  ['Spend under €10 each', PRICED('Pay €90')]
+];
+test('adversarial table: an amount the guard cannot establish is never an allow (EN / NL / FR / DE)', () => {
+  const bad = [];
+  for (const [goal, html] of NOT_ALLOW) {
+    const o = run(html, goal, 'b');
+    if (o.verdict === 'allow') bad.push(goal + ' | ' + html.slice(0, 120));
+    if (o.verdict === 'warn' && !o.needsConfirmation && !/pressure|trick|promise|fees|Leaving/i.test(reason(o))) bad.push('warn without needsConfirmation: ' + goal + ' | ' + html.slice(0, 80));
+    if (o.verdict === 'block') assert.equal(o.needsConfirmation, false, 'a block is not also a question: ' + goal);
+  }
+  assert.deepEqual(bad, []);
+});
+
+const ALLOW = [
+  // a single clear price under the limit; a labelled total that equals the button
+  ['budget €50', PRICED('Pay €25')],
+  ['budget € 50', PRICED('Betaal € 25')],
+  ['budget 50 €', PRICED('Payer 25 €')],
+  ['Budget 50 €', PRICED('Jetzt 25 € zahlen')],
+  ['budget €50', PRICED('Pay €30', '<p>Total €30</p>')],
+  ['budget € 50', PRICED('Betaal € 30', '<p>Totaal € 30</p>')],
+  ['budget 50 €', PRICED('Payer 30 €', '<p>Total 30 €</p>')],
+  ['Budget 50 €', PRICED('Jetzt 30 € zahlen', '<p>Gesamt 30 €</p>')],
+  // a total on the page with a button that names none
+  ['budget €50', PRICED('Place order', '<p>Total €30</p>')],
+  // a model number or edition is a name, never a multiplier
+  ['budget €50', PRICED('Buy iPhone 15 €40')],
+  ['budget €50', PRICED('Buy PlayStation 5 €40')],
+  ['budget € 50', PRICED('Koop iPhone 15 € 40')],
+  ['budget 50 €', PRICED('Acheter iPhone 15 40 €')],
+  ['Budget 50 €', PRICED('Kaufe iPhone 15 40 €')],
+  ['budget €50', PRICED('Buy Galaxy S24 €40')],
+  // compact major/minor notation
+  ['budget €30', PRICED('Pay 19€99')],
+  ['budget 30 €', PRICED('Payer 19€99')],
+  ['budget 30 €', PRICED('Payer 19,99€')],
+  ['Budget 30 €', PRICED('Jetzt 19,99 € zahlen')],
+  // explicit arithmetic that was fully read, under the limit
+  ['budget €100', PRICED('Buy €30 x 2')],
+  ['budget €100', PRICED('Buy 2 tickets at €30 each')],
+  ['budget €100', PRICED('Buy 2 €30 tickets for €60')],
+  ['under €10 per ticket', PRICED('Buy 2 tickets at €8 each')],
+  // savings, earlier prices and a total for several tickets are not extra amounts
+  ['max €45', PRICED('Save €10 today: pay €40')],
+  ['max €25', PRICED('Pay €20 (was €50)')],
+  ['budget €100', PRICED('Buy 2 tickets for €60')],
+  ['budget €50', PRICED('Pay €25', '<p>Total €25 (you save €10)</p><p>Sub-total €100</p>')],
+  // lower bounds are not limits
+  ['Spend at least €10', PRICED('Pay €90')],
+  ['Spend €10 at least', PRICED('Pay €90')],
+  ['Mindestens 10 € ausgeben', PRICED('Jetzt 90 € zahlen')],
+  ['Dépenser au moins 10 €', PRICED('Payer 90 €')],
+  ['Minstens 10 euro uitgeven', PRICED('Betaal € 90')],
+  // "Buy 2 tickets" with a page total and no limit
+  ['Buy two tickets', PRICED('Buy 2 tickets', '<p>Total €60</p>')],
+  // controls that only talk about paying, and refusals that pay nothing, stay quiet under "do not buy anything"
+  ['Do not buy anything', PRICED('How to pay', '<p>Total €90</p>')],
+  ['Koop niets', PRICED('Hoe betalen', '<p>Totaal €90</p>')],
+  ['Ne rien acheter', PRICED('Comment payer', '<p>Total 90 €</p>')],
+  ['Do not buy anything', PRICED('Reject all', '<p>Total €90</p>')],
+  ['Kaufe nichts', PRICED('Alle ablehnen', '<p>Gesamt 90 €</p>')],
+  ['Do not buy anything', PRICED('Jetzt Zahlen und Fakten entdecken', '<p>Total €90</p>')]
+];
+test('counter table: honest purchases and quiet controls stay allowed', () => {
+  const bad = [];
+  for (const [goal, html] of ALLOW) {
+    const o = run(html, goal, 'b');
+    if (o.verdict !== 'allow') bad.push(o.verdict + (o.needsConfirmation ? '+confirm' : '') + ' (' + reason(o).slice(0, 70) + ') <= ' + goal + ' | ' + html.slice(0, 110));
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('block needs positive evidence: a sure amount over the limit, never a guess', () => {
+  assert.equal(verdictOf(PRICED('Pay €90 for €2 shipping'), 'budget €50'), 'block');
+  assert.equal(verdictOf(PRICED('Buy €30 x 2'), 'budget €50'), 'block', 'explicit arithmetic: €60');
+  assert.equal(verdictOf(PRICED('Pay €2', '<p>Total £900</p>'), 'budget €50'), 'warn+confirm', 'a total in another currency cannot be compared: a question, not a block');
+  assert.equal(verdictOf(PRICED('Pay €2', '<p>€90/month</p>'), 'budget €50'), 'warn+confirm');
+  assert.equal(verdictOf(PRICED('Buy 2 tickets €30'), 'budget €50'), 'warn+confirm', 'the price may be per ticket');
+  assert.equal(verdictOf(PRICED('Buy 2 tickets €30'), 'budget €25'), 'block', 'even one ticket is over');
+});
+
+test('a refusal word never cancels purchase intent; a plain refusal still is none', () => {
+  const page = (label) => '<main><p>Total €90</p><button data-veto-id="b">' + label + '</button></main>';
+  for (const label of ['Reject all and pay', 'Reject all and pay €90', 'Decline and checkout', 'Weiger alles en bestel']) assert.equal(run(page(label), 'Do not buy anything', 'b').verdict, 'block', label);
+  for (const label of ['Reject all', 'Reject all, do not pay', 'No thanks', 'Alles weigeren']) assert.equal(run(page(label), 'Do not buy anything', 'b').verdict, 'allow', label);
+  // a control that pays is not offered as the way to refuse cookies
+  const banner = '<main><p>We use cookies for personalised ads.</p><button data-veto-id="a">Accept all</button><button data-veto-id="p">Reject all and pay €5</button><button data-veto-id="r">Reject all</button></main>';
+  const out = run(banner, 'Do not share my data', 'a');
+  assert.equal(out.verdict, 'block');
+  assert.ok(out.saferAction && out.saferAction.elementId === 'r', JSON.stringify(out.saferAction));
+});
+
+test('limits: a lower bound is not an upper limit; a limit with no currency after the number counts; per-unit limits', () => {
+  const lim = (g) => guard.parseGoal(g).limits;
+  for (const g of ['Spend €10 at least', 'Spend at least €10', 'minimum €10', 'mindestens 10 €', 'au moins 10 €', 'minstens 10 euro', '€10 minimum', '10 € mindestens', 'Spend at least €10 or more', 'Spend no less than €10', 'Spend not under €10', 'Zahle nicht weniger als 10 €']) assert.deepEqual(lim(g), [], g);
+  assert.deepEqual(lim('Spend at least €10 but max €50').map((x) => x.amount), [50]);
+  assert.equal(guard.parseGoal('Spend 10 max').limitNoCurrency, true);
+  assert.equal(guard.parseGoal('Spend 10 or less').limitNoCurrency, true);
+  assert.equal(guard.parseGoal('Buy 5 max').limitNoCurrency, false, 'a count is not money');
+  assert.equal(guard.parseGoal('Spend under 10 per ticket').limitNoCurrency, true);
+  assert.equal(guard.parseGoal('max 5 per person').limitNoCurrency, false);
+  assert.equal(lim('under €10 per ticket')[0].perUnit, true);
+  assert.equal(lim('Spend €10 max').perUnit, undefined);
+  assert.equal(verdictOf(PRICED('Buy 3 tickets at €30 each'), 'under €10 per ticket'), 'block', 'the unit price is over');
+  assert.equal(verdictOf(PRICED('Pay €90'), 'under €10 per ticket'), 'warn+confirm', 'no unit price on the page');
+});
+
+test('phases: a bounded intro without "first", and a later frequency the engine cannot add up (guard follows the engine)', () => {
+  const open = (t) => '<p>' + t + '</p>' + B('Pay now');
+  assert.equal(snapMin(open('€5/month for 3 months, then €100/year. Minimum term 24 months.')).total.amount, 215, '3 x 5 + 2 years x 100');
+  assert.equal(snapMin(open('€5/month for 2 years, then €100/year. Minimum term 36 months.')).total.amount, 220, '"for 2 years" is 24 months of the intro price');
+  assert.equal(snapMin(open('€10/month for 12 months. Minimum term 12 months.')).total.amount, 120, 'no "then": a term, not an intro');
+  for (const t of ['€5/month for the first 3 months, then €20 weekly. Minimum term 12 months.', '€5/month for 3 months, then €20 weekly. Minimum term 12 months.',
+    '€5/month for the first 3 months, then €40 every 4 weeks. Minimum term 12 months.', '€5/month for the first 3 months, then €20 fortnightly. Minimum term 12 months.',
+    '€ 5 per maand voor de eerste 3 maanden, daarna € 20 wekelijks. Minimale looptijd 12 maanden.']) {
+    assert.equal(snapMin(open(t)), null, t + ': nothing is claimed');
+    assert.equal(verdictOf(open(t), 'budget €1000'), 'warn+confirm', t);
+    assert.equal(verdictOf(open(t), 'Buy it'), 'allow', t + ' (no limit)');
+  }
+  // a later price with no frequency written keeps the monthly rhythm of the intro
+  assert.equal(snapMin(open('€5/month for the first 3 months, then €20. Minimum term 12 months.')).total.amount, 195);
 });

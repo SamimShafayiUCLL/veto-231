@@ -98,6 +98,29 @@ test('20: a claim of "no" the page does not speak to stays unverifiable at the l
   assert.deepEqual(subs(v), ['earlyCancelFee', 'noticePeriod']);
 });
 
+test('14: affirmative claims under fields the page marks not_applicable are unverifiable; "none" claims agree with it', () => {
+  const p = build('<p>Total €30</p><button>Pay €30</button>');
+  const N = { quote: null, finePrintOnly: false, ok: true, warnings: [] };
+  for (const f of ['autoRenew', 'minimumTerm', 'earlyCancelFee', 'noticePeriod', 'cancel']) assert.equal(p.json.lines[f].status, 'not_applicable', f);
+  const cases = {
+    autoRenew: { renews: true, periodMonths: 12 }, minimumTerm: { months: 60 }, earlyCancelFee: { applies: true }, noticePeriod: { days: 30 }, cancel: { channels: ['email'] }
+  };
+  for (const [f, value] of Object.entries(cases)) {
+    const j = clone(p.json);
+    j.lines[f] = { status: 'stated', value, ...N };
+    const v = check(j, p);
+    assert.equal(v.verified, false, f + ' must not be verified');
+    assert.ok(v.unverifiable.some((u) => u.field === f) || v.mismatches.some((m) => m.field === f), f);
+  }
+  // counter: the claim of "nothing" is consistent with a not applicable field
+  const none = clone(p.json);
+  none.lines.autoRenew = { status: 'stated', value: { renews: false }, ...N };
+  none.lines.minimumTerm = { status: 'stated', value: { months: 0 }, ...N };
+  none.lines.earlyCancelFee = { status: 'stated', value: { applies: false }, ...N };
+  const v = check(none, p);
+  assert.equal(v.verified, true, JSON.stringify(v.unverifiable) + JSON.stringify(v.mismatches));
+});
+
 // ---- 19: the CLI says "not confirmed", with its own exit code ----------------------------------------------------------
 const CLI = path.join(ROOT, 'cli', 'veto-scan.mjs');
 const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });

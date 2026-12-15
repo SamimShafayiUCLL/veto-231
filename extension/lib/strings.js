@@ -113,6 +113,7 @@
       fr: 'Seuls les {n} premiers caractères ont été vérifiés. {m} de plus ont été laissés de côté, Veto ne peut donc pas dire ce message sûr. Lisez le reste vous-même.',
       de: 'Nur die ersten {n} Zeichen wurden geprüft. {m} weitere blieben außen vor, Veto kann diese Nachricht also nicht sicher nennen. Lies den Rest selbst.'
     },
+    msgClear: { en: 'Clear', nl: 'Wissen', fr: 'Effacer', de: 'Leeren' },
     msgEmpty: { en: 'Paste or select a message first.', nl: 'Plak of selecteer eerst een bericht.', fr: 'Collez ou sélectionnez d’abord un message.', de: 'Füge zuerst eine Nachricht ein oder markiere eine.' },
     msgPrivacy: {
       en: 'The text stays in this window. Links are read, never opened. Nothing is sent.',

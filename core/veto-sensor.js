@@ -237,9 +237,29 @@
     if (ce !== null && ce.toLowerCase() !== 'false') return true;
     return EDITABLE_ROLES.has((c.getAttribute('role') || '').toLowerCase());
   }
+  // The one predicate every reader uses (text, names, labels, headings, terms, quotes). It walks the whole composed ancestry (shadow
+  // hosts included) with no depth cap that fails open: an ancestry that cannot be followed to its end (an odd node, a runaway chain)
+  // counts as editable, and so does anything the browser itself calls editable (isContentEditable: designMode, slotted content).
+  // The answer for a chain is remembered only until the current synchronous read ends, so it can never outlive a page change.
+  const EDIT_MAX = 100000;
+  let EDIT_MEMO = null;
   function inEditable(el) {
-    for (let p = el, k = 0; p && p.nodeType === 1 && k < 80; p = parentOf(p), k++) if (editableAttr(p) || p.tagName === 'TEXTAREA') return true;
-    return false;
+    if (!el) return false;
+    if (!EDIT_MEMO) { EDIT_MEMO = new WeakMap(); Promise.resolve().then(function () { EDIT_MEMO = null; }); }
+    const path = [];
+    let res = false;
+    try {
+      for (let p = el; p; p = parentOf(p)) {
+        if (p.nodeType !== 1) { res = true; break; }
+        const m = EDIT_MEMO.get(p);
+        if (m !== undefined) { res = m; break; }
+        path.push(p);
+        if (p.isContentEditable === true || editableAttr(p) || p.tagName === 'TEXTAREA') { res = true; break; }
+        if (path.length > EDIT_MAX) { res = true; break; }
+      }
+    } catch (e) { res = true; }   // an ancestor that cannot be asked is read as editable
+    for (let i = 0; i < path.length; i++) EDIT_MEMO.set(path[i], res);
+    return res;
   }
   // Reading is iterative (a page can nest tens of thousands of elements deep) and bounded in nodes and characters; `textCut`
   // says that the budget ended a read, so the snapshot can report that its text is partial.
@@ -266,7 +286,7 @@
         if (BTN_TYPES.has(ty) && c.value) out.push(' ', c.value, ' ');   // a button's value is its label; any other input's value is the person's
         continue;
       }
-      if (tag === 'TEXTAREA' || editableAttr(c)) continue;
+      if (tag === 'TEXTAREA' || editableAttr(c) || c.isContentEditable === true) continue;
       if (tag === 'SLOT' && c.assignedNodes) {
         const assigned = c.assignedNodes({ flatten: true });
         if (assigned.length) { for (let i = assigned.length - 1; i >= 0; i--) stack.push(assigned[i]); continue; }
@@ -281,7 +301,7 @@
   }
   function textOf(el) {
     if (!el) return '';
-    if (el.nodeType === 1 && parentOf(el) && inEditable(el)) return '';
+    if (el.nodeType === 1 && inEditable(el)) return '';
     const out = [];
     collect(el.shadowRoot || el, out);
     return clean(out.join(''));
@@ -617,6 +637,52 @@
       if (!faded && !isZero && drawnNothing(p, p === el, win)) { faded = true; n++; }
     }
     return n;
+  }
+  // Inert as a browser treats it: the attribute on the control or on any ancestor, through shadow roots (closest() stops at a boundary).
+  function inertComposed(el) {
+    for (let p = el, k = 0; p && p.nodeType === 1; p = parentOf(p), k++) {
+      if (p.hasAttribute('inert')) return true;
+      if (k > 100000) return true;   // a chain that cannot be followed to its end is not trusted to be available
+    }
+    return false;
+  }
+  // Unavailable for good: the control itself is not on screen (the hidden attribute while it still hides, display:none, visibility:hidden
+  // computed on it, which also covers an ancestor's visibility:hidden). A control inside a hidden or closed PANEL (an ancestor with the
+  // hidden attribute or display:none, a closed <details> or <dialog>) is only a deeper layer: it can be reached by opening the panel.
+  function hiddenForGood(el, win) {
+    const cs = win.getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse') return true;
+    return el.hasAttribute('hidden') && cs.display === '';   // a detached or unstyled page: the attribute is all there is
+  }
+  // Does a form ask for a card or a bank account? Read from the fields themselves (the autocomplete tokens cc-*, names, ids, labels,
+  // placeholders in the four languages, a card-shaped numeric box), through open shadow roots, and through fields that belong to the
+  // form from outside it (form.elements). A disabled or inert field asks nothing. Used for a submit that came without a submit button.
+  const RE_CARD_FIELD = /(?:^|[^a-z])(?:card[\s_-]?(?:number|no|num|holder|exp\w*|cvc|cvv|csc)|cc[\s_-]?(?:number|num|csc|cvc|exp\w*|name)|(?:credit|debit|bank|payment)[\s_-]?card|cvc|cvv|csc|iban|kaart(?:nummer|nr)?|bankkaart|kredietkaart|creditcard|carte[\s_-]?(?:bancaire|bleue|de[\s_-]?cr[eé]dit)|num[eé]ro[\s_-]?de[\s_-]?carte|kartennummer|kreditkarte|karteninhaber|pr[uü]fnummer)(?![a-z])/i;
+  function cardField(e) {
+    if (!e || e.nodeType !== 1 || e.disabled === true) return false;
+    const tag = e.tagName.toUpperCase();
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
+    const ty = (e.getAttribute('type') || 'text').toLowerCase();
+    if (tag === 'INPUT' && NOT_TEXT_INPUT.has(ty)) return false;
+    if ((e.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).some(function (t) { return t.indexOf('cc-') === 0; })) return true;
+    if (RE_CARD_FIELD.test([e.getAttribute('name'), e.id, e.getAttribute('placeholder'), e.getAttribute('aria-label'), e.getAttribute('title')].filter(Boolean).join(' '))) return true;
+    if (/\d{4}[\s-]\d{4}[\s-]\d{4}/.test(e.getAttribute('placeholder') || '')) return true;
+    const ml = parseInt(e.getAttribute('maxlength'), 10);
+    return (e.getAttribute('inputmode') || '').toLowerCase() === 'numeric' && ml >= 13 && ml <= 23;
+  }
+  function formAsksCard(form) {
+    let list = [];
+    try { list = composedElements(form, 500).list; } catch (e) { list = []; }
+    try { const fe = form.elements; if (fe) for (let i = 0; i < fe.length && i < 200; i++) list.push(fe[i]); } catch (e) { /* ignore */ }
+    for (let i = 0; i < list.length; i++) if (cardField(list[i]) && !inertComposed(list[i])) return true;
+    return false;
+  }
+  // A search or navigation form: it looks things up, it is not a purchase, whatever else is on the page.
+  function isSearchForm(form) {
+    const role = (form.getAttribute('role') || '').toLowerCase();
+    if (role === 'search') return true;
+    try { if (form.querySelector('input[type="search"],[role="searchbox"]')) return true; } catch (e) { /* ignore */ }
+    return !!(form.closest && form.closest('[role="search"]'));
   }
   function parentOf(n) { return n.parentElement || (n.parentNode && n.parentNode.host) || null; }
   // Is node inside rootEl, counting open shadow trees as part of their host? `rootEl.contains` stops at a shadow boundary, so a control
@@ -1121,7 +1187,8 @@
       if (CONTROL_ROLES.has(it.role)) {
         try {
           if (el.matches(':disabled') || (el.getAttribute('aria-disabled') === 'true' && !/^(?:BUTTON|INPUT|SELECT|TEXTAREA|OPTION)$/.test(it.tag))) row.disabled = true;
-          if (el.closest('[inert]')) row.inert = true;
+          if (inertComposed(el)) row.inert = true;
+          if (hiddenForGood(el, win)) row.hidden = true;
         } catch (e) { /* an element that cannot be asked is read as available */ }
       }
       row.prominence = 0;
@@ -3428,6 +3495,19 @@
       if (gapOnly()) return tiedToGap(ctl);
       return isCommitCtl(ctl) || (bindingGaps().length > 0 && tiedToGap(ctl));
     }
+    // A form submitted without a submit button to judge it by. It is a payment when the page marked it so, when it asks for a card, or
+    // when it holds a commit control of its own (the page's report already says a pause is wanted, which is the transaction evidence).
+    // A search or navigation form is none of these, whatever else the page shows: a total elsewhere on the page does not make it one.
+    function paymentForm(form) {
+      const g = PAGE_MARKS ? (form.closest('[data-veto-group]') || form.querySelector('[data-veto-group="pay"]')) : null;
+      if (g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay') return true;
+      if (formAsksCard(form)) return true;
+      if (isSearchForm(form)) return false;
+      let list = [];
+      try { list = form.querySelectorAll('button,input[type="button"],[role="button"],a[href]'); } catch (e) { list = []; }
+      for (let i = 0; i < list.length && i < 100; i++) if (list[i] !== host && isCommitCtl(list[i])) return true;
+      return false;
+    }
     // What this event is, if it is a step Veto holds: { kind, ctl, form, submitter } or null.
     function classify(e) {
       const path = e.composedPath ? e.composedPath() : [e.target];
@@ -3437,13 +3517,20 @@
         kind = 'submit'; form = e.target;
         if (!form || form.nodeType !== 1 || !containsComposed(rootEl, form)) return null;
         submitter = e.submitter || null;
-        ctl = submitter && containsComposed(rootEl, submitter) ? submitter : form.querySelector('button:not([type]),button[type=submit],input[type=submit],input[type=image]');
-        if (!ctl) {
-          const g = PAGE_MARKS ? (form.closest('[data-veto-group]') || form.querySelector('[data-veto-group="pay"]')) : null;
-          if (!(g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay')) return null;
-          if (gapOnly()) return null;
-          ctl = form;
-        } else if (!pausesAt(ctl)) return null;
+        if (submitter && containsComposed(rootEl, submitter)) {
+          ctl = submitter;
+          if (!pausesAt(ctl)) return null;
+        } else {
+          // No submitter (Enter in a field handled by a script, form.requestSubmit() with no argument, a form with no submit button at all).
+          // The first submit button, if it is a commit control, is the step. Otherwise the form itself is the step when it is a payment
+          // form: marked as one by the page, or asking for a card, or carrying a commit control or a total of its own.
+          const first = form.querySelector('button:not([type]),button[type=submit],input[type=submit],input[type=image]');
+          if (first && pausesAt(first)) ctl = first;
+          else {
+            if (gapOnly() || !paymentForm(form)) return null;
+            ctl = form;
+          }
+        }
       } else {
         ctl = controlIn(path);
         if (!ctl) return null;

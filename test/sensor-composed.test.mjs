@@ -63,6 +63,15 @@ var CASES = {
   editableTerms: '<div data-veto-terms="terms">Fine print <span contenteditable="true">SECRETTERMS</span></div><button>Pay EUR 20.00</button>',
   typedPrice: '<h2>Order</h2><div contenteditable="true">SECRETPRICE Total EUR 99.99</div><button>Pay EUR 20.00</button>'
 };
+// an editable region of any depth stays editable: the heading and the button are 80, 81, 500 and 3000 divs below it
+[80, 81, 500, 3000].forEach(function (n) {
+  var open = '', close = '';
+  for (var i = 0; i < n; i++) { open += '<div>'; close += '</div>'; }
+  CASES['deep' + n] = '<div contenteditable="true">' + open + '<h2>SECRETDEEP' + n + '</h2><button>Pay EUR 20.00</button>' + close + '</div>';
+  CASES['deepSection' + n] = '<div contenteditable="true">' + open + '<section><div>SECRETDEEPBLOCK' + n + '</div><div><button>Pay EUR 20.00</button></div></section>' + close + '</div>';
+});
+// the same for a role=textbox ancestor and an editable host holding a shadow tree
+CASES.deepTextbox = '<div role="textbox">' + new Array(120).join('<div>') + '<h2>SECRETDEEPROLE</h2><button>Pay EUR 20.00</button>' + new Array(120).join('</div>') + '</div>';
 Object.keys(CASES).forEach(function (k) {
   try {
     var s1 = snap(CASES[k]);
@@ -85,6 +94,9 @@ try {
   out.honest = h.elements.map(function (e) { return e.heading || ''; });
   var h2 = snap('<h3>Choose your plan <span contenteditable="true">SECRETSPAN</span></h3><button>Pay EUR 20.00</button>');
   out.honestMixed = h2.elements.map(function (e) { return e.heading || ''; });
+  var deepOpen = new Array(601).join('<div>'), deepClose = new Array(601).join('</div>');
+  var hd = snap(deepOpen + '<h2>Deep honest heading</h2><button>Pay EUR 20.00</button>' + deepClose);
+  out.honestDeep = hd.elements.map(function (e) { return e.heading || ''; });
   var h3 = snap('<section><div>Payment details</div><div><button>Pay EUR 20.00</button></div></section>');
   out.honestBlock = h3.elements.map(function (e) { return e.heading || ''; });
 } catch (e) { out.errors.push('honest: ' + String(e && e.stack || e)); }
@@ -95,7 +107,7 @@ test('typed text is nowhere in the snapshot: not in text, names, headings, terms
   const res = runPage(CORE, PRIVACY);
   assert.deepEqual(res.errors, []);
   const names = Object.keys(res.cases);
-  assert.ok(names.length >= 13, 'every case ran: ' + names);
+  assert.ok(names.length >= 22, 'every case ran: ' + names);
   for (const k of names) {
     for (const mode of ['plain', 'marked']) {
       const hit = /SECRET\w*/.exec(res.cases[k][mode]);
@@ -107,6 +119,7 @@ test('typed text is nowhere in the snapshot: not in text, names, headings, terms
   assert.ok(res.honest.includes('Choose your plan'), JSON.stringify(res.honest));
   assert.ok(res.honestMixed.includes('Choose your plan'), 'the page-written part of a mixed heading stays: ' + JSON.stringify(res.honestMixed));
   assert.ok(res.honestBlock.includes('Payment details'), JSON.stringify(res.honestBlock));
+  assert.ok(res.honestDeep.includes('Deep honest heading'), 'a deep page that is not editable keeps its headings: ' + JSON.stringify(res.honestDeep));
 });
 
 // ------------------------------------------------------------------------------------------------ 2. a checkout built as a web component
@@ -148,6 +161,37 @@ ${FINISH}
     await pump(300);
     var s = m.pauseState();
     out.open = s.open; out.held = s.held; out.sentWhileHeld = window.__sent;
+    out.noneInk = getComputedStyle(m.root.querySelector('.ink')).display;   // mode "none" draws no outline: a mark that merely exists proves nothing there
+    m.destroy();
+    // The outline, in a mode that draws it (markup): one finding per run, pointing at exactly one shadow control. The mark that encloses
+    // THAT control's box must be rendered (computed display and visibility of the mark and of the layer it is drawn in), and the mark of
+    // the other control must not exist: so neither control can stand in for the other.
+    function boxOf(el) { var b = el.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }
+    function encloses(a, b) { return Math.abs(a.x - (b.x - 4)) < 2.5 && Math.abs(a.y - (b.y - 4)) < 2.5 && Math.abs(a.w - (b.w + 8)) < 3 && Math.abs(a.h - (b.h + 8)) < 3; }
+    out.outline = {};
+    // headless virtual time paints no frames reliably, and the sensor lays out on the next frame: give it a frame clock that always ticks
+    window.requestAnimationFrame = function (f) { return setTimeout(function () { f(performance.now()); }, 16); };
+    window.cancelAnimationFrame = function (i) { clearTimeout(i); };
+    var targets = { pay: [payRow, sr.getElementById('pay')], gift: [giftRow, sr.querySelector('label')] }  // the gift box is outlined with its label (the control a person points at);
+    for (var name in targets) {
+      var row = targets[name][0], el = targets[name][1];
+      var rr = JSON.parse(JSON.stringify(rep));
+      rr.decision = { action: 'pause', pauseSeconds: 0, reasons: [], help: [] };
+      rr.findings = [{ code: 'preticked_addon', severity: 3, elementIds: [row.id], title: { en: 'A box was ticked for you' }, evidence: [{ source: 'page', quote: 'Gift wrap EUR 3.00', ref: row.id }] }];
+      var mm = Veto.sensor.mount(app, rr, { lang: 'en', mode: 'markup', float: true, dismiss: true, calm: true, pageMarks: false, closedShadow: false, url: location.href });
+      // the layout runs on the next animation frame: wait until the outline layer has been sized (it is 0 x 0 until then)
+      for (var w = 0; w < 40 && !(parseFloat(mm.root.querySelector('.ink').getAttribute('width')) > 0); w++) await pump(100);
+      await pump(100);
+      var tb = boxOf(el), marks = Array.prototype.slice.call(mm.root.querySelectorAll('.mk'));
+      var inkEl = mm.root.querySelector('.ink');
+      var info = marks.map(function (g) {
+        var ln = g.querySelector('.ln'), cs = getComputedStyle(g), lcs = getComputedStyle(ln);
+        return { box: boxOf(ln), display: cs.display, visibility: lcs.visibility, strokeW: lcs.strokeWidth, attrDisplay: g.getAttribute('display'), inkDisplay: getComputedStyle(inkEl).display, inkVisibility: getComputedStyle(inkEl).visibility };
+      });
+      out.outline[name] = { target: tb, marks: info.length, shown: info.filter(function (i) { return encloses(i.box, tb); }),
+        other: info.filter(function (i) { return encloses(i.box, boxOf(name === 'pay' ? sr.querySelector('label') : sr.getElementById('pay'))); }).length, all: info.map(function (i) { return i.box; }) };
+      mm.destroy();
+    }
   } catch (e) { out.errors.push(String(e && e.stack || e)); }
   finish(out);
 })();
@@ -162,4 +206,18 @@ test('a checkout built as a web component: the pay button in an open shadow root
   assert.equal(res.open, true, 'a press on it is held (the pause sheet is open): ' + JSON.stringify(res));
   assert.equal(res.sentWhileHeld, 0, 'the page did not receive the press while it was held');
   assert.ok(res.marksShown >= 1, 'the outline resolves to the shadow control: ' + JSON.stringify({ marks: res.marks, shown: res.marksShown }));
+  assert.equal(res.noneInk, 'none', 'in mode none the outline layer is not displayed, so the visible-mode check below is the real one');
+  // rendered, for the specific target (mode "markup" draws the outlines; mode "none" never does)
+  for (const name of ['pay', 'gift']) {
+    const o = res.outline[name];
+    assert.ok(o.target.w > 0 && o.target.h > 0, name + ' control has a box on screen: ' + JSON.stringify(o.target));
+    assert.equal(o.shown.length, 1, name + ': exactly one outline encloses that control: ' + JSON.stringify(o));
+    const m = o.shown[0];
+    assert.notEqual(m.display, 'none', name + ' outline is displayed'); assert.equal(m.attrDisplay, null);
+    assert.equal(m.visibility, 'visible', name + ' outline is visible');
+    assert.notEqual(m.inkDisplay, 'none', 'the layer the outline is drawn in is displayed');
+    assert.equal(m.inkVisibility, 'visible');
+    assert.ok(parseFloat(m.strokeW) > 0, name + ' outline has a stroke');
+    assert.equal(o.other, 0, name + ': the other control got no outline of its own: ' + JSON.stringify(o));
+  }
 });

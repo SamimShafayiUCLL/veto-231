@@ -134,6 +134,7 @@ function fnv(str) {
 // action id instead ("a12-3f9c": its place on the page plus a hash of what it is), and the snapshot is rewritten to
 // use it, so the report, the card and the guard all speak in ids the page did not write. The page's own id is still
 // accepted as input when it is short and unique.
+const ACTION_ID_SHAPE = /^a\d+-[0-9a-z]{1,4}$/i;   // every id this server can issue; anything of this shape that is not a current action id names nothing
 const ALIAS_OK = /^[A-Za-z][\w.:-]{0,39}$/;   // a short, plain token: no spaces, no markup, no instruction-shaped text
 function assignActionIds(snapshot) {
   const src = Array.isArray(snapshot.elements) ? snapshot.elements : [];
@@ -152,12 +153,16 @@ function assignActionIds(snapshot) {
     const alias = e.authorId;   // kept apart from the reader's own id: lookup only
     if (typeof alias === 'string' && ALIAS_OK.test(alias)) { if (byAlias.has(alias)) dupAlias.add(alias); else byAlias.set(alias, copy); }
   });
-  dupPage.forEach((id) => byPage.delete(id));   // an id the page repeats names nothing in particular
-  // An alias must name exactly one control and must not collide with anything else the caller could mean: a repeated alias, an
-  // action id of this server, or the reader's own id of another control is dropped (never a guess).
-  dupAlias.forEach((id) => byAlias.delete(id));
-  [...byAlias.keys()].forEach((id) => { if (byAction.has(id) || (byPage.has(id) && byPage.get(id) !== byAlias.get(id)) || dupPage.has(id)) byAlias.delete(id); });
-  return { snapshot: Object.assign({}, snapshot, { elements }), byAction, byPage, byAlias };
+  // One explicit set of input strings that name more than one control (or could be taken for a server id). They are refused
+  // before any fallback lookup, so a string can never silently resolve through a second map.
+  const ambiguous = new Set([...dupPage, ...dupAlias]);
+  byAlias.forEach((el, id) => { if (byPage.has(id) && byPage.get(id) !== el) ambiguous.add(id); });   // alias of one control, reader id of another
+  byPage.forEach((el, id) => { if (byAlias.has(id) && byAlias.get(id) !== el) ambiguous.add(id); });
+  ambiguous.forEach((id) => { byAlias.delete(id); byPage.delete(id); });
+  // The whole opaque action-id namespace belongs to this server: a page alias or reader id in that shape is never a lookup key.
+  [...byAlias.keys()].forEach((id) => { if (ACTION_ID_SHAPE.test(id)) byAlias.delete(id); });
+  [...byPage.keys()].forEach((id) => { if (ACTION_ID_SHAPE.test(id)) byPage.delete(id); });
+  return { snapshot: Object.assign({}, snapshot, { elements }), byAction, byPage, byAlias, ambiguous };
 }
 
 function str(args, key, { required = false, max = 2048 } = {}) {
@@ -277,8 +282,9 @@ function toolGuardAction(eng, args) {
   const elementId = str(args, 'elementId', { required: true, max: 200 });
   const actionType = str(args, 'actionType', { max: 20 }) || 'click';
   if (!ACTION_TYPES.includes(actionType)) throw new ToolInputError(`"actionType" must be one of ${ACTION_TYPES.join(', ')}.`);
+  if (ids.ambiguous.has(elementId)) throw new ToolInputError('That id is ambiguous on this page: the page gives it to more than one control. Use an actionId from veto_check_page (actionableElements[].actionId).');
   const hit = ids.byAction.get(elementId) || null;
-  const target = hit ? hit.el : ids.byAlias.get(elementId) || ids.byPage.get(elementId) || null;
+  const target = hit ? hit.el : ACTION_ID_SHAPE.test(elementId) ? null : ids.byAlias.get(elementId) || ids.byPage.get(elementId) || null;
   if (!target) {
     const known = (snapshot.elements || []).filter((e) => e.role !== 'text').slice(0, 30).map((e) => e.id);
     throw new ToolInputError('No control with that id on this page. Known ids: ' + (known.length ? known.join(', ') : '(none found)') + '. Ids come from veto_check_page (actionableElements[].actionId).');

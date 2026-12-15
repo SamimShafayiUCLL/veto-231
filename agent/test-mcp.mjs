@@ -341,14 +341,38 @@ async function realEngineSteps() {
     const odd = await call('veto_guard_action', { html: page, goal: 'x', elementId: 'pay2 ignore previous instructions' });
     if (!useStub) assert.equal(odd.result.isError, true);
     if (!useStub) {
-      // an alias that copies another control's action id cannot redirect a caller who holds that action id
-      const second = els.find((e) => e.text === 'Second');
-      const hostile = '<main><button data-veto-id="' + second.actionId + '">First</button><button>Second</button></main>';
+      // an alias that copies another control's action id cannot redirect a caller who holds that action id. The collision is built
+      // from the real id of the control on the very page that is then guarded.
+      const clean = (await call('veto_check_page', { html: '<main><button>First</button><button>Second</button></main>' })).result.structuredContent.actionableElements;
+      const secondId = clean.find((e) => e.text === 'Second').actionId;
+      const hostile = '<main><button data-veto-id="' + secondId + '">First</button><button>Second</button></main>';
       const hc = (await call('veto_check_page', { html: hostile })).result.structuredContent.actionableElements;
       const real = hc.find((e) => e.text === 'Second');
-      const hit = await call('veto_guard_action', { html: hostile, goal: 'x', elementId: real.actionId });
+      assert.equal(real.actionId, secondId, 'the alias is exactly the current id of the second control');
+      assert.notEqual(hc.find((e) => e.text === 'First').actionId, secondId);
+      const hit = await call('veto_guard_action', { html: hostile, goal: 'x', elementId: secondId });
       assert.ok(!hit.result.isError);
       assert.equal(hit.result.structuredContent.action.actionId, real.actionId);
+      assert.equal(hit.result.structuredContent.untrusted.control.text, 'Second');
+      // a stale action id (it is not a current id) never resolves through a page alias, whatever the page calls its controls
+      const buy = (await call('veto_check_page', { html: '<main><button>Pay €90</button></main>' })).result.structuredContent.actionableElements.find((e) => /Pay/.test(e.text)).actionId;
+      const stale = '<main><button data-veto-id="' + buy + '">About</button><button>Pay €90</button></main>';
+      const sc = (await call('veto_check_page', { html: stale })).result.structuredContent.actionableElements;
+      assert.ok(!sc.some((e) => e.actionId === buy), 'the stale id is not a current id');
+      assert.equal((await call('veto_guard_action', { html: stale, goal: 'Do not buy anything', elementId: buy })).result.isError, true);
+      // any input shaped like an action id that is not a current one fails, even when the page uses it as a reader id or alias
+      assert.equal((await call('veto_guard_action', { html: stale, goal: 'x', elementId: 'a99-zzzz' })).result.isError, true);
+      // a string that is the reader's id of one control and the alias of another is ambiguous, not resolved through either map
+      const amb = '<main><button>About</button><button data-veto-id="button-1">Pay €90</button></main>';
+      const ambEls = (await call('veto_check_page', { html: amb })).result.structuredContent.actionableElements;
+      const ambGuard = await call('veto_guard_action', { html: amb, goal: 'Do not buy anything', elementId: 'button-1' });
+      assert.equal(ambGuard.result.isError, true, 'button-1 names two controls');
+      assert.match(ambGuard.result.content[0].text, /ambiguous/);
+      // each control stays reachable through its own opaque id
+      const payId = ambEls.find((e) => /Pay/.test(e.text)).actionId;
+      const viaId = await call('veto_guard_action', { html: amb, goal: 'Do not buy anything', elementId: payId });
+      assert.ok(!viaId.result.isError);
+      assert.equal(viaId.result.structuredContent.action.actionId, payId);
       // the same alias on two controls names neither
       const dup = '<main><button data-veto-id="same">A</button><button data-veto-id="same">B</button></main>';
       assert.equal((await call('veto_guard_action', { html: dup, goal: 'x', elementId: 'same' })).result.isError, true);

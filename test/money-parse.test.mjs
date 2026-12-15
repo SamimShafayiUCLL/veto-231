@@ -271,3 +271,37 @@ test('standalone OCR reader: the full fixture list reads like the core', () => {
     assert.ok(snap.elements.some((e) => e.price && e.price.amount === want.amount && e.price.currency === want.currency), 'ocr alone line: ' + s + ' ' + JSON.stringify(snap.elements.map((e) => e.price)));
   }
 });
+
+// ---- 15 Dec round 3 (Codex verify of 9747890, findings 10, 17, 18): compact notation, spacing variants, grouped German amounts ------------------
+test('compact "19€99" is major and minor units; a spaced "2 € 99" is a quantity and a price', () => {
+  for (const [t, amount, currency] of [['Pay 19€99', 19.99, 'EUR'], ['Payer 5€50 maintenant', 5.5, 'EUR'], ['Nur 5£50', 5.5, 'GBP'], ['Buy 1.200€50', 1200.5, 'EUR'], ['19,99€', 19.99, 'EUR'], ['2€30', 2.3, 'EUR']]) {
+    const p = U.parsePrice(t);
+    assert.ok(p, t);
+    assert.deepEqual([p.amount, p.currency], [amount, currency], t);
+    assert.deepEqual(U.findPrices(t).map((x) => x.amount), [amount], t + ': one price');
+  }
+  // the quantity in front of the symbol is not the price, with a space on either side of the symbol or none after the number
+  for (const [t, amount] of [['Buy 2 €30 tickets', 30], ['Buy 2 € 99 tickets', 99], ['Buy 2 €99', 99], ['Buy 2€ 99', 99], ['Koop 2 € 99 tickets', 99], ['Acheter 2 € 99 billets', 99], ['Kaufe 2 EUR 99 Tickets', 99], ['Buy iPhone 15 €40', 40]]) {
+    assert.deepEqual(U.findPrices(t).map((x) => x.amount), [amount], t);
+  }
+  // counters: a price with a symbol after it, followed by a number, a share, a duration or another price, is still that price
+  assert.deepEqual(U.findPrices('10 € 15 € 20 €').map((x) => x.amount), [10, 15, 20]);
+  assert.deepEqual(U.findPrices('20 € 15 jours').map((x) => x.amount), [20]);
+  assert.deepEqual(U.findPrices('Pay 9 € 10 % off').map((x) => x.amount), [9]);
+  assert.deepEqual(U.findPrices('9,99 € 15 jours').map((x) => x.amount), [9.99]);
+  assert.deepEqual(U.findPrices('2 000 € 15 jours').map((x) => x.amount), [2000]);
+  assert.deepEqual(U.findPrices('€5 for 3 tickets').map((x) => x.amount), [5]);
+});
+
+test('pay verbs: German "Jetzt 1.200,00 € zahlen" is a payment; "Zahlen und Fakten" and an info phrase are not; "information" inside a pay label does not make it info', () => {
+  for (const t of ['Jetzt 1.200,00 € zahlen', 'Sofort 1.200,00 € zahlen', 'Jetzt 25,00 € zahlen', 'Jetzt per Karte zahlen', 'Zahle 1.200,00 € jetzt', 'Zahle 25 €', 'Jetzt zahlen']) assert.equal(U.isCommit(t), true, t);
+  for (const t of ['Zahlen und Fakten', 'Jetzt Zahlen und Fakten entdecken', 'Jetzt. Zahlen im Überblick']) assert.equal(U.isCommit(t), false, t);
+  for (const t of ['Pay with saved information', 'Pay and get help', 'Pay with saved info', 'Betalen met opgeslagen informatie', 'Payer avec les informations enregistrées', 'Jetzt mit gespeicherten Informationen zahlen', 'Pay €25 (info)']) assert.equal(U.isCommit(t), true, t);
+  for (const t of ['How to pay', 'Hoe betalen', 'Comment payer', 'Comment payer ?', 'Wie zahle ich', 'Betalen: meer info', 'Pay (info)', 'Pay: learn more', 'Payer par virement : info', 'Learn more about how to pay', 'payment information']) assert.equal(U.isCommit(t), false, t);
+});
+
+test('billing-period adjectives (weekly, monthly, wekelijks, hebdomadaire, wöchentlich) are periods in every language', () => {
+  const per = (t) => { const s = core.analyze({ text: t, elements: [{ id: 'b', role: 'button', text: 'Pay now', group: 'pay', layer: 1, prominence: 1 }], terms: [] }); return s.commitment && s.commitment.price && s.commitment.price.value && s.commitment.price.value.period; };
+  for (const [t, p] of [['€9.99 monthly. Minimum term 12 months.', 'month'], ['€9.99 weekly. Minimum term 12 months.', 'week'], ['€ 9,99 maandelijks. Minimale looptijd 12 maanden.', 'month'], ['€ 9,99 wekelijks. Minimale looptijd 12 maanden.', 'week'],
+    ['9,99 € mensuel. Engagement de 12 mois.', 'month'], ['9,99 € hebdomadaire. Engagement de 12 mois.', 'week'], ['9,99 € wöchentlich. Mindestlaufzeit 12 Monate.', 'week'], ['9,99 € vierwöchentlich. Mindestlaufzeit 12 Monate.', '4 weeks']]) assert.equal(per(t), p, t);
+});

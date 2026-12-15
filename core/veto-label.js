@@ -905,11 +905,23 @@
       if (!val(Lb[f]) && matters && !out.mismatches.some(function (m) { return m.field === f; })) mm(f, 'missing', null, pv, 'missing', /^(?:minimumTerm|earlyCancelFee|autoRenew)$/.test(f) ? 'high' : 'medium');
     });
     out.ok = out.mismatches.length === 0;
+    // Does a stated label line claim a commitment (as opposed to "none")?
+    const affirms = function (f, v) {
+      if (f === 'minimumTerm') return typeof v.months !== 'number' || v.months > 0;
+      if (f === 'noticePeriod') return typeof v.days !== 'number' || v.days > 0;
+      if (f === 'earlyCancelFee') return v.applies !== false;
+      if (f === 'autoRenew') return v.renews !== false;
+      if (f === 'cancel') return Array.isArray(v.channels) ? v.channels.length > 0 : true;
+      return true;
+    };
     // A claim the page gives nothing to check it against is not confirmed, and is not a contradiction either: listed apart.
     LINES.forEach(function (f) {
       const lv = val(Lb[f]);
-      if (!lv || val(P[f]) || (P[f] && P[f].status === 'not_applicable')) return;
+      if (!lv || val(P[f])) return;
       if (f === 'virtualCurrency' && !lv.used) return;
+      // Where the page marks a line not applicable, only a claim of "nothing" agrees with it. Every affirmative commitment
+      // (a renewal, a minimum term, a notice period, a cancellation fee, a cancel channel) has no support there.
+      if (P[f] && P[f].status === 'not_applicable' && !affirms(f, lv)) return;
       if (out.mismatches.some(function (m) { return m.field === f; })) return;
       out.unverifiable.push({ field: f, kind: 'unverifiable', severity: 'low', label: lv, labelSays: tri(function (l) { return display(f, Lb[f], l); }), text: tri(function (l) { return pick(T.mismatch.unverifiable, l); }) });
     });

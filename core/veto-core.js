@@ -74,11 +74,20 @@
   // read as one of them and flagged ambiguous), złoty and forint. "Fr." and "Ft" are left out: they are also Friday and feet.
   const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
-  // "2 €30": the symbol belongs to the amount after it, so a number + symbol followed straight by a digit is not a price.
-  const PRICE = '(?:' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
+  // Compact "19€99" / "5£50": no space on either side and exactly two digits after the symbol is major and minor units (19.99), as French and Belgian shops write it.
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])\\d{1,3}(?:\\.\\d{3})*[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  // A small whole number in front of a currency is a quantity when another number follows the symbol: "2 €30", "2 € 99 tickets", "Buy 2 €99" read as 2 x the price after the symbol,
+  // with or without a space on either side ("2 €30" and "2 € 99" are the same shape). It stays a price when what follows is itself a price ("10 € 15 € 20 €"),
+  // a share or a duration ("20 € 15 jours", "9 € 10 %").
+  const PLAIN_INT = '\\d{1,3}(?!\\d|[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d)';
+  const DUR_AFTER = '(?:%|(?:days?|jours?|dagen|tage[n]?|weeks?|weken|semaines?|wochen?|months?|maanden|maand|mois|monate[n]?|monat|years?|jaar|jaren|ans?|ann[ée]es?|jahre[n]?|jahr|hours?|uur|heures?|stunden?|minutes?|minuten|nights?|nuits?|nachten|n[äa]chte)(?![a-zà-ÿ]))';
+  const QTY_FOLLOWS = '\\s?\\d(?![\\d.,]*\\s?(?:' + DUR_AFTER + '|' + CUR + '))';
+  const PRICE = '(?:' + PRICE_COMPACT + '|' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM +
+    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FOLLOWS + ')' +
+    '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
   const RE_PRICE = R(PRICE);
   const RE_PRICE_1 = R(PRICE, 'i');
-  const PERIOD = '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|4 wochen|vier wochen|quarter|kwartaal|trimestre|quartal|day|dag|jour|tag)(?![a-zéäöü])|\\s(monatlich|jährlich|wöchentlich|vierteljährlich|täglich)(?![a-zäöü]))';
+  const PERIOD = '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|4 wochen|vier wochen|quarter|kwartaal|trimestre|quartal|day|dag|jour|tag)(?![a-zéäöü])|\\s(monatlich|jährlich|wöchentlich|vierteljährlich|täglich|vierwöchentlich|zweiwöchentlich|halbjährlich|monthly|yearly|annually|weekly|daily|quarterly|bi-?weekly|fortnightly|four-?weekly|maandelijks|jaarlijks|wekelijks|dagelijks|driemaandelijks|vierwekelijks|tweewekelijks|mensuel(?:le)?|annuel(?:le)?|hebdomadaire|quotidien(?:ne)?|trimestriel(?:le)?|bimensuel(?:le)?)(?![a-zäöüéè]))';
   const RE_PRICE_PERIOD = R(PRICE + PERIOD);
   const RE_PERIOD_AT = R('^' + PERIOD, 'i');   // not global: a global regex used with exec() keeps its position between pages
   // Intro prices: "€0,01 (was €21,99) for the first year, with a 3-year term; you pay €45,99 today".
@@ -86,6 +95,9 @@
   // "...for the first 6 months", "voor de eerste 3 maanden", "pendant les 3 premiers mois", "für die ersten 3 Monate" right after a price: an introductory
   // phase of that many months. "for 12 months" alone is a term, not an intro, so the word "first" is required.
   const RE_INTRO_FIRST = R('^[^.!?]{0,24}?(?:\\b(?:for|voor|pendant|pour|für|gedurende|during)\\s+)?(?:the |de |les |die )?(?:(?:first|eerste|erste[nr]?)\\s+(?:(\\d{1,2})\\s*)?(months?|maand(?:en)?|monat(?:e|en)?)|premi(?:er|ère)\\s+(mois)|(\\d{1,2})\\s+premi(?:ers|ères?)\\s+(mois)|premi(?:ers|ères)\\s+(mois))(?![a-zéäöü])', 'i');
+  // The same intro phase without the word "first", when a later price follows: "€5/month for 3 months, then €100/year", "voor 6 maanden, daarna ...".
+  // The "then" word must follow right behind the period; "€10/month for 12 months. Minimum term 12 months." stays a term.
+  const RE_INTRO_BOUNDED = R('^[^.!?]{0,24}?\\b(?:for|voor|pendant|pour|für|gedurende|during)\\s+(\\d{1,2})\\s*(?:(months?|maand(?:en)?|mois|monat(?:e|en)?)|(years?|jaar|jaren|ans?|jahre?n?))(?![a-zéäöü])(?=[\\s,;:(\\-–—]{0,6}(?:and |en |et |und )?(?:then|afterwards|after that|thereafter|from then on|daarna|vervolgens|nadien|hierna|ensuite|puis|après|danach|anschließend|dann|später)\\b)', 'i');
   const RE_INTRO_TERM = R('(?:with|bij|met|avec|pour|bei|mit)\\s+(?:an?\\s+|een\\s+|une?\\s+|einer\\s+)?(\\d{1,2})[\\s-]?\\/?\\s?(?:yr|years?|jaar|jaren|ans?|jahre?n?)\\b|(?:term|termijn|registratie|registration|durée|engagement|laufzeit) (?:van|de|of|von) (\\d{1,2}) (?:jaar|jaren|ans|years?|jahren?)', 'i');
   const RE_PAY_TODAY = R('(?:you(?:\'ll)? pay|je betaalt|u betaalt|vous payez|sie zahlen)\\s+(' + PRICE + ')\\s+(?:today|now|vandaag|nu|aujourd\'hui|maintenant|heute|jetzt)|(?:today|vandaag|aujourd\'hui|heute)(?: te betalen| à payer| zu zahlen)?:?\\s*(' + PRICE + ')', 'i');
   // An "estimated value" or "worth" next to a price is not what you pay.
@@ -137,12 +149,14 @@
   const RE_NUM_IN = new RegExp(NUM);
   /** One price from a regex match of RE_PRICE inside s: { amount, currency, quote, index, ambiguous?, negative? } or null.
       A minus right in front of the amount or after the symbol ("-€5", "€-5", "−5,00 €") makes it negative: a credit, not a charge. */
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:\.\d{3})*)([€£$])(\d{2})$/;
   function priceFromMatch(m, s) {
-    const nm = RE_NUM_IN.exec(m[0]);
+    const cmp = RE_COMPACT_PRICE.exec(m[0]);   // "19€99" is 19.99: major and minor units around the symbol
+    const nm = cmp ? { 0: cmp[1], index: 0 } : RE_NUM_IN.exec(m[0]);
     if (!nm) return null;
-    let amount = parseAmount(nm[0]);
+    let amount = cmp ? parseAmount(cmp[1]) + Number(cmp[3]) / 100 : parseAmount(nm[0]);
     if (!isFinite(amount)) return null;
-    const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s\-−]/g, '');
+    const tok = cmp ? cmp[2] : (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s\-−]/g, '');
     const cur = currencyOfToken(tok);
     if (!cur) return null;
     let negative = /[\-−]\s?$/.test(m[0].slice(0, nm.index));
@@ -690,10 +704,14 @@
     '|koop|kopen|betaal|betalen|bestel|bestellen|afrekenen|abonneer|boek|boeken|bevestig\\w*|ontgrendel|word lid|doorgaan naar betal\\w+' +
     '|acheter|achetez|payer|payez|commander|commandez|abonnez|réserver|réservez|confirmer|débloquer|profiter|kaufen|kaufe|bezahlen|bezahle|bestellen|bestelle|buchen|buche|abonniere[n]?|freischalten|beitreten|aufladen|bestätige\\w*|zahlungspflichtig\\w*|zur kasse|mitglied werden)\\b|s\'abonner|je m\'abonne|j\'en profite' +
     // German "zahlen": a verb only next to a word that makes it an act ("Jetzt zahlen", "Jetzt 25,00 € zahlen", "Jetzt per Karte zahlen") or on its own. "Zahlen und Fakten" (numbers) is not.
-    '|\\b(?:jetzt|nun|sofort|direkt)\\b[^.!?\\n]{0,40}?\\bzahlen\\b(?!\\s+(?:(?:und|&)\\s+(?:fakten|daten|statistik\\w*|zahlen)|(?:im|in|der|des|zum|zur|dem)\\s))|\\bzahle\\b[^.!?\\n]{0,12}?\\b(?:jetzt|sofort|nun)\\b|^\\s*zahlen\\s*$', 'i');
+    // The words between may hold an amount with dots in it ("Jetzt 1.200,00 € zahlen"): a dot right before a digit is not the end of a sentence.
+    '|\\b(?:jetzt|nun|sofort|direkt)\\b(?:[^.!?\\n]|\\.(?=\\d)){0,40}?\\bzahlen\\b(?!\\s+(?:(?:und|&)\\s+(?:fakten|daten|statistik\\w*|zahlen)|(?:im|in|der|des|zum|zur|dem)\\s))|\\bzahle\\b(?:[^.!?\\n]|\\.(?=\\d)){0,24}?\\b(?:jetzt|sofort|nun)\\b|\\bzahle\\b\\s*(?:[€$£]|\\d)|^\\s*zahlen\\s*$', 'i');
   // A link that is only about paying ("How to pay", "Betalen via factuur: info", "Comment payer ?") is not a purchase: it names no price
   // and no "now". A control with a price, or with "now", is judged by its pay word as before.
-  const RE_PAY_INFO = R('\\b(?:info|infos|information|informatie|informations|help|faq|hulp|uitleg|aide|how (?:to|do i|can i|does)|hoe (?:kan ik |moet ik |werkt )?(?:het )?betal\\w*|comment (?:payer|puis-je|ça)|wie (?:zahle|bezahle|funktioniert)|so funktioniert|learn more|read more|more (?:about|info)|meer (?:weten|info)|lees meer|en savoir plus|mehr (?:erfahren|infos?|dazu)|erfahre\\w*)\\b', 'i');
+  // An info phrase counts only as a complete construction: a question or "learn more" that OPENS the label ("How to pay", "Comment payer ?", "Hoe betalen"),
+  // or an info word that CLOSES it after a separator ("Betalen: meer info", "Pay (info)"). The word "information" or "help" somewhere inside an
+  // affirmative label ("Pay with saved information", "Pay and get help") does not make it informational.
+  const RE_PAY_INFO = R('^[\\s"\'«“(\\[]*(?:how (?:to|do i|can i|does|do you|do we)\\b|hoe (?:kan ik |moet ik |werkt |gaat |kun je |kan je )?|comment (?:payer|puis-je|ça|fonctionne|régler)|wie (?:zahle|bezahle|funktioniert|kann)|so funktioniert|learn more|read more|more (?:about|info)|meer (?:weten|info)|lees meer|en savoir plus|mehr (?:erfahren|infos?|dazu)|erfahre\\w*)|[:\\-–—|(\\[·?]\\s*(?:(?:more|meer|plus d\') )?(?:info|infos|information|informatie|informations|help|faq|hulp|uitleg|aide|learn more|read more|lees meer|en savoir plus|mehr erfahren)\\s*[)\\]?.!]*\\s*$', 'i');
   const RE_PAY_NOW = R('\\b(?:now|nu|maintenant|jetzt|sofort|today|vandaag|aujourd\'hui|heute|direct|meteen)\\b', 'i');
   function isCommitText(t) {
     t = String(t == null ? '' : t);
@@ -3601,7 +3619,7 @@
   }
 
   // ---- The fine-print X-ray ---------------------------------------------------------------------------------------
-  const PERIOD_NAME = [[/^(?:month|mo|maand|mnd|mois|monat)/i, 'month'], [/^(?:year|yr|jaar|an|année|jahr|jährlich)/i, 'year'], [/^(?:4|vier) /i, '4 weeks'], [/^(?:week|semaine|woche|wöchentlich)/i, 'week'], [/^(?:quarter|kwartaal|trimestre|quartal|vierteljährlich)/i, 'quarter'], [/^(?:day|dag|jour|tag|täglich)/i, 'day']];
+  const PERIOD_NAME = [[/^(?:month|mo|maand|mnd|mois|monat|mensuel)/i, 'month'], [/^(?:year|yr|jaar|an|année|jahr|jährlich)/i, 'year'], [/^(?:4|vier) |^(?:four-?week|vierw)/i, '4 weeks'], [/^(?:week|wekelijks|semaine|woche|wöchentlich|hebdomadaire)/i, 'week'], [/^(?:quarter|kwartaal|trimestre|trimestriel|quartal|vierteljährlich|driemaandelijks)/i, 'quarter'], [/^(?:day|dag|jour|tag|täglich|daily|quotid)/i, 'day']];
   const RE_PHONE = R('(?:(?:par )?t[ée]l[ée]phone|tel(?:efoon|ephone)?\\.?|phone|call(?: us)?(?: on| at)?|bel(?: ons)?(?: op)?|appelez(?:-nous)?(?: au)?|nummer|numéro|helpline|klantendienst|klantenservice|service client|telefon(?:nummer)?|tel(?:efon)?\\.|hotline|rufen sie uns an|ruf uns an|rufnummer|servicenummer|servicehotline|kundenservice|kundendienst|anrufen)[:\\s]{1,3}(?:[a-zéäöüß]+\\s){0,3}?((?:\\+\\d{2}[\\s.]?|0)\\d(?:[\\s./-]?\\d){4,18})');
   const RE_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
   const RE_FORM = R('contact ?form|contactformulier|formulaire de contact|kontaktformular');
@@ -3711,16 +3729,18 @@
         // "€5 a month for the first 6 months" (optionally "then €100 per year"): an introductory phase; the later price keeps its own period.
         // Without a later price the rest of the term is unknown, and the minimum cost says nothing rather than 24 x the intro price.
         const lead = ppFirst.corpus.text.slice(ppFirst.end, Math.min(ppFirst.hi, ppFirst.end + 200));
-        const im = RE_INTRO_FIRST.exec(lead);
+        const im = RE_INTRO_FIRST.exec(lead) || RE_INTRO_BOUNDED.exec(lead);
         if (im) {
-          const n = im[1] || im[4] ? Number(im[1] || im[4]) : 1;
+          const bounded = im.length === 4;   // RE_INTRO_BOUNDED: (count)(months)(years)
+          const n = bounded ? Number(im[1]) * (im[3] ? 12 : 1) : im[1] || im[4] ? Number(im[1] || im[4]) : 1;
           if (n > 0) {
             c.price.value.introMonths = n;
             const rest = lead.slice(im[0].length), tm2 = RE_THEN_PRICE.exec(rest);
             const later = tm2 ? parsePrice(tm2[0]) : null;
             if (later && later.amount > 0 && later.currency === p.currency) {
-              const lp = laterPeriodOf(rest.slice(tm2.index + tm2[0].length));
-              c.price.value.then = { amount: later.amount, currency: later.currency, period: lp || period };
+              const after = rest.slice(tm2.index + tm2[0].length), lp = laterPeriodOf(after);
+              // a later price with a frequency the engine cannot name has no known period; it never takes the introductory one
+              c.price.value.then = { amount: later.amount, currency: later.currency, period: lp || (laterPeriodStated(after) ? null : period) };
             }
           }
         }
@@ -3811,10 +3831,11 @@
         const tpm = RE_THEN_PRICE.exec(after);
         const laterP = tpm ? parsePrice(tpm[0]) : null;
         const laterPeriod = tpm ? laterPeriodOf(after.slice(tpm.index + tpm[0].length)) : null;
+        const laterUnknown = !!tpm && !laterPeriod && laterPeriodStated(after.slice(tpm.index + tpm[0].length));
         intro = { later: laterP && laterP.currency === low.p.currency && laterP.amount > 0 ? laterP : null, low: low.p, high: high !== low && high.p.amount > low.p.amount && high.p.currency === low.p.currency ? high.p : null,
           quote: clean(t.slice(near[0].at, qEnd)) || clean(fy.quote), years: tm ? Number(tm[1] || tm[2]) : 0, termQuote: tm ? clean(tm[0]) : '',
           period: introPeriod, laterPeriod: laterPeriod,
-          today: todayP && todayP.currency === low.p.currency ? todayP : null, todayQuote: pt ? clean(pt[0]) : '' };
+          laterUnknown: laterUnknown, today: todayP && todayP.currency === low.p.currency ? todayP : null, todayQuote: pt ? clean(pt[0]) : '' };
       }
     }
     if (intro) {
@@ -3824,7 +3845,7 @@
       if (intro.period) {
         c.price.value.introMonths = 12;
         const thenP = intro.high || intro.later;
-        if (thenP) c.price.value.then = { amount: thenP.amount, currency: thenP.currency, period: (thenP === intro.later && intro.laterPeriod) || intro.period };
+        if (thenP) c.price.value.then = { amount: thenP.amount, currency: thenP.currency, period: thenP === intro.later ? (intro.laterPeriod || (intro.laterUnknown ? null : intro.period)) : intro.period };
         c.recurring = { value: intro.period, quote: intro.quote, source: 'page' };
       } else if (!c.recurring || c.recurring.value !== 'month') c.recurring = { value: 'year', quote: intro.quote, source: 'page' };
       // what leaves your account today rides on the price line: "€0.01 for the first year (€45.99 today)"
@@ -3933,6 +3954,13 @@
     const raw = pm ? (pm[1] || pm[2] || '') : '';
     for (let i = 0; i < PERIOD_NAME.length && raw; i++) if (PERIOD_NAME[i][0].test(raw)) return PERIOD_NAME[i][1];
     return null;
+  }
+  // A frequency is written right behind a later price ("per fortnight", "every 2 weeks", "weekly", "bi-weekly") but is not one the engine can add up:
+  // the later price then has no known period, and the minimum cost says nothing instead of reading it at the earlier price's period.
+  const RE_FREQ_LEAD = R('^\\s?(?:\\/|(?:per|a|an|each|every|elke|alle|toutes les|tous les|chaque|jede[nr]?|pro|par|je|pr)\\s)', 'i');
+  function laterPeriodStated(after) {
+    const a = String(after).slice(0, 40);
+    return RE_PERIOD_AT.test(a) || RE_FREQ_LEAD.test(a);
   }
   const PER_PERIOD = { month: function (m) { return Math.round(m); }, year: function (m) { return Math.ceil(m / 12 - 1e-9); }, quarter: function (m) { return Math.ceil(m / 3 - 1e-9); } };
   // Periods that do not fit whole into a month (a day, a week, four weeks) are counted over a 365.25-day year: the number of
