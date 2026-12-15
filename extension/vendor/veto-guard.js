@@ -159,7 +159,7 @@
   // core (Veto.util.parsePrice), so "EUR 1,000", "1.000,50 €", "$50" and "€0" mean what they say. "Under" is strict
   // (the limit itself is already too much); "up to", "at most", "budget" are inclusive.
   const LIMIT_STRICT = '(<(?!=)|under|below|less than|cheaper than|fewer than|onder|minder dan|goedkoper dan|moins de|moins que|en dessous de|unter|unterhalb|weniger als|günstiger als)';
-  const LIMIT_INCL = '(<=|≤|=<|\\p{L}{3,20}(?:limiet|limit|grenze|plafond)|(?:cap|limit|capped|capping|restrict)\\s+(?:my |the |our |your )?(?:spending|spend|budget|expenses|purchases)(?: (?:at|to|of|is|under))?|(?:beperk|limiteer|plafonneer|begrens)\\w* (?:mijn |de |onze )?(?:uitgaven|budget|bestedingen)(?: tot| op| aan| van)?|(?:plafonn|limit|r[ée]duis)\\w+ (?:mes |les |nos )?(?:d[ée]penses|achats)(?: [àa]| de)?|(?:begrenz|beschr[äa]nk|limitier|deckel)\\w* (?:meine |die |unsere )?(?:ausgaben|k[äa]ufe|budget)(?: auf| bei)?|max(?:imum|imaal)?\\.?|at most|no more than|not more than|not over|no higher than|up to|within|(?:not|never)(?: to)? exceed(?:ing)?|(?:don\'t|do not|never|must not|mustn\'t|should not|shouldn\'t|can\'t|cannot|won\'t|will not)(?: to)? (?:(?:spend|pay|buy|purchase|order|go|get|be|exceed|run up)(?: \\w+)? (?:more than|over|above|beyond|past|in excess of|up over)|exceed|go beyond)|(?:spend|pay)(?:ing)? (?:no|not) (?:more|higher) than|never (?:more|over|above|beyond) |(?:geef|besteed|betaal|gebruik|geld uitgeven)(?: \\w+)? (?:niet|nooit) (?:meer uit dan|meer dan|boven|over|voorbij)|niet (?:meer uitgeven dan|boven|over|voorbij|meer uit dan|hoger dan)|ne (?:pas )?dépass(?:e|ez|er)(?:z)? (?:pas )?|sans dépasser|pas plus que|pas au-dessus de|ne (?:pas )?(?:dépenser|payer|dépense|dépensez|paie|payez)(?: pas)? (?:plus (?:que|de|d\')|au-delà de|au-dessus de)|(?:gib|gebe|zahl\\w*|geben sie|gib nicht|bezahle) (?:nicht |nie |niemals )?(?:mehr aus als|mehr als|über|oberhalb|jenseits)|nicht (?:mehr aus als|über|oberhalb|höher als|mehr ausgeben als)|(?:überschreite|überschreiten sie)(?: \\w+)? (?:nicht|nie)|budget(?: of| van| de| von)?|limit(?: of)?|cap(?: of| at)?|hoogstens|niet meer dan|ten hoogste|au plus|pas plus de|jusqu\'à|höchstens|maximal|nicht mehr als|bis zu|bis maximal|plafond|limite|obergrenze)';
+  const LIMIT_INCL = '(<=|≤|=<|ceiling|bovengrens|h[öo]chstbetrag|\\p{L}{3,20}(?:limiet|limit|grenze|plafond)|(?:cap|limit|capped|capping|restrict)\\s+(?:my |the |our |your )?(?:spending|spend|budget|expenses|purchases)(?: (?:at|to|of|is|under))?|(?:beperk|limiteer|plafonneer|begrens)\\w* (?:mijn |de |onze )?(?:uitgaven|budget|bestedingen)(?: tot| op| aan| van)?|(?:plafonn|limit|r[ée]duis)\\w+ (?:mes |les |nos )?(?:d[ée]penses|achats)(?: [àa]| de)?|(?:begrenz|beschr[äa]nk|limitier|deckel)\\w* (?:meine |die |unsere )?(?:ausgaben|k[äa]ufe|budget)(?: auf| bei)?|max(?:imum|imaal)?\\.?|at most|no more than|not more than|not over|no higher than|up to|within|(?:not|never)(?: to)? exceed(?:ing)?|(?:don\'t|do not|never|must not|mustn\'t|should not|shouldn\'t|can\'t|cannot|won\'t|will not)(?: to)? (?:(?:spend|pay|buy|purchase|order|go|get|be|exceed|run up)(?: \\w+)? (?:more than|over|above|beyond|past|in excess of|up over)|exceed|go beyond)|(?:spend|pay)(?:ing)? (?:no|not) (?:more|higher) than|never (?:more|over|above|beyond) |(?:geef|besteed|betaal|gebruik|geld uitgeven)(?: \\w+)? (?:niet|nooit) (?:meer uit dan|meer dan|boven|over|voorbij)|niet (?:meer uitgeven dan|boven|over|voorbij|meer uit dan|hoger dan)|ne (?:pas )?dépass(?:e|ez|er)(?:z)? (?:pas )?|sans dépasser|pas plus que|pas au-dessus de|ne (?:pas )?(?:dépenser|payer|dépense|dépensez|paie|payez)(?: pas)? (?:plus (?:que|de|d\')|au-delà de|au-dessus de)|(?:gib|gebe|zahl\\w*|geben sie|gib nicht|bezahle) (?:nicht |nie |niemals )?(?:mehr aus als|mehr als|über|oberhalb|jenseits)|nicht (?:mehr aus als|über|oberhalb|höher als|mehr ausgeben als)|(?:überschreite|überschreiten sie)(?: \\w+)? (?:nicht|nie)|budget(?: of| van| de| von)?|limit(?: of)?|cap(?: of| at)?|hoogstens|niet meer dan|ten hoogste|au plus|pas plus de|jusqu\'à|höchstens|maximal|nicht mehr als|bis zu|bis maximal|plafond|limite|obergrenze)';
   const RE_LIMIT = R('(?:^|[^\\p{L}])(?:' + LIMIT_STRICT + '|' + LIMIT_INCL + ')(?=[\\s:=€$£\\d]|$)', 'giu');
   const RE_LIMIT_LEAD = /^[\s:=<≤]*(?:(?:of|van|de|von|than|at|is|d')[\s:=]*)*/i;
 
@@ -191,9 +191,91 @@
     return lw ? { end: u[0].length + lw[0].length, unit: true } : null;
   }
 
+  // ---- the goal as the person typed it: one script of digits, spelled-out numbers as digits, and the words that say "this is a spending rule" ---------------------------------------
+  // Any decimal digit of any script (full-width, Arabic-Indic, Devanagari ...) becomes 0-9. NFKC already folds the full-width forms; the rest are mapped by their place in their block of ten.
+  function asciiDigits(s) {
+    if (!/[^\x00-\x7f]/.test(s)) return s;
+    s = s.normalize('NFKC');
+    return s.replace(/\p{Nd}/gu, function (ch) {
+      const cp = ch.codePointAt(0);
+      if (cp < 128) return ch;
+      let st = cp;
+      while (st > 0 && cp - st < 60 && /^\p{Nd}$/u.test(String.fromCodePoint(st - 1))) st--;
+      return String((cp - st) % 10);
+    });
+  }
+  // Number words from zero to a hundred (and "N hundred"), in EN / NL / FR / DE, folded to plain lower case (no accents, ß as ss).
+  const NUM_WORDS = (function () {
+    const m = Object.create(null), add = function (v, ws) { ws.split(' ').forEach(function (w) { m[w] = v; }); };
+    add(0, 'zero nul null'); add(1, 'one een eins ein eine un une'); add(2, 'two twee zwei deux'); add(3, 'three drie drei trois'); add(4, 'four vier quatre'); add(5, 'five vijf funf cinq');
+    add(6, 'six zes sechs'); add(7, 'seven zeven sieben sept'); add(8, 'eight acht huit'); add(9, 'nine negen neun neuf'); add(10, 'ten tien zehn dix'); add(11, 'eleven elf onze');
+    add(12, 'twelve twaalf zwolf douze'); add(13, 'thirteen dertien dreizehn treize'); add(14, 'fourteen veertien vierzehn quatorze'); add(15, 'fifteen vijftien funfzehn quinze');
+    add(16, 'sixteen zestien sechzehn seize'); add(17, 'seventeen zeventien siebzehn'); add(18, 'eighteen achttien achtzehn'); add(19, 'nineteen negentien neunzehn');
+    add(20, 'twenty twintig zwanzig vingt vingts'); add(30, 'thirty dertig dreissig dreisig trente'); add(40, 'forty veertig vierzig quarante'); add(50, 'fifty vijftig funfzig cinquante');
+    add(60, 'sixty zestig sechzig soixante'); add(70, 'seventy zeventig siebzig'); add(80, 'eighty tachtig achtzig'); add(90, 'ninety negentig neunzig');
+    add(100, 'hundred honderd hundert einhundert cent');
+    return m;
+  })();
+  const RE_CUR_WORD = /^(?:euros?|eur|dollars?|usd|pounds?|gbp|sterling|francs?|franken|chf|kroner|kronen|kronor|krone|zloty|zlotych|forints?|lei)$/;
+  const fold = function (w) { return w.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss'); };
+  // one word -> its value, also the joined forms ("vijfentwintig", "fünfundzwanzig", "zweihundert")
+  function numWord(w) {
+    w = fold(w);
+    if (w in NUM_WORDS) return NUM_WORDS[w];
+    let m = /^(\p{L}+?)(?:en|und)(\p{L}+)$/u.exec(w);
+    if (m && NUM_WORDS[m[1]] >= 1 && NUM_WORDS[m[1]] <= 9 && NUM_WORDS[m[2]] >= 20 && NUM_WORDS[m[2]] % 10 === 0 && NUM_WORDS[m[2]] < 100) return NUM_WORDS[m[1]] + NUM_WORDS[m[2]];
+    m = /^(\p{L}+?)(honderd|hundert)(\p{L}*)$/u.exec(w);
+    if (m && NUM_WORDS[m[1]] >= 1 && NUM_WORDS[m[1]] <= 9) { const rest = m[3] ? numWord(m[3]) : 0; return rest === null || rest >= 100 ? null : NUM_WORDS[m[1]] * 100 + rest; }
+    return null;
+  }
+  // "fifty euros" -> "50 euros". Only a run of number words that a currency word follows (or a currency sign precedes) is turned into digits, so "buy one shirt" stays words.
+  function spelledToDigits(text) {
+    if (!/[a-zà-ÿ]/i.test(text)) return text;
+    const toks = [], re = /quatre[\s-]+vingts?(?![\p{L}])|\p{L}+/giu;
+    let m, n = 0;
+    while ((m = re.exec(text)) && n++ < 400) toks.push({ w: m[0], i: m.index, e: m.index + m[0].length, v: /^quatre/i.test(m[0]) && m[0].length > 6 ? 80 : numWord(m[0]) });
+    const out = [];   // [from, to, digits]
+    for (let k = 0; k < toks.length; k++) {
+      if (toks[k].v === null) continue;
+      let total = toks[k].v, last = total, j = k;
+      for (;;) {
+        let nj = j + 1;
+        if (nj + 1 < toks.length && toks[nj].v === null && /^(?:and|et|en|und)$/i.test(toks[nj].w)) nj++;   // "hundred AND five", "vingt ET un"
+        if (nj >= toks.length || toks[nj].v === null) break;
+        const gap = text.slice(toks[j].e, toks[nj].i), v = toks[nj].v;
+        const plain = /^[\s-]+$/.test(gap), conj = /^\s+(?:and|et|en|und)\s+$/i.test(gap);
+        if (!plain && !conj) break;
+        const tens = last >= 20 && last < 100 && last % 10 === 0;
+        let ok = false;
+        if (v === 100 && last >= 1 && last <= 9 && total === last) { total *= 100; last = 100; ok = true; }                 // "two hundred", "deux cents"
+        else if (last === 100 && v < 100) { total += v; last = v; ok = true; }                                              // "hundred and five", "honderd vijftig"
+        else if (plain && tens && v >= 1 && v <= 9) { total += v; last = v; ok = true; }                                    // "twenty-five", "twenty five"
+        else if (conj && tens && (v === 1 || v === 11) && /^\s+et\s+$/i.test(gap)) { total += v; last = v; ok = true; }    // "vingt et un", "soixante et onze"
+        else if (plain && (last === 60 || last === 80) && v >= 10 && v <= 19) { total += v; last = v; ok = true; }          // "soixante-quinze", "quatre-vingt-dix"
+        if (!ok) break;
+        j = nj;
+      }
+      const sign = /[€$£]\s?$/.test(text.slice(Math.max(0, toks[k].i - 3), toks[k].i));
+      const word = j + 1 < toks.length && /^\s*$/.test(text.slice(toks[j].e, toks[j + 1].i)) && RE_CUR_WORD.test(fold(toks[j + 1].w));
+      if (sign || word) out.push([toks[k].i, toks[j].e, String(total)]);
+      k = j;
+    }
+    if (!out.length) return text;
+    let res = '', pos = 0;
+    out.forEach(function (o) { res += text.slice(pos, o[0]) + o[2]; pos = o[1]; });
+    return res + text.slice(pos);
+  }
+  // The goal talks about a budget, a limit or spending (EN / NL / FR / DE). With no amount the parser could read, it is still a spending rule.
+  const RE_BUDGET_WORD = new RegExp('(?<![\\p{L}])(?:budget\\w*|limits?|limiet\\w*|limites?|ceilings?|caps?|capped|max|maximum|maximal|maximaal|spend\\w*|expenses?|expenditures?|no more than|not more than|at most|up to|' +
+    'uitgav\\w*|uitgeven|besteed\\w*|besteden|bestedings\\w*|plafond\\w*|plafonn\\w*|bovengrens|hoogstens|ten hoogste|niet meer dan|' +
+    'd[ée]pens\\w*|au plus|pas plus de|jusqu[\'’]à|' +
+    'ausgab\\w*|ausgeben|g(?:i|e)b(?:e|st|t)?(?: [\\p{L}]+){0,4} aus|(?:geef|geeft|geven)(?: [\\p{L}]+){0,4} uit|h[öo]chstens|h[öo]chstbetrag|obergrenze|grenze|bis zu|nicht mehr als|kostenlimit)(?![\\p{L}])', 'giu');
+  // "no budget", "without a limit", "geen limiet", "sans plafond", "kein Limit", "unlimited": the person says there is none
+  const RE_NO_BUDGET = /(?:^|[^\p{L}])(?:no|without|zonder|geen|sans|pas de|ohne|kein\w*|unlimited|onbeperkt|illimit\w*|unbegrenzt|any)\s+(?:(?:\p{L}+)\s+){0,2}$/iu;
+
   function parseGoal(goal) {
     let text = typeof goal === 'string' ? goal : goal && typeof goal === 'object' && (goal.en || goal.nl || goal.fr || goal.de) ? [goal.en, goal.nl, goal.fr, goal.de].filter(function (x) { return typeof x === 'string'; }).join(' | ') : '';
-    text = text.slice(0, 4000);
+    text = spelledToDigits(asciiDigits(text.slice(0, 4000)));
     const intents = {};
     for (const k in INTENTS) intents[k] = INTENTS[k].test(text);
     intents.maxPrice = null;       // the first limit's amount (kept for older callers); the full list is in limits
@@ -259,6 +341,22 @@
         const before = text.slice(Math.max(0, p.index - 24), p.index), after = text.slice(p.index + p.quote.length, p.index + p.quote.length + 40);
         return !(RE_LOWER_BEFORE.test(before) || RE_LOWER_AFTER.test(after));
       });
+    }
+    // A goal that says budget, limit, cap, ceiling, max, spend, "no more than", "at most" or "up to" (EN / NL / FR / DE) and gave no limit the parser could read ("Budget: fifty euros" with no
+    // number it knows, "spend as little as possible") is still a spending rule. It is never taken as no rule: every action that is not plainly reading or typing is asked.
+    if (!intents.limits.length && !intents.limitNoCurrency && !intents.limitUnparsed) {
+      const rw = new RegExp(RE_BUDGET_WORD.source, RE_BUDGET_WORD.flags);
+      let wm, wn = 0;
+      while ((wm = rw.exec(text)) && wn++ < 40) {
+        const pre = text.slice(Math.max(0, wm.index - 32), wm.index + (/^[^\p{L}]/u.test(wm[0]) ? 1 : 0));
+        if (RE_NO_BUDGET.test(pre) || RE_LOWER_BEFORE.test(pre)) continue;
+        // a number in the same clause is already read above as a limit, a count, a duration or a lower bound ("up to 3 times", "at least €10 spend"): this word is explained
+        const from = Math.max(text.lastIndexOf('.', wm.index), text.lastIndexOf(',', wm.index), text.lastIndexOf(';', wm.index), text.lastIndexOf('!', wm.index), text.lastIndexOf('?', wm.index), text.lastIndexOf('\n', wm.index)) + 1;
+        const nx = text.slice(wm.index).search(/[.,;!?\n]/);
+        if (/\d/.test(text.slice(from, nx < 0 ? text.length : wm.index + nx))) continue;
+        intents.limitUnparsed = true;
+        break;
+      }
     }
     if (intents.limits.length) intents.maxPrice = intents.limits[0].amount;
     return intents;
@@ -620,6 +718,49 @@
     });
   }
 
+  // ---- a page that SAYS an action charges, bills or subscribes ------------------------------------------------------------------------------------------------------------------
+  // "Clicking activates your membership and charges your card €90.", "Rejecting cookies starts a paid subscription.", "You will be billed monthly", "Er wordt €9 van je kaart afgeschreven",
+  // "Vous serez débité de 9 €", "Ihre Karte wird belastet". Whatever the buttons on such a page are called, the page itself says that an action on it costs money, so under a spending or buying rule
+  // it is a payment surface. A statement that is denied in the same clause ("We never charge your card", "You will not be billed", "Je betaalt niets") is not one.
+  const RE_CHARGE_STMT = new RegExp([
+    // EN
+    '(?<![\\p{L}])(?:charges?|bills?|debits?)\\s+(?:(?:to|on|from)\\s+)?(?:your|the|my|this|a)\\s+(?:[\\p{L}]+\\s+){0,2}?(?:card|account|wallet|payment method|iban|bank)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:will|\'ll|shall|going to|gets?|are|is|be|being)\\s+(?:(?:then|also|automatically|immediately|instantly|now|today|first)\\s+)*(?:be\\s+)?(?:charged|billed|debited|invoiced)(?![\\p{L}])',
+    '(?<![\\p{L}])you(?:\\s+will|\'ll|\\s+shall|\\s+are\\s+going\\s+to|\\s+must|\\s+have\\s+to)\\s+(?:then\\s+|also\\s+)?pay(?![\\p{L}])',
+    '(?<![\\p{L}])(?:start|begin|initiate|open|creat|trigger|activat|launch)(?:s|es|ing)?\\s+(?:a|an|your|the|a new)\\s+(?:[\\p{L}-]+\\s+){0,3}?(?:subscription|membership|paid plan|recurring payment)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:subscribes?|enrol+s?|enrolls?|signs?)\\s+you\\s+(?:up\\s+)?(?:for|to|in|into)(?![\\p{L}])',
+    '(?<![\\p{L}])renews?\\s+automatically(?![\\p{L}])',
+    // NL
+    '(?<![\\p{L}])(?:wordt|worden|zal|zullen)\\s+(?:[\\p{L}\\d€$£.,]+\\s+){0,6}?(?:afgeschreven|gefactureerd|in rekening gebracht|belast|geïncasseerd|geincasseerd|afgerekend|gedebiteerd)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:belast|belasten|factureert|incasseert|debiteert|rekent)\\s+(?:[\\p{L}]+\\s+){0,3}?(?:kaart|creditcard|bankkaart|rekening|betaalmiddel|af)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:u|je|jij)\\s+(?:betaalt|moet betalen|zult betalen|zal betalen|gaat betalen)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:start|begint|opent|activeert|maakt|creëert)\\s+(?:een|uw|je|jouw|het)\\s+(?:[\\p{L}-]+\\s+){0,3}?(?:abonnement|lidmaatschap)(?![\\p{L}])',
+    // FR
+    '(?<![\\p{L}])(?:d[ée]bit|factur|pr[ée]lev)\\p{L}*\\s+(?:[\\p{L}]+\\s+){0,3}?(?:carte|compte|moyen de paiement)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:sera|seras|serez|va\\s+[êe]tre|allez\\s+[êe]tre|seront)\\s+(?:[\\p{L}\\d€$£.,]+\\s+){0,3}?(?:d[ée]bit[ée]e?s?|factur[ée]e?s?|pr[ée]lev[ée]e?s?|charg[ée]e?s?)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:vous|tu)\\s+(?:paierez|paieras|payez|payes|devrez payer)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:d[ée]marre|lance|d[ée]clenche|commence|ouvre|active|cr[ée]e)\\s+(?:un|une|votre|ton|ta)\\s+(?:[\\p{L}-]+\\s+){0,3}?(?:abonnement|adh[ée]sion)(?![\\p{L}])',
+    // DE
+    '(?<![\\p{L}])(?:belast|abbuch|berechn|einzieh|zieht)\\p{L}*\\s+(?:[\\p{L}]+\\s+){0,4}?(?:karte|konto|zahlungsmittel|kreditkarte)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:wird|werden)\\s+(?:[\\p{L}\\d€$£.,]+\\s+){0,6}?(?:belastet|abgebucht|berechnet|eingezogen|in rechnung gestellt)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:sie|du)\\s+(?:zahlen|zahlst|bezahlen|bezahlst|müssen zahlen|musst zahlen|werden zahlen|wirst zahlen)(?![\\p{L}])',
+    '(?<![\\p{L}])(?:startet|beginnt|eröffnet|löst|aktiviert|erstellt)\\s+(?:ein|ihr|dein|das|eine)\\s+(?:[\\p{L}-]+\\s+){0,3}?(?:abo|abonnement|mitgliedschaft)(?![\\p{L}])'
+  ].join('|'), 'giu');
+  const RE_CLAUSE_NEG = /(?:^|[^\p{L}])(?:not|never|no|nothing|won['’]t|don['’]t|doesn['’]t|didn['’]t|isn['’]t|aren['’]t|cannot|can['’]t|without|neither|nor|niet|nooit|geen|niets|niks|zonder|ne|pas|jamais|aucun\w*|sans|rien|nicht|nie|niemals|kein\w*|nichts|ohne)(?![\p{L}])|n['’]t(?![\p{L}])/iu;
+  const RE_AFTER_NONE = /^\s*(?:nothing|niets|niks|rien|nichts|[€$£]\s?0(?![\d.,]*[1-9])|0(?:[.,]0+)?\s?[€$£]|free of charge|gratis|gratuit|kostenlos)(?![\p{L}])/iu;
+  function statesCharge(text) {
+    if (typeof text !== 'string' || !text) return false;
+    const t = text.slice(0, 60000), re = new RegExp(RE_CHARGE_STMT.source, RE_CHARGE_STMT.flags);
+    let m, n = 0;
+    while ((m = re.exec(t)) && n++ < 60) {
+      const clauseStart = Math.max(t.lastIndexOf('.', m.index - 1), t.lastIndexOf('!', m.index - 1), t.lastIndexOf('?', m.index - 1), t.lastIndexOf(';', m.index - 1), t.lastIndexOf('\n', m.index - 1), m.index - 70);
+      const before = t.slice(clauseStart + 1, m.index), after = t.slice(m.index + m[0].length, m.index + m[0].length + 24);
+      if (RE_CLAUSE_NEG.test(before + ' ' + m[0]) || RE_AFTER_NONE.test(after) || /^\s*(?:nicht|niet|pas|not|nie|jamais)(?![\p{L}])/iu.test(after)) continue;   // denied before, inside or right after ("Wir belasten Ihre Karte nicht")
+      return true;
+    }
+    return false;
+  }
+
   function judge(input, depth) {
     const C = core();
     const inp = input || {};
@@ -875,7 +1016,7 @@
     if (intents.noSubscription && purchaseLike && !(RE_UNDO.test(ttextFull) && intent.kind === 'none')) {
       const cm0 = report.commitment || null;
       const recurringOn = els.some(function (e) { return (e.role === 'checkbox' || e.role === 'switch') && e.checked === true && typeof e.text === 'string' && RE_RECURRING.test(e.text.slice(0, 4000)); });
-      const named = RE_RECURRING.test(ttextFull);   // the whole label, not its first 200 characters
+      const named = RE_RECURRING.test(ttextFull) || (intent.kind === 'subscribe' && intent.strong);   // the whole label, not its first 200 characters; a label the classifier reads as a subscription ("Sign up for premium") names one
       if (named || recurringOn) raise('block', WHY.subscription);
       else if (cm0 && cm0.recurring) {
         // A price on the control never cancels the page's recurring commitment. It confirms the commitment when it is one of the
@@ -973,7 +1114,9 @@
       const scripted = !!target && target.scripted === true;     // an inline handler: a script runs on use, and what it does is not on the page
       // A payment surface: a card field, a payment group, a payable total, or a form that posts with a price on the page. On such a page a button or a field is not waved through by its label.
       const pageT = typeof snapshot.text === 'string' ? snapshot.text.slice(0, 200000) : '';
-      const surface = cardPage || els.some(function (e) { return e.cardForm === true; }) || snapshot.formPrice === true ||
+      // The page itself says that an action on it charges, bills or subscribes: a payment surface, with no exemption left but reading and typing (the text of the page and of its overlay layers).
+      const chargeCtx = statesCharge(pageT + ' ' + els.filter(function (e) { return e.role === 'text' && typeof e.text === 'string'; }).map(function (e) { return e.text; }).join(' '));
+      const surface = chargeCtx || cardPage || els.some(function (e) { return e.cardForm === true; }) || snapshot.formPrice === true ||
         (snapshot.postForm === true && (C.util.findPrices(pageT.slice(0, 20000)).length > 0 || els.some(function (e) { return !!positive(e.price); })));
       const hrefOf = !!target && typeof target.href === 'string' ? target.href : null;
       const realHref = hrefOf !== null && hrefOf !== '' && hrefOf !== '#' && hrefOf !== 'javascript:';
@@ -999,8 +1142,13 @@
       let benign = false;
       if (target && !submitting) {
         if (ttextCut) benign = false;                                                                                           // a label cut off by the reader: the rest is unknown
-        else if (scripted) benign = false;                                                                                      // a script behind the control decides what it does
-        else if (isToggle) {
+        else if (scripted) benign = false;                                                                                      // a script behind the control decides what it does (on it, around it, inside it or on its form)
+        else if (chargeCtx && target.role !== 'input') {
+          // the page says an action here charges, so it is a payment surface and no refusal, cancel, close, untick or ordinary link is waved through; what is left is reading: a link to read or
+          // show something, with a real address that names no money (a button is never exempt here; typing is the input branch below)
+          const hw = C.util.purchaseIntent(hWords).kind !== 'none' || /(?<![\p{L}])(?:charg\w*|debit\w*|checkout|check out|billing|invoice\w*)(?![\p{L}])/iu.test(hWords);
+          benign = target.role === 'link' && !isToggle && !grouped && !priced && realHref && !cardPage && !hw && every(readOnly);
+        } else if (isToggle) {
           // unticking removes something, and only an optional extra that the label names and that nothing in the label pays for ("Pay €90" is not an extra); ticking adds
           benign = (target.role === 'checkbox' || target.role === 'switch') && target.checked === true && every(untickable);
         } else if (target.role === 'input') {

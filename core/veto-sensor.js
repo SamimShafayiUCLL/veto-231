@@ -697,17 +697,39 @@
     const tag = e.tagName.toUpperCase();
     if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
     const ty = (e.getAttribute('type') || 'text').toLowerCase();
-    if (tag === 'INPUT' && NOT_TEXT_INPUT.has(ty)) return false;
+    // a type=hidden field is submitted like any other, so its NAME counts (a hidden "cardnumber" posts a card); the layout hints (inputmode, maxlength) mean nothing on it
+    const hid = tag === 'INPUT' && ty === 'hidden';
+    if (tag === 'INPUT' && !hid && NOT_TEXT_INPUT.has(ty)) return false;
+    // every name the browser gives the field: name, id, autocomplete, placeholder, title, aria-label, the associated <label>s and the resolved aria-labelledby text
+    const words = fieldWords(e);
     // the engine's one card-field predicate (Veto.util.cardFieldAttrs), shared with the HTML reader and the agent guard; the lines below are the stand-in without a core
     const CU = coreUtil();
     if (CU && typeof CU.cardFieldAttrs === 'function') {
-      return CU.cardFieldAttrs({ type: ty, autocomplete: e.getAttribute('autocomplete'), name: e.getAttribute('name'), id: e.id, placeholder: e.getAttribute('placeholder'), ariaLabel: e.getAttribute('aria-label'), title: e.getAttribute('title'), label: labelText(e), inputmode: e.getAttribute('inputmode'), maxlength: e.getAttribute('maxlength') });
+      return CU.cardFieldAttrs({ type: hid ? 'text' : ty, autocomplete: e.getAttribute('autocomplete'), name: e.getAttribute('name'), id: e.id, placeholder: e.getAttribute('placeholder'), ariaLabel: e.getAttribute('aria-label'), title: e.getAttribute('title'), label: words, inputmode: hid ? '' : e.getAttribute('inputmode'), maxlength: hid ? '' : e.getAttribute('maxlength') });
     }
     if ((e.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).some(function (t) { return t.indexOf('cc-') === 0; })) return true;
-    if (RE_CARD_FIELD.test([e.getAttribute('name'), e.id, e.getAttribute('placeholder'), e.getAttribute('aria-label'), e.getAttribute('title')].filter(Boolean).join(' '))) return true;
+    if (RE_CARD_FIELD.test([e.getAttribute('name'), e.id, e.getAttribute('placeholder'), e.getAttribute('aria-label'), e.getAttribute('title'), words].filter(Boolean).join(' '))) return true;
     if (/\d{4}[\s-]\d{4}[\s-]\d{4}/.test(e.getAttribute('placeholder') || '')) return true;
+    if (hid) return false;
     const ml = parseInt(e.getAttribute('maxlength'), 10);
     return (e.getAttribute('inputmode') || '').toLowerCase() === 'numeric' && ml >= 13 && ml <= 23;
+  }
+  // The words a person (or a screen reader) gets for a field besides its own attributes: the visible label text, the text of the elements aria-labelledby
+  // points at, and the same read raw (textContent), because a label or a labelledby target that is hidden still names the field. Capped; kept in memory only.
+  function fieldWords(e) {
+    const parts = [];
+    try { parts.push(labelText(e), labelledBy(e)); } catch (er) { /* a field that cannot be asked has no label words */ }
+    try {
+      const raw = function (n) { return n ? String(n.textContent || '').slice(0, 300) + ' ' + String((n.getAttribute && n.getAttribute('aria-label')) || '') : ''; };
+      if (e.labels && e.labels.length) for (let i = 0; i < e.labels.length && i < 10; i++) parts.push(raw(e.labels[i]));
+      else { const l = e.closest && e.closest('label'); if (l) parts.push(raw(l)); }
+      const ids = (e.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean).slice(0, 10);
+      if (ids.length) {
+        const doc = e.ownerDocument, rn = e.getRootNode ? e.getRootNode() : doc;
+        for (let i = 0; i < ids.length; i++) parts.push(raw((rn.getElementById ? rn.getElementById(ids[i]) : null) || doc.getElementById(ids[i])));
+      }
+    } catch (er) { /* as above */ }
+    return parts.filter(Boolean).join(' ');
   }
   // Every element that belongs to a form as a person meets it: what stands under it in the page's tree and in each open shadow tree
   // (querySelector stops at a shadow boundary), and the controls that belong to it from outside (<button form="id">: form.elements).
@@ -757,16 +779,50 @@
       if (ty === 'submit' || ty === 'button' || ty === 'reset' || ty === 'image' || ty === 'file') return false;
       if ((ty === 'checkbox' || ty === 'radio') && !e.checked) return false;   // an unticked box submits nothing
     }
-    const CU = coreUtil();
-    try { return CU && typeof CU.looksLikeCardNumber === 'function' ? CU.looksLikeCardNumber(e.value) : luhnDigits(e.value); } catch (er) { return false; }
+    try {
+      // a multiple select submits EVERY selected option, not just the first one e.value reports
+      if (tag === 'SELECT' && e.multiple && e.selectedOptions) {
+        for (let i = 0; i < e.selectedOptions.length && i < 5000; i++) if (cardValue(e.selectedOptions[i].value)) return true;
+        return false;
+      }
+      return cardValue(e.value);
+    } catch (er) { return false; }
   }
-  function formAsksCard(form) {
+  function cardValue(v) {
+    const CU = coreUtil();
+    try { return CU && typeof CU.looksLikeCardNumber === 'function' ? CU.looksLikeCardNumber(v) : luhnDigits(v); } catch (er) { return false; }
+  }
+  // The submission as the browser builds it: new FormData(form, submitter) (Chrome 112+, Firefox 111+, Safari 16.4+) lists every successful entry (hidden fields, every selected
+  // option, form= attachments, a form-associated custom element's value, whatever a page's formdata handler adds, and the submitter's own name and value). Each
+  // string value is checked in memory for a card number. Without FormData support (or if it throws) the walk over the form's fields in formAsksCard covers the same
+  // ground by hand, and the submitter's own value is checked below. Nothing of any value is kept.
+  let inFormData = false;
+  function submissionHoldsCard(form, submitter) {
+    try {
+      // a submitter that is not a submit button of this form would make FormData throw: it then gets the plain form
+      const isSub = !!submitter && submitter.nodeType === 1 && /^(?:button|input)$/i.test(submitter.tagName) && !/^(?:button|reset)$/i.test(submitter.type || submitter.getAttribute('type') || '');
+      if (isSub && cardValue(submitter.value)) return true;   // the submitter's value, named or not (a button whose value is a card number is never honest)
+      if (typeof FormData === 'function' && !inFormData) {
+        let fd = null;
+        inFormData = true;
+        try {
+          try { fd = isSub ? new FormData(form, submitter) : new FormData(form); } catch (er) { fd = new FormData(form); }
+          let n = 0, hit = false;
+          fd.forEach(function (v) { if (hit || ++n > 20000) return; if (typeof v === 'string' && cardValue(v)) hit = true; });
+          if (hit) return true;
+        } finally { inFormData = false; }
+      }
+    } catch (er) { /* an engine without the constructor, or a form it refuses: the field walk is the fallback */ }
+    return false;
+  }
+  function formAsksCard(form, submitter) {
     const info = formPartsInfo(form, 5000), list = info.list;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       if (!e || e.nodeType !== 1 || notSubmitted(e) || belongsToOtherForm(form, e)) continue;
       if (cardField(e) || holdsCardNumber(e)) return true;
     }
+    if (submissionHoldsCard(form, submitter)) return true;
     return info.cut;
   }
   // A search or navigation form: it looks things up, it is not a purchase, whatever else is on the page.
@@ -3658,10 +3714,10 @@
     // when it holds a commit control of its own (the page's report already says a pause is wanted, which is the transaction evidence).
     // A search or navigation form is none of these, whatever else the page shows: a total elsewhere on the page does not make it one.
     // The form's own evidence that it takes a payment (marked by the page, or it asks for a card): the same whichever way it was submitted.
-    function formPaysEvidence(form) {
+    function formPaysEvidence(form, submitter) {
       const g = PAGE_MARKS ? (markClosest(form, 'data-veto-group') || formParts(form, 500).filter(function (e) { return e.getAttribute && e.getAttribute('data-veto-group') === 'pay'; })[0]) : null;
       if (g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay') return true;
-      return formAsksCard(form);
+      return formAsksCard(form, submitter);
     }
     // An operation that is plainly not a purchase, whatever form it sits in: applying a coupon or voucher code, a search or an address
     // look-up, a newsletter sign-up. Read from the control's own words (label, name, id) in the four languages; a word of buying or
@@ -3701,7 +3757,7 @@
       const label = ctlText(ctl);
       if (RE_BUYING.test(label)) return false;
       if (pureLeave(visibleLabel(ctl)) || RE_BARE_VERB.test(label) || RE_NONPURCHASE_WORD.test(label)) return true;
-      if (!form || formAsksCard(form)) return false;
+      if (!form || formAsksCard(form, ctl)) return false;
       const named = [ctl.getAttribute && ctl.getAttribute('name'), ctl.id, ctl.getAttribute && ctl.getAttribute('aria-label')].filter(Boolean).join(' ');
       if (!named) return false;
       if (RE_COUPON_ATTR.test(named) && fieldWith(form, function (e, ty, words) { return (ty === 'text' || ty === '') && RE_COUPON_FIELD.test(words); })) return true;
@@ -3715,12 +3771,12 @@
       if (!operable(ctl) || gapOnly()) return false;
       // A form that asks for a card is the payment step, whatever the page's metadata or the label claims (name, id, role="search", "No thanks"):
       // card evidence comes first, and no label exempts it (see cardFormHolds).
-      if (formAsksCard(form)) return cardFormHolds(ctl, form);
+      if (formAsksCard(form, ctl)) return cardFormHolds(ctl, form);
       if (NOT_COMMIT_GROUPS.has(markGroup(ctl, rootEl).toLowerCase())) return false;   // off a card form the page's own not-commit mark still counts
       const text = ctlText(ctl);
       if (refusesOnly(text)) return false;
       if (nonPurchaseOp(ctl, form) || isSearchForm(form)) return false;
-      return formPaysEvidence(form);
+      return formPaysEvidence(form, ctl);
     }
     // A submission of a form that asks for a card (or whose fields could not all be read, or whose fields hold a card number) is HELD, whatever the
     // submitter says: the submit event is ground truth. "Cancel", "Back", "Apply coupon", "Done" and "No thanks" all post the card data to the page's
@@ -3767,7 +3823,7 @@
         if (submitter && containsComposed(rootEl, submitter)) {
           ctl = submitter;
           // the label alone does not decide: a form that asks for a card is a payment whatever its submit button says, and card evidence comes first
-          if (!gapOnly() && formAsksCard(form)) { if (!cardFormHolds(ctl, form)) return null; }
+          if (!gapOnly() && formAsksCard(form, ctl)) { if (!cardFormHolds(ctl, form)) return null; }
           else if (!pausesAt(ctl) && !neutralSubmitPays(ctl, form) && !pricedLeave(ctl)) return null;
         } else {
           // No submitter (Enter in a field handled by a script, form.requestSubmit() with no argument, a form with no submit button at all).

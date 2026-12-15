@@ -482,13 +482,27 @@
       if (node.tag === 'button') return t !== 'button' && t !== 'reset';
       return node.tag === 'input' && (t === 'submit' || t === 'image');
     }
-    // An inline event handler (onclick, onchange, onsubmit, ...) on the control, on anything around it, or on the form it submits: a script runs when it is used, and what
-    // the script does is not on the page. The page-level handlers of <html> and <body> (onload, onresize) are not about this control.
+    // An inline event handler (onclick, onchange, onsubmit, ...) on the control, on ANY element around it (parent, grandparent, up to <body> and <html>: a click bubbles to all of them), on
+    // anything inside it (a child element that submits a form when it is hit), or on the form it submits: a script runs when it is used, and what the script does is not on the page.
+    // Two small sets are computed once for the whole tree, in one linear walk: the nodes with a handler on themselves or an ancestor (state passed down), and the nodes with a handler on a
+    // descendant (state bubbled up once). Handlers for the page's or a resource's own life (onload, onerror, onresize, onpageshow ... as on <body> or on an <img>) are not about a click and do not count.
+    const RE_PAGE_EVENT = /^on(?:load|unload|beforeunload|resize|pageshow|pagehide|hashchange|popstate|storage|online|offline|message|messageerror|languagechange|afterprint|beforeprint|error|rejectionhandled|unhandledrejection)$/;
+    const scriptAbove = new Set(), scriptBelow = new Set();
+    (function mark(nd, inherited) {
+      if (nd.text !== undefined) return false;
+      let own = false;
+      if (nd.attrs) for (const k in nd.attrs) if (/^on[a-z]+$/.test(k) && !RE_PAGE_EVENT.test(k)) { own = true; break; }
+      const down = inherited || own;
+      if (down) scriptAbove.add(nd);
+      let below = false;
+      if (nd.tag !== 'script' && nd.tag !== 'style') for (let i = 0; i < nd.children.length; i++) if (mark(nd.children[i], down)) below = true;
+      if (below) scriptBelow.add(nd);
+      return own || below;
+    })(tree, false);
     function hasHandler(node) {
-      const own = function (n) { for (const k in n.attrs) if (/^on[a-z]+$/.test(k)) return true; return false; };
-      for (let p = node; p && p.tag !== '#root'; p = p.parent) { if (p.tag === 'html' || p.tag === 'body') break; if (own(p)) return true; }
+      if (scriptAbove.has(node) || scriptBelow.has(node)) return true;
       const f = (node.tag === 'button' || node.tag === 'input') ? formOf(node) : null;
-      return !!(f && own(f));
+      return !!(f && scriptAbove.has(f));
     }
     // The names a control has besides its visible words: aria-label, aria-labelledby, title, value, and the alt text of an image inside. Only what the visible text does not already say.
     function accessibleName(node, visible) {

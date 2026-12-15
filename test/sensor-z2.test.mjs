@@ -241,7 +241,50 @@ const CASES = {
   r8MarkCancelNoSub:   { held: true,  act: 'nosub',  marks: true, html: '<form id="f">' + CARD + btn('Done', ' data-veto-group="cancel"') + '</form>' },
   // off a card form the mark still counts
   r8MarkCancelNoCard:  { held: false, act: 'submit', marks: true, html: '<form id="f"><input type="text" name="nickname">' + btn('Done', ' data-veto-group="cancel"') + '</form>' },
-  r8CancelLink:        { held: false, act: 'click',  html: '<form id="f">' + CARD + '<a href="#back" id="b">Cancel</a></form>' }
+  r8CancelLink:        { held: false, act: 'click',  html: '<form id="f">' + CARD + '<a href="#back" id="b">Cancel</a></form>' },
+  // ---- audit cases 8-12 (c882fec check): card detection reads what the browser actually submits (FormData with the submitter) and every name it gives a field
+  // case 8: a type=hidden field named for a card holds card data whatever its value
+  u2HiddenCardnumber:  { held: true,  act: 'submit', html: '<form id="f"><input type="hidden" name="cardnumber" value="1234567812345678">' + btn('Done') + '</form>' },
+  u2HiddenCcNum:       { held: true,  act: 'submit', html: '<form id="f"><input type="hidden" id="cc-number" value="x">' + btn('Done') + '</form>' },
+  u2HiddenAriaLabel:   { held: true,  act: 'submit', html: '<form id="f"><input type="hidden" aria-label="Card number" name="f1" value="1234567812345678">' + btn('Done') + '</form>' },
+  u2HiddenNlKaart:     { held: true,  act: 'submit', html: '<form id="f"><input type="hidden" name="kaartnummer" value="1">' + btn('Verder') + '</form>' },
+  // case 9: the accessible name through aria-labelledby (the target may itself be hidden) or a label
+  u2LabelledBy:        { held: true,  act: 'submit', html: '<form id="f"><span id="lb1">Card number</span><input type="text" name="f1" aria-labelledby="lb1" value="1234567812345678">' + btn('Done') + '</form>' },
+  u2LabelledByHiddenTarget: { held: true, act: 'submit', html: '<form id="f"><span id="lb1" hidden>Card number</span><input type="text" name="f1" aria-labelledby="lb1">' + btn('Done') + '</form>' },
+  u2LabelledByTwo:     { held: true,  act: 'submit', html: '<form id="f"><span id="la">Your</span> <span id="lb">credit card number</span><input type="text" name="f1" aria-labelledby="la lb">' + btn('Done') + '</form>' },
+  u2LabelledByNl:      { held: true,  act: 'submit', html: '<form id="f"><span id="lb1">Kaartnummer</span><input type="text" name="f1" aria-labelledby="lb1">' + btn('Verder') + '</form>' },
+  u2LabelFor:          { held: true,  act: 'submit', html: '<form id="f"><label for="x1">Card number</label><input type="text" id="x1" name="f1">' + btn('Done') + '</form>' },
+  u2LabelForHiddenLabel: { held: true, act: 'submit', html: '<form id="f"><label for="x1" style="display:none">Card number</label><input type="text" id="x1" name="f1">' + btn('Done') + '</form>' },
+  // case 10: abbreviations of "card number"
+  u2PlaceholderCardHash: { held: true, act: 'submit', html: '<form id="f"><input type="text" name="f1" placeholder="Card #" value="1234567812345678">' + btn('Done') + '</form>' },
+  u2CardNo:            { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" placeholder="Card no.">' + btn('Done') + '</form>' },
+  u2CardNr:            { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" placeholder="card nr">' + btn('Done') + '</form>' },
+  u2KaartNr:           { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" placeholder="Kaart nr.">' + btn('Verder') + '</form>' },
+  u2FrNumDeCarte:      { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" placeholder="N° de carte">' + btn('Continuer') + '</form>' },
+  u2FrNoDeCarte:       { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" aria-label="No de la carte">' + btn('Continuer') + '</form>' },
+  u2DeKartenNr:        { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" placeholder="Karten-Nr.">' + btn('Weiter') + '</form>' },
+  u2LabelCardHash:     { held: true,  act: 'submit', html: '<form id="f"><label>Card # <input type="text" name="f1"></label>' + btn('Done') + '</form>' },
+  // case 11: a submitter that carries a Luhn-valid value (named or not)
+  u2SubmitterButtonValue: { held: true, act: 'submit', html: '<form id="f"><input type="text" name="nick">' + btn('Done', ' name="pm" value="4111111111111111"') + '</form>' },
+  u2SubmitterInputValue:  { held: true, act: 'submit', html: '<form id="f"><input type="text" name="nick"><input type="submit" id="b" name="pm" value="4111 1111 1111 1111"></form>' },
+  u2SubmitterOutsideForm: { held: true, act: 'submit', html: '<form id="f"><input type="text" name="nick"></form><button type="submit" form="f" id="b" name="pm" value="4111111111111111">Done</button>' },
+  // case 12: a selected option of a multiple select (any one of them)
+  u2MultiSelectFirst:  { held: true,  act: 'submit', html: '<form id="f"><select name="s" multiple><option value="4111111111111111" selected>a</option><option value="x">b</option></select>' + btn('Done') + '</form>' },
+  u2MultiSelectSecond: { held: true,  act: 'submit', html: '<form id="f"><select name="s" multiple><option value="x" selected>a</option><option value="y">b</option><option value="5555555555554444" selected>c</option></select>' + btn('Done') + '</form>' },
+  u2SelectSingle:      { held: true,  act: 'submit', html: '<form id="f"><select name="s"><option value="4111111111111111" selected>a</option></select>' + btn('Done') + '</form>' },
+  u2MultiSelectOutside: { held: true, act: 'submit', html: '<form id="f"></form><select name="s" form="f" multiple><option value="x">a</option><option value="378282246310005" selected>c</option></select><button type="submit" form="f" id="b">Done</button>' },
+  u2CheckedBoxValue:   { held: true,  act: 'submit', html: '<form id="f"><input type="checkbox" name="c" value="4111111111111111" checked>' + btn('Done') + '</form>' },
+  // counter-tests: an ordinary order form stays free
+  u2OrderRef:          { held: false, act: 'submit', html: '<form id="f"><label>Order # <input type="text" name="order_ref" value="12345"></label>' + btn('Done') + '</form>' },
+  u2OrderRefPlaceholder: { held: false, act: 'submit', html: '<form id="f"><input type="text" name="ref" placeholder="Order #">' + btn('Done') + '</form>' },
+  u2Ref16NonLuhn:      { held: false, act: 'submit', html: '<form id="f"><input type="text" name="ref" value="1234567812345678"><input type="hidden" name="token" value="1234567812345678">' + btn('Done') + '</form>' },
+  u2HiddenPlain:       { held: false, act: 'submit', html: '<form id="f"><input type="hidden" name="csrf" value="abc123"><input type="hidden" name="redirect" value="/home">' + btn('Done') + '</form>' },
+  u2GiftCardHash:      { held: false, act: 'submit', html: '<form id="f"><input type="text" name="f1" placeholder="Gift card #">' + btn('Done') + '</form>' },
+  u2MultiSelectPlain:  { held: false, act: 'submit', html: '<form id="f"><select name="s" multiple><option value="a" selected>a</option><option value="4111111111111111">b</option></select>' + btn('Done') + '</form>' },
+  u2SubmitterPlainName: { held: false, act: 'submit', html: '<form id="f"><input type="text" name="nick">' + btn('Done', ' name="action" value="save"') + '</form>' },
+  u2LabelledByPlain:   { held: false, act: 'submit', html: '<form id="f"><span id="lb1">Your nickname</span><input type="text" name="f1" aria-labelledby="lb1">' + btn('Done') + '</form>' },
+  u2DisabledHiddenCard: { held: false, act: 'submit', html: '<form id="f"><input type="hidden" name="cardnumber" value="1" disabled>' + btn('Done') + '</form>' },
+  u2UncheckedBoxValue: { held: false, act: 'submit', html: '<form id="f"><input type="checkbox" name="c" value="4111111111111111">' + btn('Done') + '</form>' }
 };
 const PAGE = `(function () {
 function finish(out) { var pre = document.createElement('pre'); pre.id = 'veto-result'; pre.textContent = btoa(unescape(encodeURIComponent(JSON.stringify(out)))); document.body.appendChild(pre); }
