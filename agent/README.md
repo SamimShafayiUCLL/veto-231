@@ -32,7 +32,7 @@ Ask before one specific action.
 |---|---|---|
 | `html` | string, required | The page HTML |
 | `goal` | string, required | The user's goal |
-| `elementId` | string, required | The `actionId` from `veto_check_page`. A short, unique `data-veto-id` of the page is accepted too |
+| `elementId` | string, required | The `actionId` from `veto_check_page`. A page's `data-veto-id` is accepted as an input alias only when it is a short plain token (letters, digits, `_ - . :`, at most 40 characters, starting with a letter) that names exactly one control and does not collide with any action id. It is never trusted for anything else: results and the guard always use the opaque action id |
 | `actionType` | `click` \| `submit` \| `type` | Default `click` |
 | `url` | string | Optional |
 

@@ -410,10 +410,10 @@
   };
   // Money comes from the engine's one parser (Veto.util.findPrices); the stand-in below follows the same grammar for when the core is
   // not loaded: every EU currency + USD/GBP/CHF/CAD, space/dot/comma/apostrophe grouping, either decimal separator, whole numerals only.
-  const NUM_S = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-\\u2013])?)(?!\\d)';
-  const CUR_S = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|franken|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|ISK)';
-  const RE_MONEY = new RegExp('(?:' + CUR_S + '\\s?[\\-\\u2212]?' + NUM_S + '|' + NUM_S + '\\s?' + CUR_S + '(?![a-z]))', 'gi');
-  const CUR_MAP = { '€': 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', sfr: 'CHF', franken: 'CHF', 'zł': 'PLN', 'kč': 'CZK', lei: 'RON' };
+  const NUM_S = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
+  const CUR_S = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|franken|francs?|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|ISK)';
+  const RE_MONEY = new RegExp('(?:' + CUR_S + '\\s?[\\-\\u2212]?' + NUM_S + '|' + NUM_S + '\\s?' + CUR_S + '(?![a-zà-ÿ\\d]))', 'gi');
+  const CUR_MAP = { '€': 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', sfr: 'CHF', franken: 'CHF', franc: 'CHF', francs: 'CHF', 'zł': 'PLN', 'kč': 'CZK', lei: 'RON' };
   function amountOf(raw) {
     const s = String(raw).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
     const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;

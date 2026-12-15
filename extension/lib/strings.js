@@ -107,6 +107,12 @@
     degradedPartial: { en: 'Part of this page was too big to read in full. Veto may have missed something.', nl: 'Een deel van deze pagina was te groot om helemaal te lezen. Veto heeft misschien iets gemist.', fr: 'Une partie de cette page était trop grande pour être lue en entier. Veto a peut-être manqué quelque chose.', de: 'Ein Teil dieser Seite war zu groß, um ihn ganz zu lesen. Veto hat vielleicht etwas übersehen.' },
     degradedRender: { en: 'Veto found something here but could not mark it on the page, and cannot pause the pay button. Take extra care before you pay or sign.', nl: 'Veto vond hier iets maar kon het niet op de pagina aanduiden en kan de betaalknop niet pauzeren. Wees extra voorzichtig voor je betaalt of tekent.', fr: 'Veto a trouvé quelque chose ici mais n’a pas pu le signaler sur la page, et ne peut pas mettre le bouton de paiement en pause. Redoublez de prudence avant de payer ou de signer.', de: 'Veto hat hier etwas gefunden, konnte es aber nicht auf der Seite markieren und kann die Bezahlschaltfläche nicht pausieren. Sei vor dem Bezahlen oder Unterschreiben besonders vorsichtig.' },
     msgCheck: { en: 'Check with Veto', nl: 'Nakijken met Veto', fr: 'Vérifier avec Veto', de: 'Mit Veto prüfen' },
+    msgOmit: {
+      en: 'Only the first {n} characters were checked. {m} more were left out, so Veto cannot call this message safe. Read the rest yourself.',
+      nl: 'Alleen de eerste {n} tekens zijn gecheckt. {m} tekens meer zijn weggelaten, dus Veto kan dit bericht niet veilig noemen. Lees de rest zelf.',
+      fr: 'Seuls les {n} premiers caractères ont été vérifiés. {m} de plus ont été laissés de côté, Veto ne peut donc pas dire ce message sûr. Lisez le reste vous-même.',
+      de: 'Nur die ersten {n} Zeichen wurden geprüft. {m} weitere blieben außen vor, Veto kann diese Nachricht also nicht sicher nennen. Lies den Rest selbst.'
+    },
     msgEmpty: { en: 'Paste or select a message first.', nl: 'Plak of selecteer eerst een bericht.', fr: 'Collez ou sélectionnez d’abord un message.', de: 'Füge zuerst eine Nachricht ein oder markiere eine.' },
     msgPrivacy: {
       en: 'The text stays in this window. Links are read, never opened. Nothing is sent.',

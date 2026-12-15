@@ -52,14 +52,18 @@ Options
                                 <page>.veto-label.html (printable card, --lang sets its language)
       --business <name>         business name printed on the label
       --verify-label <file>     check a published label (JSON) against every page scanned;
-                                exit code 1 when a line on the label does not match the page
+                                exit code 1 when a line on the label does not match the page,
+                                exit code 3 when it matches but some claim cannot be confirmed
   -h, --help                    show this help
   -v, --version                 show versions
 
 Exit codes
-  0  scanned; threshold not reached (or no --fail-on), label (if any) matches
+  0  scanned; threshold not reached (or no --fail-on), label (if any) matches and is fully confirmed
   1  at least one page reached the --fail-on threshold, or --verify-label found a mismatch
   2  usage error, no HTML found, a file could not be scanned, or the label file is not valid
+  3  --verify-label: nothing on the pages contradicts the label, but some of its claims cannot be
+     confirmed from them (unverifiable). Not a match: it is listed per claim. A mismatch (1) or an
+     error (2) in the same run takes precedence
 
 Examples
   node cli/veto-scan.mjs cli/examples
@@ -200,7 +204,11 @@ export function scanFile(abs, { Veto, kit }, opts, cwd = process.cwd(), publishe
     if (opts.label) res.label = writeLabel(abs, report, snap, Veto, opts);
     if (published) {
       const v = Veto.label.verify(published, snap, { report });
-      res.labelCheck = { ok: v.ok, mismatches: v.mismatches.map((m) => ({ field: m.field, kind: m.kind, severity: m.severity || 'high', label: m.label, page: m.page,
+      res.labelCheck = { ok: v.ok, verified: v.verified === true,
+        // claims on the label that the page gives nothing to check (a whole line, or a detail inside a supported line): not a contradiction, not confirmed either
+        unverifiable: (v.unverifiable || []).map((u) => ({ field: u.field, subfield: u.subfield || null, kind: 'unverifiable', severity: u.severity || 'low', label: u.label === undefined ? null : u.label,
+          text: kit.pick(u.text, opts.lang), labelSays: u.labelSays ? kit.pick(u.labelSays, opts.lang) : null })),
+        mismatches: v.mismatches.map((m) => ({ field: m.field, kind: m.kind, severity: m.severity || 'high', label: m.label, page: m.page,
         text: kit.pick(m.text, opts.lang), labelSays: m.labelSays ? kit.pick(m.labelSays, opts.lang) : null, pageSays: m.pageSays ? kit.pick(m.pageSays, opts.lang) : null, pageQuote: m.pageQuote || null })) };
     }
   } catch (e) {
@@ -324,6 +332,7 @@ function totals(results, opts) {
     thresholdReached: results.filter((r) => r.thresholdReached).length,
     labelMismatches: results.filter((r) => r.labelCheck && !r.labelCheck.ok).length,
     labelChecked: results.filter((r) => r.labelCheck).length,
+    labelUnverified: results.filter((r) => r.labelCheck && r.labelCheck.ok && !r.labelCheck.verified).length,
     labelUnchecked: opts.verifyLabel ? results.filter((r) => !r.labelCheck).length : 0,
     failOn: opts.failOn,
     totalMs: total,
@@ -332,7 +341,9 @@ function totals(results, opts) {
   };
 }
 
-export function exitCodeFor(t) { return (t.errors || t.labelUnchecked) ? 2 : (t.thresholdReached || t.labelMismatches) ? 1 : 0; }
+// 2 = errors (or a page the label could not be checked against), 1 = a threshold reached or a label mismatch, 3 = nothing wrong but part of the
+// label could not be confirmed from the page, 0 = everything checked and matching.
+export function exitCodeFor(t) { return (t.errors || t.labelUnchecked) ? 2 : (t.thresholdReached || t.labelMismatches) ? 1 : t.labelUnverified ? 3 : 0; }
 
 // ---------------------------------------------------------------- formats
 function formatText(results, ctx) {
@@ -398,7 +409,8 @@ function formatText(results, ctx) {
     const vl = safe(opts.verifyLabel);
     if (t.labelMismatches) L.push(paint.red(`The label ${vl} does not match ${t.labelMismatches} page${t.labelMismatches === 1 ? '' : 's'}. Exit code ${code}.`));
     else if (t.labelUnchecked) L.push(paint.red(`The label ${vl} could not be checked against ${t.labelUnchecked} of ${t.files} page${t.files === 1 ? '' : 's'} (scan errors). Exit code ${code}.`));
-    else L.push(paint.green(`The label ${vl} matches every page scanned.`));
+    else if (t.labelUnverified) L.push(paint.yellow(`The label ${vl} contradicts no page, but ${t.labelUnverified} page${t.labelUnverified === 1 ? '' : 's'} give${t.labelUnverified === 1 ? 's' : ''} nothing to confirm some of its claims (unverifiable, not a match). Exit code ${code}.`));
+    else L.push(paint.green(`The label ${vl} matches every page scanned and every claim on it is confirmed.`));
   }
   if (opts.failOn) L.push(t.thresholdReached ? paint.red(`${t.thresholdReached} page${t.thresholdReached === 1 ? '' : 's'} reached --fail-on ${opts.failOn}. Exit code ${code}.`) : paint.green(`No page reached --fail-on ${opts.failOn}. Exit code ${code}.`));
   else if (code && !opts.verifyLabel) L.push(`Exit code ${code}.`);
@@ -412,8 +424,12 @@ function labelLines(r, ctx) {
   const rel = (p) => safe(path.relative(opts.cwd || process.cwd(), p).split(path.sep).join('/'));
   if (r.label) out.push(`  ${paint.dim('commitment label:')} ${rel(r.label.json)}, ${rel(r.label.html)} ${paint.dim(`(${r.label.warnings} warning${r.label.warnings === 1 ? '' : 's'} on the label)`)}`);
   if (r.labelCheck) {
-    if (r.labelCheck.ok) out.push(`  ${paint.dim('published label:')} ${paint.green('matches this page')}`);
-    else {
+    if (r.labelCheck.ok && r.labelCheck.verified) out.push(`  ${paint.dim('published label:')} ${paint.green('matches this page')}`);
+    else if (r.labelCheck.ok) {
+      const un = r.labelCheck.unverifiable || [];
+      out.push(`  ${paint.dim('published label:')} ${paint.yellow(`not contradicted, but ${un.length} claim${un.length === 1 ? '' : 's'} cannot be confirmed from the page`)}`);
+      for (const u of un) out.push(`    ${paint.yellow('?')} ${paint.bold(safe(u.field + (u.subfield ? '.' + u.subfield : '')))}: ${safe(u.text)}${u.labelSays ? ` ${paint.dim('label says:')} ${safe(u.labelSays)}` : ''}`);
+    } else {
       out.push(`  ${paint.dim('published label:')} ${paint.red(`${r.labelCheck.mismatches.length} mismatch${r.labelCheck.mismatches.length === 1 ? '' : 'es'}`)}`);
       for (const m of r.labelCheck.mismatches) {
         out.push(`    ${paint.red('x')} ${paint.bold(safe(m.field))}: ${safe(m.text)}`);
@@ -484,7 +500,13 @@ function formatMd(results, ctx) {
     L.push('');
     for (const r of results) {
       if (!r.labelCheck) { L.push(`- ${code(r.file)}: **could not be checked** (scan error).`); continue; }
-      if (r.labelCheck.ok) { L.push(`- ${code(r.file)}: the label matches the page.`); continue; }
+      if (r.labelCheck.ok && r.labelCheck.verified) { L.push(`- ${code(r.file)}: the label matches the page.`); continue; }
+      if (r.labelCheck.ok) {
+        const un = r.labelCheck.unverifiable || [];
+        L.push(`- ${code(r.file)}: **not confirmed**: nothing on the page contradicts the label, but ${un.length} claim${un.length === 1 ? '' : 's'} cannot be verified from it.`);
+        for (const u of un) L.push(`  - **${esc(u.field + (u.subfield ? '.' + u.subfield : ''))}**: ${esc(u.text)}` + (u.labelSays ? ` Label: ${esc(u.labelSays)}.` : ''));
+        continue;
+      }
       L.push(`- ${code(r.file)}: **${r.labelCheck.mismatches.length} mismatch${r.labelCheck.mismatches.length === 1 ? '' : 'es'}**`);
       for (const m of r.labelCheck.mismatches) {
         L.push(`  - **${esc(m.field)}**: ${esc(m.text)}` + (m.labelSays || m.pageSays ? ` Label: ${esc(m.labelSays || '-')}. Page: ${esc(m.pageSays || '-')}.` : ''));

@@ -245,7 +245,13 @@ test('quiet mode: what is left is judged again; European prices count as somethi
   await t.test('"show warnings anyway" holds for those findings; new findings are quieted again', () => {
     assert.deepEqual(res.forced, res.calm.raw);
     assert.deepEqual(res.forcedAgain, res.calm.raw, 'the same findings still show');
-    assert.ok(res.forcedOther.gated.total <= res.forcedOther.raw.total);
+    // the second page is a different evidence set with suppressible findings (nothing on it costs money), so the forced display of the first
+    // page must not carry over: every one of them is quieted again, and the decision follows
+    const o = res.forcedOther;
+    assert.deepEqual(o.raw.codes, ['countdown', 'fake_urgency', 'false_scarcity', 'social_pressure'], 'not vacuous: the fixture has suppressible findings ' + JSON.stringify(o));
+    assert.notDeepEqual(o.raw.codes, res.calm.raw.codes, 'a different set of findings from the page that was forced');
+    assert.deepEqual(o.gated.codes, [], 'no finding is left: the override has expired');
+    assert.deepEqual([o.gated.total, o.gated.gaps, o.gated.level, o.gated.action, o.gated.secs, o.gated.reasons], [0, 0, 'clear', 'allow', 0, 0], JSON.stringify(o.gated));
   });
 });
 

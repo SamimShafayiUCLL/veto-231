@@ -257,3 +257,67 @@ test('honest pages stay quiet: a price list of things, a plain shop, one clear s
   assert.equal(sub.commitment.price.value.amount, 24);
   assert.equal(sub.minimumCost, null);
 });
+
+// ---------------------------------------------------------------- 15 Dec follow-up audit: the same page gives the same cost every time
+test('analysing a page twice gives the same commitment and minimum cost (no regex keeps its position between pages)', () => {
+  const PAGES = ['€5/month for the first year, then €20/month. Minimum term 24 months.', '€12/month billed annually', '€8/week. Minimum term 12 months.', '€3 /month for the first 3 months, then €19 /month. Minimum term of 12 months.',
+    '9,99 €/mois, engagement de 12 mois', '1.200,- € per jaar. Minimale looptijd 24 maanden'];
+  for (const text of PAGES) {
+    const els = [{ id: 't', role: 'text', text, layer: 1 }, cta('Subscribe')];
+    const first = JSON.stringify([run(text, els).commitment, run(text, els).minimumCost]);
+    for (let i = 0; i < 3; i++) assert.equal(JSON.stringify([run(text, els).commitment, run(text, els).minimumCost]), first, text + ' (run ' + (i + 2) + ')');
+    // a different page in between changes nothing
+    run('€99/month. Minimum term 12 months. Cancel by letter.', [{ id: 't', role: 'text', text: '€99/month. Minimum term 12 months.', layer: 1 }]);
+    assert.equal(JSON.stringify([run(text, els).commitment, run(text, els).minimumCost]), first, text + ' after another page');
+  }
+});
+
+test('grouped whole prices count in a commitment: 1.200,- € per year, 24 months', () => {
+  const text = '1.200,- € per jaar. Minimale looptijd 24 maanden';
+  const r = run(text, [{ id: 't', role: 'text', text, layer: 1 }, cta('Abonneer')], 'nl');
+  assert.equal(r.commitment.price.value.amount, 1200);
+  assert.equal(r.minimumCost.total.amount, 2400);
+});
+
+// ---------------------------------------------------------------- an introductory phase with no later price, a later price with its own period
+const costOf = (text, lang) => { const r = run(text, [{ id: 't', role: 'text', text, layer: 1 }, cta('Subscribe')], lang); return { r, mc: r.minimumCost, v: r.commitment.price && r.commitment.price.value }; };
+
+test('an intro price with no later price is an unknown later phase: no minimum cost, never intro x term', () => {
+  for (const [lang, text] of [
+    ['en', '€5/month for the first 6 months. Minimum term 24 months.'],
+    ['en', '€5/month for the first year. Minimum term 24 months.'],
+    ['nl', '€ 5 per maand voor de eerste 3 maanden. Minimale looptijd 12 maanden.'],
+    ['fr', '5 € par mois pendant les 3 premiers mois. Engagement de 12 mois.'],
+    ['fr', '5 € par mois pour les 3 premiers mois. Engagement de 12 mois.'],
+    ['de', '5 € pro Monat für die ersten 3 Monate. Mindestlaufzeit 12 Monate.'],
+    ['de', '5 € pro Monat für das erste Jahr. Mindestlaufzeit 24 Monate.']
+  ]) {
+    const { mc, v } = costOf(text, lang);
+    assert.ok(v && v.introMonths > 0, text + ': the intro phase is seen ' + JSON.stringify(v));
+    assert.equal(mc, null, text + ': nothing is claimed about the rest of the term');
+  }
+});
+
+test('a later price keeps its own period: "then €100 per year" is a yearly charge, not 100 a month', () => {
+  for (const [lang, text, total] of [
+    ['en', '€5/month for the first year, then €100 per year. Minimum term 24 months.', 12 * 5 + 100],
+    ['en', '€5/month for the first 6 months, then €100 per year. Minimum term 24 months.', 6 * 5 + 2 * 100],
+    ['nl', '€ 5 per maand voor de eerste 3 maanden, daarna € 90 per jaar. Minimale looptijd van 24 maanden.', 3 * 5 + 2 * 90],
+    ['fr', '5 € par mois pendant les 3 premiers mois, puis 100 € par an. Engagement de 24 mois.', 3 * 5 + 2 * 100],
+    ['de', '5 € pro Monat für die ersten 3 Monate, danach 90 € pro Jahr. Mindestlaufzeit 24 Monate.', 3 * 5 + 2 * 90],
+    ['de', '5 € pro Monat für das erste Jahr, danach 100 € pro Jahr. Mindestlaufzeit 24 Monate.', 12 * 5 + 100]
+  ]) {
+    const { mc, v } = costOf(text, lang);
+    assert.equal(v.then && v.then.period, 'year', text + ': ' + JSON.stringify(v));
+    assert.equal(mc && mc.total.amount, total, text);
+  }
+});
+
+test('counters: a term is not an intro, and a monthly later price still adds up as before', () => {
+  assert.equal(costOf('€10/month for 12 months. Minimum term 12 months.').mc.total.amount, 120, '"for 12 months" is the term');
+  assert.equal(costOf('€10 per maand gedurende 12 maanden. Minimale looptijd 12 maanden.', 'nl').mc.total.amount, 120);
+  assert.equal(costOf('€10/month for the first 3 months. Minimum term 3 months.').mc.total.amount, 30, 'the intro covers the whole term');
+  assert.equal(costOf('€5/month for the first 6 months, then €20/month. Minimum term 24 months.').mc.total.amount, 6 * 5 + 18 * 20);
+  assert.equal(costOf('€5/month for the first year, then €20/month. Minimum term 24 months.').mc.total.amount, 300);
+  assert.equal(costOf('€12/month. Minimum term 12 months.').mc.total.amount, 144);
+});

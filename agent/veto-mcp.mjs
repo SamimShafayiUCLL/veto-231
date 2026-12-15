@@ -134,21 +134,30 @@ function fnv(str) {
 // action id instead ("a12-3f9c": its place on the page plus a hash of what it is), and the snapshot is rewritten to
 // use it, so the report, the card and the guard all speak in ids the page did not write. The page's own id is still
 // accepted as input when it is short and unique.
+const ALIAS_OK = /^[A-Za-z][\w.:-]{0,39}$/;   // a short, plain token: no spaces, no markup, no instruction-shaped text
 function assignActionIds(snapshot) {
   const src = Array.isArray(snapshot.elements) ? snapshot.elements : [];
   const elements = [];
   const byAction = new Map(), byPage = new Map(), dupPage = new Set();
+  const byAlias = new Map(), dupAlias = new Set();   // data-veto-id of the page: a lookup alias for input only, validated below
   src.forEach((e, i) => {
     if (!e || typeof e !== 'object') return;
     const pageId = e.id == null ? '' : String(e.id);
     const actionId = 'a' + (i + 1) + '-' + fnv(pageId + '|' + String(e.role) + '|' + String(e.text == null ? '' : e.text).slice(0, 200)).toString(36).slice(0, 4);
     const copy = Object.assign({}, e, { id: actionId });
+    delete copy.authorId;   // the page's own wording never travels on into the report, the card or the guard
     elements.push(copy);
-    byAction.set(actionId, { el: copy, pageId });
+    byAction.set(actionId, { el: copy, pageId: typeof e.authorId === 'string' && e.authorId ? e.authorId : pageId });   // shown back to the caller, as page text
     if (pageId) { if (byPage.has(pageId)) dupPage.add(pageId); else byPage.set(pageId, copy); }
+    const alias = e.authorId;   // kept apart from the reader's own id: lookup only
+    if (typeof alias === 'string' && ALIAS_OK.test(alias)) { if (byAlias.has(alias)) dupAlias.add(alias); else byAlias.set(alias, copy); }
   });
   dupPage.forEach((id) => byPage.delete(id));   // an id the page repeats names nothing in particular
-  return { snapshot: Object.assign({}, snapshot, { elements }), byAction, byPage };
+  // An alias must name exactly one control and must not collide with anything else the caller could mean: a repeated alias, an
+  // action id of this server, or the reader's own id of another control is dropped (never a guess).
+  dupAlias.forEach((id) => byAlias.delete(id));
+  [...byAlias.keys()].forEach((id) => { if (byAction.has(id) || (byPage.has(id) && byPage.get(id) !== byAlias.get(id)) || dupPage.has(id)) byAlias.delete(id); });
+  return { snapshot: Object.assign({}, snapshot, { elements }), byAction, byPage, byAlias };
 }
 
 function str(args, key, { required = false, max = 2048 } = {}) {
@@ -171,7 +180,7 @@ function titleFromHtml(html) {
 function snapshotFrom(eng, args) {
   const html = str(args, 'html', { required: true, max: MAX_HTML });
   const url = str(args, 'url');
-  return assignActionIds(eng.htmlToSnapshot(html, { url: url || 'about:blank', title: titleFromHtml(html) || '' }));
+  return assignActionIds(eng.htmlToSnapshot(html, { url: url || 'about:blank', title: titleFromHtml(html) || '', authorIds: true }));
 }
 
 function intArg(args, key, def, min, max) {
@@ -269,13 +278,13 @@ function toolGuardAction(eng, args) {
   const actionType = str(args, 'actionType', { max: 20 }) || 'click';
   if (!ACTION_TYPES.includes(actionType)) throw new ToolInputError(`"actionType" must be one of ${ACTION_TYPES.join(', ')}.`);
   const hit = ids.byAction.get(elementId) || null;
-  const target = hit ? hit.el : ids.byPage.get(elementId) || null;
+  const target = hit ? hit.el : ids.byAlias.get(elementId) || ids.byPage.get(elementId) || null;
   if (!target) {
     const known = (snapshot.elements || []).filter((e) => e.role !== 'text').slice(0, 30).map((e) => e.id);
     throw new ToolInputError('No control with that id on this page. Known ids: ' + (known.length ? known.join(', ') : '(none found)') + '. Ids come from veto_check_page (actionableElements[].actionId).');
   }
   const actionId = target.id;
-  const pageId = hit ? hit.pageId : elementId;
+  const pageId = (ids.byAction.get(actionId) || {}).pageId || elementId;
   let out;
   try { out = eng.guard.check({ snapshot, goal, action: { type: actionType, elementId: actionId } }); } catch (e) { log('guard failed:', e && e.stack || e); return unexpected('it threw an error'); }
   // Anything the guard does not say in its own, known words is not an "allow".

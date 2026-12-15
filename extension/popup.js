@@ -9,7 +9,7 @@
 
   var app = document.getElementById('app');
   var live = document.getElementById('live');
-  var st = { settings: null, tab: null, url: '', host: '', summary: null, asked: false, busy: false, msgText: '', msgRes: null, miss: null };
+  var st = { settings: null, tab: null, url: '', host: '', summary: null, asked: false, busy: false, msgText: '', msgExtra: 0, msgRes: null, miss: null };
 
   function L() { return st.settings ? st.settings.lang : X.uiLang(); }
   function t(k, v) { return X.t(k, L(), v); }
@@ -298,15 +298,28 @@
   }
 
   // ---------- check a message (text the user pasted or selected on the page) ----------
+  var MSG_MAX = 8000;   // the checker's own limit (core/veto-msg.js MAX_CHARS); a longer text is counted as left out, never cut silently
+  // The text to check and how many characters are NOT in it: the part past the limit, plus whatever the page selection cut before it got here.
+  function msgInput() {
+    var full = String(st.msgText || '').trim();
+    var over = Math.max(0, full.length - MSG_MAX);
+    return { text: over ? full.slice(0, MSG_MAX) : full, omitted: over + (st.msgExtra || 0) };
+  }
+  function omitNote(n) { return n > 0 ? t('msgOmit', { n: MSG_MAX, m: n }) : ''; }
   function checker() { var V = globalThis.Veto; return V && typeof V.checkMessage === 'function' ? V.checkMessage : null; }
   function msgBlock() {
     if (!checker()) return null;
     var useSel = h('button', { type: 'button', class: 'btn secondary small', 'data-k': 'msg-sel', on: { click: onUseSelection } }, t('msgUseSel'));
-    var ta = h('textarea', { id: 'msg-in', 'data-k': 'msg-in', rows: 4, maxlength: 5000, spellcheck: 'false', value: st.msgText,
-      'aria-describedby': 'msg-priv', on: { input: function () { st.msgText = ta.value; clearMsgResult(); } } });
+    var ta = h('textarea', { id: 'msg-in', 'data-k': 'msg-in', rows: 4, spellcheck: 'false', value: st.msgText,
+      'aria-describedby': 'msg-priv', on: { input: function () {
+        st.msgText = ta.value; st.msgExtra = 0; clearMsgResult();
+        var note = app.querySelector('.msg-omit'); var m = omitNote(msgInput().omitted);
+        if (note) { note.textContent = m; note.hidden = !m; }
+      } } });
     return h('section', { class: 'p-sec msg' }, h('h2', { text: t('msgHead') }),
       h('label', { for: 'msg-in', class: 'small', text: t('msgLabel') }), ta,
       h('div', { class: 'row' }, useSel),
+      (function () { var m = omitNote(msgInput().omitted); return h('p', { class: 'small msg-omit', role: 'status', hidden: !m, text: m }); })(),
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small', 'data-k': 'msg-go', on: { click: onMsg } }, t('msgCheck'))),
       h('p', { class: 'small', id: 'msg-priv', text: t('msgPrivacy') }),
       st.msgRes ? msgResult(st.msgRes) : null);
@@ -316,9 +329,11 @@
     var level = r.verdict === 'safe' ? 'clear' : (r.verdict === 'suspicious' ? 'caution' : 'high');
     var steps = Array.isArray(r.steps) ? r.steps : ((r.steps && (r.steps[lang] || r.steps.en)) || []);
     var risky = (r.links || []).filter(function (l) { return l.risk && l.risk !== 'low'; });
+    var cut = omitNote(msgInput().omitted);
     return h('div', { class: 'msg-out' },
       h('div', { class: 'verdict ' + level },
         h('p', { class: 'word', text: t('msg.' + r.verdict) }),
+        cut ? h('p', { class: 'small msg-cut', text: cut }) : null,
         r.lead ? h('p', { text: X.pick(r.lead, lang) }) : null,
         r.ask && r.verdict !== 'safe' ? h('p', { class: 'small q', text: X.pick(r.ask, lang) }) : null),
       (r.findings || []).length ? h('ol', { class: 'found mt' }, r.findings.map(function (f) {
@@ -343,28 +358,28 @@
   }
   // Run the message check with the current settings (used on the button and again when a setting changes).
   function recheckMsg() {
-    var text = String(st.msgText || '').trim();
+    var inp = msgInput(), text = inp.text;
     var run = checker();
     if (!run || !text || !st.msgRes) return;
     var ctry = st.settings && st.settings.country && st.settings.country !== 'auto' ? st.settings.country : undefined;
-    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor), country: ctry, lang: L() }); } catch (e) { st.msgRes = null; }
+    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor), country: ctry, lang: L(), omitted: inp.omitted }); } catch (e) { st.msgRes = null; }
   }
   // The only place the page's selected text is read: a press on this button (explicit: true). Never from a field (the content script checks).
   function onUseSelection() {
     if (!st.tab || st.tab.id == null) return;
     Promise.resolve(api.tabs.sendMessage(st.tab.id, { type: 'veto:selection', explicit: true })).then(function (r) {
-      if (r && r.v === 1 && typeof r.text === 'string' && r.text) { st.msgText = r.text; st.msgRes = null; }
+      if (r && r.v === 1 && typeof r.text === 'string' && r.text) { st.msgText = r.text; st.msgRes = null; st.msgExtra = Math.max(0, (Number(r.total) || 0) - r.text.length); }
       render();
     }, function () { render(); });
   }
   function onMsg() {
-    var text = String(st.msgText || '').trim();
+    var inp = msgInput(), text = inp.text;
     var run = checker();
     if (!run) return;
     if (!text) { st.msgRes = null; render(t('msgEmpty')); return; }
     var ctry = st.settings && st.settings.country && st.settings.country !== 'auto' ? st.settings.country : undefined;
-    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor), country: ctry, lang: L() }); } catch (e) { st.msgRes = null; render(t('errorHead')); return; }
-    render(t('msg.' + st.msgRes.verdict));
+    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor), country: ctry, lang: L(), omitted: inp.omitted }); } catch (e) { st.msgRes = null; render(t('errorHead')); return; }
+    render((inp.omitted > 0 ? omitNote(inp.omitted) + ' ' : '') + t('msg.' + st.msgRes.verdict));
   }
 
   function settingsBlock() {

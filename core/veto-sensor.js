@@ -86,10 +86,13 @@
   // Money: the engine's one parser (Veto.util.parsePrice / findPrices, in veto-core.js) reads every price when the core is
   // loaded; the stand-in below follows the same grammar for when it is not (every EU currency + USD/GBP/CHF/CAD,
   // space/dot/comma/apostrophe grouping, either decimal separator, signs, a bare dollar read as USD).
-  const NUM = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-\\u2013])?)(?!\\d)';
-  const CUR_S = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|\\bEUR\\b|\\beuros?\\b|\\bUSD\\b|\\bCAD\\b|\\bAUD\\b|\\bGBP\\b|\\bCHF\\b|\\bSFr\\.?|\\bfranken\\b|\\bSEK\\b|\\bNOK\\b|\\bDKK\\b|\\bPLN\\b|zł|\\bCZK\\b|Kč|\\bHUF\\b|\\bRON\\b|\\blei\\b|\\bBGN\\b|\\bISK\\b)';
-  const PRICE_RE = new RegExp('(?:' + CUR_S + '\\s?[\\-\\u2212]?' + NUM + '|' + NUM + '\\s?' + CUR_S + '(?![a-z]))', 'i');
-  const PRICE_HINT = /(€|\bEUR\b|\bCHF\b|\beuros?\b|\bfranken\b|\$|£|\b(?:USD|CAD|AUD|GBP|SEK|NOK|DKK|PLN|CZK|HUF|RON|BGN|ISK)\b|zł|Kč|\blei\b)/i;
+  // Money grammar: the same text as veto-core.js (test/money-parse.test.mjs fails when a copy drifts).
+  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
+  const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
+  const CUR_S = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
+  const PRICE_RE = new RegExp('(?:' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR_S + '(?![a-zà-ÿ\\d]))', 'i');
+  const PRICE_HINT = /(€|\bEUR\b|\bCHF\b|\beuros?\b|\bfranken\b|\bfrancs?\b|\bpfund\b|\bkr(?:onen|oner|onor)\b|\bz[łl]oty|\bz[łl]otych\b|\bforints?\b|\$|£|\b(?:USD|CAD|AUD|GBP|SEK|NOK|DKK|PLN|CZK|HUF|RON|BGN|ISK)\b|zł|Kč|\blei\b|\bSFr)/i;
   const CLOCK_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/;
   const TIMER_CUE = /\b(ends?|ending|left|remaining|expires?|hurry|countdown|nog|eindigt|loopt af|resterend|resterende|binnen|plus que|reste|restant|expire|termine|encore|within|noch|endet|läuft ab|verbleibend|nur noch|innerhalb|bleiben|restzeit|angebot endet)\b/i;
 
@@ -104,7 +107,7 @@
     }
     return Number(s);
   }
-  const CUR_MAP = { '€': 'EUR', 'euro': 'EUR', 'euros': 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', 'sfr': 'CHF', 'franken': 'CHF', 'zł': 'PLN', 'kč': 'CZK', 'lei': 'RON' };
+  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
   function priceOfMatch(m, s) {
     const nm = new RegExp(NUM).exec(m[0]);
     if (!nm) return undefined;
@@ -113,7 +116,7 @@
     const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
     const out = { amount: Math.round(amount * 100) / 100, currency: CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR') };
     if (/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index)) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) { out.amount = -Math.abs(out.amount); out.negative = true; }
-    if (tok === '$') out.ambiguous = true;
+    if (tok === '$' || tok === 'kronen' || tok === 'kroner' || tok === 'kronor') out.ambiguous = true;
     return out;
   }
   /** First money amount in a piece of text, e.g. '+€9.90' -> { amount: 9.9, currency: 'EUR' }; a credit ("-€5") is negative. */
@@ -181,7 +184,7 @@
   function markClosest(el, name) { return PAGE_MARKS && el ? el.closest('[' + name + ']') : null; }
   function markGroup(el, rootEl) {
     const g = markClosest(el, 'data-veto-group');
-    return g && (g === rootEl || rootEl.contains(g)) ? String(g.getAttribute('data-veto-group') || '') : '';
+    return g && (g === rootEl || containsComposed(rootEl, g)) ? String(g.getAttribute('data-veto-group') || '') : '';
   }
   /** claim(el): a host the caller put in the page for Veto's own UI (the extension's notes). Returns el. */
   function claim(el) { if (el && el.nodeType === 1) OWN_HOSTS.add(el); return el; }
@@ -191,7 +194,7 @@
   // So a region is "others'" only when it carries the hint AND asks for nothing (no password, card field or pay / subscribe button):
   // a comment thread or a chat has none, a payment step has. The answer is remembered per region for the read in progress.
   const UGC_RE = /(?:^|[\s_-])(?:chat-(?:scrollable|room|line|list)|live-?chat|comments?(?:-(?:section|list|thread|area))?|disqus_thread)(?=$|[\s_-])/i;
-  const RE_TXN_WORD = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|abonneer|payer|acheter|commander|bezahlen|kaufen|zahlungspflichtig|abonnieren)(?![a-z])/i;
+  const RE_TXN_WORD = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|abonneer|payer|acheter|commander|bezahlen|kaufen|(?:jetzt|nun|sofort|direkt)[^.!?\n]{0,40}?zahlen(?![a-z])(?!\s+(?:und|&)\s+(?:fakten|daten|statistik))|zahlungspflichtig|abonnieren)(?![a-z])/i;
   let UGC = new WeakMap();
   function ugcHint(el) {
     if (el.getAttribute('role') === 'log') return true;
@@ -213,7 +216,7 @@
         if (ty === 'submit' || ty === 'button') { if (RE_TXN_WORD.test(e.value || e.getAttribute('aria-label') || '')) return true; }
         else if (!NOT_TEXT_INPUT.has(ty) && RE_ASK_FIELD.test([e.getAttribute('name'), e.id, e.getAttribute('placeholder'), e.getAttribute('aria-label')].filter(Boolean).join(' '))) return true;
       } else {
-        const t = clean(e.textContent || e.getAttribute('aria-label') || '');
+        const t = textOf(e) || clean(e.getAttribute('aria-label') || '');
         if (t.length <= 40 && RE_TXN_WORD.test(t)) return true;
       }
     }
@@ -235,7 +238,7 @@
     return EDITABLE_ROLES.has((c.getAttribute('role') || '').toLowerCase());
   }
   function inEditable(el) {
-    for (let p = el, k = 0; p && p.nodeType === 1 && k < 80; p = p.parentElement, k++) if (editableAttr(p) || p.tagName === 'TEXTAREA') return true;
+    for (let p = el, k = 0; p && p.nodeType === 1 && k < 80; p = parentOf(p), k++) if (editableAttr(p) || p.tagName === 'TEXTAREA') return true;
     return false;
   }
   // Reading is iterative (a page can nest tens of thousands of elements deep) and bounded in nodes and characters; `textCut`
@@ -278,7 +281,7 @@
   }
   function textOf(el) {
     if (!el) return '';
-    if (el.nodeType === 1 && el.parentElement && inEditable(el)) return '';
+    if (el.nodeType === 1 && parentOf(el) && inEditable(el)) return '';
     const out = [];
     collect(el.shadowRoot || el, out);
     return clean(out.join(''));
@@ -578,12 +581,12 @@
   // does not turn an unrelated button into a sign-up button.
   const GROUP_CTRL = 'button,input,select,textarea,a[href],[role="button"]';
   function groupFromBox(el) {
-    const own = (el.textContent || '').length;
+    const own = textOf(el).length;
     const form = el.closest ? el.closest('form') : null;
     let p = el.parentElement;
     for (let up = 0; up < 6 && p && p.nodeName !== 'BODY'; up++, p = p.parentElement) {
-      const t = p.textContent || '';
-      if (t.length > 2000) break;
+      if ((p.textContent || '').length > 2000) break;   // a cheap native length first: a big ancestor is never walked
+      const t = textOf(p);   // then the privacy-aware text: what a person typed in a box nearby never steers the group
       const atForm = form && p === form;
       if (!form && up > 0) { let n = 0; try { n = p.querySelectorAll(GROUP_CTRL).length; } catch (e) { n = 0; } if (n > 6) break; }
       if (t.length >= own + 15) {
@@ -597,7 +600,7 @@
   function zeroRect(r) { return !r || !(r.width > 0 || r.height > 0); }
   function layerOf(el, rootEl, win, isZero) {
     const lv = markClosest(el, 'data-veto-layer');
-    if (lv && (lv === rootEl || rootEl.contains(lv))) {
+    if (lv && (lv === rootEl || containsComposed(rootEl, lv))) {
       const n = parseInt(lv.getAttribute('data-veto-layer'), 10);
       if (n >= 1) return n;
     }
@@ -616,6 +619,19 @@
     return n;
   }
   function parentOf(n) { return n.parentElement || (n.parentNode && n.parentNode.host) || null; }
+  // Is node inside rootEl, counting open shadow trees as part of their host? `rootEl.contains` stops at a shadow boundary, so a control
+  // inside a web component reads as "not on the page". Every question of the kind "is this inside the page I am reading" goes through here
+  // (scanning, highlighting, classifying a press, validating a held step), so the snapshot and what is done with it agree.
+  function containsComposed(rootEl, node) {
+    if (!rootEl || !node) return false;
+    try {
+      if (rootEl.contains(node)) return true;
+      for (let r = node.getRootNode && node.getRootNode(), k = 0; r && r.host && k < 100; r = r.host.getRootNode(), k++) {
+        if (r.host === rootEl || rootEl.contains(r.host)) return true;
+      }
+    } catch (e) { /* a node that cannot be asked is not inside */ }
+    return false;
+  }
   function drawnNothing(p, self, win) {
     let v = DISP && DISP.hide ? DISP.hide.get(p) : undefined;
     if (v === undefined) {
@@ -705,7 +721,7 @@
   const RE_EX_LABEL = /(?:^|[^a-zà-ÿ])(?:examples?|sample|demo|illustrations?|screenshots?|mock-?ups?|voorbeeld(?:en)?|schermafbeelding|illustratie|exemples?|capture d.écran|beispiel(?:e)?|abbildung|how to (?:spot|recogni[sz]e|identify|detect)|(?:spot|recogni[sz]e|identify) (?:an? |the |these |such )?(?:scams?|fraud|phishing|fakes?|tricks?|dark patterns?)|zo herken je|hoe herken je|herken (?:een |de |het )?(?:oplichting|fraude|phishing|vals\w*|trucs?|valse)|comment (?:reconnaître|repérer|identifier)|reconnaître (?:une |l.|la |les )?(?:arnaque|fraude|tentative|hameçonnage|phishing)|so erkennen sie|so erkennst du|erkennen sie (?:betrug|phishing|fälschungen|abzocke)|erkenne (?:betrug|phishing))(?![a-zà-ÿ])/i;
   const RE_EX_CLASS = /(?:^|[\s_-])(?:mock-?up|screenshot|illustration|example|sample|demo)(?=$|[\s_-])/i;
   const RE_ASK_FIELD = /(?:^|[^a-z])(?:card[\s_-]?(?:number|no|num|holder)|cc[\s_-]?(?:number|num|csc|exp|name)|(?:credit|debit|bank)[\s_-]?(?:card|code|pin)|cvc|cvv|csc|iban|bic|pass(?:word|wort|code|phrase)|wachtwoord|mot de passe|passwort|kennwort|pin(?:code)?|code pin|geheimzahl|one[\s_-]?time|otp|(?:security|verification|sms|bank) code|kaart(?:nummer|nr)?|bankkaart|carte|numéro de carte|kartennummer|kreditkarte|secret|seed|recovery|herstelzin)(?![a-z])/i;
-  const RE_PAY_BTN = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|confirm|log ?in|sign ?in|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|bevestig|abonneer|inloggen|aanmelden|payer|acheter|achat|commander|valider|confirmer|s.abonner|connexion|se connecter|bezahlen|kaufen|zahlungspflichtig|abonnieren|bestätigen|anmelden|einloggen)/i;
+  const RE_PAY_BTN = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|confirm|log ?in|sign ?in|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|bevestig|abonneer|inloggen|aanmelden|payer|acheter|achat|commander|valider|confirmer|s.abonner|connexion|se connecter|bezahlen|kaufen|(?:jetzt|nun|sofort|direkt)[^.!?\n]{0,40}?zahlen(?![a-z])(?!\s+(?:und|&)\s+(?:fakten|daten|statistik))|zahlungspflichtig|abonnieren|bestätigen|anmelden|einloggen)/i;
   const NOT_TEXT_INPUT = new Set(['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset', 'image', 'range', 'color', 'file']);
   // A region named an example by words the page wrote itself (a heading, a caption, an aria-label) is only believed when nothing in it
   // can be used: no enabled control the person could press or fill (decorative mock-ups, aria-hidden or inert, do not count).
@@ -846,9 +862,11 @@
   // Every element under rootEl in reading order, as the person meets them: open shadow trees are entered (a host's shadow content
   // replaces its light children; slotted nodes are met at their <slot>), regions that are not the page's own (Veto's hosts, other
   // people's chat) are left out whole, and there is no recursion (a page can nest thousands deep). At most `limit` elements.
+  const shadowMaps = new WeakMap();   // rootEl -> the open shadow roots its last scan met (mount() listens for submits on them)
   function composedElements(rootEl, limit) {
-    const out = [], stack = [];
+    const out = [], stack = [], shadows = [];
     const kids = function (node) { for (let k = node.lastElementChild; k; k = k.previousElementSibling) stack.push(k); };
+    if (rootEl.shadowRoot) shadows.push(rootEl.shadowRoot);
     kids(rootEl.shadowRoot || rootEl);
     let cut = false;
     while (stack.length) {
@@ -864,9 +882,10 @@
         const a = el.assignedElements({ flatten: true });
         if (a.length) { for (let k = a.length - 1; k >= 0; k--) stack.push(a[k]); continue; }
       }
+      if (el.shadowRoot) shadows.push(el.shadowRoot);
       kids(el.shadowRoot || el);
     }
-    return { list: out, cut: cut };
+    return { list: out, cut: cut, shadows: shadows };
   }
   const MAX_COLLECT = 60000, MAX_PRIO_FIELDS = 80, MAX_PRIO_COMMIT = 80;
 
@@ -893,7 +912,7 @@
         const dt = directText(el);
         if (/\d/.test(dt) && !inEditable(el)) {   // what a person types into an editable region is not read
           const inside = el.parentElement && el.parentElement.closest(PAGE_MARKS ? INSIDE_SEL_MARKED : INSIDE_SEL);
-          const insideRoot = inside && (inside === rootEl || rootEl.contains(inside));
+          const insideRoot = inside && (inside === rootEl || containsComposed(rootEl, inside));
           if (!insideRoot) {
             const tx = PRICE_HINT.test(dt) ? textOf(el) : '';
             if (tx && tx.length <= 120 && parsePrice(tx)) { role = 'price'; auto++; }
@@ -945,7 +964,7 @@
           if (ty === 'password' || /^(?:cc-|one-time-code)/i.test(el.getAttribute('autocomplete') || '') || RE_ASK_FIELD.test(hint)) { fields++; addExtra(k, el, tag, role); continue; }
         }
         if (commits < MAX_PRIO_COMMIT && role === 'button') {
-          const label = clean((tag === 'INPUT' ? el.value : el.textContent) || el.getAttribute('aria-label') || '');
+          const label = (tag === 'INPUT' ? clean(el.value || el.getAttribute('aria-label') || '') : (textOf(el) || clean(el.getAttribute('aria-label') || '')));
           if (label.length <= 40 && RE_TXN_WORD.test(label)) { commits++; addExtra(k, el, tag, role); continue; }
         }
       }
@@ -970,7 +989,7 @@
         if (r && r !== 'option' && r !== 'text') omitted++;
       }
     }
-    return { list: list, map: map, scanned: n, total: all.length, walkCut: walked.cut, capped: capped, omitted: omitted };
+    return { list: list, map: map, shadows: walked.shadows, scanned: n, total: all.length, walkCut: walked.cut, capped: capped, omitted: omitted };
   }
 
   const idMaps = new WeakMap(); // rootEl -> Map(id -> element), from the last snapshot or scan
@@ -1018,7 +1037,8 @@
   const H_SEL = 'h1,h2,h3,h4,h5,h6,[role="heading"],legend';
   const H_CTRL = 'input,button,select,textarea,a,[role="switch"],[role="checkbox"],[role="button"],[role="link"]';
   function headingOf(el, rootEl) {
-    const clean = function (n) { const t = String(n.textContent || '').replace(/\s+/g, ' ').trim(); return t && t.length <= 80 ? t : ''; };
+    // the same privacy-aware reader as the main text: an editable or typed heading is the person's, never metadata
+    const clean = function (n) { const t = textOf(n); return t && t.length <= 80 ? t : ''; };
     let node = el;
     for (let depth = 0; node && node !== rootEl && depth < 10; depth++) {
       let sib = node.previousElementSibling, n = 0;
@@ -1032,7 +1052,7 @@
         }
         sib = sib.previousElementSibling;
       }
-      node = node.parentElement;
+      node = parentOf(node);
     }
     return '';
   }
@@ -1069,6 +1089,7 @@
 
     const sc = scan(rootEl);
     idMaps.set(rootEl, sc.map);
+    shadowMaps.set(rootEl, sc.shadows);
     const bgCache = new Map();
     const facetCache = new Map();
     const rows = [];
@@ -1096,10 +1117,17 @@
         row.preset = presetOf(el, it.tag, ch);
         if (facetOf(el, facetCache)) row.facet = true;
       }
+      // availability, as the static reader (veto-html.js) reads it: switched off (native :disabled, or aria-disabled on a non-form control), or inert
+      if (CONTROL_ROLES.has(it.role)) {
+        try {
+          if (el.matches(':disabled') || (el.getAttribute('aria-disabled') === 'true' && !/^(?:BUTTON|INPUT|SELECT|TEXTAREA|OPTION)$/.test(it.tag))) row.disabled = true;
+          if (el.closest('[inert]')) row.inert = true;
+        } catch (e) { /* an element that cannot be asked is read as available */ }
+      }
       row.prominence = 0;
       row.layer = layer;
       const g = markClosest(el, 'data-veto-group');
-      if (g && (g === rootEl || rootEl.contains(g))) row.group = g.getAttribute('data-veto-group');
+      if (g && (g === rootEl || containsComposed(rootEl, g))) row.group = g.getAttribute('data-veto-group');
       else if (it.role === 'button' || it.role === 'link') { const ig = groupFromBox(el); if (ig) row.group = ig; }
       const pr = parsePrice(text);
       if (pr) row.price = pr;
@@ -1141,7 +1169,7 @@
     for (const te of termEls) {
       if (exampleOf(te, rootEl, ex)) continue;
       const outer = te.parentElement && te.parentElement.closest('[data-veto-terms]');
-      if (outer && te !== rootEl && (outer === rootEl || rootEl.contains(outer))) continue;
+      if (outer && te !== rootEl && (outer === rootEl || containsComposed(rootEl, outer))) continue;
       const src = (te.getAttribute('data-veto-terms') || '').toLowerCase();
       const text = textOf(te);
       if (text) out.terms.push({ source: (src === 'faq' || src === 'footnote' || src === 'chat') ? src : 'terms', text: text });
@@ -1769,7 +1797,7 @@
       id = String(id);
       const map = idMaps.get(rootEl);
       let el = map && map.get(id);
-      if (el && el.isConnected && rootEl.contains(el)) return el;
+      if (el && el.isConnected && containsComposed(rootEl, el)) return el;
       el = (PAGE_MARKS ? rootEl.querySelector('[data-veto-id="' + cssStr(id) + '"]') : null) || rootEl.querySelector('[id="' + cssStr(id) + '"]');
       return el || null;
     }
@@ -1777,7 +1805,7 @@
       let els = ids.map(resolve);
       if (els.some(function (e) { return !e; }) && ids.length && !st.rescanned) {
         st.rescanned = true; // at most one rescan per render, even if an id is simply not on the page
-        idMaps.set(rootEl, scan(rootEl).map); // the page changed since the last snapshot
+        { const again = scan(rootEl); idMaps.set(rootEl, again.map); shadowMaps.set(rootEl, again.shadows); hookShadows(); } // the page changed since the last snapshot
         els = ids.map(resolve);
       }
       return els;
@@ -1785,7 +1813,7 @@
     function hasBox(el) { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
     function deepTarget(el) {
       const R = rootEl.getBoundingClientRect();
-      for (let p = el.parentElement, k = 0; p && p !== rootEl && k < 40 && rootEl.contains(p); p = p.parentElement, k++) {
+      for (let p = parentOf(el), k = 0; p && p !== rootEl && k < 40 && containsComposed(rootEl, p); p = parentOf(p), k++) {
         if (p.id) {
           const ctl = rootEl.querySelector('[aria-controls~="' + cssStr(p.id) + '"]');
           if (ctl && hasBox(ctl)) return ctl;
@@ -1807,7 +1835,7 @@
       let list = st.clippers.get(el);
       if (list) return list;
       list = [];
-      for (let p = el.parentElement, k = 0; p && p !== rootEl && p !== doc.body && k < 40; p = p.parentElement, k++) {
+      for (let p = parentOf(el), k = 0; p && p !== rootEl && p !== doc.body && k < 40; p = parentOf(p), k++) {
         const cs = win.getComputedStyle(p);
         if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') list.push(p);
       }
@@ -1820,7 +1848,7 @@
       let x0 = r.left, y0 = r.top, x1 = r.right, y1 = r.bottom;
       if (withLabel && r.width < 34 && r.height < 34) {
         const lab = (el.labels && el.labels[0]) || (el.closest && el.closest('label'));
-        if (lab && rootEl.contains(lab)) {
+        if (lab && containsComposed(rootEl, lab)) {
           const lr = lab.getBoundingClientRect();
           if (lr.width > 0 && lr.height > 0 && lr.width < 900) { x0 = Math.min(x0, lr.left); y0 = Math.min(y0, lr.top); x1 = Math.max(x1, lr.right); y1 = Math.max(y1, lr.bottom); }
         }
@@ -1866,7 +1894,9 @@
         quoteCache.delete(q);
       }
       let found = null, fallback = null;
-      const tw = doc.createTreeWalker(rootEl, 4, null);
+      // the words of one tree: the page's own DOM, then each open shadow tree in it (a TreeWalker does not enter those)
+      const walk = function (top) {
+      const tw = doc.createTreeWalker(top, 4, null);
       for (let n = tw.nextNode(), k = 0; n && k < 20000; n = tw.nextNode(), k++) {
         const v = n.nodeValue;
         if (!v || v.length < 2) continue;
@@ -1878,13 +1908,20 @@
           if (t.length > q.length * 4 + 40) break;
           if (t.indexOf(q) >= 0) {
             let skip = false;
-            for (let p = el, d = 0; p && d < 60; p = p.parentElement, d++) { if (skipped(p)) { skip = true; break; } if (p === rootEl) break; }
+            for (let p = el, d = 0; p && d < 60; p = parentOf(p), d++) { if (skipped(p)) { skip = true; break; } if (p === rootEl) break; }
             if (!skip) { if (hasBox(el)) found = el; else if (!fallback) fallback = el; }
             break;
           }
           el = el.parentElement;
         }
         if (found) break;
+      }
+      };
+      walk(rootEl);
+      if (!found) {
+        let hosts = [];
+        try { hosts = composedElements(rootEl, 20000).list.filter(function (e) { return e.shadowRoot; }); } catch (e) { hosts = []; }
+        for (let hi = 0; hi < hosts.length && !found; hi++) walk(hosts[hi].shadowRoot);
       }
       const res = found || fallback;
       if (res) quoteCache.set(q, res);
@@ -3310,7 +3347,7 @@
         const n = path[i];
         if (!n || n.nodeType !== 1) continue;
         if (n === rootEl || n === doc.body || n === doc.documentElement) return null;
-        if (!rootEl.contains(n)) continue;
+        if (!containsComposed(rootEl, n)) continue;
         const tag = n.tagName.toUpperCase();
         if (tag === 'BUTTON' || (tag === 'A' && n.hasAttribute('href'))) return n;
         if (tag === 'INPUT') { const ty = (n.getAttribute('type') || '').toLowerCase(); if (ty === 'submit' || ty === 'button' || ty === 'image') return n; return null; }
@@ -3379,8 +3416,8 @@
       const price = pv && typeof pv.amount === 'number' ? pv.amount : null;
       const priceCur = pv && pv.currency ? pv.currency : 'EUR';
       const claims = bindingGaps().map(function (x) { return x.claim && x.claim.ref != null ? resolve(x.claim.ref) : null; }).filter(Boolean);
-      for (let p = el, k = 0; p && k < 6 && p !== rootEl && p !== doc.body && rootEl.contains(p); p = p.parentElement, k++) {
-        if (claims.some(function (c) { return p.contains(c); })) return true;
+      for (let p = el, k = 0; p && k < 6 && p !== rootEl && p !== doc.body && containsComposed(rootEl, p); p = parentOf(p), k++) {
+        if (claims.some(function (c) { return containsComposed(p, c); })) return true;
         if (textOf(p).length > 600) break;
         const prices = pagePrices(p);
         if (prices.length) return price != null && prices.some(function (v) { return v.currency === priceCur && Math.abs(v.amount - price) < 0.005; });
@@ -3398,9 +3435,9 @@
       let kind = 'click', ctl = null, form = null, submitter = null;
       if (e.type === 'submit') {
         kind = 'submit'; form = e.target;
-        if (!form || form.nodeType !== 1 || !rootEl.contains(form)) return null;
+        if (!form || form.nodeType !== 1 || !containsComposed(rootEl, form)) return null;
         submitter = e.submitter || null;
-        ctl = submitter && rootEl.contains(submitter) ? submitter : form.querySelector('button:not([type]),button[type=submit],input[type=submit],input[type=image]');
+        ctl = submitter && containsComposed(rootEl, submitter) ? submitter : form.querySelector('button:not([type]),button[type=submit],input[type=submit],input[type=image]');
         if (!ctl) {
           const g = PAGE_MARKS ? (form.closest('[data-veto-group]') || form.querySelector('[data-veto-group="pay"]')) : null;
           if (!(g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay')) return null;
@@ -3457,10 +3494,10 @@
     }
     // The held step is still there and is still the same step? 'ok', 'gone', or the new fingerprint (it changed).
     function validatePending(p) {
-      if (!p || !p.el || !p.el.isConnected || !rootEl.contains(p.el)) return 'gone';
+      if (!p || !p.el || !p.el.isConnected || !containsComposed(rootEl, p.el)) return 'gone';
       if (p.kind === 'submit') {
-        if (!p.form || !p.form.isConnected || !rootEl.contains(p.form)) return 'gone';
-        if (p.submitter && (!p.submitter.isConnected || !rootEl.contains(p.submitter) || p.submitter.form !== p.form || !operable(p.submitter))) return 'gone';
+        if (!p.form || !p.form.isConnected || !containsComposed(rootEl, p.form)) return 'gone';
+        if (p.submitter && (!p.submitter.isConnected || !containsComposed(rootEl, p.submitter) || p.submitter.form !== p.form || !operable(p.submitter))) return 'gone';
       } else if (!operable(p.el)) return 'gone';
       const fp = fingerprint(p.el, p.form, p.submitter);
       return fp === p.fp ? 'ok' : fp;
@@ -3490,6 +3527,21 @@
     listen(win, 'click', onActivate, true);
     listen(win, 'keydown', onActivate, true);
     listen(win, 'submit', onActivate, true);
+    // A 'submit' event is not composed: from a form inside an open shadow root it never reaches the window. So the same capture-phase handler
+    // is also put on each open shadow root the scan met (once per root; a root that is gone just never gets an event). Clicks and keys are
+    // composed and already arrive through the window, so they are not listened for twice. The replay of a held submit needs it too.
+    const hooked = new WeakSet();
+    function hookShadows() {
+      let list = shadowMaps.get(rootEl);
+      if (!list) { try { list = composedElements(rootEl, MAX_COLLECT).shadows; } catch (e) { list = []; } shadowMaps.set(rootEl, list); }
+      for (let i = 0; i < list.length; i++) {
+        const sr0 = list[i];
+        if (!sr0 || hooked.has(sr0)) continue;
+        hooked.add(sr0);
+        listen(sr0, 'submit', onActivate, true);
+      }
+    }
+    hookShadows();
     // a route change inside the page (back button, #hash) while a step is held: look again
     listen(win, 'hashchange', function () { if (st.pause) { syncPause(); } });
     listen(win, 'popstate', function () { if (st.pause) { syncPause(); } });
@@ -3638,6 +3690,7 @@
     }
     function render() {
       if (st.destroyed) return;
+      hookShadows();   // an open shadow root the last scan met gets its submit listener
       quoteCache.clear();   // the report or the page changed: no old answer survives a render
       UGC = new WeakMap();
       ensureAttached();

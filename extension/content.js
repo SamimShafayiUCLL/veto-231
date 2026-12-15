@@ -1004,7 +1004,7 @@
   }
   // The words the person selected, never from a form field, a text area or an editable region (also not a drag that sweeps across one).
   function readSelection(max) {
-    var picked = '', inField = false;
+    var picked = '', inField = false, total = 0;
     try {
       var gs = document.getSelection ? document.getSelection() : null;
       var ae = document.activeElement;
@@ -1023,9 +1023,9 @@
           for (var fi = 0; fi < fields.length; fi++) { if (rg.intersectsNode(fields[fi])) { inField = true; break; } }
         }
       }
-      if (!inField && gs) picked = String(gs).trim().slice(0, max);
-    } catch (e) { picked = ''; }
-    return { text: picked, inField: inField };
+      if (!inField && gs) { var whole = String(gs).trim(); total = whole.length; picked = whole.slice(0, max); }   // total: the real length, so the popup can say what was left out
+    } catch (e) { picked = ''; total = 0; }
+    return { text: picked, inField: inField, total: total };
   }
 
   function summary() {
@@ -1059,9 +1059,9 @@
     if (msg.type === 'veto:selection') {
       // The popup's "Check a message" box. The page's text is read only when the person asks for it (explicit: true, from a button
       // they pressed), only while Veto is on for this page, and never from a field: opening the popup alone reads nothing.
-      var sel = '';
-      if (msg.explicit === true && active()) { var rs = readSelection(5000); sel = rs.inField ? '' : rs.text; }
-      sendResponse({ v: 1, text: sel });
+      var sel = '', selTotal = 0;
+      if (msg.explicit === true && active()) { var rs = readSelection(8000); sel = rs.inField ? '' : rs.text; selTotal = rs.inField ? 0 : Math.max(rs.total || 0, sel.length); }   // 8000 = the message checker's own limit
+      sendResponse({ v: 1, text: sel, total: selTotal });
       return false;
     }
     if (msg.type === 'veto:miss') {

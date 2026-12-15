@@ -51,9 +51,12 @@
   /* ---------------------------------------------------------------- words Veto reads specially (EN, NL, FR) */
   // Same money grammar as the core (Veto.util.parsePrice reads the amount when the core is loaded): every EU currency +
   // USD/GBP/CHF/CAD, space/dot/comma/apostrophe grouping, either decimal separator, a sign after the symbol.
-  const NUM = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-\\u2013])?)(?!\\d)';
-  const CUR = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|ISK)';
-  const RE_PRICE = new RegExp('(?:' + CUR + '\\s?[\\-\\u2212]?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-z]))', 'i');
+  // Money grammar: the same text as veto-core.js (test/money-parse.test.mjs fails when a copy drifts).
+  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
+  const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
+  const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
+  const RE_PRICE = new RegExp('(?:' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))', 'i');
   const RE_PRICE_G = new RegExp(RE_PRICE.source, 'gi');
   // A clock that shows seconds is a timer on its own; "08:15" or "3 u 40 min" only next to countdown words.
   const RE_TIMER_STRONG = /\b\d{1,2}:\d{2}:\d{2}\b|\b\d{1,2}\s?(?:m|min)\s?\d{1,2}\s?(?:s|sec)\b/i;
@@ -106,7 +109,7 @@
     if (/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index)) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) amount = -Math.abs(amount);
     return { amount: amount, currency: currency };
   }
-  const CUR_MAP = { '€': 'EUR', 'euro': 'EUR', 'euros': 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', 'sfr': 'CHF', 'zł': 'PLN', 'kč': 'CZK', 'lei': 'RON' };
+  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
   function amountOfNumeral(s) {
     s = String(s).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
     const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
@@ -635,5 +638,5 @@
     return out.slice(0, opts.max || 24);
   }
 
-  return { ocr: { version: VERSION, toSnapshot: toSnapshot, lines: lines, locate: locate, marks: marks, pills: pills, _tidy: tidy, _actionLike: actionLike } };
+  return { ocr: { version: VERSION, toSnapshot: toSnapshot, lines: lines, locate: locate, marks: marks, pills: pills, _tidy: tidy, _parsePrice: parsePrice, _actionLike: actionLike } };
 });

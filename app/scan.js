@@ -467,8 +467,12 @@
       return { stakes: stakes, lowest: lowest, clean: !r.findings.length && !r.truthGaps.length, scam: scam, fixes: all.slice(0, 3), totalFixes: all.length, method: FAIR_METHOD };
     }
 
+    // A page is read with its authoring marks (data-veto-*) only while it is the untouched built-in example the view generated itself.
+    // `armed` is the view's flag (set when the example was loaded, cleared by any typing, paste, file or Clear); the text comparison is a second lock.
+    function trustedScene(armed, sceneHtml, currentHtml) { return armed === true && typeof sceneHtml === 'string' && sceneHtml !== '' && currentHtml === sceneHtml; }
+
     return {
-      EFFORT: EFFORT, GAP_EFFORT: GAP_EFFORT, EFFORT_LABEL: EFFORT_LABEL, fairByDesign: fairByDesign,
+      trustedScene: trustedScene, EFFORT: EFFORT, GAP_EFFORT: GAP_EFFORT, EFFORT_LABEL: EFFORT_LABEL, fairByDesign: fairByDesign,
       VERSION: VERSION, FOOTER: FOOTER, RULES: RULES, STATUS_LABEL: STATUS_LABEL, CODE_RULES: CODE_RULES, GAP_RULES: GAP_RULES, FIXES: FIXES, GAP_FIXES: GAP_FIXES,
       GAP_LABEL: GAP_LABEL, STAKES: STAKES, STAKE_LABEL: STAKE_LABEL, SEVERITY_LABEL: SEVERITY_LABEL, LEVEL_LABEL: LEVEL_LABEL,
       ACTION_LABEL: ACTION_LABEL, COMMIT_FIELDS: COMMIT_FIELDS, FAIL_ON: FAIL_ON,
@@ -766,7 +770,9 @@
       try {
         const t0 = performance.now();
         const url = state.label || 'pasted.html';
-        const snap = V.htmlToSnapshot(state.html, { url: url, title: state.label || undefined });
+        // A built-in example is our own markup and carries its authoring marks; anything the person typed, pasted or loaded is imported HTML.
+        const trusted = kit.trustedScene(sceneTrusted, sceneHtml, state.html);
+        const snap = V.htmlToSnapshot(state.html, { url: url, title: state.label || undefined, trusted: trusted });
         const report = V.analyze(snap, { useTiny: true, context: { minor: state.minor } });
         state.totalMs = performance.now() - t0;
         if (typeof V.verifyQuotes === 'function') {
@@ -788,6 +794,9 @@
     // never overwrite newer input or bring back content that was just cleared.
     let inputGen = 0;
     let urlAuto = false, bizAuto = false;   // the address / business name were filled in by a file or an example, not typed
+    // The untouched built-in example currently in the box. Typing, pasting, a file or Clear revoke it at once; the text comparison in runScan
+    // is the second lock (a value set any other way is not the example).
+    let sceneTrusted = false, sceneHtml = '';
 
     function scheduleScan() {
       clearTimeout(timer);
@@ -1011,6 +1020,18 @@
       let res;
       try { res = L.verify(text, state.snapshot, { report: state.report }); }
       catch (e) { box.innerHTML = `<div class="callout" role="alert" style="margin-top:14px"><p style="margin:0">${esc(e && e.message ? e.message : e)}</p></div>`; return; }
+      if (res.ok && !res.verified) {
+        // Nothing on the page contradicts the label, but part of it cannot be confirmed from the page: not a match, and not a mismatch either.
+        const un = res.unverifiable || [];
+        box.innerHTML = `<p class="verdict" style="margin:16px 0 0">Not confirmed: the page does not contradict the label, but ${un.length} claim${un.length === 1 ? '' : 's'} on it cannot be checked against the page.</p>
+          <p class="small">${res.checked.length} lines checked. A claim the page never states (for example a renewal period, a minimum total, a notice period or a fee) is not a match: add it to the page or take it off the label.</p>
+          <ol class="found vs-mm">${un.map(function (u) {
+            return `<li><b>${esc(FIELD_NAME[u.field] || u.field)}${u.subfield ? ' · ' + esc(u.subfield) : ''}</b><p>${esc(kit.pick(u.text, state.lang))}</p>
+              ${u.labelSays ? `<p class="small">The label says: ${esc(mmValue(u, 'labelSays'))}.</p>` : ''}</li>`;
+          }).join('')}</ol>`;
+        if (announce) { const first = box.querySelector('li'); if (first) first.setAttribute('tabindex', '-1'); }
+        return;
+      }
       if (res.ok) {
         box.innerHTML = `<p class="verdict good" style="margin-top:16px">The label matches this page.</p><p class="small">${res.checked.length} lines checked against the page and its fine print; every quote on the label was found word for word.</p>`;
         return;
@@ -1066,7 +1087,7 @@
       let html = '';
       try { html = sc.html({ lang: sc.lang || 'en' }); } catch (e) { setStatus('This example could not be generated: ' + (e && e.message ? e.message : e)); return; }
       inputGen++;
-      ta.value = html;
+      ta.value = html; sceneHtml = ta.value; sceneTrusted = true;
       urlIn.value = 'https://' + (sc.domain || (sc.id + '.example')) + '/'; urlAuto = true;
       state.business = sc.name || ''; bizAuto = true; const bz = $('#vs-biz'); if (bz) bz.value = state.business;
       state.done = {};
@@ -1076,7 +1097,7 @@
     // ---- events ----
     const form = $('form.vs-in');
     form.addEventListener('submit', function (e) { e.preventDefault(); runScan(true); });
-    ta.addEventListener('input', function () { inputGen++; state.done = {}; scheduleScan(); });
+    ta.addEventListener('input', function () { inputGen++; sceneTrusted = false; state.done = {}; scheduleScan(); });
     // The address is part of the scan (it names the page and sets the host), so changing it scans the HTML again with it.
     urlIn.addEventListener('input', function () { inputGen++; urlAuto = false; if (state.html.trim() || ta.value.trim()) scheduleScan(); });
     $('#vs-load').addEventListener('click', function () {
@@ -1086,7 +1107,8 @@
     });
     // No auto-load on 'change': arrow keys fire it on some platforms and would yank focus on every step.
     $('#vs-clear').addEventListener('click', function () {
-      inputGen++; urlAuto = false; bizAuto = false;
+      inputGen++; urlAuto = false; bizAuto = false; sceneTrusted = false; sceneHtml = '';
+      state.business = ''; { const bz = $('#vs-biz'); if (bz) bz.value = ''; }   // a business name goes with its provenance: Clear resets both
       ta.value = ''; urlIn.value = ''; $('#vs-example').value = ''; state.done = {}; runScan(false); ta.focus();
     });
     $('#vs-file').addEventListener('change', function (e) {
@@ -1097,6 +1119,7 @@
       clearTimeout(timer);
       f.text().then(function (text) {
         if (disposed || gen !== inputGen) return;   // something newer (typing, another file, Clear) came first
+        sceneTrusted = false; sceneHtml = '';
         ta.value = text.replace(/^﻿/, '');
         // A second file replaces the name and business that the first one (or an example) filled in; typed values stay.
         if (!urlIn.value.trim() || urlAuto) { urlIn.value = f.name; urlAuto = true; }

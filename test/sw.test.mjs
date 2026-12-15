@@ -33,13 +33,9 @@ test('every essential file is in PRECACHE; files index.html does not load stay o
   assert.ok(!ctx.isEssential('samples/a.png') && !ctx.isEssential('assets/fonts/x.woff2'));
   if (!/app\/ai-page\.js/.test(html) && ctx.PRECACHE.includes('app/ai-page.js')) assert.ok(!ctx.isEssential('app/ai-page.js'));
 });
-test('install throws when an essential file fails', () => {
-  assert.match(sw, /essential file missing/);
-  assert.match(sw, /if \(fatal\.length\) throw/);
-});
 
 // ---- a small fake browser around sw.js: Cache Storage, fetch, clients and events ----
-function makeSW(scope, { network = {}, clients = [] } = {}) {
+function makeSW(scope, { network = {}, clients = [], host = 'u.example' } = {}) {
   const stores = new Map();   // cache name -> Map(url -> Response)
   const mkCache = (name) => {
     if (!stores.has(name)) stores.set(name, new Map());
@@ -58,9 +54,10 @@ function makeSW(scope, { network = {}, clients = [] } = {}) {
   };
   const handlers = {};
   const fetched = [];
+  const skips = { count: 0 };   // how many times the worker asked to skip waiting
   const self = {
-    location: new URL(scope + 'sw.js', 'https://u.example/'), addEventListener: (t, f) => { handlers[t] = f; },
-    clients: { claim: async () => {}, matchAll: async () => clients }, skipWaiting: async () => {}, crypto: globalThis.crypto
+    location: new URL(scope + 'sw.js', 'https://' + host + '/'), addEventListener: (t, f) => { handlers[t] = f; },
+    clients: { claim: async () => {}, matchAll: async () => clients }, skipWaiting: async () => { skips.count++; }, crypto: globalThis.crypto
   };
   const fetchFn = async (req) => {
     const url = typeof req === 'string' ? req : req.url;
@@ -81,7 +78,7 @@ function makeSW(scope, { network = {}, clients = [] } = {}) {
     await Promise.all(waits);
     return res;
   };
-  return { handlers, stores, caches, send, fetched, self };
+  return { handlers, stores, caches, send, fetched, self, skips };
 }
 const req = (url, init = {}, mode) => { const r = new Request(url, init); if (mode) Object.defineProperty(r, 'mode', { value: mode }); return r; };
 const ver = /const VERSION = '([0-9a-f]+)'/.exec(sw)[1];
@@ -113,9 +110,78 @@ test('activate deletes only this scope\'s own old caches, never other scopes, un
   assert.ok(t2.stores.has('veto-app-' + id + '-' + 'a'.repeat(12)), 'old files stay while another page still runs on them');
 });
 
-test('install does not skipWaiting by itself (an update waits for the person), but the message does it', () => {
-  assert.doesNotMatch(sw, /^\s*await self\.skipWaiting\(\);/m);
-  assert.match(sw, /veto:skip-waiting/);
+// ---- install behaviour: run the real handler against a network where chosen files fail ----
+const everyFile = (scope, except = {}) => Object.fromEntries(ctx.PRECACHE.map((f) => ['/' + scope.replace(/^\/|\/$/g, '') + '/' + f, except[f] || { body: 'ok' }]).map(([k, v]) => [k.replace('//', '/'), v]));
+const runInstall = async (t) => {
+  let p; t.handlers.install({ waitUntil: (x) => { p = x; } });
+  try { await p; return { ok: true }; } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+};
+const optionalFile = () => ctx.PRECACHE.find((f) => !ctx.isEssential(f));
+
+test('install: every file arrives, so the install succeeds and caches the shell (control)', async () => {
+  const t = makeSW('/app/', { network: everyFile('/app/') });
+  const r = await runInstall(t);
+  assert.equal(r.ok, true, r.error);
+  const appCache = [...t.stores.entries()].find(([n]) => n.startsWith('veto-app-'))[1];
+  assert.ok(appCache.has('https://u.example/app/index.html'), 'index.html is cached');
+});
+
+test('install: a failed ESSENTIAL file (404, offline or a bad status) rejects the install, whichever file it is', async () => {
+  const essentials = [...ctx.ESSENTIAL];
+  assert.ok(essentials.length > 10);
+  for (const f of [essentials[0], essentials[Math.floor(essentials.length / 2)], essentials[essentials.length - 1], 'index.html']) {
+    for (const how of ['missing', 'offline']) {
+      const net = everyFile('/app/');
+      if (how === 'missing') delete net['/app/' + f]; else net['/app/' + f] = 'offline';
+      const t = makeSW('/app/', { network: net });
+      const r = await runInstall(t);
+      assert.equal(r.ok, false, f + ' ' + how + ' must fail the install');
+      assert.match(r.error, /essential file missing/);
+      assert.ok(r.error.includes(f), 'the error names ' + f);
+    }
+  }
+  // several at once: all are named
+  const net = everyFile('/app/'); delete net['/app/' + ctx.ESSENTIAL[1]]; delete net['/app/' + ctx.ESSENTIAL[2]];
+  const r = await runInstall(makeSW('/app/', { network: net }));
+  assert.equal(r.ok, false); assert.ok(r.error.includes(ctx.ESSENTIAL[1]) && r.error.includes(ctx.ESSENTIAL[2]));
+});
+
+test('install: a failed OPTIONAL file does not reject the install and the rest is still cached', async () => {
+  const opt = optionalFile();
+  assert.ok(opt, 'there is at least one optional precached file');
+  for (const how of ['missing', 'offline']) {
+    const net = everyFile('/app/');
+    if (how === 'missing') delete net['/app/' + opt]; else net['/app/' + opt] = 'offline';
+    const t = makeSW('/app/', { network: net });
+    const r = await runInstall(t);
+    assert.equal(r.ok, true, opt + ' ' + how + ': ' + r.error);
+    const appCache = [...t.stores.entries()].find(([n]) => n.startsWith('veto-app-'))[1];
+    assert.ok(!appCache.has('https://u.example/app/' + opt), 'the failed file is not cached');
+    assert.ok(appCache.has('https://u.example/app/index.html') && appCache.has('https://u.example/app/' + ctx.ESSENTIAL[1]), 'the others are');
+  }
+});
+
+test('install: skipWaiting is called by the update message only, never by install or other messages (not on a normal host)', async () => {
+  const t = makeSW('/app/', { network: everyFile('/app/') });
+  assert.equal((await runInstall(t)).ok, true);
+  assert.equal(t.skips.count, 0, 'install does not skip waiting: an update waits for the person');
+  // activation and unrelated messages do not do it either
+  let p; t.handlers.activate({ waitUntil: (x) => { p = x; } }); await p;
+  const msg = async (data, ports) => { const w = []; t.handlers.message({ data, ports, waitUntil: (x) => w.push(x) }); await Promise.all(w); };
+  await msg(undefined); await msg('veto:skip-waiting'); await msg({ type: 'veto:other' }); await msg({ type: 'veto:version' });
+  assert.equal(t.skips.count, 0, 'other messages do not skip waiting');
+  await msg({ type: 'veto:skip-waiting' });
+  assert.equal(t.skips.count, 1, 'the update message does');
+  // a failed install never reaches skipWaiting either
+  const net = everyFile('/app/'); delete net['/app/index.html'];
+  const bad = makeSW('/app/', { network: net });
+  assert.equal((await runInstall(bad)).ok, false); assert.equal(bad.skips.count, 0);
+});
+
+test('install: on a localhost dev host, edits show straight away (install skips waiting there)', async () => {
+  const t = makeSW('/app/', { host: 'localhost', network: everyFile('/app/') });
+  assert.equal((await runInstall(t)).ok, true);
+  assert.equal(t.skips.count, 1);
 });
 
 test('only public app assets are cached on first use, and never no-store or private responses', async () => {

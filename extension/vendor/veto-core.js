@@ -65,19 +65,27 @@
 
   // Money, one grammar for the whole engine. A numeral is one of: 1.234,56 | 1,234.56 | 1 234,56 | 1 234.56 | 1'234.56 | 19,99 | 19,- | 19.–
   // (groups of three, either decimal separator after any grouping; never a number cut in the middle: (?!\d)).
-  const NUM = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-–])?)(?!\\d)';
+  // The whole-price suffix ("19,-", "1.200,-", "19.–") belongs to every numeral shape, and a numeral never starts inside another
+  // ("200,- €" is not read out of "1.200,- €": a digit, or a digit and one separator, right before is part of the same number).
+  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
   // Symbols (a sign may follow them: "€-5"), then codes and words. A qualified dollar (US$, CA$, C$, A$) is its own currency; a bare $ stays ambiguous.
   const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
-  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|лв\\.?|ISK)';
+  // Words too: Franken / francs (CHF), Pfund (GBP; only where it is not a weight), Kronen / kroner / kronor (a krone of any Nordic country:
+  // read as one of them and flagged ambiguous), złoty and forint. "Fr." and "Ft" are left out: they are also Friday and feet.
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
-  const PRICE = '(?:' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-z]))';
+  // "2 €30": the symbol belongs to the amount after it, so a number + symbol followed straight by a digit is not a price.
+  const PRICE = '(?:' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
   const RE_PRICE = R(PRICE);
   const RE_PRICE_1 = R(PRICE, 'i');
   const PERIOD = '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|4 wochen|vier wochen|quarter|kwartaal|trimestre|quartal|day|dag|jour|tag)(?![a-zéäöü])|\\s(monatlich|jährlich|wöchentlich|vierteljährlich|täglich)(?![a-zäöü]))';
   const RE_PRICE_PERIOD = R(PRICE + PERIOD);
-  const RE_PERIOD_AT = R('^' + PERIOD);
+  const RE_PERIOD_AT = R('^' + PERIOD, 'i');   // not global: a global regex used with exec() keeps its position between pages
   // Intro prices: "€0,01 (was €21,99) for the first year, with a 3-year term; you pay €45,99 today".
   const RE_FIRST_YEAR = R('(?:for (?:the )?first year|1st (?:yr|year)(?: only)?|first year only|(?:voor )?het eerste jaar|eerste jaar|(?:pour )?la première année|1(?:re|ère) année|(?:im|für das) erste[nr]? jahr)');
+  // "...for the first 6 months", "voor de eerste 3 maanden", "pendant les 3 premiers mois", "für die ersten 3 Monate" right after a price: an introductory
+  // phase of that many months. "for 12 months" alone is a term, not an intro, so the word "first" is required.
+  const RE_INTRO_FIRST = R('^[^.!?]{0,24}?(?:\\b(?:for|voor|pendant|pour|für|gedurende|during)\\s+)?(?:the |de |les |die )?(?:(?:first|eerste|erste[nr]?)\\s+(?:(\\d{1,2})\\s*)?(months?|maand(?:en)?|monat(?:e|en)?)|premi(?:er|ère)\\s+(mois)|(\\d{1,2})\\s+premi(?:ers|ères?)\\s+(mois)|premi(?:ers|ères)\\s+(mois))(?![a-zéäöü])', 'i');
   const RE_INTRO_TERM = R('(?:with|bij|met|avec|pour|bei|mit)\\s+(?:an?\\s+|een\\s+|une?\\s+|einer\\s+)?(\\d{1,2})[\\s-]?\\/?\\s?(?:yr|years?|jaar|jaren|ans?|jahre?n?)\\b|(?:term|termijn|registratie|registration|durée|engagement|laufzeit) (?:van|de|of|von) (\\d{1,2}) (?:jaar|jaren|ans|years?|jahren?)', 'i');
   const RE_PAY_TODAY = R('(?:you(?:\'ll)? pay|je betaalt|u betaalt|vous payez|sie zahlen)\\s+(' + PRICE + ')\\s+(?:today|now|vandaag|nu|aujourd\'hui|maintenant|heute|jetzt)|(?:today|vandaag|aujourd\'hui|heute)(?: te betalen| à payer| zu zahlen)?:?\\s*(' + PRICE + ')', 'i');
   // An "estimated value" or "worth" next to a price is not what you pay.
@@ -118,10 +126,12 @@
   // Currency tokens -> ISO code. A bare dollar sign is not one currency (US, Canada, Australia ...): it reads as USD, flagged ambiguous.
   const CUR_CODES = { '€': 'EUR', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD',
     '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON',
-    bgn: 'BGN', 'лв': 'BGN', isk: 'ISK' };
+    bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF',
+    kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
   function currencyOfToken(tok) {
     const t = String(tok).toLowerCase().replace(/[\s.]/g, '');
     if (t === '$') return { currency: 'USD', ambiguous: true };
+    if (t === 'kronen' || t === 'kroner' || t === 'kronor') return { currency: CUR_CODES[t], ambiguous: true };
     return CUR_CODES[t] ? { currency: CUR_CODES[t], ambiguous: false } : null;
   }
   const RE_NUM_IN = new RegExp(NUM);
@@ -155,6 +165,17 @@
     let m, k = 0;
     while ((m = re.exec(s)) && k++ < 500) { const p = priceFromMatch(m, s); if (p) out.push(p); }
     return out;
+  }
+  /** The prices in a text that can be what someone pays: not a credit, a bonus, a saving, an earlier ("was") price, a worth, a referral
+      reward or a free-shipping threshold. Same shape as findPrices. */
+  function payablePrices(s) {
+    s = String(s || '');
+    return findPrices(s).filter(function (p) {
+      if (!(p.amount > 0)) return false;
+      const end = p.index + p.quote.length, before = s.slice(Math.max(0, p.index - 40), p.index), after = s.slice(end, end + 40);
+      return !(RE_NOT_PRICE_BEFORE.test(before.slice(-30)) || RE_NOT_PRICE_BEFORE_2.test(before) || RE_NOT_PRICE_AFTER.test(after) ||
+        RE_OLD_PRICE_BEFORE.test(before) || RE_SHIP_THRESHOLD_AFTER.test(after));
+    });
   }
   /** The same money: same currency and the same amount to the cent. */
   function sameMoney(a, b) {
@@ -664,10 +685,23 @@
     '|claim (?:your|uw|je) (?:prize|reward|refund|gift|winnings)|(?:refund|terugbetaling|teruggave|remboursement|rückerstattung)[^.!?]{0,20}(?:is )?(?:waiting|ready|pending|klaar|beschikbaar|wacht|disponible|en attente|bereit|wartet)' +
     '|(?:du hast|ihr habt)[^.!?]{0,15}\\b(?:gewonnen|ausgewählt|gezogen)|herzlichen glückwunsch[^.!?]{0,40}(?:gewonnen|gewinner|ausgewählt|auserwählt)|(?:fordere|fordern sie|hole|holen sie|sichere)[^.!?]{0,15}(?:deinen|ihren|dein|ihr)[^.!?]{0,10}(?:gewinn|preis|prämie|gutschein|geschenk)|(?:erstattung|rückerstattung|rückzahlung|steuererstattung|guthaben)[^.!?]{0,20}(?:wartet|bereit|ausstehend|verfügbar|offen)');
 
-  const RE_COMMIT = R(
+  const RE_COMMIT_WORDS = R(
     '\\b(?:buy|pay|purchase|order|checkout|subscribe|start (?:my |your )?(?:free )?(?:trial|membership|subscription)|join|book|confirm|continue to payment|get (?:it|started|premium|plus)|unlock|upgrade|top ?up' +
     '|koop|kopen|betaal|betalen|bestel|bestellen|afrekenen|abonneer|boek|boeken|bevestig\\w*|ontgrendel|word lid|doorgaan naar betal\\w+' +
-    '|acheter|achetez|payer|payez|commander|commandez|abonnez|réserver|réservez|confirmer|débloquer|profiter|kaufen|kaufe|bezahlen|bezahle|bestellen|bestelle|buchen|buche|abonniere[n]?|freischalten|beitreten|aufladen|bestätige\\w*|zahlungspflichtig\\w*|zur kasse|mitglied werden)\\b|s\'abonner|je m\'abonne|j\'en profite', 'i');
+    '|acheter|achetez|payer|payez|commander|commandez|abonnez|réserver|réservez|confirmer|débloquer|profiter|kaufen|kaufe|bezahlen|bezahle|bestellen|bestelle|buchen|buche|abonniere[n]?|freischalten|beitreten|aufladen|bestätige\\w*|zahlungspflichtig\\w*|zur kasse|mitglied werden)\\b|s\'abonner|je m\'abonne|j\'en profite' +
+    // German "zahlen": a verb only next to a word that makes it an act ("Jetzt zahlen", "Jetzt 25,00 € zahlen", "Jetzt per Karte zahlen") or on its own. "Zahlen und Fakten" (numbers) is not.
+    '|\\b(?:jetzt|nun|sofort|direkt)\\b[^.!?\\n]{0,40}?\\bzahlen\\b(?!\\s+(?:(?:und|&)\\s+(?:fakten|daten|statistik\\w*|zahlen)|(?:im|in|der|des|zum|zur|dem)\\s))|\\bzahle\\b[^.!?\\n]{0,12}?\\b(?:jetzt|sofort|nun)\\b|^\\s*zahlen\\s*$', 'i');
+  // A link that is only about paying ("How to pay", "Betalen via factuur: info", "Comment payer ?") is not a purchase: it names no price
+  // and no "now". A control with a price, or with "now", is judged by its pay word as before.
+  const RE_PAY_INFO = R('\\b(?:info|infos|information|informatie|informations|help|faq|hulp|uitleg|aide|how (?:to|do i|can i|does)|hoe (?:kan ik |moet ik |werkt )?(?:het )?betal\\w*|comment (?:payer|puis-je|ça)|wie (?:zahle|bezahle|funktioniert)|so funktioniert|learn more|read more|more (?:about|info)|meer (?:weten|info)|lees meer|en savoir plus|mehr (?:erfahren|infos?|dazu)|erfahre\\w*)\\b', 'i');
+  const RE_PAY_NOW = R('\\b(?:now|nu|maintenant|jetzt|sofort|today|vandaag|aujourd\'hui|heute|direct|meteen)\\b', 'i');
+  function isCommitText(t) {
+    t = String(t == null ? '' : t);
+    if (!RE_COMMIT_WORDS.test(t)) return false;
+    return !(RE_PAY_INFO.test(t) && !RE_PAY_NOW.test(t) && !payablePricesAny(t));
+  }
+  function payablePricesAny(t) { return findPrices(t).length > 0; }
+
 
   // ------------------------------------------------------------------------------------------------------------
   // Words Veto says. Plain enough for a 12-year-old; `ask` is the question worth asking yourself.
@@ -1240,7 +1274,9 @@
         heading: typeof e.heading === 'string' && e.heading ? e.heading.slice(0, 80) : undefined,
         // sensor metadata, kept only in its validated shape: what kind of secret a field takes, and that a checkbox is a filter facet
         secret: e.secret === 'password' || e.secret === 'card' || e.secret === 'code' ? e.secret : undefined,
-        facet: e.facet === true ? true : undefined
+        facet: e.facet === true ? true : undefined,
+        // availability: a control nobody can press (disabled, inert) or that is itself hidden for good; set only when true
+        disabled: e.disabled === true ? true : undefined, inert: e.inert === true ? true : undefined, hidden: e.hidden === true ? true : undefined
       });
     }
     const terms = [];
@@ -1883,6 +1919,7 @@
     for (let i = 0; i < pool.length; i++) {
       const el = pool[i];
       if (el.role !== 'button' && el.role !== 'link') continue;
+      if (el.disabled || el.inert) continue;   // a switched-off or inert control is not a choice being offered (a disabled "Reject all" is no refusal)
       const t = el.text.trim();
       if (!t || t.length > 60) continue;
       if (RE_REJECT.test(t)) { if (better(el, reject)) reject = el; }
@@ -2297,7 +2334,7 @@
       let score = 0;
       if (h.el && (h.el.group === 'cta' || h.el.group === 'pay')) score += 3;
       if (h.el && h.el.role === 'button') score += 2;
-      if (h.el && RE_COMMIT.test(h.el.text)) score += 2;
+      if (h.el && isCommitText(h.el.text)) score += 2;
       if (RE_COST_CUE.test(before)) score += 1;
       if (h.el && h.el.role === 'price') score += 1;
       // The size of a pack is a weak hint (an item can cost exactly 500): it counts against a candidate only when nothing
@@ -2799,7 +2836,7 @@
     const buyers = spans.filter(function (s) {
       const el = s.el;
       return el.layer <= 1 && (el.role === 'button' || el.role === 'link') && el.group !== 'consent' && el.group !== 'nav' && el.group !== 'cancel' && el.text.length <= 40 &&
-        (el.group === 'pay' || el.group === 'cta' || el.group === 'plan' || tst(RE_COMMIT, el.text) || tst(RE_OFFER_BTN, el.text) || tst(RE_BUY_ACT, el.text));
+        (el.group === 'pay' || el.group === 'cta' || el.group === 'plan' || isCommitText(el.text) || tst(RE_OFFER_BTN, el.text) || tst(RE_BUY_ACT, el.text));
     });
     const planFor = function (sp, el) {
       if (!sp || buyers.length < 2) return null;
@@ -3328,7 +3365,7 @@
       const el = ctx.els[i];
       if (el.layer > 1 || (el.role !== 'button' && el.role !== 'link')) continue;
       if (el.group === 'consent' || el.group === 'nav' || el.group === 'cancel') continue;
-      const hit = el.group === 'pay' || el.group === 'cta' || (el.text.length <= 60 && RE_COMMIT.test(el.text));
+      const hit = el.group === 'pay' || el.group === 'cta' || (el.text.length <= 60 && isCommitText(el.text));
       if (hit && (!best || (el.prominence || 0) > (best.prominence || 0))) best = el;
     }
     return best;
@@ -3641,7 +3678,7 @@
     let cursor = 0;
     ctx.els.forEach(function (el) {
       if (el.layer > 1 || (el.role !== 'button' && el.role !== 'link') || el.group === 'consent' || el.group === 'nav' || el.group === 'cancel') return;
-      if (!el.text || el.text.length > 60 || !(el.group === 'pay' || el.group === 'cta' || RE_COMMIT.test(el.text) || RE_OFFER_BTN.test(el.text))) return;
+      if (!el.text || el.text.length > 60 || !(el.group === 'pay' || el.group === 'cta' || isCommitText(el.text) || RE_OFFER_BTN.test(el.text))) return;
       const at = text.indexOf(el.text, cursor);
       if (at >= 0) cursor = at + el.text.length;
       btns.push({ el: el, at: at, end: at + el.text.length, own: parsePrice(el.text), hit: null });
@@ -3670,6 +3707,23 @@
       if (phase && phase.first.amount === p.amount && phase.first.currency === p.currency && phase.period === period) {
         c.price.value.then = { amount: phase.then.amount, currency: phase.then.currency, period: period };
         if (phase.months > 0) c.price.value.introMonths = phase.months;
+      } else if (period === 'month') {
+        // "€5 a month for the first 6 months" (optionally "then €100 per year"): an introductory phase; the later price keeps its own period.
+        // Without a later price the rest of the term is unknown, and the minimum cost says nothing rather than 24 x the intro price.
+        const lead = ppFirst.corpus.text.slice(ppFirst.end, Math.min(ppFirst.hi, ppFirst.end + 200));
+        const im = RE_INTRO_FIRST.exec(lead);
+        if (im) {
+          const n = im[1] || im[4] ? Number(im[1] || im[4]) : 1;
+          if (n > 0) {
+            c.price.value.introMonths = n;
+            const rest = lead.slice(im[0].length), tm2 = RE_THEN_PRICE.exec(rest);
+            const later = tm2 ? parsePrice(tm2[0]) : null;
+            if (later && later.amount > 0 && later.currency === p.currency) {
+              const lp = laterPeriodOf(rest.slice(tm2.index + tm2[0].length));
+              c.price.value.then = { amount: later.amount, currency: later.currency, period: lp || period };
+            }
+          }
+        }
       }
     }
     const ppSet = !!c.price || !!varies;
@@ -3756,9 +3810,10 @@
         // the regular price said after the words ("... for the first year, then €9.99/month")
         const tpm = RE_THEN_PRICE.exec(after);
         const laterP = tpm ? parsePrice(tpm[0]) : null;
+        const laterPeriod = tpm ? laterPeriodOf(after.slice(tpm.index + tpm[0].length)) : null;
         intro = { later: laterP && laterP.currency === low.p.currency && laterP.amount > 0 ? laterP : null, low: low.p, high: high !== low && high.p.amount > low.p.amount && high.p.currency === low.p.currency ? high.p : null,
           quote: clean(t.slice(near[0].at, qEnd)) || clean(fy.quote), years: tm ? Number(tm[1] || tm[2]) : 0, termQuote: tm ? clean(tm[0]) : '',
-          period: introPeriod,
+          period: introPeriod, laterPeriod: laterPeriod,
           today: todayP && todayP.currency === low.p.currency ? todayP : null, todayQuote: pt ? clean(pt[0]) : '' };
       }
     }
@@ -3769,7 +3824,7 @@
       if (intro.period) {
         c.price.value.introMonths = 12;
         const thenP = intro.high || intro.later;
-        if (thenP) c.price.value.then = { amount: thenP.amount, currency: thenP.currency, period: intro.period };
+        if (thenP) c.price.value.then = { amount: thenP.amount, currency: thenP.currency, period: (thenP === intro.later && intro.laterPeriod) || intro.period };
         c.recurring = { value: intro.period, quote: intro.quote, source: 'page' };
       } else if (!c.recurring || c.recurring.value !== 'month') c.recurring = { value: 'year', quote: intro.quote, source: 'page' };
       // what leaves your account today rides on the price line: "€0.01 for the first year (€45.99 today)"
@@ -3872,6 +3927,13 @@
 
   // The true cost of a commitment: a price per period and a minimum term make a minimum total.
   // "9,99 €/mois" + "engagement de 12 mois" -> 12 × €9.99 = €119.88. Null when either part has no quote.
+  // The billing period written right after a price ("... then €100 per year" -> 'year'), or null when the price names none.
+  function laterPeriodOf(after) {
+    const pm = RE_PERIOD_AT.exec(String(after).slice(0, 40));
+    const raw = pm ? (pm[1] || pm[2] || '') : '';
+    for (let i = 0; i < PERIOD_NAME.length && raw; i++) if (PERIOD_NAME[i][0].test(raw)) return PERIOD_NAME[i][1];
+    return null;
+  }
   const PER_PERIOD = { month: function (m) { return Math.round(m); }, year: function (m) { return Math.ceil(m / 12 - 1e-9); }, quarter: function (m) { return Math.ceil(m / 3 - 1e-9); } };
   // Periods that do not fit whole into a month (a day, a week, four weeks) are counted over a 365.25-day year: the number of
   // charges inside the term can be one more or less depending on the billing dates, so it is an estimate and is said as one.
@@ -3907,13 +3969,16 @@
     if (!v.then && v.introMonths > 0 && months > v.introMonths) return null;   // the price changes inside the term and the later price is not known
     if (v.then) {
       const th = v.then;
-      if (period !== 'month' || th.period !== 'month' || (th.currency || 'EUR') !== currency || !(v.introMonths > 0)) return null;
-      const n1 = Math.min(Math.round(v.introMonths), Math.round(months)), n2 = Math.round(months) - n1;
+      // the first phase is counted in months; the later price may be monthly, quarterly or yearly (a period that does not fit whole into the
+      // rest of the term is rounded up to the next charge). Anything else is not added up.
+      if (period !== 'month' || !PER_PERIOD[th.period] || (th.currency || 'EUR') !== currency || !(v.introMonths > 0)) return null;
+      const n1 = Math.min(Math.round(v.introMonths), Math.round(months)), rest = Math.round(months) - n1;
+      const n2 = rest > 0 ? PER_PERIOD[th.period](rest) : 0;
       const total = round2(n1 * amount + n2 * th.amount);
       const sum = function (l) { return n1 + ' × ' + fmtMoney(amount, currency, l) + (n2 > 0 ? ' + ' + n2 + ' × ' + fmtMoney(th.amount, currency, l) : '') + ' = ' + fmtMoney(total, currency, l); };
       return make({
         count: n1 + n2, period: period, per: { amount: amount, currency: currency }, total: { amount: total, currency: currency },
-        phases: [{ count: n1, amount: amount }].concat(n2 > 0 ? [{ count: n2, amount: th.amount }] : []).map(function (x) { return { count: x.count, amount: x.amount, currency: currency }; }),
+        phases: [{ count: n1, amount: amount }].concat(n2 > 0 ? [{ count: n2, amount: th.amount, period: th.period }] : []).map(function (x) { const o = { count: x.count, amount: x.amount, currency: currency }; if (x.period && x.period !== 'month') o.period = x.period; return o; }),
         line: T('Minimum you will pay: ' + sum('en'), 'Minimum dat je betaalt: ' + sum('nl'), 'Vous paierez au minimum : ' + sum('fr'), 'Mindestens zahlst du: ' + sum('de'))
       });
     }
@@ -4167,6 +4232,6 @@
     HELP: HELP,
     version: ENGINE,
     // Small pure helpers, exported for the guard, the scanner and the tests.
-    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: function (t) { return RE_COMMIT.test(t); }, isDecline: function (t) { return RE_DECLINE_START.test(t); }, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
+    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, isDecline: function (t) { return RE_DECLINE_START.test(t); }, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
   };
 });

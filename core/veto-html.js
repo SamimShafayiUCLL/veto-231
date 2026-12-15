@@ -60,7 +60,7 @@
   const RE_EX_LABEL = /(?:^|[^a-zà-ÿ])(?:examples?|sample|demo|illustrations?|screenshots?|mock-?ups?|voorbeeld(?:en)?|schermafbeelding|illustratie|exemples?|capture d.écran|beispiel(?:e)?|abbildung|how to (?:spot|recogni[sz]e|identify|detect)|(?:spot|recogni[sz]e|identify) (?:an? |the |these |such )?(?:scams?|fraud|phishing|fakes?|tricks?|dark patterns?)|zo herken je|hoe herken je|herken (?:een |de |het )?(?:oplichting|fraude|phishing|vals\w*|trucs?|valse)|comment (?:reconnaître|repérer|identifier)|reconnaître (?:une |l.|la |les )?(?:arnaque|fraude|tentative|hameçonnage|phishing)|so erkennen sie|so erkennst du|erkennen sie (?:betrug|phishing|fälschungen|abzocke)|erkenne (?:betrug|phishing))(?![a-zà-ÿ])/i;
   const RE_EX_CLASS = /(?:^|[\s_-])(?:mock-?up|screenshot|illustration|example|sample|demo)(?=$|[\s_-])/i;
   const RE_ASK_FIELD = /(?:^|[^a-z])(?:card[\s_-]?(?:number|no|num|holder)|cc[\s_-]?(?:number|num|csc|exp|name)|(?:credit|debit|bank)[\s_-]?(?:card|code|pin)|cvc|cvv|csc|iban|bic|pass(?:word|wort|code|phrase)|wachtwoord|mot de passe|passwort|kennwort|pin(?:code)?|code pin|geheimzahl|one[\s_-]?time|otp|(?:security|verification|sms|bank) code|kaart(?:nummer|nr)?|bankkaart|carte|numéro de carte|kartennummer|kreditkarte|secret|seed|recovery|herstelzin)(?![a-z])/i;
-  const RE_PAY_BTN = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|confirm|log ?in|sign ?in|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|bevestig|abonneer|inloggen|aanmelden|payer|acheter|achat|commander|valider|confirmer|s.abonner|connexion|se connecter|bezahlen|kaufen|zahlungspflichtig|abonnieren|bestätigen|anmelden|einloggen)/i;
+  const RE_PAY_BTN = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|confirm|log ?in|sign ?in|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|bevestig|abonneer|inloggen|aanmelden|payer|acheter|achat|commander|valider|confirmer|s.abonner|connexion|se connecter|bezahlen|kaufen|(?:jetzt|nun|sofort|direkt)[^.!?\n]{0,40}?zahlen(?![a-z])(?!\s+(?:und|&)\s+(?:fakten|daten|statistik))|zahlungspflichtig|abonnieren|bestätigen|anmelden|einloggen)/i;
   const CONTROL_TAG = set('a button label select summary textarea');
   const MAX_DEPTH = 200;   // nesting deeper than this is flattened, so every recursive walk below is bounded
   const NOT_TEXT_INPUT = set('hidden checkbox radio submit button reset image range color file');
@@ -222,6 +222,17 @@
     }
     return false;
   }
+  // Inert as a browser treats it: the attribute on the control or on any ancestor (the boolean attribute, so any value counts).
+  function isInert(node) {
+    for (let p = node; p && p.tag !== '#root'; p = p.parent) if (p.attrs && 'inert' in p.attrs) return true;
+    return false;
+  }
+  // Hidden for good: the control itself is not on screen (hidden attribute, display:none, visibility:hidden). A control inside a hidden
+  // PANEL is a deeper layer (a person can open the panel); one that is itself switched off has no way to be reached.
+  function selfHidden(node) {
+    const a = node.attrs;
+    return 'hidden' in a || !!(a.style && /display\s*:\s*none|visibility\s*:\s*hidden/i.test(a.style));
+  }
   function isHidden(node) {
     const a = node.attrs;
     if ('hidden' in a) return true;   // a boolean attribute: present means hidden, whatever its value ("false" included)
@@ -280,10 +291,13 @@
     } catch (e) { /* the stand-in below */ }
     return null;
   }
-  const NUM_S = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-\\u2013])?)(?!\\d)';
-  const CUR_S = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|ISK)';
-  const RE_PRICE = new RegExp('(?:' + CUR_S + '\\s?[\\-\\u2212]?' + NUM_S + '|' + NUM_S + '\\s?' + CUR_S + '(?![a-z]))', 'i');
-  const CUR_MAP = { '€': 'EUR', 'euro': 'EUR', 'euros': 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', 'sfr': 'CHF', 'zł': 'PLN', 'kč': 'CZK', 'lei': 'RON' };
+  // Money grammar: the same text as veto-core.js (test/money-parse.test.mjs fails when a copy drifts).
+  const NUM_S = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
+  const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
+  const CUR_S = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
+  const RE_PRICE = new RegExp('(?:' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM_S + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM_S + '|' + NUM_S + '\\s?' + CUR_S + '(?![a-zà-ÿ\\d]))', 'i');
+  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
   function amountOfNumeral(s) {
     s = String(s).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
     const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
@@ -429,7 +443,18 @@
       const a = node ? node.attrs : {};
       const out = { id: uniqueId(el.idHint || (trusted && node && (a['data-veto-id'] || a.id)) || '', el.role), role: el.role, text: el.text };
       if (el.checked !== undefined) out.checked = el.checked;
-      if (node && el.role !== 'text' && isDisabled(node)) out.disabled = true;   // a control nobody can press is never offered as the way out
+      // opts.authorIds: the id the page's author wrote (data-veto-id) on an imported page, as a LOOKUP alias only. The element's real id stays
+      // the reader's own; an agent server may accept the alias as input and must never use it for anything else (it is page text).
+      if (!trusted && o.authorIds === true && node && el.role !== 'text') {
+        const alias = a['data-veto-id'] || el.aliasHint;
+        if (typeof alias === 'string' && alias) out.authorId = alias.slice(0, 200);
+      }
+      // A control nobody can press (switched off, inert, or itself hidden) is never offered as the way out and never counts as a fair choice.
+      if (node && el.role !== 'text') {
+        if (isDisabled(node)) out.disabled = true;
+        if (isInert(node)) out.inert = true;
+        if (selfHidden(node)) out.hidden = true;
+      }
       out.prominence = el.prominence;
       out.layer = el.layer;
       if (curEx) out.example = curEx;
@@ -620,7 +645,7 @@
       const role = roleOf(nd, trusted);
       let control = inControl;
       if (role) {
-        let text = '', checked, priceText = '', idHint = '';
+        let text = '', checked, priceText = '', idHint = '', aliasHint = '';
         if (tag === 'input' || tag === 'textarea') {
           const lt = labelText(nd);
           const t = (a.type || '').toLowerCase();
@@ -637,7 +662,10 @@
               if (rowText.length <= 160) priceText = rowText;
             }
           }
-          if (trusted && lt.label && !('data-veto-id' in a) && lt.label.attrs['data-veto-id']) idHint = lt.label.attrs['data-veto-id'];
+          if (lt.label && !('data-veto-id' in a) && lt.label.attrs['data-veto-id']) {
+            if (trusted) idHint = lt.label.attrs['data-veto-id'];
+            else if (o.authorIds === true) aliasHint = lt.label.attrs['data-veto-id'];
+          }
         } else if (tag === 'select') {
           const sel = selectedOption(nd);
           const lt = labelText(nd);
@@ -653,7 +681,7 @@
         if (tag === 'label') { const target = labelTarget(nd); skip = !!target && !(trusted && 'data-veto-id' in target.attrs); }
         if (termsHere && layer >= 2 && role === 'text') skip = true;   // deep fine print lives in terms[], not in elements
         if ((text || role === 'input') && !skip) {
-          pushElement({ role: role, text: text, checked: checked, prominence: prominenceOf(nd, role, trusted), layer: layer, group: group, priceText: priceText, idHint: idHint }, nd);
+          pushElement({ role: role, text: text, checked: checked, prominence: prominenceOf(nd, role, trusted), layer: layer, group: group, priceText: priceText, idHint: idHint, aliasHint: aliasHint }, nd);
         }
         // Text inside a control (or inside a marked block that is not on screen yet) already travels with that
         // element; do not emit it a second time as loose text.

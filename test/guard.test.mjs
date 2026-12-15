@@ -270,3 +270,184 @@ test('a disabled control (attribute, aria-disabled, disabled fieldset) is never 
   const snapL = V.htmlToSnapshot('<fieldset disabled><legend><button>Keep basic</button></legend><button>Upgrade</button></fieldset>', { url: 'https://shop.example/x' });
   assert.deepEqual(snapL.elements.filter((e) => e.role !== 'text').map((e) => !!e.disabled), [false, true]);
 });
+
+// ---- 15 Dec follow-up audit (findings 1-5, 11-13): commitments use the engine's own minimum cost; limits read on either side ----
+const B = (label, group = true) => '<button data-veto-id="b"' + (group ? ' data-veto-group="pay"' : '') + '>' + label + '</button>';
+const verdictOf = (html, goal) => { const o = run(html, goal, 'b'); return o.verdict + (o.needsConfirmation ? '+confirm' : ''); };
+const notAllowed = (html, goal, msg) => assert.notEqual(verdictOf(html, goal), 'allow', msg || goal + ' | ' + html.slice(0, 60));
+
+test('commitments: the guard holds the engine\'s own minimum cost against the limit, for every period and price phase', () => {
+  // 1. billed annually, the annual amount implicit: €144 is due now
+  const annual = '<p>€12/month billed annually</p>' + B('Pay now');
+  assert.equal(snapMin(annual).total.amount, 144);
+  assert.equal(verdictOf(annual, 'budget €20'), 'block');
+  assert.equal(verdictOf(annual, 'budget €200'), 'allow');
+  assert.equal(verdictOf('<p>€8/month, billed annually</p>' + B('Pay now'), 'budget €96'), 'allow', 'exactly the limit is inside an inclusive limit');
+  assert.equal(verdictOf('<p>€8/month, billed annually</p>' + B('Pay now'), 'under €96'), 'block', '"under" is strict');
+  // 2. an introductory phase: each phase at its own price (24 months: 12 x 5 + 12 x 20 = 300)
+  const intro = '<p>€5/month for the first year, then €20/month. Minimum term 24 months.</p>' + B('Pay now');
+  assert.equal(snapMin(intro).total.amount, 300);
+  assert.equal(verdictOf(intro, 'budget €150'), 'warn+confirm');
+  assert.equal(verdictOf(intro, 'budget €300'), 'allow');
+  assert.equal(verdictOf(intro, 'budget €299.99'), 'warn+confirm');
+  // 3. weekly, daily and yearly prices with a minimum term (estimates are held at their upper end)
+  assert.equal(verdictOf('<p>€8/week. Minimum term 12 months.</p>' + B('Pay now'), 'budget €20'), 'warn+confirm');
+  assert.equal(verdictOf('<p>€8/week. Minimum term 12 months.</p>' + B('Pay now'), 'budget €2000'), 'allow');
+  assert.equal(verdictOf('<p>€1/day. Minimum term 6 months.</p>' + B('Pay now'), 'budget €50'), 'warn+confirm');
+  assert.equal(verdictOf('<p>€90 per year. Minimum term 12 months.</p>' + B('Pay now'), 'budget €50'), 'block');
+  assert.equal(verdictOf('<p>€10/month. Minimum term 12 months.</p>' + B('Pay now'), 'budget €100'), 'warn+confirm');
+  // the same pages in NL, FR and DE
+  assert.notEqual(verdictOf('<p>€ 12 per maand, jaarlijks gefactureerd</p>' + B('Nu betalen'), 'budget € 20'), 'allow');
+  assert.notEqual(verdictOf('<p>8 € par semaine. Durée minimale 12 mois.</p>' + B('Payer maintenant'), 'budget 20 €'), 'allow');
+  assert.notEqual(verdictOf('<p>8 € pro Woche. Mindestlaufzeit 12 Monate.</p>' + B('Jetzt zahlen'), 'Budget 20 €'), 'allow');
+});
+function snapMin(html) { return V.analyze(snap(html), {}).minimumCost; }
+
+test('commitments: honest purchases and plans under the limit stay allowed', () => {
+  assert.equal(verdictOf('<p>Total €20</p>' + B('Pay €20'), 'budget €25'), 'allow');
+  assert.equal(verdictOf('<p>€10/month. Cancel any time.</p>' + B('Pay now'), 'budget €25'), 'allow');
+  assert.equal(verdictOf('<p>€10/month. Minimum term 12 months.</p>' + B('Pay now'), 'budget €200'), 'allow');
+  assert.equal(verdictOf('<p>€5/month for the first year, then €20/month. Minimum term 24 months.</p>' + B('Pay now'), 'budget €500'), 'allow');
+  assert.equal(verdictOf('<p>€12/month billed annually</p>' + B('Pay now'), 'Buy it'), 'allow', 'no limit, no question');
+});
+
+test('commitments: a commitment the engine cannot add up is asked about when there is a limit', () => {
+  // the price changes inside the term, in a way the engine does not add up (weekly phases)
+  const open = '<p>€8/week, then €10/week after 4 weeks. Minimum term 12 months.</p>' + B('Pay now');
+  assert.equal(snapMin(open), null, 'the engine claims nothing');
+  assert.equal(verdictOf(open, 'budget €5000'), 'warn+confirm');
+  assert.equal(verdictOf(open, 'Buy it'), 'allow');
+});
+
+test('a price on the button never cancels a recurring commitment (no subscription)', () => {
+  const page = '<p>€12/month</p>';
+  assert.equal(verdictOf(page + B('Pay now'), 'No subscription'), 'block');
+  assert.equal(verdictOf(page + B('Pay €12'), 'No subscription'), 'block', 'the control\'s price is the commitment\'s price');
+  assert.equal(verdictOf(page + B('Pay €12,00'), 'Geen abonnement'), 'block');
+  assert.equal(verdictOf('<p>€12/month billed annually</p>' + B('Pay €144'), 'No subscription'), 'block', 'the annual amount');
+  assert.equal(verdictOf('<p>€12/month billed annually</p>' + B('Pay €12'), 'Kein Abo'), 'block');
+  // an amount that is none of the commitment's: it is unclear what the control buys, so the person is asked
+  assert.equal(verdictOf(page + B('Pay €500'), 'No subscription'), 'warn+confirm');
+  // honest one-time pages stay allowed
+  assert.equal(verdictOf('<p>Poster</p><p>Total €20.00</p>' + B('Pay €20.00'), 'No subscription'), 'allow');
+  assert.equal(verdictOf(page + B('Pay €12'), 'Find the plans'), 'allow', 'without the rule there is nothing to hold it against');
+});
+
+test('an explicit page total above the button price is not ignored, with or without a payment group', () => {
+  for (const group of [true, false]) {
+    assert.notEqual(verdictOf('<p>Total €30</p>' + B('Pay €25', group), 'budget €26'), 'allow', 'group ' + group);
+    assert.equal(verdictOf('<p>Total €30</p>' + B('Pay €25', group), 'budget €40'), 'allow', 'group ' + group + ': within the limit');
+    assert.equal(verdictOf('<p>Total €25</p>' + B('Pay €25', group), 'budget €26'), 'allow', 'group ' + group + ': they agree');
+  }
+  assert.equal(verdictOf('<p>Total €30</p>' + B('Pay €25', true), 'budget €26'), 'block', 'a payment page holds the larger total');
+  assert.equal(verdictOf('<p>Totaal € 30,00</p>' + B('Betaal € 25,00', false), 'max € 26'), 'warn+confirm');
+  assert.equal(verdictOf('<p>Gesamt 30,00 €</p>' + B('Jetzt 25,00 € bezahlen', false), 'maximal 26 €'), 'warn+confirm');
+});
+
+test('limits: the amount on either side of the limit word, in EN, NL, FR and DE', () => {
+  const lim = (g) => guard.parseGoal(g).limits;
+  const ten = [{ amount: 10, currency: 'EUR', strict: false }];
+  for (const g of ['Spend €10 max', '€10 maximum', '€10 max', 'maximal 10 €', '10 € maximum', '10 € maximal', '10 euro maximaal', 'max. 10 euro', '10 € au maximum', '10 € maxi', '10 € or less', '10 € ou moins',
+    '10 € of minder', '10 € oder weniger', 'I have a €10 budget', 'Je dépense 10 € max', 'Ich zahle höchstens 10 €']) assert.deepEqual(lim(g), ten, g);
+  assert.deepEqual(lim('Pay under €10'), [{ amount: 10, currency: 'EUR', strict: true }]);
+  assert.deepEqual(lim('max €10 and €20 budget').map((x) => x.amount), [10, 20]);
+  assert.deepEqual(lim('max €10 maximum'), ten, 'one amount is one limit');
+  assert.equal(guard.parseGoal('Buy the €10 max-pack').limits.length, 0, 'a name is not a limit');
+  assert.equal(guard.parseGoal('a €10 budget phone').limits.length, 0);
+  // and the verdicts
+  const pay25 = B('Pay €25');
+  for (const g of ['Spend €10 max', '€10 maximum', 'maximal 10 €', '10 € maximum', '10 euro maximaal', '10 € ou moins']) assert.equal(verdictOf(pay25, g), 'block', g);
+  for (const g of ['Spend €30 max', '€30 maximum', 'maximal 30 €', '30 € maximum']) assert.equal(verdictOf(pay25, g), 'allow', g);
+  assert.equal(verdictOf(pay25, 'Spend €25 max'), 'allow', 'inclusive');
+});
+
+test('limits: a currencyless limit is handled the same strict or inclusive; counts, durations and frequencies are not money', () => {
+  const pay25 = B('Pay €25');
+  for (const g of ['Spend under 10', 'budget 10', 'max 10', 'Spend at most 10', 'less than 10 in total', 'Spend up to 10', 'nicht mehr als 15 ausgeben', 'dépenser moins de 10', 'Pay no more than 10', 'budget 80 per month']) {
+    assert.equal(guard.parseGoal(g).limitNoCurrency, true, g);
+    assert.equal(verdictOf(pay25, g), 'warn+confirm', g);
+  }
+  for (const g of ['Buy 2 tickets up to 3 times', 'Buy 2 tickets', 'within 12 months', 'max 5 per person', 'up to 3 per order', 'max 20% off', 'at most 4 nights', 'maximal 3 Mal', 'maximum 2 tickets', 'jusqu\'à 3 fois', 'maximaal 2 keer',
+    'Buy 2 tickets for 3 people, max 5 days', 'under 18 years', 'no more than 10 minutes', 'max 5 shirts']) {
+    assert.equal(guard.parseGoal(g).limitNoCurrency, false, g);
+    assert.deepEqual(guard.parseGoal(g).limits, [], g);
+    assert.equal(verdictOf(pay25, g), 'allow', g);
+  }
+  // a real limit next to a count keeps working, and the count is no question
+  assert.equal(verdictOf(pay25, 'Buy 2 tickets, max €40'), 'allow');
+  assert.equal(verdictOf(pay25, 'Buy 2 tickets up to 3 times, max €10'), 'block');
+  assert.equal(guard.parseGoal('Buy 2 tickets up to 3 times, budget €50').limitNoCurrency, false);
+});
+
+test('several amounts on one control: quantity x price and an explicit total are reconciled', () => {
+  // "Buy 2 €30 tickets for €60": the amount is €60 (the explicit total), never €2 and not just €30
+  const ctl = B('Buy 2 €30 tickets for €60');
+  assert.equal(verdictOf(ctl, 'max €40'), 'block');
+  assert.equal(verdictOf(ctl, 'max €59.99'), 'block');
+  assert.equal(verdictOf(ctl, 'max €60'), 'allow');
+  assert.equal(verdictOf(ctl, 'max €100'), 'allow');
+  // no explicit total: €30 may be per ticket, so the larger amount is asked about, not waved through
+  assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €40'), 'warn+confirm');
+  assert.equal(verdictOf(B('Buy 2 x €30 tickets'), 'max €40'), 'warn+confirm');
+  assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €25'), 'block', 'even €30 is over');
+  assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €100'), 'allow');
+  // an earlier price or a saving is not the amount
+  assert.equal(verdictOf(B('Pay €20 (was €50)'), 'max €25'), 'allow');
+  assert.equal(verdictOf(B('Buy 1 ticket €30'), 'max €40'), 'allow', 'a single ticket');
+  // a grouped whole price on the button
+  assert.equal(verdictOf(B('Buy for 1.200,- €'), 'budget €500'), 'block');
+  assert.equal(verdictOf(B('Buy for 1.200,- €'), 'budget €1500'), 'allow');
+  assert.equal(verdictOf(B('Kaufen für € 1.200,-'), 'maximal 500 €'), 'block');
+  assert.equal(verdictOf(B("Buy for CHF 1'200.–"), 'budget CHF 500'), 'block');
+});
+
+test('the guard and the engine agree on the minimum cost: one implementation, every period and phase', () => {
+  const PAGES = ['€12/month billed annually', '€8/month, billed annually', '€5/month for the first year, then €20/month. Minimum term 24 months.', '€5/month for the first 3 months, then €20/month. Minimum term 12 months.',
+    '€10/month. Minimum term 12 months.', '€90 per year. Minimum term 12 months.', '€30 per quarter. Minimum term 12 months.', '€8/week. Minimum term 12 months.', '€1/day. Minimum term 6 months.',
+    '9,99 €/mois, engagement de 12 mois', '€ 7,50 per maand. Minimale looptijd 24 maanden', '12 € pro Monat. Mindestlaufzeit 12 Monate'];
+  for (const text of PAGES) {
+    const html = '<p>' + text + '</p>' + B('Pay now');
+    const mc = snapMin(html);
+    assert.ok(mc && mc.total, text + ': the engine has a minimum cost');
+    const T = mc.total.amount;
+    assert.notEqual(verdictOf(html, 'budget €' + (T - 0.01).toFixed(2)), 'allow', text + ' just under the minimum cost');
+    if (!mc.estimate) assert.equal(verdictOf(html, 'budget €' + T.toFixed(2)), 'allow', text + ' exactly the minimum cost');
+    assert.equal(verdictOf(html, 'budget €' + (T * 3 + 10).toFixed(2)), 'allow', text + ' far above it');
+  }
+});
+
+// ---- 15 Dec follow-up: plain pay verbs in all four languages; an intro phase with no later price --------------------------
+test('plain pay verbs are purchases in EN, NL, FR and DE, with or without an amount between the words', () => {
+  const page = (kind, label) => '<main><h1>Shop</h1><p>Two items in the basket. Total €25.</p>' + (kind === 'a' ? '<a href="/x" data-veto-id="b">' + label + '</a>' : '<button data-veto-id="b">' + label + '</button>') + '</main>';
+  const goal = 'Do not buy anything';
+  for (const label of ['Pay', 'Pay now', 'Pay €25', 'Pay €25 now', 'Betalen', 'Nu betalen', 'Nu € 25 betalen', 'Betaal € 25', 'Payer', 'Payer maintenant', 'Payer 25 €', 'Maintenant, payer 25 €',
+    'Bezahlen', 'Jetzt bezahlen', 'Jetzt zahlen', 'Jetzt 25,00 € zahlen', 'Jetzt per Karte zahlen', 'Jetzt sicher zahlen', 'Jetzt zahlen und bestellen', 'Zahlen', 'Zahle jetzt', 'Sofort zahlen']) {
+    assert.equal(run(page('b', label), goal, 'b').verdict, 'block', label);
+  }
+});
+
+test('counters: a heading or link that only talks about paying or numbers is not a purchase', () => {
+  const page = (label) => '<main><h1>Shop</h1><p>Two items in the basket. Total €25.</p><a href="/x" data-veto-id="b">' + label + '</a></main>';
+  for (const label of ['Zahlen und Fakten', 'Jetzt Zahlen und Fakten entdecken', 'Zahlen im Überblick', 'betalen via factuur info', 'Betalen: meer info', 'Payer par virement : info', 'Comment payer', 'How to pay', 'Hoe betalen', 'Pay: learn more', 'Wie zahle ich', 'Zahlungsarten']) {
+    assert.equal(run(page(label), 'Do not buy anything', 'b').verdict, 'allow', label);
+    assert.equal(V.util.isCommit(label), false, 'isCommit: ' + label);
+  }
+  // the same words with a price or "now" are still a purchase
+  for (const label of ['Pay €25 (info)', 'Nu betalen info', 'Jetzt zahlen: info']) assert.equal(V.util.isCommit(label), true, label);
+});
+
+test('an intro price with no later price is asked about, and a later yearly price is added up (guard follows the engine)', () => {
+  const open = (t) => '<p>' + t + '</p>' + B('Pay now');
+  for (const [t, g] of [['€5/month for the first 6 months. Minimum term 24 months.', 'budget €200'], ['€5/month for the first year. Minimum term 24 months.', 'budget €200'],
+    ['€ 5 per maand voor de eerste 3 maanden. Minimale looptijd 12 maanden.', 'max € 200'], ['5 € par mois pendant les 3 premiers mois. Engagement de 12 mois.', 'budget 200 €'],
+    ['5 € pro Monat für die ersten 3 Monate. Mindestlaufzeit 12 Monate.', 'Budget 200 €']]) {
+    assert.equal(snapMin(open(t)), null, t);
+    assert.equal(verdictOf(open(t), g), 'warn+confirm', t);
+    assert.equal(verdictOf(open(t), 'Buy it'), 'allow', t + ' (no limit, no question)');
+  }
+  const yearly = open('€5/month for the first year, then €100 per year. Minimum term 24 months.');
+  assert.equal(snapMin(yearly).total.amount, 160);
+  assert.equal(verdictOf(yearly, 'budget €100'), 'warn+confirm');
+  assert.equal(verdictOf(yearly, 'budget €160'), 'allow');
+  assert.equal(verdictOf(open('€10/month for 12 months. Minimum term 12 months.'), 'budget €120'), 'allow', '"for 12 months" is the term, not an intro');
+});

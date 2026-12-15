@@ -913,6 +913,32 @@
       if (out.mismatches.some(function (m) { return m.field === f; })) return;
       out.unverifiable.push({ field: f, kind: 'unverifiable', severity: 'low', label: lv, labelSays: tri(function (l) { return display(f, Lb[f], l); }), text: tri(function (l) { return pick(T.mismatch.unverifiable, l); }) });
     });
+    // A stated line the page does speak to is still only as good as each claim inside it: a supported parent proves nothing about a detail the
+    // page never gives (a renewal period, a minimum total, a channel, an address). Every claimed subfield is checked on its own; one the page does
+    // not confirm is listed as unverifiable (a subfield that contradicts the page is already a mismatch above).
+    const norm = function (x) { return String(x).replace(/[\s.\-\/]/g, '').toLowerCase(); };
+    const same = function (k, x, y) {
+      if (typeof x === 'number' && typeof y === 'number') return k === 'eurPerUnit' && y !== 0 ? Math.abs(x - y) / y <= 0.01 : Math.abs(x - y) <= 0.005;
+      if (typeof x === 'string' && typeof y === 'string') return k === 'address' ? norm(x) === norm(y) : x.toLowerCase() === y.toLowerCase();
+      if (Array.isArray(x) && Array.isArray(y)) return x.every(function (c) { return y.indexOf(c) >= 0; });
+      if (x && y && typeof x === 'object' && typeof y === 'object' && !Array.isArray(x) && !Array.isArray(y)) return Object.keys(x).every(function (kk) { return x[kk] == null || same(kk, x[kk], y[kk]); });
+      return x === y;
+    };
+    LINES.forEach(function (f) {
+      const lv = val(Lb[f]), pv = val(P[f]);
+      if (!lv || !pv) return;   // a whole line the page does not speak to is listed above
+      if (f === 'virtualCurrency' && !lv.used) return;
+      if (out.mismatches.some(function (m) { return m.field === f; })) return;
+      Object.keys(lv).forEach(function (k) {
+        const x = lv[k];
+        if (x == null || (Array.isArray(x) && !x.length)) return;   // not a claim
+        let y = pv[k];
+        if (k === 'currency' && y == null) y = 'EUR';   // an unnamed currency is the euro, as in the comparison above
+        if (k === 'address' && typeof x === 'string' && C.contains(x)) return;   // the page prints it somewhere
+        if (y != null && same(k, x, y)) return;
+        out.unverifiable.push({ field: f, subfield: k, kind: 'unverifiable', severity: 'low', label: x, labelSays: tri(function (l) { return display(f, Lb[f], l); }), text: tri(function (l) { return pick(T.mismatch.unverifiable, l); }) });
+      });
+    });
     out.verified = out.ok && out.unverifiable.length === 0;
     return out;
   }

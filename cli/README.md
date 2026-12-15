@@ -25,7 +25,7 @@ node cli/veto-scan.mjs <file-or-dir...> [options]
 | `--no-color` | | colour on a terminal | Plain output. `NO_COLOR` is honoured too. |
 | `--label` | | off | Write a Commitment Label next to each page: `<page>.veto-label.json` and `<page>.veto-label.html`. `--lang` sets the card's language. |
 | `--business` | name | none | Business name printed on the label. |
-| `--verify-label` | `<file>` | none | Check a published label (JSON) against every page scanned. Any mismatch exits 1; a page that could not be scanned exits 2 and is never reported as matching. |
+| `--verify-label` | `<file>` | none | Check a published label (JSON) against every page scanned. Any mismatch exits 1; a label nothing contradicts but whose claims the page cannot all confirm (unverifiable) exits 3 and is never reported as matching; a page that could not be scanned exits 2 and is never reported as matching. |
 | `-h`, `--help` | | | Usage. |
 | `-v`, `--version` | | | Tool, engine and Node versions. |
 
@@ -50,6 +50,7 @@ Text and Markdown output is cleaned of terminal escape sequences, bidirectional 
 | `0` | Everything scanned; no page reached the threshold (or no `--fail-on`). |
 | `1` | At least one page reached the `--fail-on` threshold, or `--verify-label` found a line on the label that the page contradicts. |
 | `2` | Usage error, no HTML found, the core engine is missing, or a file could not be scanned (with `--verify-label`, a page that could not be checked against the label counts). A run with errors always exits 2, because its results are incomplete. |
+| `3` | `--verify-label` only: no page contradicts the label, but the label makes claims the pages give nothing to confirm (a line the page never states, or a detail inside a line such as a renewal period or a minimum total). That is not a match: each claim is listed as unverifiable in text, JSON (`labelCheck.unverifiable`, `labelCheck.verified`, `summary.labelUnverified`) and Markdown. A mismatch (`1`) or an error (`2`) in the same run takes precedence. |
 
 ## Examples
 
@@ -105,7 +106,7 @@ node cli/veto-scan.mjs ./dist/plans.html --label --business "Your brand" --lang 
 
 Written labels are skipped when the folder is scanned again. A label with warnings means the page and its fine print disagree: fix the page, not the label.
 
-`--verify-label` reads a published label and checks each line against the page: a label that says "cancel online" while the terms say "by phone only", a shorter minimum term, "no fee" against an early-termination fee, "does not renew" against an auto-renewal clause, a wrong game-money rate, a commitment left off the label, or a quote that is not on the page. In code: `Veto.label.fromReport(report, { business, snapshot })` and `Veto.label.verify(label, snapshotOrHtml)` in `core/veto-label.js`.
+`--verify-label` reads a published label and checks each line against the page: a label that says "cancel online" while the terms say "by phone only", a shorter minimum term, "no fee" against an early-termination fee, "does not renew" against an auto-renewal clause, a wrong game-money rate, a commitment left off the label, or a quote that is not on the page. A claim the page gives nothing to check (a whole line, or a detail inside a supported line such as a renewal period or a minimum total) is listed as unverifiable, not passed as a match. In code: `Veto.label.fromReport(report, { business, snapshot })` and `Veto.label.verify(label, snapshotOrHtml)` in `core/veto-label.js`.
 
 ## Tests
 

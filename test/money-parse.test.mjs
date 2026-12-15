@@ -135,3 +135,139 @@ test('sensor: with the core and alone, same amounts, currencies and signs', () =
   assert.equal(alone.parsePrice('-€5').amount, -5, 'a credit is not turned into a charge');
   assert.equal(alone.parsePrice('no price'), undefined);
 });
+
+// ---- 15 Dec follow-up audit (findings 6, 7, 21): grouped whole prices, quantity next to a price, currency words ------------
+const { diffTerms } = require(path.join(ROOT, 'core/veto-diff.js'));
+
+test('a grouped whole price keeps its thousands, with the currency on either side', () => {
+  const WHOLE = [['1.200,- €', 1200, 'EUR'], ['€ 1.200,-', 1200, 'EUR'], ['€1.200,-', 1200, 'EUR'], ['1.200,-€', 1200, 'EUR'], ["CHF 1'200.–", 1200, 'CHF'], ["1'200.– CHF", 1200, 'CHF'],
+    ['1 200,- €', 1200, 'EUR'], ['€ 1.200.–', 1200, 'EUR'], ['1.200.– €', 1200, 'EUR'], ['1,200.- $', 1200, 'USD'], ['12.345.678,- €', 12345678, 'EUR'], ['19,- €', 19, 'EUR'], ['€ 19.–', 19, 'EUR']];
+  for (const [text, amount, currency] of WHOLE) {
+    const p = U.parsePrice(text);
+    assert.ok(p, text);
+    assert.equal(p.amount, amount, text);
+    assert.equal(p.currency, currency, text);
+    assert.equal(p.index, 0, text + ': the match starts at the first digit or symbol, not inside the numeral');
+    assert.equal(U.findPrices('Buy for ' + text + ' today').length, 1, text + ' is one price');
+  }
+});
+
+test('a match never starts inside a numeral', () => {
+  for (const s of ['1.2000 €', '12345.678.901 €', '1.200.00 €']) {
+    for (const p of U.findPrices(s)) assert.ok(p.index === 0 || !/[\d.,]/.test(s[p.index - 1]), s + ' -> ' + JSON.stringify(p));
+  }
+  // an honest amount after a count still reads
+  assert.deepEqual(U.findPrices('3 tickets: 12,50 €').map((p) => p.amount), [12.5]);
+  assert.deepEqual(U.findPrices('Pay 5,- €, then 1.000,- €').map((p) => p.amount), [5, 1000]);
+});
+
+test('a quantity in front of a symbol is not the price: "Buy 2 €30 tickets for €60"', () => {
+  assert.equal(U.parsePrice('Buy 2 €30 tickets for €60').amount, 30);
+  assert.deepEqual(U.findPrices('Buy 2 €30 tickets for €60').map((p) => p.amount), [30, 60]);
+  assert.deepEqual(U.findPrices('Buy 3 x €15 tickets').map((p) => p.amount), [15]);
+  assert.deepEqual(U.findPrices('Kaufe 2 US$30 Tickets').map((p) => [p.amount, p.currency]), [[30, 'USD']]);
+  // an amount with its symbol after it still reads, with a number after it
+  assert.deepEqual(U.findPrices('19,99 € 12 Monate Laufzeit').map((p) => p.amount), [19.99]);
+  assert.deepEqual(U.findPrices('€5 for 3 tickets').map((p) => p.amount), [5]);
+});
+
+test('payablePrices drops credits, savings, earlier prices and bonus amounts, and keeps what is paid', () => {
+  assert.deepEqual(U.payablePrices('Pay €20 (was €50)').map((p) => p.amount), [20]);
+  assert.deepEqual(U.payablePrices('Save €10 today: pay €40').map((p) => p.amount), [40]);
+  assert.deepEqual(U.payablePrices('Statt 60 € nur 45 €').map((p) => p.amount), [45]);
+  assert.deepEqual(U.payablePrices('Buy 2 €30 tickets for €60').map((p) => p.amount), [30, 60]);
+  assert.deepEqual(U.payablePrices('-€5 credit, €12 due').map((p) => p.amount), [12]);
+});
+
+test('currency words: Franken, francs, Euro, Pfund, Kronen, złoty, forint', () => {
+  const W = [['9 Franken pro Monat', 9, 'CHF'], ['9 Franken', 9, 'CHF'], ['9 francs par mois', 9, 'CHF'], ['9 franc', 9, 'CHF'], ['4,50 Euro', 4.5, 'EUR'], ['Euro 4,50', 4.5, 'EUR'], ['4,50 euros', 4.5, 'EUR'],
+    ['5 Pfund pro Monat', 5, 'GBP'], ['Pfund 5', 5, 'GBP'], ['199 złoty', 199, 'PLN'], ['199 zloty', 199, 'PLN'], ['199 złotych', 199, 'PLN'], ['1200 forint', 1200, 'HUF']];
+  for (const [text, amount, currency] of W) {
+    const p = U.parsePrice(text);
+    assert.ok(p, text);
+    assert.deepEqual([p.amount, p.currency], [amount, currency], text);
+    assert.ok(!p.ambiguous, text + ' is not ambiguous');
+  }
+  // a krone could be Swedish, Norwegian or Danish: read, and flagged
+  for (const text of ['99 Kronen', '99 kroner', '99 kronor']) {
+    const p = U.parsePrice(text);
+    assert.ok(p && p.amount === 99 && p.ambiguous === true, text);
+  }
+  // counters: a weight, a name and a day are not money
+  for (const s of ['1 Pfund Butter', '500 Pfund Kartoffeln', 'Frankenstein 5', 'a francophone 3', 'Fr. 10 Uhr']) assert.deepEqual(U.findPrices(s), [], s);
+});
+
+test('terms comparison: "Franken" prices and grouped whole prices are read (CHF 9 -> 15, 1.200,- €)', () => {
+  const a = diffTerms('Das Abo kostet 9 Franken pro Monat.', 'Das Abo kostet 15 Franken pro Monat.');
+  const price = a.commitmentChanges.find((c) => c.field === 'price');
+  assert.ok(price, 'a price change is reported: ' + JSON.stringify(a.commitmentChanges));
+  assert.match(JSON.stringify(price), /CHF|Franken/);
+  const b = diffTerms('The plan costs 1.200,- € per month.', 'The plan costs 1.500,- € per month.');
+  assert.ok(b.commitmentChanges.some((c) => c.field === 'price'), 'grouped whole price compared');
+});
+
+// ---- 15 Dec follow-up: every standalone fallback carries the core's grammar, checked on the same fixtures -----------------
+function loadAlone(file) {
+  const code = fs.readFileSync(path.join(ROOT, 'core', file), 'utf8');
+  const sandbox = { console, setTimeout, clearTimeout };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox, { filename: file });
+  return sandbox.Veto;
+}
+const GROUPED = ['1.200,- €', '€ 1.200,-', '€1.200,-', '1.200,-€', "CHF 1'200.–", "1'200.– CHF", '1 200,- €', '€ 1.200.–', '1.200.– €', '1,200.- $', '12.345.678,- €', '19,- €', '€ 19.–'];
+const WORDS = ['9 Franken', '9 francs', '4,50 Euro', 'Euro 4,50', '5 Pfund pro Monat', 'Pfund 5', '199 złoty', '199 zloty', '199 złotych', '1200 forint', '99 Kronen', '99 kroner', '99 kronor'];
+const QTY = ['Buy 2 €30 tickets for €60', 'Buy 3 x €15 tickets', '19,99 € 12 Monate Laufzeit', '3 tickets: 12,50 €', '€5 for 3 tickets'];
+const NOT_PRICES = ['19,99', 'Version 12.5', 'in 2026', 'SEKRET 12', '1 Pfund Butter', 'Fr. 10 Uhr', 'Frankenstein 5', '1.2000 items'];
+const ALL_FIXTURES = CASES.map((c) => c[0]).concat(GROUPED, WORDS, QTY);
+
+test('the number grammar is the same text in the core and in every standalone copy', () => {
+  const grab = (file, name) => { const m = new RegExp('^\\s*const ' + name + ' = (\'.*\');$', 'm').exec(fs.readFileSync(path.join(ROOT, 'core', file), 'utf8')); return m && m[1]; };
+  const want = { NUM: grab('veto-core.js', 'NUM'), CUR_SYM: grab('veto-core.js', 'CUR_SYM'), CUR_CODE: grab('veto-core.js', 'CUR_CODE') };
+  assert.ok(want.NUM && want.CUR_SYM && want.CUR_CODE);
+  for (const [file, numName] of [['veto-sensor.js', 'NUM'], ['veto-ocr.js', 'NUM'], ['veto-html.js', 'NUM_S']]) {
+    assert.equal(grab(file, numName), want.NUM, file + ' NUM');
+    assert.equal(grab(file, 'CUR_SYM'), want.CUR_SYM, file + ' CUR_SYM');
+    assert.equal(grab(file, 'CUR_CODE'), want.CUR_CODE, file + ' CUR_CODE');
+  }
+});
+
+test('standalone sensor: the full fixture list reads like the core', () => {
+  const alone = loadAlone('veto-sensor.js').sensor;
+  for (const s of ALL_FIXTURES) {
+    const want = U.parsePrice(s);
+    const p = alone.parsePrice(s);
+    assert.ok(p, 'sensor alone: ' + s);
+    assert.deepEqual([p.amount, p.currency, !!p.ambiguous], [want.amount, want.currency, !!want.ambiguous], 'sensor alone: ' + s);
+  }
+  for (const s of NOT_PRICES) assert.equal(alone.parsePrice(s), undefined, 'sensor alone, not a price: ' + s);
+});
+
+test('standalone HTML reader: the full fixture list reads like the core', () => {
+  const V = loadAlone('veto-html.js');
+  const price = (s) => { const b = V.htmlToSnapshot('<main><button>' + s + '</button></main>', { url: 'https://shop.example/' }).elements.find((e) => e.role === 'button'); return b && b.price; };
+  for (const s of ALL_FIXTURES) {
+    const want = U.parsePrice(s), p = price(s);
+    assert.ok(p, 'html alone: ' + s);
+    assert.deepEqual([p.amount, p.currency], [want.amount, want.currency], 'html alone: ' + s);
+  }
+  for (const s of NOT_PRICES) assert.ok(!price(s), 'html alone, not a price: ' + s);
+});
+
+test('standalone OCR reader: the full fixture list reads like the core', () => {
+  const alone = loadAlone('veto-ocr.js').ocr;
+  assert.equal(typeof alone._parsePrice, 'function');
+  for (const s of ALL_FIXTURES) {
+    const want = U.parsePrice(s), p = alone._parsePrice(s);
+    assert.ok(p, 'ocr alone: ' + s);
+    assert.deepEqual([p.amount, p.currency], [want.amount, want.currency], 'ocr alone: ' + s);
+  }
+  for (const s of NOT_PRICES) assert.equal(alone._parsePrice(s), null, 'ocr alone, not a price: ' + s);
+  // price discovery in a line of words, alone: a grouped whole price and a currency word
+  const words = (text) => { const w = []; let cx = 60; for (const t of text.split(' ')) { const wd = Math.max(1, Math.round(t.length * 0.55 * 30)); w.push({ text: t, bbox: { x0: cx, y0: 100, x1: cx + wd, y1: 130 }, conf: 92 }); cx += wd + 9; } return w; };
+  for (const s of ['Total 1.200,- €', 'Only 9 Franken', 'Now CHF 1\'200.–']) {
+    const snap = alone.toSnapshot(words(s), { width: 780, height: 400, lang: 'en' });
+    const want = U.parsePrice(s);
+    assert.ok(snap.elements.some((e) => e.price && e.price.amount === want.amount && e.price.currency === want.currency), 'ocr alone line: ' + s + ' ' + JSON.stringify(snap.elements.map((e) => e.price)));
+  }
+});
