@@ -48,7 +48,14 @@ const PAGE = `(async function () {
     Veto.checkMessage = function (text, o) { var r = real.apply(this, arguments); out.calls.push({ len: text.length, omitted: o && o.omitted, verdict: r.verdict, incomplete: !!r.incomplete }); return r; };
     var $ = function (k) { return document.querySelector('[data-k=' + k + ']'); };
     var ok = 'Hi, are we still on for dinner at seven? I booked the table near the station. ';
-    function paste(text) { var ta = $('msg-in'); ta.value = text; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+    // what a browser does for an edit over a range: beforeinput (the old text and selection still in place), then the change, then input
+    function over(ta, from, to, text, type) {
+      ta.focus(); ta.setSelectionRange(from, to);
+      ta.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: type || 'insertFromPaste', data: text }));
+      ta.setRangeText(text, from, to, 'end');
+      ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: type || 'insertFromPaste', data: text }));
+    }
+    function paste(text) { var ta = $('msg-in'); over(ta, 0, ta.value.length, text, 'insertFromPaste'); }   // select all, paste over it
     out.maxlength = $('msg-in').getAttribute('maxlength');
     // 1. a long paste of an ordinary message: nothing is cut in the box, the overflow is counted
     var long = ok.repeat(110).trim();   // about 8 600 characters
@@ -105,6 +112,34 @@ const PAGE = `(async function () {
     out.afterClear = last();
     await select(); $('msg-go').click(); await pump(100);
     out.reselect = last();
+    // 7. a replaced MIDDLE part is an edit, however much of the text it is: the first and last 1 500 characters stay, 5 000 in between become 4 680
+    //    benign ones. The cut part was never read, so the count stays and the verdict is not "safe".
+    await select();
+    var benign = ok.repeat(60).slice(0, 4680);
+    over($('msg-in'), 1500, 6500, benign, 'insertFromPaste');
+    out.midBox = $('msg-in').value.length; out.midNote = (document.querySelector('.msg-omit') || {}).textContent || '';
+    $('msg-go').click(); await pump(100);
+    out.midReplace = last();
+    //    the same through typing over a large selected range, and a drop into the middle
+    await select();
+    over($('msg-in'), 100, 7900, 'ok', 'insertText'); $('msg-go').click(); await pump(100);
+    out.bigRange = last();
+    // 8. real editing commands: select everything and type over it (cleared), then undo (the count comes back with the text), then redo
+    await select();
+    var ta2 = $('msg-in'); ta2.focus(); ta2.select();
+    ta2.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: 'x' }));   // execCommand sends none; typing does
+    out.cmdInsert = document.execCommand('insertText', false, other);
+    await pump(50);
+    out.realReplace = { box: $('msg-in').value.length, note: (document.querySelector('.msg-omit') || {}).textContent || '' };
+    out.cmdUndo = document.execCommand('undo');
+    await pump(50);
+    out.realUndo = { box: $('msg-in').value.length, note: (document.querySelector('.msg-omit') || {}).textContent || '' };
+    out.cmdRedo = document.execCommand('redo');
+    await pump(50);
+    out.realRedo = { box: $('msg-in').value.length, note: (document.querySelector('.msg-omit') || {}).textContent || '' };
+    document.execCommand('undo'); await pump(50);   // and back again, then check the text (the check re-draws the box and its undo history)
+    $('msg-go').click(); await pump(100);
+    out.afterUndo = last();
   } catch (e) { out.errors.push(String(e && e.stack || e)); }
   finish(out);
 })();`;
@@ -171,6 +206,21 @@ test('extension message check: a long paste, a long selection and a re-check nev
     assert.equal(res.afterClear.omitted, 0); assert.equal(res.afterClear.incomplete, false);
     assert.equal(res.reselect.omitted, 12345 - 8000);
   });
+  await t.test('a large replaced middle part is an edit: the count stays and the verdict is not "safe"', () => {
+    assert.equal(res.midBox, 1500 + 4680 + 1500);
+    assert.match(res.midNote, /4345/, 'the notice stays: ' + res.midNote);
+    for (const c of [res.midReplace, res.bigRange]) assert.ok(c.omitted === 12345 - 8000 && c.incomplete && c.verdict !== 'safe', JSON.stringify(c));
+  });
+  await t.test('undo brings the count back with the old text; redo clears it again', { skip: false }, () => {
+    assert.equal(res.cmdInsert, true, 'the browser accepted the insertText command');
+    assert.equal(res.realReplace.note, '', 'select-all and type over: the count goes: ' + res.realReplace.note);
+    assert.equal(res.cmdUndo, true);
+    assert.equal(res.realUndo.box, 8000);
+    assert.match(res.realUndo.note, /4345/, 'undo restores the notice: ' + res.realUndo.note);
+    assert.equal(res.afterUndo.omitted, 12345 - 8000); assert.ok(res.afterUndo.incomplete && res.afterUndo.verdict !== 'safe', JSON.stringify(res.afterUndo));
+    assert.equal(res.cmdRedo, true);
+    assert.equal(res.realRedo.note, '', 'redo of the replacement clears it again: ' + res.realRedo.note);
+  });
 });
 
 // ------------------------------------------------------------------------------------------------ the website's own #messages view (app/messages.js)
@@ -198,6 +248,16 @@ const VIEW_PAGE = `(async function () {
     var note = function () { var n = q('#mc-omit'); return n && !n.hidden ? n.textContent : ''; };
     var box = function () { return q('textarea').value.length; };
     function type(fn, inputType) { var ta = q('#mc-form textarea') || q('textarea'); ta.value = fn(ta.value); ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: inputType || 'insertText' })); return ta; }
+    // an edit over a range as a browser does it: beforeinput with the old text and selection in place, then the change, then input
+    function over(from, to, text, inputType) {
+      var ta = q('#mc-form textarea') || q('textarea');
+      if (to == null) to = ta.value.length;
+      ta.focus(); ta.setSelectionRange(from, to);
+      ta.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: inputType, data: text }));
+      ta.setRangeText(text, from, to, 'end');
+      ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: inputType, data: text }));
+      return ta;
+    }
 
     // 1. a shared long text: 8000 read, 2000 counted and said
     var off = mountShared(long); await pump(100);
@@ -212,19 +272,24 @@ const VIEW_PAGE = `(async function () {
     type(function (v) { return v + ok.repeat(20); }); await pump(500);
     out.overflow = { note: note(), call: last(), boxLen: q('textarea').value.length };
     // 5. a drop or an autofill that replaces everything (no insertFromPaste): the count belongs to the old text and goes
-    type(function () { return 'Your parcel is held at the depot, please pick it up on Tuesday with your ID.'; }, 'insertFromDrop'); await pump(500);
+    over(0, null, 'Your parcel is held at the depot, please pick it up on Tuesday with your ID.', 'insertFromDrop'); await pump(500);
     out.replaced = { note: note(), call: last() };
     off();
     // 6. the same with an empty inputType (an autofill) and with insertReplacementText
     var off2 = mountShared(long); await pump(100);
-    type(function () { return 'Another message, quite different: lunch at noon on Friday, my treat.'; }, ''); await pump(500);
-    out.autofill = { note: note(), call: last() };
+    over(0, null, 'Another message, quite different: lunch at noon on Friday, my treat.', 'insertText'); await pump(500);
+    out.typedOver = { note: note(), call: last() };
     off2();
+    // an autofill or a script sets the value with no beforeinput (nothing says it was all selected): the count stays, the safe side
+    var off2b = mountShared(long); await pump(100);
+    type(function () { return 'Third message, again different: the keys are under the mat.'; }, ''); await pump(500);
+    out.autofill = { note: note(), call: last() };
+    off2b();
     // 7. a replacement through paste still clears it (the old rule), a paste into the middle does not
     var off3 = mountShared(long); await pump(100);
     type(function (v) { return v.slice(0, 300) + 'PASTED WORDS HERE ' + v.slice(300); }, 'insertFromPaste'); await pump(500);
     out.pasteMiddle = { note: note(), call: last(), boxLen: box() };
-    type(function () { return 'A fresh message that replaces the whole box, nothing like the one before.'; }, 'insertFromPaste'); await pump(500);
+    over(0, null, 'A fresh message that replaces the whole box, nothing like the one before.', 'insertFromPaste'); await pump(500);
     out.pasteReplace = { note: note(), call: last() };
     off3();
     // 8. the box emptied, and Clear
@@ -240,6 +305,23 @@ const VIEW_PAGE = `(async function () {
     type(function () { return ok; }); await pump(500);
     out.afterCleared = last();
     off5();
+    // 9. a replaced MIDDLE part (1 500 kept at each end, 5 000 in between replaced by 4 680 benign characters) is an edit: the 2 000 stay counted
+    var off6 = mountShared(long); await pump(100);
+    over(1500, 6500, ok.repeat(60).slice(0, 4680), 'insertFromPaste'); await pump(500);
+    out.midReplace = { note: note(), call: last(), boxLen: box() };
+    off6();
+    // 10. real commands: select all and type over it (cleared), undo (comes back with the text), redo (cleared again); Clear forgets the history
+    var off7 = mountShared(long); await pump(100);
+    var ta7 = q('textarea'); ta7.focus(); ta7.select();
+    ta7.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: 'x' }));   // execCommand sends none; typing does
+    out.cmdInsert = document.execCommand('insertText', false, 'A different message: the plumber comes at nine.');
+    await pump(500);
+    out.realReplace = { note: note(), call: last() };
+    out.cmdUndo = document.execCommand('undo'); await pump(500);
+    out.realUndo = { note: note(), call: last(), boxLen: box() };
+    out.cmdRedo = document.execCommand('redo'); await pump(500);
+    out.realRedo = { note: note(), call: last() };
+    off7();
   } catch (e) { out.errors.push(String(e && e.stack || e)); }
   finish(out);
 })();`;
@@ -281,12 +363,32 @@ test('website #messages view (app/messages.js itself): a cut share keeps its omi
     const n = Number(String(res.overflow.note).match(/(\d[\d,.   ]*)(?=[^\d]*$)/)[1].replace(/\D/g, ''));
     assert.equal(n, res.overflow.call.omitted, 'the number in the note is the total left out: ' + res.overflow.note);
   });
-  await t.test('a replacement is judged from the text, not from how it arrived: a drop and an autofill clear the count', () => {
-    for (const k of ['replaced', 'autofill', 'pasteReplace']) {
+  await t.test('a replacement is judged from the edit itself (all the text was selected, an insert replaced it): a drop, typing and a paste clear the count', () => {
+    for (const k of ['replaced', 'typedOver', 'pasteReplace']) {
       assert.equal(res[k].call.omitted, 0, k + ': ' + JSON.stringify(res[k].call));
       assert.equal(res[k].call.incomplete, false, k);
       assert.equal(res[k].note, '', k + ': no stale note');
     }
+  });
+  await t.test('a value set with no selection record (an autofill, a script) keeps the count: the safe side', () => {
+    assert.equal(res.autofill.call.omitted, 2000, JSON.stringify(res.autofill.call));
+    assert.ok(res.autofill.call.incomplete && res.autofill.call.verdict !== 'safe');
+  });
+  await t.test('a large replaced middle part is an edit: the 2 000 stay counted and the verdict is not "safe"', () => {
+    assert.equal(res.midReplace.boxLen, 7680);
+    assert.equal(res.midReplace.call.omitted, 2000, JSON.stringify(res.midReplace.call));
+    assert.ok(res.midReplace.call.incomplete && res.midReplace.call.verdict !== 'safe');
+    assert.match(res.midReplace.note, /2000|2,000|2 000/, res.midReplace.note);
+  });
+  await t.test('undo brings the count back with the old text; redo clears it again', () => {
+    assert.equal(res.cmdInsert, true, 'the browser accepted the insertText command');
+    assert.equal(res.realReplace.call.omitted, 0); assert.equal(res.realReplace.note, '');
+    assert.equal(res.cmdUndo, true);
+    assert.equal(res.realUndo.boxLen, 8000);
+    assert.equal(res.realUndo.call.omitted, 2000, JSON.stringify(res.realUndo.call)); assert.ok(res.realUndo.call.incomplete && res.realUndo.call.verdict !== 'safe');
+    assert.match(res.realUndo.note, /2000|2,000|2 000/);
+    assert.equal(res.cmdRedo, true);
+    assert.equal(res.realRedo.call.omitted, 0); assert.equal(res.realRedo.note, '');
   });
   await t.test('a paste into the middle is an edit (the count stays); emptied box and Clear forget it', () => {
     assert.equal(res.pasteMiddle.call.omitted, 2000 + Math.max(0, res.pasteMiddle.boxLen - 8000), JSON.stringify(res.pasteMiddle.call));

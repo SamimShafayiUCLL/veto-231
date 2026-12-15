@@ -305,28 +305,40 @@
     var over = Math.max(0, full.length - MSG_MAX);
     return { text: over ? full.slice(0, MSG_MAX) : full, omitted: over + (st.msgExtra || 0) };
   }
-  // Was the text replaced (a new paste over it), or only edited? The edit keeps what is common at the start and the end; when most of
-  // the old text is gone and mostly new text stands in its place, it is a replacement. A deletion, a typo fix or a paste into the
-  // middle is an edit: the characters that never reached the box are still unread.
-  function replacedText(a, b) {
-    a = String(a || ''); b = String(b || '');
-    var max = Math.min(a.length, b.length), p = 0, q = 0;
-    while (p < max && a.charCodeAt(p) === b.charCodeAt(p)) p++;
-    while (q < max - p && a.charCodeAt(a.length - 1 - q) === b.charCodeAt(b.length - 1 - q)) q++;
-    var kept = p + q, inserted = b.length - kept;
-    return kept * 2 < a.length && inserted > kept;
+  // Was the text replaced, or only edited? Decided from the edit itself, not from how alike the texts look: `beforeinput` records whether
+  // ALL of the current text was selected (selectionStart 0, selectionEnd at the end), and an insert (a paste, a drop, typing) over such a
+  // selection is a replacement. Anything else (a deletion, a typo fix, a paste into the middle, a replaced middle part) is an edit: the
+  // characters that never reached the box are still unread. Undo and redo restore the count that belonged to the text they bring back;
+  // with no record the count stays (the safe side). (Same helper as in app/messages.js; test/ext-msg-omit.test.mjs runs both.)
+  function omitGuard() {
+    var whole = false, armedFor = null, hist = [];
+    function remember(v, n) { hist = hist.filter(function (h) { return h.v !== v; }); hist.push({ v: v, n: n }); if (hist.length > 12) hist.shift(); }
+    return {
+      arm: function (box) { var v = String(box.value); whole = v.length > 0 && box.selectionStart === 0 && box.selectionEnd === v.length; armedFor = v; },
+      next: function (box, e, prev, extra) {
+        var type = String((e && e.inputType) || ''), v = String(box.value), before = String(prev || '');
+        var all = whole && armedFor === before;
+        whole = false; armedFor = null;
+        if (/^history/.test(type)) { for (var i = hist.length - 1; i >= 0; i--) if (hist[i].v === v) return hist[i].n; return extra; }
+        if (!v.trim()) { if (extra) { remember(before, extra); remember(v, 0); } return 0; }
+        if (extra && all && /^insert/.test(type)) { remember(before, extra); remember(v, 0); return 0; }
+        return extra;
+      },
+      forget: function () { whole = false; armedFor = null; hist = []; }
+    };
   }
-  function onMsgClear() { st.msgText = ''; st.msgExtra = 0; st.msgRes = null; render(); var f = app.querySelector('[data-k="msg-in"]'); if (f) f.focus(); }
+  var omit = omitGuard();
+  function onMsgClear() { st.msgText = ''; st.msgExtra = 0; omit.forget(); st.msgRes = null; render(); var f = app.querySelector('[data-k="msg-in"]'); if (f) f.focus(); }
   function omitNote(n) { return n > 0 ? t('msgOmit', { n: MSG_MAX, m: n }) : ''; }
   function checker() { var V = globalThis.Veto; return V && typeof V.checkMessage === 'function' ? V.checkMessage : null; }
   function msgBlock() {
     if (!checker()) return null;
     var useSel = h('button', { type: 'button', class: 'btn secondary small', 'data-k': 'msg-sel', on: { click: onUseSelection } }, t('msgUseSel'));
     var ta = h('textarea', { id: 'msg-in', 'data-k': 'msg-in', rows: 4, spellcheck: 'false', value: st.msgText,
-      'aria-describedby': 'msg-priv', on: { input: function () {
+      'aria-describedby': 'msg-priv', on: { beforeinput: function () { omit.arm(ta); }, input: function (e) {
         // the omission count belongs to the selection that was cut: editing the part that was kept does not make the rest readable
         var before = st.msgText; st.msgText = ta.value;
-        if (!ta.value.trim() || replacedText(before, ta.value)) st.msgExtra = 0;
+        st.msgExtra = omit.next(ta, e, before, st.msgExtra || 0);
         clearMsgResult();
         var note = app.querySelector('.msg-omit'); var m = omitNote(msgInput().omitted);
         if (note) { note.textContent = m; note.hidden = !m; }
@@ -383,7 +395,7 @@
   function onUseSelection() {
     if (!st.tab || st.tab.id == null) return;
     Promise.resolve(api.tabs.sendMessage(st.tab.id, { type: 'veto:selection', explicit: true })).then(function (r) {
-      if (r && r.v === 1 && typeof r.text === 'string' && r.text) { st.msgText = r.text; st.msgRes = null; st.msgExtra = Math.max(0, (Number(r.total) || 0) - r.text.length); }
+      if (r && r.v === 1 && typeof r.text === 'string' && r.text) { st.msgText = r.text; st.msgRes = null; omit.forget(); st.msgExtra = Math.max(0, (Number(r.total) || 0) - r.text.length); }
       render();
     }, function () { render(); });
   }

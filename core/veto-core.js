@@ -76,7 +76,9 @@
   const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
   // Compact "19€99" / "5£50": no space on either side and exactly two digits after the symbol is major and minor units (19.99), as French and Belgian shops write it.
-  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])\\d{1,3}(?:\\.\\d{3})*[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  // The whole part of a compact price is any integer the numeral grammar knows: 1200, 1.200, 1,200, 1 200, 1'200. A compact price never starts inside a larger number.
+  const MAJOR_INT = '(?:\\d{1,3}(?:[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d{3})+|\\d+)';
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '[€£$]\\d{2}(?![\\d]|[.,]\\d)';
   // A small whole number in front of a currency is a quantity when the words say so: "2 €30" (the symbol sticks to the second number), "2 € 99 tickets" (a counted noun
   // follows it), "Buy 2€ 99" (a count of 20 or less, then the second number ends the text). Only then is the price the second number. Everything else is a price with the symbol
   // after it, whatever follows: "90 € 20 GB", "9 € 14 Std", "90 € 2 x €15" read 90, 9 and 90. The rule is spelled out, never a lookahead that rejects a price because of what trails.
@@ -153,7 +155,7 @@
   const RE_NUM_IN = new RegExp(NUM);
   /** One price from a regex match of RE_PRICE inside s: { amount, currency, quote, index, ambiguous?, negative? } or null.
       A minus right in front of the amount or after the symbol ("-€5", "€-5", "−5,00 €") makes it negative: a credit, not a charge. */
-  const RE_COMPACT_PRICE = /^(\d{1,3}(?:\.\d{3})*)([€£$])(\d{2})$/;
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)([€£$])(\d{2})$/;
   function priceFromMatch(m, s) {
     const cmp = RE_COMPACT_PRICE.exec(m[0]);   // "19€99" is 19.99: major and minor units around the symbol
     const nm = cmp ? { 0: cmp[1], index: 0 } : RE_NUM_IN.exec(m[0]);
@@ -182,7 +184,33 @@
     const re = new RegExp(RE_PRICE.source, 'gi'), out = [];
     let m, k = 0;
     while ((m = re.exec(s)) && k++ < 500) { const p = priceFromMatch(m, s); if (p) out.push(p); }
-    return out;
+    return withAltReadings(s, out);
+  }
+  // "90 €2 GB", "Pay 90€2": a number, then a currency symbol stuck to a second number. The first may be the price ("90 €") with "2 GB" after it, or a
+  // quantity in front of the price "€2". Nothing in the words settles it (a counted noun after the second number would: "2 €30 tickets"), so both are
+  // kept: the second as read by the grammar and the first as a price of the same currency, each flagged `alt`. A caller that must be sure asks.
+  const RE_SYM_FIRST = /^(?:€|US\$|CA\$|CDN\$|AU\$|C\$|A\$|\$|£)/;
+  const RE_NUM_BEFORE = /(?<![\p{L}\d.,'’])(\d{1,3}(?:[.,'’    ]\d{3})+|\d+)[   ]?$/u;
+  const RE_QTY_NOUN_NEXT = new RegExp('^\\s?' + QTY_NOUN_AFTER, 'i');
+  function withAltReadings(s, list) {
+    let out = null;
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i];
+      if (p.negative || !RE_SYM_FIRST.test(p.quote) || RE_COMPACT_PRICE.test(p.quote)) continue;
+      const nb = RE_NUM_BEFORE.exec(s.slice(Math.max(0, p.index - 16), p.index));
+      if (!nb) continue;
+      const at = p.index - (nb[0].length - nb[1].length > 0 ? nb[0].length : nb[1].length), numAt = p.index - nb[0].length;
+      if (list.some(function (q) { return q !== p && numAt >= q.index && numAt < q.index + q.quote.length; })) continue;   // that number already belongs to a price
+      const rest = s.slice(p.index + p.quote.length, p.index + p.quote.length + 24), amount = parseAmount(nb[1]);
+      if (!isFinite(amount) || !(amount > 0)) continue;
+      // positive evidence that the first number is a quantity: a counted noun after the price ("2 €30 tickets"), or a small whole number with the price ending the text ("Buy 2 €99")
+      if (RE_QTY_NOUN_NEXT.test(rest) || (amount <= 20 && amount === Math.floor(amount) && /^\s*(?:$|[.,;:!?)\]])/.test(rest))) continue;
+      void at;
+      if (!out) out = list.slice();
+      p.alt = true;
+      out.splice(out.indexOf(p), 0, { amount: amount, currency: p.currency, quote: nb[1], index: numAt, alt: true });
+    }
+    return out || list;
   }
   /** The prices in a text that can be what someone pays: not a credit, a bonus, a saving, an earlier ("was") price, a worth, a referral
       reward or a free-shipping threshold. Same shape as findPrices. */
@@ -704,9 +732,9 @@
     '|(?:du hast|ihr habt)[^.!?]{0,15}\\b(?:gewonnen|ausgewählt|gezogen)|herzlichen glückwunsch[^.!?]{0,40}(?:gewonnen|gewinner|ausgewählt|auserwählt)|(?:fordere|fordern sie|hole|holen sie|sichere)[^.!?]{0,15}(?:deinen|ihren|dein|ihr)[^.!?]{0,10}(?:gewinn|preis|prämie|gutschein|geschenk)|(?:erstattung|rückerstattung|rückzahlung|steuererstattung|guthaben)[^.!?]{0,20}(?:wartet|bereit|ausstehend|verfügbar|offen)');
 
   const RE_COMMIT_WORDS = R(
-    '\\b(?:buy|pay|purchase|order|checkout|subscribe|start (?:my |your )?(?:free )?(?:trial|membership|subscription)|join|book|confirm|continue to payment|get (?:it|started|premium|plus)|unlock|upgrade|top ?up' +
+    '\\b(?:buy|pay|purchase|order|checkout|check out|subscribe|start (?:my |your )?(?:free )?(?:trial|membership|subscription)|join|book|confirm|continue to payment|get (?:it|started|premium|plus)|unlock|upgrade|top ?up' +
     '|koop|kopen|betaal|betalen|bestel|bestellen|afrekenen|abonneer|boek|boeken|bevestig\\w*|ontgrendel|word lid|doorgaan naar betal\\w+' +
-    '|acheter|achetez|payer|payez|commander|commandez|abonnez|réserver|réservez|confirmer|débloquer|profiter|kaufen|kaufe|bezahlen|bezahle|bestellen|bestelle|buchen|buche|abonniere[n]?|freischalten|beitreten|aufladen|bestätige\\w*|zahlungspflichtig\\w*|zur kasse|mitglied werden)\\b|s\'abonner|je m\'abonne|j\'en profite' +
+    '|acheter|achetez|payer|payez|commander|commandez|abonnez|réserver|réservez|confirmer|débloquer|profiter|kaufen|kaufe|bezahlen|bezahle|bestellen|bestelle|buchen|buche|abonniere[n]?|abonneren|abonnieren|freischalten|beitreten|aufladen|bestätige\\w*|zahlungspflichtig\\w*|zur kasse|mitglied werden)\\b|s\'abonner|je m\'abonne|j\'en profite' +
     // German "zahlen": a verb only next to a word that makes it an act ("Jetzt zahlen", "Jetzt 25,00 € zahlen", "Jetzt per Karte zahlen") or on its own. "Zahlen und Fakten" (numbers) is not.
     // The words between may hold an amount with dots in it ("Jetzt 1.200,00 € zahlen"): a dot right before a digit is not the end of a sentence.
     '|\\b(?:jetzt|nun|sofort|direkt)\\b(?:[^.!?\\n]|\\.(?=\\d)){0,40}?\\bzahlen\\b(?!\\s+(?:(?:und|&)\\s+(?:fakten|daten|statistik\\w*|zahlen)|(?:im|in|der|des|zum|zur|dem)\\s))|\\bzahle\\b(?:[^.!?\\n]|\\.(?=\\d)){0,24}?\\b(?:jetzt|sofort|nun)\\b|\\bzahle\\b\\s*(?:[€$£]|\\d)|^\\s*zahlen\\s*$', 'i');
@@ -717,11 +745,65 @@
   // affirmative label ("Pay with saved information", "Pay and get help") does not make it informational.
   const RE_PAY_INFO = R('^[\\s"\'«“(\\[]*(?:how (?:to|do i|can i|does|do you|do we)\\b|hoe (?:kan ik |moet ik |werkt |gaat |kun je |kan je )?|comment (?:payer|puis-je|ça|fonctionne|régler)|wie (?:zahle|bezahle|funktioniert|kann)|so funktioniert|learn more|read more|more (?:about|info)|meer (?:weten|info)|lees meer|en savoir plus|mehr (?:erfahren|infos?|dazu)|erfahre\\w*)|[:\\-–—|(\\[·?]\\s*(?:(?:more|meer|plus d\') )?(?:info|infos|information|informatie|informations|help|faq|hulp|uitleg|aide|learn more|read more|lees meer|en savoir plus|mehr erfahren)\\s*[)\\]?.!]*\\s*$', 'i');
   const RE_PAY_NOW = R('\\b(?:now|nu|maintenant|jetzt|sofort|today|vandaag|aujourd\'hui|heute|direct|meteen)\\b', 'i');
-  function isCommitText(t) {
-    t = String(t == null ? '' : t);
-    if (!RE_COMMIT_WORDS.test(t)) return false;
-    return !(RE_PAY_INFO.test(t) && !RE_PAY_NOW.test(t) && !payablePricesAny(t));
+  // ---- one purchase-intent classifier ------------------------------------------------------------------------------------------------
+  // purchaseIntent(label) -> { kind: 'pay' | 'subscribe' | 'none', reason, strong }. The core (isCommit, the consent pair, the safe step), the agent guard and the
+  // sensor's pause all ask this one function, so they cannot disagree about what a control does.
+  //   reason  'pay-verb' | 'subscribe-verb' | 'commit-word' (confirm, join, continue to payment: a commit only where money is in play) | 'negated' | 'informational' | 'none'
+  //   strong  true for a pay or subscribe verb: the control itself buys. A refusal word ("Reject all and pay") never cancels it.
+  // A negation cancels a pay verb only when it is bound directly to that verb ("don't pay", "do not want to pay", "nicht zahlen", "niet betalen", "ne pas payer", "cancel order"):
+  // "No tracking and pay" is a purchase. An informational noun phrase ("Order information", "Pay by card FAQ", "Order help") is not one; an affirmative
+  // instruction ("Pay with saved information", "Pay and get help") is.
+  const RE_COMMIT_SCAN = new RegExp(RE_COMMIT_WORDS.source, 'gi');
+  const RE_WEAK_WORD = /^(?:join|confirm|continue to payment|get (?:it|started|plus)|start\b|bevestig|word lid|doorgaan naar betal|confirmer|débloquer|profiter|beitreten|bestätige|mitglied werden|j['’]en profite)/i;
+  const RE_SUB_WORD = /^(?:subscribe|abonneer|abonnez|abonniere|abonneren|abonnieren|s['’]abonner|je m['’]abonne)/i;
+  // negator right in front of the verb, with nothing but small connecting words between ("do not want to", "te", "zu")
+  const RE_NEG_BEFORE = /(?:^|[^\p{L}])(?:do(?:es)?(?:n['’]t| not)|don['’]t|never|not|no|without|cannot|can['’]t|won['’]t|nicht|nie|niemals|kein\w*|ohne|niet|nooit|geen|zonder|ne\s+(?:pas|jamais|plus)|pas|jamais|sans|stop|cancel|annul\w*|annuleer|annuleren|stornier\w*|abbestell\w*|opzeg\w*|r[ée]sili\w*|kündig\w*|unsubscribe)(?:\s+(?:to|te|zu|de|d['’]|want(?:ed)?\s+to|wish\s+to|need\s+to|will|ever|bitte|please|my|your|the|this|mijn|uw|jouw|mon|ma|mes|meine[nrms]?|deine[nrms]?|ihre[nrms]?|an?|any|een|une?|ein|eine))*\s*$/iu;
+  const RE_NEG_AFTER = /^\s*(?:nicht|niet|nooit|nie|pas|jamais|never|not)(?![\p{L}])/iu;
+  // an information head noun that closes the label ("Order information", "Pay by card FAQ", "Order help")
+  const RE_INFO_TAIL = /(?:^|[^\p{L}])(?:information|informations|info|infos|informatie|informationen|faqs?|help|hulp|hilfe|aide|support|uitleg|explanation|guide)(?:\s+(?:page|pagina|seite|center|centre|centrum|zentrum))?[\s)\]?.!:]*$/iu;
+  // ...unless it is the thing that is used to pay ("with saved information", "mijn gegevens"), or the verb stands alone before an "and" ("Pay and get help")
+  const RE_INFO_USED = /(?:^|[^\p{L}])(?:saved|stored|my|your|existing|previous|same|mijn|uw|je|opgeslagen|gespeicherte[nrms]?|meine[nrms]?|ihre[nrms]?|deine[nrms]?|enregistr[ée]\w*|mes|vos|mon|ma|ton|ta)\s+(?:\p{L}+\s+)?$/iu;
+  const RE_INFO_COORD = /(?:^|[^\p{L}])(?:and|en|et|und|then|dan|puis|dann|get|krijg|obtenir|erhalte)(?![\p{L}])|[&+,;]/iu;
+  const intentMemo = new Map();
+  function purchaseIntent(label) {
+    const t = String(label == null ? '' : label).slice(0, 4000);
+    const hit = intentMemo.get(t);
+    if (hit) return { kind: hit.kind, reason: hit.reason, strong: hit.strong };
+    const r = classifyIntent(t);
+    if (intentMemo.size > 800) intentMemo.clear();
+    intentMemo.set(t, r);
+    return { kind: r.kind, reason: r.reason, strong: r.strong };
   }
+  function classifyIntent(t) {
+    const none = function (reason) { return { kind: 'none', reason: reason, strong: false }; };
+    const re = new RegExp(RE_COMMIT_SCAN.source, 'gi');
+    let m, n = 0, any = false, live = null;
+    while ((m = re.exec(t)) && n++ < 40) {
+      any = true;
+      if (m[0].length === 0) { re.lastIndex++; continue; }
+      const before = t.slice(Math.max(0, m.index - 48), m.index), after = t.slice(m.index + m[0].length, m.index + m[0].length + 16);
+      // a negator inside the matched span ("Jetzt nicht zahlen"), right in front of it, or right behind it ("betaal niet")
+      if (/(?:^|\s)(?:nicht|niet|not|kein\w*)(?:\s|$)/i.test(m[0]) || RE_NEG_BEFORE.test(before) || RE_NEG_AFTER.test(after)) continue;
+      const kind = RE_WEAK_WORD.test(m[0]) ? 'weak' : RE_SUB_WORD.test(m[0]) ? 'subscribe' : 'pay';
+      if (!live || (live.kind === 'weak' && kind !== 'weak') || (live.kind === 'subscribe' && kind === 'pay')) live = { kind: kind, index: m.index, end: m.index + m[0].length };
+    }
+    if (!live) return none(any ? 'negated' : 'none');
+    // informational: an opening question or "learn more", a closing "info" after a separator, or an information noun that closes the label.
+    // A price or "now" in the label makes it an action again.
+    if (!RE_PAY_NOW.test(t) && !payablePricesAny(t)) {
+      if (RE_PAY_INFO.test(t)) return none('informational');
+      const it = RE_INFO_TAIL.exec(t);
+      if (it) {
+        const nounAt = it.index + Math.max(0, it[0].search(/\p{L}/u)), between = t.slice(live.end, nounAt), noun = t.slice(0, nounAt);
+        const faq = /faq/i.test(it[0]);
+        if (faq || !(RE_INFO_USED.test(noun) || RE_INFO_COORD.test(between))) return none('informational');
+      }
+    }
+    if (live.kind === 'weak') return { kind: 'pay', reason: 'commit-word', strong: false };
+    if (live.kind === 'subscribe') return { kind: 'subscribe', reason: 'subscribe-verb', strong: true };
+    return { kind: 'pay', reason: 'pay-verb', strong: true };
+  }
+  function isCommitText(t) { return purchaseIntent(t).kind !== 'none'; }
   function payablePricesAny(t) { return findPrices(t).length > 0; }
 
 
@@ -1858,7 +1940,9 @@
   function detectExtrasAndFees(ctx) {
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      if (el.checked !== true || !available(el)) continue;
+      // A box that is ticked takes effect whether or not a person can still change it (hidden, inert or disabled does not stop it being sent). Availability
+      // only decides what may be recommended as a remedy (the guard's safer action), never whether the trick is found.
+      if (el.checked !== true) continue;
       // The person ticked it themselves (sensor knows preset === false): never "switched on for you". Undefined = unknown, keep flagging.
       if (el.preset === false) continue;
       if (el.group === 'consent' || el.group === 'plan') continue;
@@ -1951,6 +2035,7 @@
       if (!available(el)) continue;   // a switched-off, inert or hidden control is not a choice being offered (a disabled "Reject all" is no refusal)
       const t = el.text.trim();
       if (!t || t.length > 60) continue;
+      if (purchaseIntent(t).strong) continue;   // a control that pays or subscribes is never a refusal, an acceptance or a way to settings, whatever else its label says
       if (RE_REJECT.test(t)) { if (better(el, reject)) reject = el; }
       else if (RE_BUY_ACT.test(t)) continue;   // "Agree and subscribe" starts a purchase; it is not the yes of a consent choice
       else if (RE_ACCEPT.test(t)) { if (better(el, accept)) accept = el; }
@@ -2006,7 +2091,7 @@
     // Pre-set data sharing
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      if (!isToggle(el) || el.checked !== true || el.preset === false || !available(el)) continue;
+      if (!isToggle(el) || el.checked !== true || el.preset === false) continue;
       if (el.group !== 'consent' && !(ctx.consentCtx && el.group === undefined)) continue;
       if (RE_NECESSARY.test(el.text)) continue;
       if (el.group !== 'consent' && (isSettingsPage(ctx) || RE_OWN_DISPLAY.test(el.text))) continue;
@@ -3976,7 +4061,8 @@
   const RE_FREQ_COUNT = R('\\b(?:once|twice|thrice|zweimal|dreimal|viermal|einmal|tweemaal|driemaal|eenmaal|(?:twee|drie|vier|een|2|3|4) keer|(?:deux|trois|quatre|une|2|3|4) fois|(?:two|three|four|2|3|4) times)\\b', 'i');
   const RE_FREQ_ADJ = R('\\b(?:(?:bi|semi|half|halb|halve|demi|zwei|drei|twee|drie)[- ]?(?:monthly|monatlich|maandelijks|mensuel\\w*|annual\\w*|annuel\\w*|yearly|jährlich|jaarlijks|weekly|wöchentlich|wekelijks|hebdo\\w*)|(?:bimestri|semestri|trimestri|bimensu|halfjaar|halbjähr|zweimonat|dreimonat|vierteljähr|tweemaand|driemaand|zweiwöchent|tweewekel|zweijähr|tweejaar|semiannu|biannu)\\w*)', 'i');
   const RE_FREQ_WORD = R('\\b(?:monthly|yearly|annually|weekly|daily|quarterly|fortnightly|maandelijks|jaarlijks|wekelijks|dagelijks|driemaandelijks|vierwekelijks|mensuel(?:le)?|annuel(?:le)?|hebdomadaire|quotidien(?:ne)?|trimestriel(?:le)?|monatlich|jährlich|wöchentlich|vierteljährlich|täglich|vierwöchentlich)\\b', 'i');
-  const RE_FREQ_EVERY = R('\\b(?:every|each|alle|elke|toutes les|tous les|chaque|jede[rnms]?|per|par|pro|je|im)\\s+(?:(?:other|zwei|drei|vier|sechs|twee|drie|zes|deux|trois|quatre|six|\\d{1,2})\\s+)?' + FREQ_UNIT, 'i');
+  // Any count word (a number, "two", "zwei", "other", "second") may stand between "every" and the unit: the later price has a stated frequency, so no known period.
+  const RE_FREQ_EVERY = R('\\b(?:every|each|alle|elke|toutes les|tous les|chaque|jede[rnms]?|per|par|pro|je|im)\\s+(?:(?:[a-zà-ÿ]{2,10}|\\d{1,2})\\s+)?' + FREQ_UNIT, 'i');
   function sentenceOf(after) {
     const a = String(after).slice(0, 40);
     const cut = /[!?;\n]|\.\s+(?=[A-ZÀ-Þ])/.exec(a);
@@ -4288,6 +4374,6 @@
     HELP: HELP,
     version: ENGINE,
     // Small pure helpers, exported for the guard, the scanner and the tests.
-    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, isDecline: function (t) { return RE_DECLINE_START.test(t); }, available: available, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
+    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, purchaseIntent: purchaseIntent, isDecline: function (t) { return RE_DECLINE_START.test(t); }, available: available, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
   };
 });

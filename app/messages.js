@@ -430,18 +430,29 @@
 
     // A paste can be longer than the engine reads. It is not cut in the box: the first part is checked, the rest is
     // counted, said out loud and written under the box, and the verdict can never be "safe" for a message left unread.
-    // Was the text replaced, or only edited? An edit keeps what is common at the start and the end; when most of the old text is gone and
-    // mostly new text stands in its place it is a replacement. A deletion, a typo fix or a paste into the middle is an edit.
-    // (Same rule as replacedText in extension/popup.js; test/ext-msg-omit.test.mjs runs both.)
-    function replacedText(a, b) {
-      a = String(a || ''); b = String(b || '');
-      const max = Math.min(a.length, b.length);
-      let p = 0, q = 0;
-      while (p < max && a.charCodeAt(p) === b.charCodeAt(p)) p++;
-      while (q < max - p && a.charCodeAt(a.length - 1 - q) === b.charCodeAt(b.length - 1 - q)) q++;
-      const kept = p + q, inserted = b.length - kept;
-      return kept * 2 < a.length && inserted > kept;
+    // Was the text replaced, or only edited? Decided from the edit itself, not from how alike the texts look: `beforeinput` records whether
+    // ALL of the current text was selected (selectionStart 0, selectionEnd at the end), and an insert (a paste, a drop, typing) over such a
+    // selection is a replacement. Anything else (a deletion, a typo fix, a paste into the middle, a replaced middle part) is an edit and
+    // keeps the count. Undo and redo restore the count that belonged to the text they bring back; with no record the count stays (the safe side).
+    // (Same helper as in extension/popup.js; test/ext-msg-omit.test.mjs runs both.)
+    function omitGuard() {
+      let whole = false, armedFor = null, hist = [];
+      function remember(v, n) { hist = hist.filter(function (h) { return h.v !== v; }); hist.push({ v: v, n: n }); if (hist.length > 12) hist.shift(); }
+      return {
+        arm: function (box) { const v = String(box.value); whole = v.length > 0 && box.selectionStart === 0 && box.selectionEnd === v.length; armedFor = v; },
+        next: function (box, e, prev, extra) {
+          const type = String((e && e.inputType) || ''), v = String(box.value), before = String(prev || '');
+          const all = whole && armedFor === before;
+          whole = false; armedFor = null;
+          if (/^history/.test(type)) { for (let i = hist.length - 1; i >= 0; i--) if (hist[i].v === v) return hist[i].n; return extra; }
+          if (!v.trim()) { if (extra) { remember(before, extra); remember(v, 0); } return 0; }
+          if (extra && all && /^insert/.test(type)) { remember(before, extra); remember(v, 0); return 0; }
+          return extra;
+        },
+        forget: function () { whole = false; armedFor = null; hist = []; }
+      };
     }
+    const omit = omitGuard();
     function omitNote(over) {
       const box = $('#mc-omit');
       const msg = over > 0 ? t('omit', { n: MAX_INPUT, m: over }) : '';
@@ -478,7 +489,7 @@
       const s = SAMPLES.filter(function (x) { return x.id === id; })[0];
       if (!s) return false;
       state.sampleId = id;
-      state.omittedExtra = 0;
+      state.omittedExtra = 0; omit.forget();
       ta.value = s.text;
       $('#mc-shared').hidden = true;
       el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-sample') === id)); });
@@ -495,12 +506,13 @@
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); clearTimeout(timer); run(true); }
     });
     let prevValue = ta.value;
+    ta.addEventListener('beforeinput', function () { omit.arm(ta); });
     ta.addEventListener('input', function (e) {
       if (state.sampleId) { state.sampleId = ''; el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); }
       // Text cut from a long share stays counted while the person edits the part that is left: an edit does not bring the rest back.
-      // It is forgotten only when the box is emptied, or the text is replaced (a paste, a drop, an autofill: judged from the text, not from
-      // how it got there; the same rule as the extension's popup).
-      if (state.omittedExtra && (!ta.value.trim() || replacedText(prevValue, ta.value))) state.omittedExtra = 0;
+      // It is forgotten only when the box is emptied, or when ALL of the text was selected and an insert replaced it (see omitGuard; the same
+      // rule as the extension's popup); undo brings it back with the text.
+      state.omittedExtra = omit.next(ta, e, prevValue, state.omittedExtra);
       prevValue = ta.value;
       clearTimeout(timer);
       timer = root.setTimeout(function () { if (!disposed) run(false); }, 350);
@@ -508,7 +520,7 @@
     $('#mc-clear').addEventListener('click', function () {
       stopVoice();
       try { if (V.voice && typeof V.voice.stop === 'function') V.voice.stop(); } catch (e) { /* ignore */ }
-      ta.value = ''; state.sampleId = ''; state.omittedExtra = 0; $('#mc-shared').hidden = true;
+      ta.value = ''; state.sampleId = ''; state.omittedExtra = 0; omit.forget(); $('#mc-shared').hidden = true;
       el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
       run(false); ta.focus();
     });
@@ -597,6 +609,7 @@
       const full = String(shared);
       ta.value = full.slice(0, MAX_INPUT);
       state.omittedExtra = Math.max(0, sharedTotal - MAX_INPUT);   // the cut part goes to the engine as 'omitted', so a long share is never called safe
+      omit.forget();
       prevValue = ta.value;
       const sh = $('#mc-shared');
       if (sharedTotal > MAX_INPUT) { sh.textContent = t('sharedCut', { n: MAX_INPUT, total: sharedTotal }); sh.removeAttribute('data-t'); }

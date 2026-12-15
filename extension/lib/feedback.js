@@ -43,22 +43,32 @@
     var s = String(text == null ? '' : text)
       .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠﻿]/g, ' ')
       .replace(/\s+/g, ' ').trim();
+    // User information goes FIRST, whatever the host looks like (a single-label name such as "internal" or "localhost", a bracketed IPv6
+    // address, an IPv4 address, a dotted name), so the later host and e-mail rules never see a name or a password. Bounded everywhere.
+    // 1. with a scheme: "scheme://user(:pass)@" loses everything up to the LAST "@" of its authority (a password may hold a stray "@").
+    s = s.replace(/\b([a-z][a-z0-9+.\-]{0,30}:\/\/)[^\s\/?#<>"'`]{1,300}@(?=[^\s@])/gi, '$1');
     s = s.replace(/\b(?:[a-z][a-z0-9+.\-]{0,30}:\/\/|www\.)[^\s<>"'`]+/gi, function (m) {
       var tail = (m.match(/[.,;:!?)\]]+$/) || [''])[0];
-      var host = hostOnly(m.slice(0, m.length - tail.length));
+      var body = m.slice(0, m.length - tail.length);
+      if (tail.charAt(0) === ']' && body.split('[').length > body.split(']').length) { body += ']'; tail = tail.slice(1); }   // the "]" that closes a bracketed address is not punctuation
+      var host = hostOnly(body);
       return (host || '[link]') + tail;
     });
-    // A web address with no scheme that starts with its credentials ("alice:myPass@portal.example/invoice/12?k=xyz"): reduced to the host,
-    // credentials, path, query and fragment gone, before the e-mail rule below can take the "pass@host" part and leave the rest. An address
-    // that is only an address ("anna@mail.example", "mailto:anna@mail.example?subject=Hi") is still an [email].
-    s = s.replace(/(?<![\w@.\-])([a-z0-9._%+\-]{1,100})(?::([^\s@\/?#<>"'`]{1,100}))?@((?:[a-z0-9\-]{1,63}\.){1,8}[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(\/[^\s<>"'`]*|[?#][^\s<>"'`]*)?/gi, function (m, user, pass, host, rest) {
+    // 2. without a scheme: "token(:token)@host" followed by "/", "?" or "#" (or with a password and a dotted or numeric host) is reduced to
+    // the host: credentials, path, query and fragment gone, before the e-mail rule below can take the "pass@host" part and leave the rest.
+    // An address that is only an address ("anna@mail.example", "mailto:anna@mail.example?subject=Hi") is still an [email]; a sentence that
+    // merely has an "@" ("meet @ 5pm", "see you@home") is left as it is.
+    s = s.replace(/(?<![\w@.\-])([a-z0-9._%+\-]{1,100})(?::([^\s@\/?#<>"'`]{1,100}))?@(\[[0-9a-f:.]{2,45}\]|(?:[a-z0-9\-]{1,63}\.){0,8}[a-z0-9\-]{1,63})(?::\d{1,5})?(\/[^\s<>"'`]*|[?#][^\s<>"'`]*)?/gi, function (m, user, pass, host, rest) {
       const tail = rest ? (rest.match(/[.,;:!?)\]]+$/) || [''])[0] : '';
+      const bracket = host.charAt(0) === '[', numeric = IPV4.test(host), dotted = bracket || numeric || host.indexOf('.') > 0;
       const labelled = RE_MAIL_LABEL.test(user);
-      if (!rest && (!pass || labelled)) return m;                                      // an address on its own: the e-mail rule below
+      if (!rest && (!pass || labelled || !dotted)) return m;                           // an address on its own: the e-mail rule below
+      if (!dotted && !pass && /^[?#]/.test(rest) && !/[=&\/]/.test(rest)) return m;      // "is it you@home?" : a sentence, not an address
+      if (dotted && !/^[a-z]{2,24}$/i.test(host.slice(host.lastIndexOf('.') + 1)) && !bracket && !numeric) return m;   // "x@1.2.5b/" : not a host
       if (labelled && pass) return user + ':[email]' + tail;                                // mailto:anna@host?subject=Hi: the address, its query dropped
       if (!pass && /^[?#]/.test(rest) && !/[=&\/]/.test(rest)) return '[email]' + tail; // "anna@host?" : an address followed by a mark, not a query
       const h = host.toLowerCase().replace(/^www\./, '');
-      return (IPV4.test(h) ? '[ip]' : h) + tail;
+      return (bracket || numeric ? '[ip]' : h) + tail;
     });
     s = s.replace(/(?<![\w@.\-])((?:[a-z0-9\-]{1,63}\.){1,8}[a-z]{2,24})(?::\d{1,5})?(?:\/[^\s<>"'`]*|[?#][^\s<>"'`]+)/gi, function (m, host) { return host.toLowerCase().replace(/^www\./, ''); });
     s = s.replace(/[a-z0-9._%+\-]{1,64}@(?:[a-z0-9\-]{1,63}\.){1,8}[a-z]{2,24}/gi, '[email]');   // bounded like real addresses, so a long dotted run stays linear

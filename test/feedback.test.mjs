@@ -106,6 +106,64 @@ test('scrub: a scheme-less address that starts with its credentials becomes its 
   }
 });
 
+test('scrub: user information goes first, for any host form: single-label names, bracketed IPv6, IPv4, and with a scheme', () => {
+  const secret = /alice|bob|carol|pass|hunter2|secret|invoice|admin|tok|\/|\?|#/i;
+  const cases = [
+    // the table from the audit
+    ['alice:pass@internal/path?secret', 'internal'],
+    ['alice:pass@localhost/path?secret', 'localhost'],
+    ['alice:pass@[::1]/invoice', '[ip]'],
+    // single-label hosts, with and without a password, query and fragment forms
+    ['bob@internal/admin', 'internal'],
+    ['bob@internal?tok=1', 'internal'],
+    ['bob:hunter2@intranet#tok', 'intranet'],
+    ['See carol:pass@fileserver:8080/share/x.', 'See fileserver.'],
+    // bracketed IPv6 and IPv4
+    ['bob:hunter2@[2001:db8::1]:8443/admin?x=1', '[ip]'],
+    ['bob@[fe80::1]/x', '[ip]'],
+    ['alice:pass@192.168.1.5/secret', '[ip]'],
+    ['alice:pass@192.168.1.5', '[ip]'],
+    // dotted names, as before
+    ['alice:pass@intranet.corp.example/invoice?secret', 'intranet.corp.example'],
+    // with a scheme: everything up to the last "@" of the authority is user information (a password may hold a stray "@")
+    ['https://alice:pass@internal/path?secret', 'internal'],
+    ['http://alice:pass@localhost:3000/invoice', 'localhost'],
+    ['https://alice:pass@[::1]/invoice', '[ip]'],
+    ['ftp://bob@10.0.0.5/admin', '[ip]'],
+    ['https://bob:hunter2@pay.example/admin', 'pay.example'],
+    ['https://bob:hun@ter2@pay.example/admin?secret', 'pay.example'],
+    ['https://alice:pass@internal', 'internal'],
+    ['wss://bob:hunter2@[2001:db8::1]', '[ip]']
+  ];
+  for (const [input, want] of cases) {
+    const out = scrub(input);
+    assert.equal(out, want, input);
+    assert.ok(!secret.test(out.replace(want, '')), 'nothing of the credentials, path or query is left: ' + out);
+    assert.equal(scrub(out), out, 'twice: ' + input);
+    // inside a sentence, with trailing punctuation
+    assert.equal(scrub('Then ' + input + ', please.'), 'Then ' + want + ', please.', 'in a sentence: ' + input);
+  }
+});
+
+test('scrub: counter-cases for user information: plain e-mail addresses stay [email], sentences with "@" stay readable', () => {
+  const cases = [
+    ['write to anna@mail.example now', 'write to [email] now'],
+    ['anna@mail.example', '[email]'],
+    ['mail anna.dupont+shop@mail.example.', 'mail [email].'],
+    ['anna@mail.example?', '[email]?'],
+    ['mailto:anna@mail.example?subject=Hi', 'mailto:[email]'],
+    ['https://shop.example/u?mail=anna@mail.example', 'shop.example'],
+    ['meet @ 5pm at the station', 'meet @ 5pm at the station'],
+    ['see you@home', 'see you@home'],
+    ['is it you@home?', 'is it you@home?'],
+    ['follow @shopname for news', 'follow @shopname for news'],
+    ['I will be there @noon, ok', 'I will be there @noon, ok'],
+    ['cost 3 @ EUR 4.00 each', 'cost 3 @ EUR 4.00 each'],
+    ['tickets at 5@ the door', 'tickets at 5@ the door']
+  ];
+  for (const [input, want] of cases) assert.equal(scrub(input), want, input);
+});
+
 test('scrub: counter-cases: real e-mail addresses are still [email], and honest text with "@" is not mangled', () => {
   const emails = [
     ['write to anna@mail.example now', 'write to [email] now'],
@@ -371,7 +429,8 @@ test('export: hosts in the file are the registrable domain, also for entries an 
 });
 
 test('scrub stays linear on long dotted, dashed and @-runs (no regex backtracking blow-up)', () => {
-  for (const s of ['a.b-'.repeat(10000), 'x' + '.y'.repeat(10000), 'a@' + 'b.'.repeat(10000) + 'c', 'ab+.-'.repeat(8000) + '://x']) {
+  for (const s of ['a.b-'.repeat(10000), 'x' + '.y'.repeat(10000), 'a@' + 'b.'.repeat(10000) + 'c', 'ab+.-'.repeat(8000) + '://x',
+    'a:'.repeat(10000) + '@x', 'a@'.repeat(10000), 'http://' + 'u@'.repeat(10000) + 'h', 'http://' + 'u'.repeat(20000), 'a:b@[' + '1:'.repeat(10000), '[' + ':'.repeat(20000), 'x' + 'a@b '.repeat(8000)]) {
     const t = performance.now();
     scrub(s);
     assert.ok(performance.now() - t < 1500, `${s.slice(0, 12)}…: ${(performance.now() - t).toFixed(0)} ms`);

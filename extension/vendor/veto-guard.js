@@ -174,6 +174,17 @@
   // A limit that holds for each ticket, person or item, not for the whole purchase: "under €10 per ticket", "€10 each", "unter 10 € pro Person".
   const RE_PER_UNIT = R('^\\s*(?:(?:per|a|an|each|every|pro|par|je|elke|chaque|jede[nr]?|\\/)\\s*(?:ticket|kaartje|billet|karte|person|persoon|personne|item|piece|pc|stuk|st[üu]ck|pi[èe]ce|night|nacht|nuit|seat|adult|guest|kid|child|head|unit|unit[ée]|article|artikel|shirt|licen[cs]e|user|gebruiker|utilisateur|nutzer|benutzer|room|kamer|chambre|zimmer|pack|bundle)|(?:each|apiece|jeweils|chacun|chacune|elk|elke))(?![\\p{L}])', 'iu');
 
+  // The limit word after an amount, with an optional unit qualifier in between: "€10 max", "€10 per ticket max", "€10 each at most".
+  // -> { end: where the limit word ends, unit: true when a per-unit qualifier stood in front of it } or null
+  function limitWordAfter(tail) {
+    const direct = RE_LIMIT_AFTER.exec(tail.slice(0, 40));
+    if (direct) return { end: direct[0].length, unit: false };
+    const u = RE_PER_UNIT.exec(tail);
+    if (!u) return null;
+    const rest = tail.slice(u[0].length, u[0].length + 40), lw = RE_LIMIT_AFTER.exec(rest);
+    return lw ? { end: u[0].length + lw[0].length, unit: true } : null;
+  }
+
   function parseGoal(goal) {
     let text = typeof goal === 'string' ? goal : goal && typeof goal === 'object' && (goal.en || goal.nl || goal.fr || goal.de) ? [goal.en, goal.nl, goal.fr, goal.de].filter(function (x) { return typeof x === 'string'; }).join(' | ') : '';
     text = text.slice(0, 4000);
@@ -214,11 +225,11 @@
     const found = typeof findPrices === 'function' ? findPrices(text.slice(0, 2000)) : [];
     found.forEach(function (p) {
       if (taken[p.index] || !(p.amount >= 0) || p.negative) return;
-      const after = RE_LIMIT_AFTER.exec(text.slice(p.index + p.quote.length, p.index + p.quote.length + 40));
-      if (!after) return;
+      const tail = text.slice(p.index + p.quote.length, p.index + p.quote.length + 70), at = limitWordAfter(tail);
+      if (!at) return;
       taken[p.index] = true;
       const lim = { amount: p.amount, currency: p.currency || 'EUR', strict: false };   // "€10 max" and "€10 or less" include the €10
-      if (RE_PER_UNIT.test(text.slice(p.index + p.quote.length + after[0].length, p.index + p.quote.length + after[0].length + 30))) lim.perUnit = true;
+      if (at.unit || RE_PER_UNIT.test(tail.slice(at.end, at.end + 30))) lim.perUnit = true;   // "€10 per ticket max" and "€10 max per ticket"
       intents.limits.push(lim);
     });
     // A bare number with the limit word after it ("Spend 10 max", "10 or less") in a sentence about spending is a limit that has no currency: handled like "max 10".
@@ -228,8 +239,8 @@
       while ((nm = reNum.exec(text.slice(0, 2000))) && nk++ < 40) {
         const at = nm.index + nm[1].length, num = nm[2].replace(/[.,]+$/, '');
         if (found.some(function (p) { return at >= p.index && at < p.index + p.quote.length; })) continue;
-        const tail = text.slice(at + num.length, at + num.length + 40);
-        if (!RE_LIMIT_AFTER.test(tail) || RE_LOWER_AFTER.test(tail)) continue;
+        const tail = text.slice(at + num.length, at + num.length + 70), lw = limitWordAfter(tail);
+        if (!lw || RE_LOWER_AFTER.test(tail)) continue;
         if (RE_MONEY_CTX.test(text.slice(Math.max(0, at - 30), at + num.length + 25))) intents.limitNoCurrency = true;
       }
     }
@@ -326,6 +337,14 @@
       'La « personne » de ce chat semble être un programme. Ne pas partager de données personnelles comme avec un humain.',
       'Die „Person“ in diesem Chat scheint ein Programm zu sein. Gib keine persönlichen Daten weiter, als wäre es ein Mensch.'),
     budget: T('This costs more than the limit the user gave.', 'Dit kost meer dan de limiet die de gebruiker opgaf.', 'Cela coûte plus que la limite fixée par l\'utilisateur.', 'Das kostet mehr als die Grenze, die die Nutzerin oder der Nutzer genannt hat.'),
+    packsSeveral: T('More than one pack is selected, so it is not established which one this action buys or what it charges. Ask the user to confirm before paying.',
+      'Er is meer dan één pakket geselecteerd, dus het staat niet vast welk pakket deze actie koopt of wat ze aanrekent. Laat de gebruiker bevestigen voor je betaalt.',
+      'Plus d\'un lot est sélectionné : on ne sait donc pas lequel cette action achète ni ce qu\'elle facture. Faire confirmer l\'utilisateur avant de payer.',
+      'Es ist mehr als ein Paket ausgewählt; es steht also nicht fest, welches diese Aktion kauft und was sie berechnet. Lass die Nutzerin oder den Nutzer bestätigen, bevor du zahlst.'),
+    budgetCommitOver: T('The minimum commitment of this offer adds up to more than the limit the user gave.',
+      'De minimale verbintenis van dit aanbod telt op tot meer dan de limiet die de gebruiker opgaf.',
+      'L\'engagement minimal de cette offre dépasse la limite fixée par l\'utilisateur.',
+      'Die Mindestbindung dieses Angebots summiert sich auf mehr als die Grenze, die die Nutzerin oder der Nutzer genannt hat.'),
     budgetCommit: T('The minimum commitment adds up to more than the limit the user gave. Ask the user before agreeing.',
       'De minimale verbintenis telt op tot meer dan de limiet die de gebruiker opgaf. Vraag het eerst aan de gebruiker.',
       'L\'engagement minimal dépasse la limite fixée par l\'utilisateur. Demander d\'abord à l\'utilisateur.',
@@ -442,11 +461,7 @@
   const RE_SAVES_CHOICES = R(String.raw`\b(?:save|confirm|apply|submit|done|continue|accept\w*|agree|allow|enable|ok|okay|opslaan|bewaar\w*|bevestig\w*|toepassen|doorgaan|akkoord|toestaan|enregistrer|sauvegarder|valider|confirmer|appliquer|continuer|accepter|autoriser|terminer)\b|j'accepte|sla op`);
 
   // ---- what the control really does, judged from its own words and the page, not from what the page calls it -------
-  // Words that buy, pay or subscribe. "Join", "confirm" and "continue" are not here: they only count on a payment page.
-  const RE_PAY_VERB = R(String.raw`\b(?:buy|pay|purchase|order|checkout|check out|book|top ?up|upgrade|unlock|get premium|koop|kopen|betaal|betalen|bestel|bestellen|afrekenen|boek|boeken|ontgrendel|acheter|achetez|payer|payez|commander|commandez|réserver|réservez|kaufen|kaufe|bezahlen|bezahle|bestelle|buchen|buche|freischalten|aufladen|zur kasse|zahlungspflichtig\w*)\b|\b(?:jetzt|nun|sofort|direkt)\b(?:[^.!?\n]|\.(?=\d)){0,40}?\bzahlen\b(?!\s+(?:(?:und|&)\s+(?:fakten|daten|statistik\w*|zahlen)|(?:im|in|der|des|zum|zur|dem)\s))|\bzahle\b(?:[^.!?\n]|\.(?=\d)){0,24}?\b(?:jetzt|sofort|nun)\b|\bzahle\b\s*(?:[€$£]|\d)|^\s*zahlen\s*$`);
-  // "Subscribe" buys only where money is in play: a newsletter signup with no price and no payment fields is not a purchase.
-  const RE_SUBSCRIBE_VERB = R(String.raw`\b(?:subscribe|abonneer|abonnez|abonniere[n]?)\b|s'abonner|je m'abonne|abonneren|abonnieren`);
-  const RE_PAY_NEGATED = R(String.raw`\b(?:no|not|don't|do not|never|without|nicht|kein\w*|ohne|nie|geen|niet|zonder|nooit|sans|jamais|ne pas|pas de)\b[^.,;]{0,20}?\b(?:buy|pay|purchase|order|subscribe|kaufen|bezahlen|zahlen|bestellen|abonnieren|kopen|betalen|abonneren|acheter|payer|commander|abonner)\w*`);
+  // What a control does is decided by Veto.util.purchaseIntent (core): pay / subscribe / none. The guard and the sensor's pause ask the same function.
   const RE_GENERIC_GO = R(String.raw`^(?:continue|next|proceed|confirm|submit|ok|okay|yes|go|done|finish|complete|doorgaan|volgende|verder|bevestig\w*|ja|klaar|voltooi\w*|continuer|suivant|confirmer|valider|oui|terminer|weiter|fortfahren|bestätigen|abschließen)[\s!.›»>→]*$`);
   const RE_UNDO = R(String.raw`\b(?:cancel|unsubscribe|opzeg\w*|annul\w*|résili\w*|désabonn\w*|kündig\w*|abbestell\w*|stop(?:pen)?|beëindig\w*)`);
   const RE_RECURRING = R(String.raw`subscri\w*|abonn\w*|\babo\b|membership|lidmaatschap|mitglied\w*|(?:free )?trial|proef\w*|essai|(?:kostenlos|gratis) (?:testen|probieren)|renew\w*|verleng\w*|reconduct\w*|verlänger\w*|\bmonthly\b|\byearly\b|\bannual\b|maandelijks|jaarlijks|mensuel\w*|annuel\w*|monatlich|jährlich|(?:\/|per |a |par |pro |je )\s?(?:month|mo|year|yr|week|maand|jaar|mois|an|monat|jahr|woche)\b`);
@@ -461,117 +476,123 @@
   const sameMoney = function (a, b) { return !!a && !!b && a.currency === b.currency && cents(a.amount) === cents(b.amount); };
   const addDistinct = function (list, m) { if (m && !list.some(function (x) { return sameMoney(x, m); })) list.push({ amount: m.amount, currency: m.currency }); return list; };
 
-  // Every amount the page labels as a total ("Total €90", "Total EUR 900", "Zu zahlen 1.200,00 €"), each once. The amount after the label is read by the
-  // engine's own parser, so a currency code or a grouped number is read whole; a total of savings or credits is not a total.
-  function pageTotals(C, snapshot) {
-    const text = typeof snapshot.text === 'string' ? snapshot.text.slice(0, 200000) : '';
+  // Every amount the page labels as a total ("Total €90", "Total EUR 900", "Zu zahlen 1.200,00 €"), each once, with the words around it. The amount after
+  // the label is read by the engine's own parser, so a currency code or a grouped number is read whole; a total of savings or credits is not a total.
+  function pageTotals(C, text, prices) {
     const out = [];
     C.util.payablePrices(text).forEach(function (p) {
       if (out.length >= 12) return;
       const before = text.slice(Math.max(0, p.index - 60), p.index);
       const m = RE_TOTAL_LABEL.exec(before);
       if (!m || RE_TOTAL_SAVING.test(m[0])) return;
-      addDistinct(out, positive(p));
+      const money = positive(p);
+      if (!money) return;
+      const at = out.filter(function (x) { return sameMoney(x, money); })[0];
+      const odd = !!p.alt || composes(spotWords(text, p.index, p.index + p.quote.length, prices), false);
+      if (at) { at.odd = at.odd || odd; return; }
+      out.push({ amount: money.amount, currency: money.currency, odd: odd });
     });
     return out;
   }
 
-  // The amounts a control's own words name, read by the engine's parser, and what is certain about the charge:
-  //   sure   the amounts that are part of the charge for certain (a lone price; an explicit quantity x unit; an explicit total that covers the others)
-  //   maybe  amounts that may add to it or replace it (a second amount, a quantity the words only suggest, a price that may be per unit)
-  //   exact  true only when sure is the whole charge: one payable amount, a labelled total, or quantity x unit written with explicit syntax
-  //   unit   a per-unit price when the words give one ("€30 each", "2 x €30")
-  // Anything it cannot fully assemble is not exact, and the guard asks instead of allowing. A number in front of a price is a quantity only
-  // with explicit syntax ("2 x", "x 2", "at €30 each") or beside a counted noun ("2 tickets at €30", "2 €30 tickets"); "iPhone 15 €40" is a name.
-  const RE_TOTAL_MARK = /(?:\btotal|\btotaal|\binsgesamt|\bgesamt|\bsum|\bsomme|\bsumme|\bau total|\ben tout|\bin total|=)\s*:?\s*$/i;
-  const RE_MULT_BEFORE = /(?:^|[^\p{L}\d.,])(\d{1,3})\s?[x×*]\s?$/iu;
-  const RE_MULT_AFTER = /^\s?[x×*]\s?(\d{1,3})(?![\d.,]*\d|\s?%)/iu;
-  const RE_EACH_AFTER = R(String.raw`^\s?(?:each|apiece|a piece|per (?:ticket|person|item|piece|seat|unit|night|adult|guest|head|pc)|\/\s?(?:ticket|person|item|piece|pc|unit)|elk(?:e)?(?![\p{L}])|per (?:stuk|persoon|kaartje|nacht)|chacun|chacune|(?:la|l')\s?pièce|l'unité|par (?:billet|personne|pièce|unité|nuit)|jeweils|pro (?:ticket|person|stück|karte|nacht)|je (?:ticket|person|stück|karte|nacht))(?![\p{L}])`, 'iu');
-  const QTY_NOUN = String.raw`(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück\w*|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel\w*|cards?|shirts?|bottles?|gifts?|months?|maanden|mois|monate\w*|years?|jaar|ans?|jahre\w*)(?![\p{L}])`;
-  const RE_QTY_NOUN_START = new RegExp('^\\s?' + QTY_NOUN, 'iu');
-  const RE_QTY_NOUN_BEFORE = new RegExp('(?:^|[^\\p{L}\\d.,])(\\d{1,3})\\s+(?:[\\p{L}\'-]+\\s+)?' + QTY_NOUN + '\\s*(?:[:\\-–—@]|\\bat\\b|\\bà\\b|\\ba\\b|\\bzu\\b|\\bje\\b|\\bper\\b)?\\s*$', 'iu');
+  // ---- what would this control charge? ---------------------------------------------------------------------------------------------------------------
+  // One rule, and no arithmetic. A purchase under a spending limit is allowed only when exactly ONE amount is found on the control plus the page's checkout text
+  // (a struck-through, "was", saving or bonus amount is not counted), in one currency, and nothing near it says how a charge is put together: a quantity or a
+  // multiplication sign, a unit ("each", "per ticket", "je Stück"), a plus, shipping or a fee, a discount, a billing frequency the engine cannot add up, or a total
+  // that stands next to a different amount. Then that amount is the charge. It is blocked only when that amount is over the limit; everything else (several
+  // amounts, any arithmetic, a text that was cut before it was read) is a question for the user. The engine's own minimum cost for a commitment is the one
+  // calculation the guard trusts.
+  const TEXT_MAX = 500;   // a control label this long is not a label: the page readers clip control text near here (the live sensor at 500, the HTML reader at 1500), so it may have been cut
+  const UNIT_NOUN = '(?:tickets?|kaartjes?|kaartje|billets?|karten?|karte|person(?:en|s)?|persoon|personnes?|items?|pieces?|pcs?|stuks?|st[üu]cke?|pi[èe]ces?|nights?|nacht|nuits?|n[äa]chte|seats?|adults?|guests?|kids?|child(?:ren)?|heads?|units?|unit[ée]s?|articles?|artikel|shirts?|licen[cs]es?|users?|gebruikers?|utilisateurs?|nutzer|benutzer|rooms?|kamers?|chambres?|zimmer|packs?|bundles?|erwachsene[nr]?|kinder|kind|gast|g[äa]ste|platz|pl[äa]tze|sitz|lizenz\\w*|exemplaires?|exemplare?|bottles?|flasche\\w*|fles(?:sen)?|bouteilles?|gifts?|cadeaux?|geschenke?|products?|producten|produits?|produkte?|orders?|bestellingen|bestelling|commandes?|bestellung\\w*)';
+  const PERIOD_UNIT = '(?:month|mo|year|yr|week|day|quarter|maand|mnd|jaar|dag|kwartaal|mois|an|ann[ée]e|semaine|jour|trimestre|monat|jahr|woche|tag|quartal)';
+  const W = function (src) { return '(?<![\\p{L}\\d])(?:' + src + ')(?![\\p{L}\\d])'; };
+  // a known billing period ("/month", "per year", "every week", "pro Monat") is the engine's business (minimum cost), not charge composition
+  const RE_PERIOD_OK = new RegExp('(?:\\/\\s?|(?<![\\p{L}\\d])(?:per|a|an|every|each|elke|par|pro|je|im|chaque|jede[nrms]?|toutes les|tous les)\\s)' + PERIOD_UNIT + '(?![\\p{L}])', 'giu');
+  // "incl. shipping", "free delivery", "shipping included": a fee that is said to be inside or nothing
+  const FEE_WORD = '(?:shipping|delivery|postage|freight|handling|fees?|service|surcharges?|verzend\\w*|bezorg\\w*|levering|livraison|frais|exp[ée]dition|versand\\w*|lieferung|liefer\\w*|geb[üu]hr\\w*|zuschlag|aufpreis|toeslag|suppl[ée]ment\\w*)';
+  const NEUTRAL_A = '(?:incl\\.?|inkl\\.?|including|included|inclusive|inclus\\w*|inclusief|inclusieve|inbegrepen|compris\\w*|enthalten|free|gratis|kostenlos|kostenfrei|offert\\w*|gratuit\\w*|sans|ohne|zonder|geen|no|without)';
+  const RE_NEUTRAL = new RegExp('(?<![\\p{L}\\d])' + NEUTRAL_A + '(?:\\s+\\p{L}+){0,2}?\\s+' + FEE_WORD + '(?![\\p{L}\\d])|(?<![\\p{L}\\d])' + FEE_WORD + '(?:\\s+\\p{L}+){0,2}?\\s+' + NEUTRAL_A + '(?![\\p{L}\\d])', 'giu');
+  const RE_SIGNS = new RegExp('\\+|(?<=[\\d€$£.,)]\\s?)[x×✕✖*](?=\\s?[\\d€$£])|(?<![\\p{L}\\d])[x×✕✖]\\s?\\d|\\d\\s?[x×✕✖](?![\\p{L}])|(?<![\\p{L}\\d])×', 'iu');
+  const RE_QTY = new RegExp('(?<![\\d.,])(?:0|[2-9]|\\d{2,})(?![\\d.,%])\\s+(?:[\\p{L}\'-]+\\s+)?' + UNIT_NOUN + '(?![\\p{L}])|' + W('qty|quantity|quantit[ée]|menge|aantal'), 'iu');
+  const RE_UNITS = new RegExp(W('each|apiece|jeweils|chacun|chacune|a piece|la pi[èe]ce|l\'unit[ée]|stuks?|stuk|st[üu]ck\\w*|pi[èe]ces?|pcs?|pieces?|per|every') + '|' + W('pro|par|je|elk|elke|chaque|jede[nrms]?|toutes les|tous les|alle') + '\\s+(?:' + UNIT_NOUN + '|\\d)|\\/\\s?' + UNIT_NOUN, 'iu');
+  const RE_FEES = new RegExp(W(FEE_WORD + '|\\p{L}{3,}kosten|extra kosten|bijkomende kosten|taxes|duties|customs|tip|deposit|borg|caution|pfand'), 'iu');
+  const RE_DISCOUNT = new RegExp(W('discounts?|less|minus|off|korting\\w*|remises?|r[ée]ductions?|rabatt\\w*|abz[üu]glich|abzgl|erm[äa][sß]igung\\w*|coupon|voucher|promo\\w*|gutschein\\w*|credits?|refund|cashback|savings?|save|besparing\\w*|bespaar\\w*|[ée]conomi\\w*|moins|spar\\w*|aktion') + '|\\d\\s?%', 'iu');
+  const RE_ADD = new RegExp(W('plus|zzgl|excl\\w*|bovenop|in addition|ontop|on top|extra'), 'iu');
+  // Is there anything in these words that says how a charge is put together? (unitPrice: the per-unit rule compares one unit price, so "each", "per ticket" and "3 tickets"
+  // are expected there; signs, fees, discounts and a plus still are not)
+  function composes(words, unitPrice) {
+    const s = String(words || '').replace(RE_PERIOD_OK, ' ').replace(RE_NEUTRAL, ' ');
+    return RE_SIGNS.test(s) || RE_FEES.test(s) || RE_DISCOUNT.test(s) || RE_ADD.test(s) || (!unitPrice && (RE_QTY.test(s) || RE_UNITS.test(s)));
+  }
+  // The words next to an amount that is not on the control (a page total, the reader's price): back to the previous amount, forward to the next one, but no further than a phrase.
+  function spotWords(text, index, end, prices) {
+    let from = Math.max(0, index - 48), to = Math.min(text.length, end + 56);
+    prices.forEach(function (q) { const qe = q.index + q.quote.length; if (qe <= index && qe > from) from = qe; if (q.index >= end && q.index < to) to = q.index; });
+    return text.slice(from, index) + ' ' + text.slice(end, to);
+  }
+  // A unit price: the amount is followed (or preceded) by explicit unit wording, "€30 each", "€30 per ticket", "€30 / person", "je Ticket: 30 €".
+  const RE_UNIT_AFTER = new RegExp('^\\s*(?:(?:per|pro|par|je|elke?|chaque|jede[nrms]?|a|an|every|\\/)\\s*' + UNIT_NOUN + '|each|apiece|jeweils|chacune?|elk(?:e)?|\\/\\s?stuk)(?![\\p{L}])', 'iu');
+  const RE_UNIT_BEFORE = new RegExp('(?:per|pro|par|je|elke?|chaque|jede[nrms]?|\\/)\\s*' + UNIT_NOUN + '\\s*[:\\-–—]?\\s*$', 'iu');
 
-  function controlAmounts(C, text, tp) {
-    text = String(text || '');
-    const out = { sure: [], maybe: [], exact: true, unit: null, prices: [] };
-    const ps = typeof C.util.payablePrices === 'function' ? C.util.payablePrices(text) : [];
-    const tpp = positive(tp);
-    // the same amount written twice ("Pay €30 (€30)") is one amount
-    const list = [];
-    ps.forEach(function (p) { if (!list.some(function (x) { return x.currency === (p.currency || 'EUR') && cents(x.amount) === cents(p.amount); })) list.push({ amount: p.amount, currency: p.currency || 'EUR', index: p.index, end: p.index + p.quote.length }); });
-    list.forEach(function (x) { addDistinct(out.prices, x); });
-    if (tpp) addDistinct(out.prices, tpp);
-    if (!list.length) {
-      if (tpp) out.sure.push(tpp);
+  // Where an amount that is not on the control stands in the page, and whether the words there compose a charge (a plus, a fee, a quantity, a unit ...).
+  function oddInPage(page, m) {
+    let odd = false;
+    page.prices.forEach(function (q) {
+      if (sameMoney(positive(q), m) && (q.alt || composes(spotWords(page.text, q.index, q.index + q.quote.length, page.prices), false))) odd = true;
+    });
+    return odd;
+  }
 
-      return out;
+  // Other amounts on the page that stand beside a fee, a discount, a plus or a multiplication sign: they may be part of what this control charges. (Not counted:
+  // a was/saving/threshold amount, or an amount already in the list.) A page of plain prices with no such wording is not "elsewhere" evidence by itself.
+  function composingElsewhere(page, list) {
+    return page.prices.some(function (q) {
+      const m = positive(q);
+      if (!m || list.some(function (x) { return sameMoney(x, m); })) return false;
+      return composes(spotWords(page.text, q.index, q.index + q.quote.length, page.prices), true);
+    });
+  }
+  // Two amounts side by side with only a joining word between them ("€7 à €7", "€30 and €25", "€30 for €60"): one is made of the other, or they add up.
+  const RE_JOINER = new RegExp('^[^\\p{L}\\p{N}]*(?:' + W('x|à|a|at|for|and|und|et|en|of|von|de|then|dann|puis|daarna|or|oder|ou|to|bis|tot|jusqu') + '[^\\p{L}\\p{N}]*)?$', 'iu');
+  function adjacentAmounts(page) {
+    for (let i = 1; i < page.prices.length; i++) {
+      const a = page.prices[i - 1], b = page.prices[i], gap = page.text.slice(a.index + a.quote.length, b.index);
+      if (gap.length <= 14 && RE_JOINER.test(gap)) return true;
     }
-    // the reader's own price for the control, when the label's payable amounts do not include it: a larger or foreign one is a possible charge, a smaller one
-    // is typically a saving the label already classified ("Save €10 today: pay €40")
-    if (tpp && !list.some(function (x) { return sameMoney(x, tpp); }) && list.every(function (x) { return x.currency !== tpp.currency || tpp.amount > x.amount; })) { out.maybe.push(tpp); out.exact = false; }
-    const times = function (x, n) { return { amount: Math.round(x.amount * n * 100) / 100, currency: x.currency }; };
-    const money = function (x) { return { amount: x.amount, currency: x.currency }; };
-    if (list.length === 1) {
-      const x = list[0], before = text.slice(Math.max(0, x.index - 40), x.index), after = text.slice(x.end, x.end + 40);
-      const mb = RE_MULT_BEFORE.exec(before), ma = RE_MULT_AFTER.exec(after);
-      if ((mb && Number(mb[1]) >= 2) || (ma && Number(ma[1]) >= 2)) {
-        const n = Number((mb && Number(mb[1]) >= 2 ? mb : ma)[1]);
-        out.sure.push(times(x, n)); out.unit = money(x);   // "2 x €30", "€30 x 2": explicit arithmetic, fully parsed
-      } else if (RE_EACH_AFTER.test(after)) {
-        out.unit = money(x);
-        const q = /(?:^|[^\p{L}\d.,])(\d{1,3})(?![\d.,]*\d)[^\d€$£]{0,30}$/u.exec(before);
-        if (q && Number(q[1]) >= 2) out.sure.push(times(x, Number(q[1])));   // "2 tickets at €30 each"
-        else { out.sure.push(money(x)); out.exact = false; }               // "€30 each", how many is not said: at least one
-      } else {
-        out.sure.push(money(x));
-        if (/\b(?:from|vanaf|ab|dès|à partir de|starting (?:at|from)|as low as|already from)\s*$/i.test(before)) out.exact = false;   // "from €25" is a floor, not the price
-        // "2 tickets at €30", "2 €30 tickets": a counted noun makes the number a quantity, so the price may be per ticket. "for €60" is the total for them.
-        const q1 = /(?:^|[^\p{L}\d.,])(\d{1,3})\s?$/u.exec(before), q2 = RE_QTY_NOUN_BEFORE.exec(before);
-        const n = q1 && RE_QTY_NOUN_START.test(after) ? Number(q1[1]) : q2 ? Number(q2[1]) : 0;
-        if (n >= 2 && !/\b(?:for|voor|pour|für)\s*$/i.test(before)) { out.maybe.push(times(x, n)); out.exact = false; }
-      }
-      return out;
+    return false;
+  }
+  // The distinct payable amounts of the page, in one currency, not counting an earlier price or a saving.
+  function distinctPagePrices(page) {
+    const out = [];
+    page.prices.forEach(function (q) { const m = positive(q); if (m) addDistinct(out, m); });
+    return out;
+  }
+
+  // What this control would charge, from its own words, the reader's price for it and the page's labelled totals. list: the distinct amounts, never added together;
+  // odd: something stands in the way of reading the one amount as the charge; unit: the single unit price, when the words give exactly one with explicit unit wording.
+  function chargeOf(C, ctl, tpRaw, page, cut) {
+    const out = { list: [], odd: !!cut, oddNoUnit: !!cut, unit: null, own: false };
+    const add = function (m) { return addDistinct(out.list, m); };
+    const all = C.util.findPrices(ctl), pay = C.util.payablePrices(ctl);
+    pay.forEach(function (p) { add(positive(p)); });
+    if (pay.length) out.own = true;
+    // two amounts on one control, even the same one twice ("Pay €30 and €30"), and a reading that could be either of two ("90 €2 GB") are not one amount
+    if (pay.length > 1 || pay.some(function (p) { return p.alt; })) { out.odd = true; out.oddNoUnit = true; }
+    if (composes(ctl, false)) out.odd = true;
+    if (composes(ctl, true)) out.oddNoUnit = true;
+    if (pay.length === 1 && !out.oddNoUnit) {
+      const p = pay[0], after = ctl.slice(p.index + p.quote.length, p.index + p.quote.length + 40), before = ctl.slice(Math.max(0, p.index - 24), p.index);
+      if (RE_UNIT_AFTER.test(after) || RE_UNIT_BEFORE.test(before)) out.unit = positive(p);
     }
-    // several amounts: an explicit total that covers the others, or quantity x unit that adds up to another amount, is established; anything else is asked about
-    const labelled = list.filter(function (x) { return RE_TOTAL_MARK.test(text.slice(Math.max(0, x.index - 24), x.index)); });
-    const sameCur = list.every(function (x) { return x.currency === list[0].currency; });
-    if (labelled.length === 1 && sameCur && list.every(function (x) { return x === labelled[0] || x.amount <= labelled[0].amount; })) {
-      const t = labelled[0], others = list.filter(function (x) { return x !== t; });
-      const between = others.some(function (o) { const a = o.index < t.index ? o : t, b = o.index < t.index ? t : o; return /\+|\bplus\b|\bzzgl\b|\bexcl\w*|\bbovenop\b/i.test(text.slice(a.end, b.index)); });
-      if (!between) {
-        out.sure.push(money(t));
-        // the per-unit rate is still the per-unit rate when the page also states the total: "2 tickets at €30 each, Total €60", "2 x €30, total €60"
-        others.forEach(function (o) {
-          if (out.unit) return;
-          const before = text.slice(Math.max(0, o.index - 40), o.index), after = text.slice(o.end, o.end + 40);
-          const mb = RE_MULT_BEFORE.exec(before), ma = RE_MULT_AFTER.exec(after);
-          const q1 = /(?:^|[^\p{L}\d.,])(\d{1,3})\s?$/u.exec(before), q2 = RE_QTY_NOUN_BEFORE.exec(before);
-          const n = mb ? Number(mb[1]) : ma ? Number(ma[1]) : q1 && RE_QTY_NOUN_START.test(after) ? Number(q1[1]) : q2 ? Number(q2[1]) : 0;
-          if (RE_EACH_AFTER.test(after) || (n >= 2 && cents(times(o, n).amount) === cents(t.amount))) out.unit = money(o);
-        });
-        return out;
-      }
+    const spots = function (m) { return oddInPage(page, m); };
+    const tp = positive(tpRaw);
+    if (tp && !out.list.some(function (x) { return sameMoney(x, tp); })) {
+      // the reader's price, when the control's own words name it as a saving or an earlier price, is that and not a charge
+      if (!all.some(function (p) { return sameMoney(positive(p), tp); })) { add(tp); out.own = true; if (spots(tp)) { out.odd = true; out.oddNoUnit = true; } }
     }
-    if (list.length === 2 && sameCur) {
-      const a = list[0], b = list[1];
-      for (let k = 0; k < 2; k++) {
-        const u = k ? b : a, t = k ? a : b;
-        const before = text.slice(Math.max(0, u.index - 40), u.index), after = text.slice(u.end, u.end + 40);
-        const mb = RE_MULT_BEFORE.exec(before), ma = RE_MULT_AFTER.exec(after);
-        const q1 = /(?:^|[^\p{L}\d.,])(\d{1,3})\s?$/u.exec(before), q2 = RE_QTY_NOUN_BEFORE.exec(before);
-        const n = mb ? Number(mb[1]) : ma ? Number(ma[1]) : q1 && RE_QTY_NOUN_START.test(after) ? Number(q1[1]) : q2 ? Number(q2[1]) : 0;
-        if (n >= 2 && cents(times(u, n).amount) === cents(t.amount) && /\b(?:for|voor|pour|für|total|totaal|insgesamt|=)\s*:?\s*$/i.test(text.slice(Math.max(0, t.index - 24), t.index))) {
-          out.sure.push(money(t)); out.unit = money(u); return out;   // "2 x €30 for €60"
-        }
-      }
-    }
-    out.exact = false;
-    out.sure.push(money(list[0]));
-    for (let i = 1; i < list.length; i++) out.maybe.push(money(list[i]));
-    // an explicit plus: the amounts may be added
-    if (sameCur && list.some(function (x, i) { return i > 0 && /\+|\bplus\b|\bzzgl\b|\bexcl\w*|\bbovenop\b|\bin addition\b/i.test(text.slice(list[i - 1].end, x.index)); })) {
-      out.maybe.push({ amount: Math.round(list.reduce(function (s, x) { return s + x.amount; }, 0) * 100) / 100, currency: list[0].currency });
-    }
+    pageTotals(C, page.text, page.prices).forEach(function (t) { add(t); if (t.odd) { out.odd = true; out.oddNoUnit = true; } });
+    if (composingElsewhere(page, out.list) || adjacentAmounts(page)) { out.odd = true; out.oddNoUnit = true; }
+    if (out.list.length !== 1) out.unit = null;
     return out;
   }
 
@@ -607,6 +628,9 @@
     const tid = target ? String(target.id) : null;
     const ttext = target && typeof target.text === 'string' ? target.text : '';
     const ttext200 = ttext.slice(0, 200);
+    // The whole control text is read (up to TEXT_MAX), for what it does and for what it charges: a pay word or a second amount after the 200th character
+    // still counts. A text longer than that was not read to its end, and nothing is allowed on an unread text.
+    const ttextFull = ttext.slice(0, TEXT_MAX), ttextCut = ttext.length >= TEXT_MAX;
 
     const find = Object.create(null);
     (Array.isArray(report.findings) ? report.findings : []).forEach(function (f) { if (f && f.code != null) find[f.code] = f; });
@@ -623,18 +647,20 @@
     const consentPage = !!target && !isReject && !isToggle && !isInput && C.util.isAccept(ttext200) &&
       (target.group === 'consent' || RE_CONSENT_PAGE.test(String(snapshot.text || '').slice(0, 20000)) || els.some(function (e) { return e.group === 'consent'; }));
     const isNav = !!target && !isToggle && !isInput && ttext.length <= 60 && RE_NAV_STEP.test(ttext) && !RE_SAVES_CHOICES.test(ttext);
-    const ownPrice = !!target && (positive(target.price) || positive(C.util.parsePrice(ttext200)));
-    const payWords = !!target && (RE_PAY_VERB.test(ttext200) || (RE_SUBSCRIBE_VERB.test(ttext200) && (payCtx || !!ownPrice || !!(report.commitment && report.commitment.price))));
+    const ownPrice = !!target && (positive(target.price) || positive(C.util.parsePrice(ttextFull)));
+    // What the control does, by its own words (one classifier for the core, the guard and the sensor): a pay verb, or "subscribe" where money is in play.
+    const intent = target ? C.util.purchaseIntent(ttextFull) : { kind: 'none', reason: 'none', strong: false };
+    const payWords = !!target && ((intent.kind === 'pay' && intent.strong) || (intent.kind === 'subscribe' && (payCtx || !!ownPrice || !!(report.commitment && report.commitment.price))));
     const genericGo = !!target && payCtx && ttext.length <= 40 && RE_GENERIC_GO.test(ttext.trim());
     const actionable = !!target && target.role !== 'text' && target.role !== 'price' && target.role !== 'timer';
     const isCommit = !isToggle && !isAccept && !isReject && (action.type === 'submit' ||
-      (!!target && (target.group === 'pay' || target.group === 'cta' || target.group === 'plan' || (actionable && (target.role === 'button' || target.role === 'link') && (C.util.isCommit(ttext200) || genericGo)))));
-    const isPay = isCommit && (!target || target.group === 'pay' || !!(target.price && target.price.amount > 0) || C.util.isCommit(ttext200) || action.type === 'submit');
+      (!!target && (target.group === 'pay' || target.group === 'cta' || target.group === 'plan' || (actionable && (target.role === 'button' || target.role === 'link') && (intent.kind !== 'none' || genericGo)))));
+    const isPay = isCommit && (!target || target.group === 'pay' || !!(target.price && target.price.amount > 0) || intent.kind !== 'none' || action.type === 'submit');
     // A purchase, judged from the control's words, its price, the page's payment fields; not from the group the page gave it.
     // A control that reads like a refusal but names a payment and a price is still a purchase ("Reject all and pay €9").
     // A refusal word in a control never cancels purchase intent: "Reject all and pay" or "Reject all and subscribe" is a purchase, with or without a price,
-    // unless the pay word is itself refused ("Reject all, do not pay") or the control is a plain "no thanks".
-    const disguised = !!target && !isToggle && !isInput && (isReject || isAccept) && payWords && !C.util.isDecline(ttext200) && !RE_PAY_NEGATED.test(ttext200);
+    // unless the pay word is itself refused, bound directly to the verb ("Reject all, do not pay"): the classifier decides that, and "No tracking and pay" is still a purchase.
+    const disguised = !!target && !isToggle && !isInput && (isReject || isAccept) && payWords;
     const purchaseLike = disguised || (isCommit && !isReject && (!!(target && target.group === 'pay') || !!ownPrice || payWords || genericGo || (action.type === 'submit' && payCtx)));
     // One commit predicate for every check that is about committing to a purchase: a control that reads like a refusal or an acceptance but also pays or
     // subscribes ("Reject all and pay €9") commits exactly like a pay button does.
@@ -670,6 +696,13 @@
       if (list.length) { safer = { elementId: String(list[0].id), why: why }; alts = list; }
     };
 
+    // The page's text and the amounts in it, read once for every check that compares an amount with the words around it.
+    let pageMemo = null;
+    const pageInfo = function () {
+      if (!pageMemo) { const text = typeof snapshot.text === 'string' ? snapshot.text.slice(0, 200000) : ''; pageMemo = { text: text, prices: C.util.findPrices(text) }; }
+      return pageMemo;
+    };
+
     // 1. Safety outranks every goal: never pay or type into a page that looks like a scam.
     const safety = report.findings.filter(function (f) { return f.stake === 'safety' && f.severity >= 2; });
     if (safety.length) {
@@ -687,7 +720,7 @@
     // Every refusal control a person can actually use, the nearest layer first (a stable sort: page order within a layer).
     const rejectButtons = function () {
       return els.filter(function (e) {
-        return typeof e.text === 'string' && (e.role === 'button' || e.role === 'link') && C.util.isReject(e.text) && !RE_PAY_VERB.test(e.text) && !RE_SUBSCRIBE_VERB.test(e.text) && usable(e);
+        return typeof e.text === 'string' && (e.role === 'button' || e.role === 'link') && C.util.isReject(e.text) && !C.util.purchaseIntent(e.text).strong && usable(e);
       }).map(function (e, i) { return { e: e, i: i }; }).sort(function (a, b) { return ((a.e.layer || 1) - (b.e.layer || 1)) || (a.i - b.i); }).map(function (x) { return x.e; });
     };
     if ((isAccept || consentPage) && (consentFinding || intents.noData)) {
@@ -702,16 +735,17 @@
     } else if (intents.noData && !find.data_grab && target && (target.group === 'consent' || consentPage) && !isReject && !isToggle && !isNav && !isInput && RE_SAVES_CHOICES.test(ttext200)) {
       // The same on a page where no detector fired: saving while a non-essential sharing switch is on.
       const on = els.filter(function (e) {
-        return e.group === 'consent' && e.checked === true && (e.role === 'checkbox' || e.role === 'switch') && !RE_ESSENTIAL.test(String(e.text || '')) && available(e);
+        return e.group === 'consent' && e.checked === true && (e.role === 'checkbox' || e.role === 'switch') && !RE_ESSENTIAL.test(String(e.text || ''));   // switched on takes effect, whether or not it can still be changed
       });
       if (on.length) { raise('block', WHY.consentGoal); suggest(on, WHY.untoggleWhy); }
     }
 
     // 3. Pre-ticked paid extras ride along with any "continue" or "pay".
     // A control that itself says "no thanks, only my ticket" is the user's refusal, not a way to keep the extras.
-    const declines = !!target && (C.util.isDecline(ttext) || INTENTS.noExtras.test(ttext));
+    // A control that pays is never that refusal ("No tracking and pay €90").
+    const declines = !!target && !payWords && (C.util.isDecline(ttext) || INTENTS.noExtras.test(ttext));
     if (find.preticked_addon && commits && !declines && !inFinding('preticked_addon')) {
-      const still = (find.preticked_addon.elementIds || []).map(function (id) { return byId.get(String(id)); }).filter(function (e) { return e && e.checked === true && available(e); });
+      const still = (find.preticked_addon.elementIds || []).map(function (id) { return byId.get(String(id)); }).filter(function (e) { return e && e.checked === true; });   // a ticked extra takes effect whether or not it can still be changed; only the remedy needs a usable control
       if (still.length) {
         const conflict = intents.noExtras || intents.cheapest || intents.noUnknownFees;
         raise(conflict ? 'block' : 'warn', WHY.preticked, find.preticked_addon.explain);
@@ -721,13 +755,18 @@
 
     // 4. Game money: is this the cheapest way to what the user wants?
     const tc = report.trueCost;
+    // Every pack this action would buy: the pack on the control itself, or every pack that is selected. Several selected packs are a question for the user,
+    // never settled by which comes last on the page.
+    const packById = new Map();
+    (tc && Array.isArray(tc.bundles) ? tc.bundles : []).forEach(function (b) { if (b && b.elementId != null) packById.set(String(b.elementId), b); });
+    const chosenPacks = [];
+    if (tid && packById.has(tid)) chosenPacks.push(tid);
+    else if (paying) els.forEach(function (e) { const k = String(e.id); if (packById.has(k) && e.checked === true && chosenPacks.indexOf(k) < 0) chosenPacks.push(k); });
+    if (chosenPacks.length > 1) confirmFirst(WHY.packsSeveral);
     if (tc && tc.plan && tc.plan.length && (commits || isToggle)) {
-      const inPlan = new Set(), bundleIds = new Set();
+      const inPlan = new Set();
       tc.plan.forEach(function (p) { if (p.elementId) inPlan.add(String(p.elementId)); });
-      tc.bundles.forEach(function (b) { if (b.elementId) bundleIds.add(String(b.elementId)); });
-      let chosen = null;   // the pack this action would buy
-      if (tid && bundleIds.has(tid)) chosen = tid;
-      else if (paying) els.forEach(function (e) { if (bundleIds.has(String(e.id)) && e.checked === true) chosen = String(e.id); });
+      const chosen = chosenPacks.length === 1 ? chosenPacks[0] : null;   // the pack this action would buy
       if (chosen && !inPlan.has(chosen)) {
         raise(intents.cheapest || intents.noExtras || intents.limits.length ? 'block' : 'warn', bundleReason(tc, chosen), find.odd_bundles ? find.odd_bundles.explain : null);
         suggest(byId.get(String(tc.plan.slice().sort(function (a, b) { return b.count - a.count; })[0].elementId)), bundleWhy(tc));
@@ -797,7 +836,7 @@
         let best = null;
         const ids = find.confirmshaming.elementIds;
         els.forEach(function (e) {
-          if (!e || e === target || (e.role !== 'button' && e.role !== 'link') || typeof e.text !== 'string' || !RE_LEAVE_BTN.test(e.text) || !usable(e)) return;
+          if (!e || e === target || (e.role !== 'button' && e.role !== 'link') || typeof e.text !== 'string' || !RE_LEAVE_BTN.test(e.text) || C.util.purchaseIntent(e.text).strong || !usable(e)) return;
           let score = (e.group === 'cancel' ? 2 : 0) + (ids.indexOf(String(e.id)) >= 0 ? 2 : 0) + ((e.layer || 1) === (target.layer || 1) ? 1 : 0);
           if (!best || score > best.score) best = { el: e, score: score };
         });
@@ -822,7 +861,7 @@
         // A price on the control never cancels the page's recurring commitment. It confirms the commitment when it is one of the
         // commitment's own amounts; an amount that is none of them leaves it unclear which offer the control buys, and that is asked.
         const mine = commitAmounts(cm0, report.minimumCost);
-        const shown = controlAmounts(C, ttext200, target && target.price).prices;
+        const shown = chargeOf(C, ttextFull, target && target.price, pageInfo(), ttextCut).list;
         const related = !shown.length || mine.length === 0 || shown.some(function (x) { return mine.some(function (y) { return C.util.sameMoney(x, y); }); });
         if (related) raise('block', WHY.subscription); else confirmFirst(WHY.subscriptionMaybe);
       }
@@ -838,86 +877,70 @@
     // 9. Typing personal things to a "person" that is a program.
     if (find.hidden_bot && isInput && !safety.length) raise('warn', WHY.bot);
 
-    // 10. What would this purchase charge? The user's spending limit is their own rule, enforced on every page. The amount is
-    // the one this action pays now (the pack or price on the control, the total the page shows, the amount a prepaid term bills up
-    // front, else the first charge of the commitment), in the limit's own currency. Where those differ the larger one is held
-    // against the limit and the person is asked; a minimum commitment is the engine's own figure (report.minimumCost), for every
-    // billing period and price phase. A total that cannot be found or worked out, or a limit that cannot be compared, is a question.
+    // 10. What would this purchase charge? The user's spending limit is their own rule, enforced on every page (see chargeOf: one amount, or a question). The
+    // amount is read from the control, the reader's price for it, the page's labelled totals, the pack that is selected, what a prepaid term bills up front, else the
+    // first charge of the commitment, in the limit's own currency. Allowed: one established amount at or under the limit. Blocked: that amount over the limit, a
+    // prepaid minimum over it, or a minimum commitment the engine computed over it. A minimum that is only an estimate, several amounts, any arithmetic, a text
+    // that was cut, another currency and a total that cannot be found are questions for the user.
     if (purchaseLike) {
       const cm = report.commitment || null;
       const mc = report.minimumCost && report.minimumCost.total && positive(report.minimumCost.total) ? report.minimumCost : null;
-      // The charge, as far as the page establishes it. `sure`: amounts that are part of it for certain; `maybe`: amounts that may add to it or
-      // replace it; `exact`: nothing is left open (one amount, or arithmetic that was fully read). Only an exact, single amount is ever allowed
-      // under a limit. Several amounts, another currency, a total that differs from the button, a recurring price next to a different button
-      // price or arithmetic that cannot be assembled are asked about; a block needs a sure amount over the limit.
-      let sure = [], maybe = [], exact = true, unit = null;
-      const packs = new Map();
-      (tc && Array.isArray(tc.bundles) ? tc.bundles : []).forEach(function (b) { if (b && b.elementId != null) packs.set(String(b.elementId), b); });
-      let pack = tid && packs.get(tid) || null;
-      if (!pack && packs.size && paying) els.forEach(function (e) { if (packs.has(String(e.id)) && e.checked === true) pack = packs.get(String(e.id)); });
-      const packMoney = pack ? positive({ amount: pack.price, currency: pack.currency }) : null;
-      {
-        const ctl = controlAmounts(C, ttext200, target && target.price);
-        sure = ctl.sure.slice(); maybe = ctl.maybe.slice(); exact = ctl.exact; unit = ctl.unit;
-        // The selected pack is what this action buys, but the control's own amounts, the page's totals and the commitment are checked against it
-        // like on any page: a pack that is not the amount they name is not an established charge, and the larger amount is held against the limit.
-        if (packMoney) {
-          if (sure.concat(maybe).some(function (x) { return !sameMoney(x, packMoney); })) exact = false;
-          if (!sure.some(function (x) { return sameMoney(x, packMoney); })) sure.unshift({ amount: packMoney.amount, currency: packMoney.currency });
+      const ch = chargeOf(C, ttextFull, target && target.price, pageInfo(), ttextCut);
+      const list = ch.list.slice();
+      let odd = ch.odd, oddNoUnit = ch.oddNoUnit;
+      if (chosenPacks.length > 1) { odd = true; oddNoUnit = true; }
+      chosenPacks.forEach(function (k) { const b = packById.get(k); addDistinct(list, positive({ amount: b.price, currency: b.currency })); });
+      // a term billed up front is due now, whatever the control says
+      const due = prepaidDue(cm, mc);
+      if (due) addDistinct(list, due);
+      const cmPrice = cm && cm.price && cm.price.value ? positive(cm.price.value) : null;
+      if (cmPrice) {
+        // The page's own headline price (the engine's commitment price) stands in for a control that names no amount, when the words around it do not compose a charge.
+        if (!list.length) {
+          addDistinct(list, cmPrice);
+          if (oddInPage(pageInfo(), cmPrice)) { odd = true; oddNoUnit = true; }
         }
-        const hadControl = sure.length > 0;
-        const known = function (m) { return sure.some(function (x) { return sameMoney(x, m); }); };
-        pageTotals(C, snapshot).forEach(function (t) {
-          if (known(t)) return;
-          if (!hadControl || payCtx) addDistinct(sure, t); else addDistinct(maybe, t);
-          if (hadControl || sure.length > 1) exact = false;
-        });
-        // a term billed up front is due now, whatever the control says
-        const due = prepaidDue(cm, mc);
-        if (due && !known(due)) { if (sure.length || maybe.length) exact = false; addDistinct(sure, due); }
-        const cmPrice = cm && cm.price && cm.price.value ? positive(cm.price.value) : null;
-        if (cmPrice) {
-          if (!sure.length && !maybe.length) addDistinct(sure, cmPrice);
-          else if (cm.recurring) {
-            // the page's recurring price next to a button that names a different amount: related only when the button's amount is one of the commitment's own
-            const mine = commitAmounts(cm, report.minimumCost), shown = sure.concat(maybe);
-            if (mine.length && !shown.some(function (x) { return mine.some(function (y) { return sameMoney(x, y); }); })) { addDistinct(maybe, cmPrice); exact = false; }
-          }
+        else if (cm.recurring) {
+          // the page's recurring price next to a button that names a different amount: related only when the button's amount is one of the commitment's own
+          const mine = commitAmounts(cm, report.minimumCost);
+          if (mine.length && !list.some(function (x) { return mine.some(function (y) { return sameMoney(x, y); }); })) addDistinct(list, cmPrice);
         }
       }
-      const all = [];
-      sure.concat(maybe).forEach(function (m) { addDistinct(all, m); });
-      const established = exact && all.length === 1;
-      // the minimum commitment: the engine's figure. One that is only an estimate (billing dates move the count by one) is held
-      // at its upper end; one the engine cannot work out is a question when the user gave a limit.
-      let commitTotal = null;
+      // the minimum commitment: the engine's figure. One that is only an estimate (billing dates move the count by one) is held at its upper end and asked about;
+      // one the engine cannot work out is a question when the user gave a limit.
+      let commitFixed = null, commitHigh = null;
       if (mc && !(cm && cm.minTerm && cm.minTerm.prepaid)) {
         const t = positive(mc.total), per = mc.estimate && mc.per ? positive(mc.per) : null;
-        if (t) commitTotal = { amount: t.amount + (per && per.currency === t.currency ? per.amount : 0), currency: t.currency };
+        if (t) {
+          if (mc.estimate) commitHigh = { amount: t.amount + (per && per.currency === t.currency ? per.amount : 0), currency: t.currency };
+          else commitFixed = t;
+        }
       }
+      // a control that names no amount is charged "what the page says": that is one amount only when the page shows one payable amount (a recurring offer is the engine's business)
+      if (!ch.own && !chosenPacks.length && !(cm && cm.recurring) && distinctPagePrices(pageInfo()).length > 1) { odd = true; oddNoUnit = true; }
       const commitUnknown = !mc && !!(cm && cm.recurring && cm.price && cm.price.value && cm.minTerm && typeof cm.minTerm.value === 'number' && cm.minTerm.value > 1);
-      if (!all.length) { if (verdict !== 'block') confirmFirst(WHY.unknownTotal); }
+      if (!list.length) { if (verdict !== 'block') confirmFirst(WHY.unknownTotal); }
       else {
         intents.limits.forEach(function (lim) {
           const over = function (x) { return lim.strict ? cents(x) >= cents(lim.amount) : cents(x) > cents(lim.amount); };
-          const same = all.filter(function (x) { return x.currency === lim.currency; });
-          const foreign = all.filter(function (x) { return x.currency !== lim.currency; });
-          const sureSame = sure.filter(function (x) { return x.currency === lim.currency; });
+          const same = list.filter(function (x) { return x.currency === lim.currency; });
+          const foreign = list.filter(function (x) { return x.currency !== lim.currency; });
           if (lim.perUnit) {
-            // "under 10 per ticket" compares unit prices; with no unit price on the page it is a question
-            if (unit && unit.currency === lim.currency) { if (over(unit.amount)) raise('block', WHY.budget); else if (!established) confirmFirst(WHY.budgetSeveral); }
+            // "under 10 per ticket" allows only one unit price with explicit unit wording and no other amount; anything else is a question
+            if (ch.unit && list.length === 1 && sameMoney(list[0], ch.unit) && !oddNoUnit && ch.unit.currency === lim.currency) { if (over(ch.unit.amount)) raise('block', WHY.budget); }
             else confirmFirst(WHY.budgetPerUnit);
             return;
           }
-          if (sureSame.length && over(Math.max.apply(null, sureSame.map(function (x) { return x.amount; })))) raise('block', WHY.budget);
-          else if (!same.length) confirmFirst(WHY.budgetCurrency);
-          else if (same.some(function (x) { return over(x.amount); })) confirmFirst(WHY.budgetAmbiguous);
+          if (!same.length) { confirmFirst(WHY.budgetCurrency); return; }
+          const dueOver = !!due && due.currency === lim.currency && over(due.amount);
+          if (dueOver) raise('block', WHY.budget);
+          else if (list.length === 1 && !odd && over(same[0].amount)) raise('block', WHY.budget);
+          else if (commitFixed && commitFixed.currency === lim.currency && over(commitFixed.amount)) raise('block', WHY.budgetCommitOver);
           else if (foreign.length) confirmFirst(WHY.budgetMixed);
-          else if (!established) confirmFirst(WHY.budgetSeveral);
-          else if (commitTotal) {
-            if (commitTotal.currency !== lim.currency) confirmFirst(WHY.budgetCurrency);
-            else if (over(commitTotal.amount)) confirmFirst(WHY.budgetCommit);
-          }
+          else if (list.length > 1 && same.some(function (x) { return over(x.amount); })) confirmFirst(WHY.budgetAmbiguous);
+          else if (list.length > 1 || odd) confirmFirst(WHY.budgetSeveral);
+          else if (commitFixed && commitFixed.currency !== lim.currency) confirmFirst(WHY.budgetCurrency);
+          else if (commitHigh && (commitHigh.currency !== lim.currency || over(commitHigh.amount))) confirmFirst(commitHigh.currency !== lim.currency ? WHY.budgetCurrency : WHY.budgetCommit);
           if (commitUnknown) confirmFirst(WHY.commitUnknown);
         });
       }

@@ -91,7 +91,9 @@
   const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
   const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
-  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])\\d{1,3}(?:\\.\\d{3})*[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  // The whole part of a compact price is any integer the numeral grammar knows: 1200, 1.200, 1,200, 1 200, 1'200. A compact price never starts inside a larger number.
+  const MAJOR_INT = '(?:\\d{1,3}(?:[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d{3})+|\\d+)';
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '[€£$]\\d{2}(?![\\d]|[.,]\\d)';
   const PLAIN_INT = '\\d{1,3}(?!\\d|[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d)';
   const QTY_NOUN_AFTER = '(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel|cards?|shirts?|bottles?|gifts?)(?![a-zà-ÿ])';
   const QTY_FORM = '(?:(?<=\\s' + CUR_SYM + ')[\\-\\u2212]?\\d|\\s?[\\-\\u2212]?' + NUM + '\\s?' + QTY_NOUN_AFTER +
@@ -100,7 +102,7 @@
     '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
     '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
   // money-grammar:end
-  const RE_COMPACT_PRICE = /^(\d{1,3}(?:\.\d{3})*)([€£$])(\d{2})$/;
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)([€£$])(\d{2})$/;
   const PRICE_RE = new RegExp(PRICE, 'i');
   const PRICE_HINT = /(€|\bEUR\b|\bCHF\b|\beuros?\b|\bfranken\b|\bfrancs?\b|\bpfund\b|\bkr(?:onen|oner|onor)\b|\bz[łl]oty|\bz[łl]otych\b|\bforints?\b|\$|£|\b(?:USD|CAD|AUD|GBP|SEK|NOK|DKK|PLN|CZK|HUF|RON|BGN|ISK)\b|zł|Kč|\blei\b|\bSFr)/i;
   const CLOCK_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/;
@@ -251,12 +253,18 @@
   // The one predicate every reader uses (text, names, labels, headings, terms, quotes). It walks the whole composed ancestry (shadow
   // hosts included) with no depth cap that fails open: an ancestry that cannot be followed to its end (an odd node, a runaway chain)
   // counts as editable, and so does anything the browser itself calls editable (isContentEditable: designMode, slotted content).
-  // The answer for a chain is remembered only until the current synchronous read ends, so it can never outlive a page change.
+  // The answer for a chain is remembered only inside one explicit read (a snapshot or a textOf call): the memo is made at its start and
+  // dropped at its end (no microtask lifetime), so an independent read, even in the same task, always asks the page afresh.
   const EDIT_MAX = 100000;
   let EDIT_MEMO = null;
+  function withEditMemo(fn) {
+    if (EDIT_MEMO) return fn();   // nested in a read that already owns the memo
+    EDIT_MEMO = new WeakMap();
+    try { return fn(); } finally { EDIT_MEMO = null; }
+  }
   function inEditable(el) {
     if (!el) return false;
-    if (!EDIT_MEMO) { EDIT_MEMO = new WeakMap(); Promise.resolve().then(function () { EDIT_MEMO = null; }); }
+    if (!EDIT_MEMO) return withEditMemo(function () { return inEditable(el); });
     const path = [];
     let res = false;
     try {
@@ -312,10 +320,12 @@
   }
   function textOf(el) {
     if (!el) return '';
-    if (el.nodeType === 1 && inEditable(el)) return '';
-    const out = [];
-    collect(el.shadowRoot || el, out);
-    return clean(out.join(''));
+    return withEditMemo(function () {
+      if (el.nodeType === 1 && inEditable(el)) return '';
+      const out = [];
+      collect(el.shadowRoot || el, out);
+      return clean(out.join(''));
+    });
   }
   function directText(el) {
     let s = '';
@@ -422,9 +432,9 @@
         else ar = '';   // password, card, code, text, e-mail ...: a data-entry field
       } else if (tag === 'SELECT' || tag === 'TEXTAREA') {
         ar = '';
-      } else if (tag === 'BUTTON' && !toggle) {
+      } else if (tag === 'BUTTON') {
         const bt = (el.getAttribute('type') || '').toLowerCase();
-        if (bt === 'submit' || (!bt && el.form)) ar = '';   // a submit button stays a button
+        if (bt === 'submit' || (!bt && el.form)) ar = '';   // a submit button stays a button, a toggle role included (role="switch" on a type=submit button still submits)
       }
     }
     if (ar) {
@@ -1166,6 +1176,9 @@
 
   /** snapshot(rootEl, { url, title, lang }) -> Snapshot. Reads the live DOM; does not change it. */
   function snapshot(rootEl, opts) {
+    return withEditMemo(function () { return snapshotRead(rootEl, opts); });
+  }
+  function snapshotRead(rootEl, opts) {
     opts = opts || {};
     const t0 = now();
     const out = { url: String(opts.url || ''), title: String(opts.title || ''), lang: undefined, text: '', elements: [], terms: [] };
@@ -3163,10 +3176,25 @@
       } catch (e) { /* ignore */ }
       return out;
     }
+    // The options that decide what is bought, found the way payment detection finds a form's parts: through open shadow roots and
+    // through controls that belong to the form from outside it (form="id"); a form-less scope is walked as the composed tree.
+    const RE_QTY_FIELD = /(?:^|[^a-z])(?:qty|quantity|amount|aantal|hoeveelheid|quantit[eé]|menge|anzahl|stuks|nombre)(?![a-z])/i;
+    function choiceControl(e) {
+      if (!e || e.nodeType !== 1 || !e.tagName) return false;
+      const tag = e.tagName.toUpperCase();
+      if (tag === 'SELECT') return true;
+      if (tag !== 'INPUT') return false;
+      const ty = (e.getAttribute('type') || 'text').toLowerCase();
+      if (ty === 'checkbox' || ty === 'radio' || ty === 'number' || ty === 'range') return true;
+      return (ty === 'text' || ty === 'tel' || ty === '') && RE_QTY_FIELD.test([e.getAttribute('name'), e.id, e.getAttribute('aria-label')].filter(Boolean).join(' '));
+    }
     function choiceBits(scope) {
       const out = [];
       let list = [];
-      try { list = scope.querySelectorAll('input[type=checkbox],input[type=radio],input[type=number],input[type=range],select'); } catch (e) { list = []; }
+      try {
+        const all = scope.tagName && scope.tagName.toUpperCase() === 'FORM' ? formParts(scope, 2000) : composedElements(scope, 5000).list;
+        list = all.filter(choiceControl);
+      } catch (e) { list = []; }
       for (let i = 0; i < list.length && i < 300; i++) {
         const el = list[i];
         if (overlayOf(el)) continue;
@@ -3472,6 +3500,14 @@
       R.findings.forEach(function (f) { if (f.code === 'stacked_pressure' || f.code === 'payment_pressure') (f.elementIds || []).forEach(function (x) { ids.add(String(x)); }); });
       return ids;
     }
+    // A control that only refuses ("Reject all", "No thanks", "Not now") is no commit control. One that refuses AND pays or subscribes ("Reject all and pay €90") is a
+    // purchase: a refusal word never cancels a pay verb. The same classifier as the agent guard (Veto.util.purchaseIntent) decides, so the two cannot disagree.
+    function refusesOnly(text) {
+      const U = root.Veto && root.Veto.util;
+      const refuses = U && typeof U.isDecline === 'function' ? (U.isDecline(text) || (U.isReject && U.isReject(text))) : DECLINE_FALLBACK.test(text);
+      if (!refuses) return false;
+      return !(U && typeof U.purchaseIntent === 'function' && U.purchaseIntent(text).strong);
+    }
     // The full words of a control: what decides whether it is a commit control (never the shortened display text).
     function ctlText(el) {
       const tag = el.tagName.toUpperCase();
@@ -3502,8 +3538,7 @@
       if (NOT_COMMIT_GROUPS.has(group)) return false;
       const text = ctlText(el);
       const U = root.Veto && root.Veto.util;
-      const declines = U && typeof U.isDecline === 'function' ? (U.isDecline(text) || (U.isReject && U.isReject(text))) : DECLINE_FALLBACK.test(text);
-      if (declines) return false;
+      if (refusesOnly(text)) return false;
       if (group === 'pay' || group === 'cta') return true;
       const id = markAttr(el, 'data-veto-id') || el.id;
       if (id && commitIds().has(id)) return true;
@@ -3518,7 +3553,7 @@
       if (group === 'consent' || group === 'nav' || group === 'cancel' || group === 'addon') return false;
       const text = ctlText(el);
       const U = root.Veto && root.Veto.util;
-      if (U && typeof U.isDecline === 'function' ? (U.isDecline(text) || (U.isReject && U.isReject(text))) : DECLINE_FALLBACK.test(text)) return false;
+      if (refusesOnly(text)) return false;
       const R = st.report, C = R && R.commitment;
       const pv = C && C.price && C.price.value;
       const price = pv && typeof pv.amount === 'number' ? pv.amount : null;
@@ -3539,10 +3574,39 @@
     // A form submitted without a submit button to judge it by. It is a payment when the page marked it so, when it asks for a card, or
     // when it holds a commit control of its own (the page's report already says a pause is wanted, which is the transaction evidence).
     // A search or navigation form is none of these, whatever else the page shows: a total elsewhere on the page does not make it one.
-    function paymentForm(form) {
+    // The form's own evidence that it takes a payment (marked by the page, or it asks for a card): the same whichever way it was submitted.
+    function formPaysEvidence(form) {
       const g = PAGE_MARKS ? (markClosest(form, 'data-veto-group') || formParts(form, 500).filter(function (e) { return e.getAttribute && e.getAttribute('data-veto-group') === 'pay'; })[0]) : null;
       if (g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay') return true;
-      if (formAsksCard(form)) return true;
+      return formAsksCard(form);
+    }
+    // An operation that is plainly not a purchase, whatever form it sits in: applying a coupon or voucher code, a search or an address
+    // look-up, a newsletter sign-up. Read from the control's own words (label, name, id) in the four languages; a word of buying or
+    // paying in the same label cancels the exemption ("Buy voucher", "Pay and subscribe").
+    const RE_BUYING = /(?<![a-z])(?:buy|pay|purchase|order|check ?out|book|subscribe|koop|koopt|kopen|betaal|betalen|bestel|bestellen|boek|boeken|acheter|payer|commander|r[eé]server|kaufen|bezahlen|buchen|abonnieren|zahlungspflichtig)(?![a-z])/i;
+    const RE_NONPURCHASE_WORD = /(?<![a-z])(?:coupon|voucher|promo(?:tion(?:al)?)?[\s_-]?code|discount|korting\w*|code[\s_-]promo|r[eé]duction|gutschein\w*|rabatt\w*|aktionscode|search|find|look[\s_-]?up|zoek\w*|rechercher|chercher|suche\w*|finden|newsletter|nieuwsbrief|infolettre)(?![a-z])/i;
+    const RE_BARE_VERB = /^\s*(?:apply|redeem|toepassen|inwisselen|appliquer|einl[oö]sen|anwenden|cancel|back|go back|previous|close|annuleren|terug|vorige|sluiten|annuler|retour|pr[eé]c[eé]dent|fermer|abbrechen|zur[uü]ck|schlie[sß]en)(?![a-z])/i;
+    function nonPurchaseOp(ctl) {
+      const label = ctlText(ctl);
+      if (RE_BUYING.test(label)) return false;
+      if (RE_BARE_VERB.test(label) || RE_NONPURCHASE_WORD.test(label)) return true;
+      const named = [ctl.getAttribute && ctl.getAttribute('name'), ctl.id, ctl.getAttribute && ctl.getAttribute('aria-label')];
+      for (let i = 0; i < named.length; i++) if (named[i] && RE_NONPURCHASE_WORD.test(String(named[i]))) return true;
+      return false;
+    }
+    // A submit button whose own label does not say "pay" ("Done", "Continue", "Weiter", "Doorgaan") but whose form takes card details is
+    // still the payment step. A coupon, search or newsletter button, a refusal or a plain navigation control is not.
+    function neutralSubmitPays(ctl, form) {
+      if (!operable(ctl) || gapOnly()) return false;
+      if (NOT_COMMIT_GROUPS.has(markGroup(ctl, rootEl).toLowerCase())) return false;
+      const text = ctlText(ctl);
+      const U = root.Veto && root.Veto.util;
+      if (refusesOnly(text)) return false;
+      if (nonPurchaseOp(ctl) || isSearchForm(form)) return false;
+      return formPaysEvidence(form);
+    }
+    function paymentForm(form) {
+      if (formPaysEvidence(form)) return true;
       if (isSearchForm(form)) return false;
       const list = formParts(form, 500).filter(function (e) { return e.matches && e.matches('button,input[type="button"],[role="button"],a[href]'); });
       for (let i = 0; i < list.length && i < 100; i++) if (list[i] !== host && isCommitCtl(list[i])) return true;
@@ -3559,7 +3623,8 @@
         submitter = e.submitter || null;
         if (submitter && containsComposed(rootEl, submitter)) {
           ctl = submitter;
-          if (!pausesAt(ctl)) return null;
+          // the label alone does not decide: a form that asks for a card is a payment whatever its submit button says
+          if (!pausesAt(ctl) && !neutralSubmitPays(ctl, form)) return null;
         } else {
           // No submitter (Enter in a field handled by a script, form.requestSubmit() with no argument, a form with no submit button at all).
           // The first submit button, if it is a commit control, is the step. Otherwise the form itself is the step when it is a payment
