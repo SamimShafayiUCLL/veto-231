@@ -1,5 +1,7 @@
-// 16 Dec 2026, round 5 (agent Y1; Codex verify of 1fdef46): the guard allows only one established amount, asks about everything else, and blocks only on one
-// established amount over the limit or a minimum the engine computed. One purchase-intent classifier serves the core, the guard and the sensor.
+// 16 Dec 2026, round 5 (agent Y1; Codex verify of 1fdef46) and round 6 (agent Z1; Codex verify of 3781a9c): text cannot prove that a charge fits a budget, so under a
+// spending limit a purchase is NEVER a plain allow: it is a warn with needsConfirmation and a reason that says what Veto read. It blocks only on sure evidence (the clicked
+// control's own single price, the engine's computed minimum for the offer being bought, a stated price times a stated term). One purchase-intent classifier serves the core,
+// the guard and the sensor.
 // Fictional amounts only. Run: node --test test/guard-round5.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,21 +64,68 @@ test('round 4 reproductions: not allow, and the right kind of not-allow', () => 
   assert.deepEqual(bad, []);
 });
 
-test('honest single-price purchases under the limit stay allowed; honest multi-amount ones ask and never block', () => {
-  const allow = [
+test('round 6 (finding 25): every honest purchase under a limit is exactly warn + needsConfirmation with a "Veto read" reason; none is allow, none is block', () => {
+  const honest = [
     [G, btn('Pay €25')], ['budget € 50', btn('Betaal € 25')], ['budget 50 €', btn('Payer 25 €')], ['Budget 50 €', btn('Jetzt 25 € zahlen')],
     [G, btn('Pay €25', '<p>Total €25</p>')], [G, btn('Place order', '<p>Total €30</p>')], [G, btn('Pay €20 (was €50)')], [G, btn('Pay €25 incl. shipping')],
-    [G, btn('Pay 19€99')], [G, btn('Buy iPhone 15 €40')], [G, btn('Buy 2 €99'.replace('99', '20'))], [G, btn('Buy 1 ticket €30')],
+    [G, btn('Pay 19€99')], [G, btn('Buy iPhone 15 €40')], [G, btn('Buy iPhone 15 €40 now')], [G, btn('Buy 2 €20')], [G, btn('Buy 1 ticket €30')],
     ['under €10 per ticket', btn('Pay €8 per ticket')], ['under €10 per ticket', btn('Buy 2 tickets at €8 each')]
   ];
-  for (const [goal, html] of allow) assert.equal(run(html, goal).verdict, 'allow', goal + ' | ' + html);
-  const asks = [
-    btn('Buy 2 tickets for €60'), btn('Buy €30 x 2'), btn('Save €10 today: pay €40'), btn('Pay €25 + €5 shipping'),
-    btn('Pay €25', '<p>Shipping €5</p>'), btn('Pay €30 - €10 discount'), btn('Pay 2 €2 GB')
+  for (const [goal, html] of honest) {
+    const o = run(html, goal);
+    assert.equal(o.verdict, 'warn', goal + ' | ' + html + ': ' + reason(o));
+    assert.equal(o.needsConfirmation, true, goal + ' | ' + html);
+    assert.match(reason(o), /Veto read/, goal + ' | ' + html);
+  }
+});
+
+test('round 6 (finding 25): multi-amount rows ask exactly (warn + needsConfirmation); only a sure single price over the limit blocks', () => {
+  // [html, what the verdict is under budget €100, under budget €10]. Under €100 nothing is sure, so every row asks. Under €10 a control whose own single price is over it blocks.
+  const rows = [
+    [btn('Buy 2 tickets for €60'), 'warn+ask', 'block'], [btn('Buy €30 x 2'), 'warn+ask', 'block'], [btn('Save €10 today: pay €40'), 'warn+ask', 'warn+ask'],
+    [btn('Pay €25 + €5 shipping'), 'warn+ask', 'warn+ask'], [btn('Pay €25', '<p>Shipping €5</p>'), 'warn+ask', 'block'], [btn('Pay €30 - €10 discount'), 'warn+ask', 'warn+ask'],
+    [btn('Pay 2 €2 GB'), 'warn+ask', 'warn+ask'], [btn('Pay €25', '<p>Total €25 (you save €10)</p><p>Sub-total €100</p>'), 'warn+ask', 'block'],
+    [btn('Pay €30', '<p>3 × €30</p>'), 'warn+ask', 'block'], [btn('Pay €30', '<p>Shipping €30</p>'), 'warn+ask', 'block'],
+    [btn('Pay €30', '<p>Your card will be charged €90</p>'), 'warn+ask', 'block'], [btn('Pay €30', '<p>Balance due €90</p>'), 'warn+ask', 'block'],
+    [btn('Pay €30', '<p>Mandatory insurance €25</p>'), 'warn+ask', 'block'], [btn('Pay €30', '<p>Shipping not included: €25</p>'), 'warn+ask', 'block']
   ];
-  for (const html of asks) for (const goal of ['budget €100', 'budget €10']) { const o = run(html, goal); assert.notEqual(o.verdict, 'allow', html + ' / ' + goal); if (o.verdict === 'block') assert.ok(!o.needsConfirmation); }
-  for (const html of asks.slice(0, 3)) assert.equal(kind(run(html, 'budget €100')), 'warn+ask', html);
-  assert.notEqual(run(btn('Pay €25', '<p>Total €25 (you save €10)</p><p>Sub-total €100</p>'), G).verdict, 'allow', 'a sub-total over the limit beside the price');
+  const bad = [];
+  rows.forEach(([html, big, small]) => [['budget €100', big], ['budget €10', small]].forEach(([goal, want]) => {
+    const o = run(html, goal);
+    if (kind(o) !== (want === 'warn+ask' ? 'warn+ask' : 'block')) bad.push(goal + ' | ' + html.slice(0, 90) + ' => ' + kind(o) + ' (wanted ' + want + ')');
+    if (want === 'warn+ask' && !/Veto read/.test(reason(o))) bad.push('no "Veto read" reason: ' + html.slice(0, 80));
+  }));
+  assert.deepEqual(bad, []);
+  assert.equal(kind(run(btn('Pay €25', '<p>Total €25 (you save €10)</p><p>Sub-total €100</p>'), G)), 'warn+ask', 'a sub-total over the limit beside the price');
+});
+
+test('round 6: the "Veto read" reason names what was read, says so when nothing was, and speaks EN / NL / FR / DE', () => {
+  const o = run(btn('Pay €30', '<p>Your card will be charged €90</p>'), 'budget €100');
+  const r = o.reasons[0];
+  assert.match(r.en, /^Veto read €30 and €90 on this page; confirm the full charge is within your €100 limit\.$/);
+  assert.match(r.nl, /Veto las/); assert.match(r.fr, /Veto a lu/); assert.match(r.de, /Veto hat/);
+  for (const l of ['en', 'nl', 'fr', 'de']) assert.match(r[l], /30/, l);
+  const none = run('<main><button data-veto-id="b" data-veto-group="pay">Place order</button></main>', 'budget €100');
+  assert.equal(kind(none), 'warn+ask'); assert.match(none.reasons[0].en, /Veto read no amount on this page/);
+  const strict = run(btn('Pay €30'), 'under €100');
+  assert.match(strict.reasons[0].en, /stays under your €100 limit/);
+});
+
+test('round 6: a sure single price, a stated price times a stated term, or the engine\'s minimum for this offer blocks; an unrelated offer on the page does not', () => {
+  // the control's own single price
+  for (const [label, goal] of [['Pay €90', G], ['Pay €50', 'under €50'], ['Pay 90 €', 'budget 50 €'], ['Buy 2 tickets €30', 'budget €25'], ['Subscribe €9/month', 'budget €5']]) assert.equal(kind(run(btn(label), goal)), 'block', label);
+  // a recurring price times a duration, both stated on the control (finding 6)
+  for (const [label, goal, want] of [['Subscribe €30/month for 12 months', G, 'block'], ['Subscribe €30 per month for 12 months', G, 'block'], ['Abonneer €30 per maand voor 12 maanden', G, 'block'],
+    ['Abonnez-vous 30 € par mois pendant 12 mois', 'budget 50 €', 'block'], ['Abonnieren 30 € pro Monat für 12 Monate', 'Budget 50 €', 'block'], ['Subscribe €30/month for 1 year', G, 'block'], ['Subscribe €4/week for 3 months', 'budget €10', 'block'],
+    ['Subscribe €30/month for 12 months', 'budget €400', 'warn+ask'], ['Subscribe €30/month for the first 12 months', 'budget €40', 'warn+ask']])
+    assert.equal(kind(run(btn(label), goal)), want, label + ' / ' + goal);
+  // the engine's minimum for the offer this control buys (finding 17: bound to the offer)
+  const plan = '<p>Premium plan €10/month. Minimum term 12 months.</p>';
+  const two = (label) => '<main>' + plan + '<button data-veto-id="s">Subscribe</button><button data-veto-id="b">' + label + '</button></main>';
+  assert.equal(kind(run(two('Buy book €20'), 'budget €100')), 'warn+ask', 'a separate €20 purchase is not the €120 subscription');
+  assert.equal(kind(run(two('Buy book €20'), 'budget €100', 's')), 'block', 'the subscription button itself is');
+  assert.equal(kind(run('<main>' + plan + '<button data-veto-id="b" data-veto-group="pay">Pay now</button></main>', 'budget €100')), 'block', 'a control that names no offer of its own buys the page\'s one');
+  assert.equal(kind(run(two('Pay now'), 'budget €100')), 'warn+ask', 'with another offer on the page, a bare "Pay now" is not clearly either');
 });
 
 // ---- the classifier ---------------------------------------------------------------------------------------------------------------------------------------
@@ -110,12 +159,15 @@ test('finding 15: a control that pays is never offered as the way to refuse or d
   assert.ok(!o2.saferAction || o2.saferAction.elementId !== 'p', JSON.stringify(o2.saferAction));
 });
 
-test('finding 16: the sensor\'s pause predicates use the same classifier (a refusal that pays is not exempt)', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'core', 'veto-sensor.js'), 'utf8');
-  assert.match(src, /function refusesOnly\(text\)/);
-  assert.match(src, /U\.purchaseIntent\(text\)\.strong/);
-  const uses = (src.match(/if \(refusesOnly\(text\)\) return false;/g) || []).length;
-  assert.ok(uses >= 3, 'isCommitCtl, tiedToGap and neutralSubmitPays all use it: ' + uses);
+// The sensor's pause asks this same classifier (Veto.util.purchaseIntent). What it answers for refusal-plus-payment and long labels is checked here;
+// that an ARMED PAUSE then holds those controls (refusal plus payment, long labels, controls with no finding id, a form's submit button) is
+// exercised on real click and submit events in a real browser: test/sensor-z2.test.mjs.
+test('finding 16/25: the classifier the sensor\'s pause uses calls a refusal that pays, and a long label with a pay verb, a purchase', () => {
+  const long = (s) => s + ' ' + 'abcdefghij'.repeat(5);
+  for (const s of ['Reject all and pay €90', long('Reject all and pay €90'), long('Pay €90 now'), 'Nu betalen en uw bestelling afronden met alle gekozen opties en de verzending erbij', 'Jetzt zahlungspflichtig bestellen und alle ausgewählten Artikel kaufen heute'])
+    assert.equal(U.purchaseIntent(s).strong, true, s);
+  for (const s of ['Reject all', 'Reject all, do not pay anything', long('No thanks, I only want to look around'), 'Order information'])
+    assert.equal(U.purchaseIntent(s).strong, false, s);
 });
 
 // ---- semantics --------------------------------------------------------------------------------------------------------------------------------------------
@@ -128,10 +180,13 @@ test('finding 2: a native submit button is a button whatever role it declares', 
 
 test('finding 3: a ticked extra counts whether or not it is visible or changeable', () => {
   const page = (box) => '<main><form><label>' + box + ' Add insurance €40</label><button data-veto-id="b" data-veto-group="pay">Pay €30</button></form></main>';
-  for (const box of ['<input hidden type=checkbox checked>', '<input disabled type=checkbox checked>', '<input type=checkbox checked style="display:none">', '<input inert type=checkbox checked>']) {
+  for (const box of ['<input hidden type=checkbox checked>', '<input type=checkbox checked style="display:none">', '<input inert type=checkbox checked>', '<span role=checkbox aria-checked=true aria-disabled=true>']) {
     const o = run(page(box), 'no extras');
     assert.equal(o.verdict, 'block', box + ': ' + reason(o));
   }
+  // round 6 (finding 22): a disabled NATIVE field is left out of the submission by the browser, so a ticked one applies nothing; hidden or inert enabled fields still do
+  for (const box of ['<input disabled type=checkbox checked>', '<input disabled type=checkbox name=insurance checked>']) assert.equal(run(page(box), 'no extras').verdict, 'allow', box + ': a disabled native field is not submitted');
+  assert.equal(run('<main><form><fieldset disabled><label><input type=checkbox checked> Add insurance €40</label></fieldset><button data-veto-id="b" data-veto-group="pay">Pay €30</button></form></main>', 'no extras').verdict, 'allow', 'a disabled fieldset too');
   assert.equal(run(page('<input type=checkbox>'), 'no extras').verdict, 'allow', 'unticked: nothing to hold');
 });
 
@@ -173,9 +228,16 @@ test('finding 11 and 12: a per-unit qualifier before the limit word; a number wo
 
 test('finding 14: a control text cut before it was fully read is a question', () => {
   for (const n of [600, 1600, 2100]) assert.equal(kind(run(btn('Pay €9 ' + 'A'.repeat(n)), G)), 'warn+ask', n + ' characters');
-  assert.equal(run(btn('Pay €9 ' + 'A'.repeat(100)), G).verdict, 'allow', 'a long but fully read label is fine');
+  assert.equal(kind(run(btn('Pay €9 ' + 'A'.repeat(100)), G)), 'warn+ask', 'a long but fully read label under the limit asks like any purchase');
   // an amount after the 200th character still counts
   assert.equal(kind(run(btn('Pay €9 ' + 'A'.repeat(300) + ' + €100'), G)), 'warn+ask');
+  // round 6 (finding 9): the whole control text is classified; a pay word or an amount after the 500th character, or on a clipped control, still makes it a purchase
+  const cutBtn = (label) => '<main><button data-veto-id="b">' + label + '</button></main>';
+  for (const label of ['A'.repeat(501) + ' Pay €90', 'A'.repeat(1200) + ' Betaal € 90', 'A'.repeat(600) + ' Jetzt 90 € zahlen']) {
+    assert.equal(run(cutBtn(label), 'Do not buy anything').verdict, 'block', label.slice(-14) + ': a pay word after the cut');
+    assert.notEqual(run(cutBtn(label), 'budget €50').verdict, 'allow', label.slice(-14));
+  }
+  assert.equal(run(cutBtn('Read more about us ' + 'A'.repeat(600)), 'Do not buy anything').verdict, 'allow', 'a long control with no money or pay wording is not a purchase');
 });
 
 // ---- property test: no combination of amounts and composition words is ever allowed under a limit below the sum -------------------------------------------------
@@ -203,4 +265,116 @@ test('property (seeded): 2-4 amounts joined by composition words, on the button 
     if (o.verdict === 'block') assert.equal(o.needsConfirmation, false);
   }
   assert.equal(n, 400);
+});
+
+// ---- round 6 (agent Z1; Codex verify of 3781a9c): prohibitions, classifier, card fields, toggle roles, cancel wording, parser ----------------------------------------
+// An imported page: no authoring attributes, the reader's own ids (found by the control's words).
+const runU = (html, goal, word, type = 'click') => {
+  const s = V.htmlToSnapshot(html, { url: 'https://shop.example/x' });
+  const el = s.elements.find((e) => e.role !== 'text' && new RegExp(word, 'i').test(e.text));
+  assert.ok(el, 'no control ' + word + ' in ' + JSON.stringify(s.elements.map((e) => e.text)));
+  return guard.check({ snapshot: s, goal, action: { type, elementId: el.id } });
+};
+
+test('finding 5: a negation cancels a purchase only when it is bound to the purchase verb', () => {
+  const pi = (s) => U.purchaseIntent(s).kind;
+  // qualifiers of an order or a payment are not a refusal of it
+  for (const s of ['Order not refundable €90', 'Pay not later than today €90', 'Buy not refundable', 'Pay €9, not refundable', 'Bestel niet-restitueerbaar €90', 'Betaal niet later dan vandaag €90', 'Jetzt zahlen nicht später als heute €90', 'Payer pas cher €30']) assert.equal(pi(s), 'pay', s);
+  // a negation bound to the verb is a refusal
+  for (const s of ['Do not pay', "Don't buy", 'Never pay', 'Not now pay', 'Reject all, do not pay', 'Niet betalen', 'Betaal niet', 'Betaal niet meer', 'Nicht zahlen', 'Jetzt nicht zahlen', 'Ne payez pas', 'Ne pas payer', 'Pas maintenant payer']) assert.equal(pi(s), 'none', s);
+  // so a prohibition still blocks the qualified purchase, on an imported page too
+  for (const label of ['Order not refundable €90', 'Pay not later than today €90']) {
+    assert.equal(runU('<main><p>Total €90</p><button>' + label + '</button></main>', 'Do not buy anything', 'order|pay').verdict, 'block', label);
+    assert.equal(kind(runU('<main><button>' + label + '</button></main>', 'budget €200', 'order|pay')), 'warn+ask', label);
+  }
+});
+
+test('finding 11: card-field evidence is one shared predicate: cc-* autocomplete, names and labels in four languages, a card-shaped box', () => {
+  const fields = [
+    '<input autocomplete="cc-number">', '<input autocomplete="cc-exp">', '<input autocomplete="section-pay cc-csc">', '<input name="card_number">', '<input name="cardnumber">', '<input id="creditcard">',
+    '<label>Kaartnummer <input type="text"></label>', '<label>Numéro de carte <input></label>', '<label>Kreditkartennummer <input></label>', '<label>Ablaufdatum <input></label>',
+    '<input placeholder="1234 5678 9012 3456">', '<input inputmode="numeric" maxlength="19" name="n">', '<input aria-label="Card holder">', '<input name="iban">'
+  ];
+  for (const f of fields) {
+    const html = '<main><form>' + f + '<p>Total €90</p><button data-veto-id="b">Done</button></form></main>';
+    for (const type of ['click', 'submit']) {
+      assert.equal(run(html, 'Do not buy anything', 'b', type).verdict, 'block', f + ' / ' + type);
+      assert.equal(kind(run(html, G, 'b', type)), 'warn+ask', f + ' / ' + type + ' under a limit');
+    }
+    // the same field on an imported page (the reader marks it, the guard reads the mark)
+    assert.equal(runU(html.replace(' data-veto-id="b"', ''), 'Do not buy anything', 'done').verdict, 'block', f + ' (imported page)');
+  }
+  // counters: a neutral "Done" on a form with no card field, and fields that only look like it, are not a purchase
+  for (const f of ['<input type="email" name="email">', '<input name="coupon">', '<input name="discount_code">', '<input type="search" name="q">', '<input name="name">']) {
+    const html = '<main><form>' + f + '<button data-veto-id="b">Done</button></form></main>';
+    assert.equal(run(html, 'Do not buy anything', 'b').verdict, 'allow', f);
+  }
+  assert.equal(U.isCardField('cc-number'), true); assert.equal(U.isCardField('Name'), false);
+  assert.equal(U.cardFieldAttrs({ autocomplete: 'cc-exp' }), true);
+  assert.equal(U.cardFieldAttrs({ type: 'text', placeholder: 'Kaartnummer' }), true);
+  assert.equal(U.cardFieldAttrs({ type: 'hidden', autocomplete: 'cc-number' }), false, 'a hidden input asks nothing');
+  assert.equal(U.cardFieldAttrs({ type: 'text', name: 'email' }), false);
+  assert.equal(U.cardFieldAttrs({ type: 'text', inputmode: 'numeric', maxlength: '4' }), false, 'a short numeric box is not a card number');
+});
+
+test('finding 12: strong purchase wording overrides an untrusted toggle or switch role; a genuine form field stays a choice', () => {
+  for (const attrs of ['type="button" role="switch"', 'type="button" role="checkbox"', 'type="button" role="radio"', 'type="button" role="option"', 'role="switch"']) {
+    const html = '<main><button ' + attrs + ' onclick="checkout()">Pay €90</button></main>';
+    assert.equal(runU(html, 'Do not buy anything', 'pay').verdict, 'block', attrs);
+    assert.equal(runU(html, G, 'pay').verdict, 'block', attrs + ' (€90 over €50)');
+    assert.equal(kind(runU(html, 'budget €200', 'pay')), 'warn+ask', attrs + ' under a limit');
+  }
+  assert.equal(runU('<main><div role="switch" aria-checked="false" tabindex="0">Subscribe now for €9/month</div></main>', 'No subscription', 'subscribe').verdict, 'block');
+  // counters: real boxes and radios, and ordinary switches, stay choices
+  assert.equal(runU('<main><label><input type="radio" name="m"> Pay by card</label><button>Continue</button></main>', 'Do not buy anything', 'pay by card').verdict, 'allow');
+  assert.equal(runU('<main><label><input type="checkbox" checked> Pay with saved card</label></main>', 'Do not buy anything', 'pay with').verdict, 'allow');
+  assert.equal(runU('<main><button role="switch" aria-checked="true">Dark mode</button></main>', 'Do not buy anything', 'dark').verdict, 'allow');
+});
+
+test('finding 13: "cancel anytime" in an offer is not a cancel action; a control that leads with a cancel verb and has no pay or subscribe verb is', () => {
+  const sub = (label) => '<main><p>€9/month.</p><button data-veto-id="b" data-veto-group="plan">' + label + '</button></main>';
+  for (const label of ['Subscribe €9/month', 'Subscribe €9/month, cancel anytime', 'Subscribe €9/month (cancel anytime)', 'Subscribe now, you can cancel at any time', 'Cancel anytime. Subscribe €9/month', 'Abonneer € 9 per maand, op elk moment opzeggen', "S'abonner 9 €/mois, résiliable à tout moment", 'Abonnieren 9 €/Monat, jederzeit kündbar'])
+    assert.equal(run(sub(label), 'No subscription', 'b').verdict, 'block', label);
+  for (const label of ['Cancel my subscription', 'Cancel subscription', 'Unsubscribe', 'Opzeggen', 'Abonnement opzeggen', 'Résilier mon abonnement', 'Abo kündigen', 'Kündigen'])
+    assert.equal(run(sub(label), 'No subscription', 'b').verdict, 'allow', label);
+});
+
+test('findings 1, 2, 18, 21: price digits are not read as quantities, a model number before a price is not a second price', () => {
+  const amounts = (t) => U.findPrices(t).map((p) => p.amount);
+  for (const [t, a] of [['Buy iPhone 15 €40', [40]], ['Buy iPhone 15 €40 now', [40]], ['Buy iPhone 15 €40 today', [40]], ['Koop Galaxy 24 €40 nu', [40]], ['Buy PlayStation 5 €40 now', [40]], ['Buy Model 3 €40 and save', [40]],
+    ['Buy €30 ticket', [30]], ['Buy €30 gift card', [30]], ['Buy €30.00 gift card', [30]], ['Buy 2 €30.00 tickets', [30]], ['Buy 60 €1 tickets', [1]], ['Pay 2 passes at €30', [30]], ['Pay 3 months at €30', [30]], ['Buy 2 €30 tickets', [30]]])
+    assert.deepEqual(amounts(t), a, t);
+  // still two readings where nothing settles it
+  assert.deepEqual(amounts('Pay 90 €2 GB').sort((x, y) => x - y), [2, 90]);
+  // a quantity word in the label is never what the guard computes with: the amounts it names are in the message
+  for (const label of ['Buy 2 €30.00 tickets', 'Buy 60 €1 tickets', 'Pay 2 passes at €30', 'Pay 2 boxes at €30', 'Pay 2 people at €30', 'Pay 3 months at €30', 'Buy €30 ticket', 'Buy €30 gift card'])
+    assert.equal(kind(run(btn(label), G)), 'warn+ask', label);
+});
+
+test('findings 3, 4, 8, 10, 20: amounts elsewhere on the page, an exhausted price scan or an earlier price never turn a purchase under a limit into an allow, and the message names only payable amounts', () => {
+  // 3, 4, 8: another charge, a different total or an excluded fee next to the same button amount
+  for (const pre of ['<p>3 × €30</p>', '<p>Shipping €30</p>', '<p>Your card will be charged €90</p>', '<p>Balance due €90</p>', '<p>Mandatory insurance €25</p>', '<p>Shipping not included: €25</p>'])
+    assert.equal(kind(run(btn('Pay €30', pre), G)), 'warn+ask', pre);
+  // 10: 500 earlier prices exhaust the page scan; the later total is not lost, and nothing is allowed either way
+  const many = '<p>Product €1.</p>'.repeat(500) + '<p>Total €90</p>';
+  const o10 = run(btn('Pay €30', many), G);
+  assert.equal(kind(o10), 'warn+ask'); assert.match(reason(o10), /Veto read €30/);
+  assert.equal(kind(run(btn('Pay €30', many), 'budget €500')), 'warn+ask');
+  // 20: an earlier price or a saving is not named as something Veto read, and does not turn an unpriced control's total into several amounts
+  const o20 = run(btn('Pay', '<p>Was €90. Total €30</p>'), G);
+  assert.equal(kind(o20), 'warn+ask'); assert.match(reason(o20), /Veto read €30 on this page/); assert.doesNotMatch(reason(o20), /€90/);
+});
+
+test('property (seeded): a purchase with several amounts on a limited budget is never allowed, a block never also asks, and a sure single price over the limit always blocks', () => {
+  const rand = rng(20261217);
+  const fmt = [(n) => '€' + n, (n) => '€ ' + n + ',00', (n) => n + ' €', (n) => 'EUR ' + n];
+  const words = ['Pay', 'Buy', 'Betaal', 'Payer', 'Jetzt zahlen', 'Subscribe'];
+  for (let i = 0; i < 300; i++) {
+    const a = 5 + Math.floor(rand() * 90), f = fmt[Math.floor(rand() * fmt.length)], w = words[Math.floor(rand() * words.length)];
+    const limit = 1 + Math.floor(rand() * 120), over = a > limit;
+    const o = run(btn(w + ' ' + f(a)), 'budget €' + limit);
+    assert.notEqual(o.verdict, 'allow', w + ' ' + f(a) + ' / ' + limit);
+    assert.equal(o.verdict, over ? 'block' : 'warn', w + ' ' + f(a) + ' / budget €' + limit);
+    assert.equal(o.needsConfirmation, !over);
+  }
 });

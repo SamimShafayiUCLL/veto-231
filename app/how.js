@@ -125,7 +125,7 @@
         { title: 'Marks on the page or screenshot', body: ['A thin red outline on the trick, with a numbered marker next to it.'], chip: 'built' },
         { title: 'Veto card and pause', body: ['Price, term, cancel path and contact with quotes; a pause at the pay click (30 seconds, 60 for a scam or threat, 20 under 16), read aloud on request.'], chip: 'built' },
         { title: 'Message verdict', body: ['Safe, suspicious, scam or danger, three steps, help contacts and a message for someone you trust.'], chip: 'built' },
-        { title: 'Agent verdict', body: ['Allow, warn or block, with reasons and a safer action.'], chip: 'built' },
+        { title: 'Agent verdict', body: ['Allow, warn or block, with reasons and a safer action. It asks before any purchase under a budget and blocks clear violations.'], chip: 'built' },
         { title: 'Business report and label', body: ['Findings mapped to EU consumer rules, a Commitment Label, a CI step, and a diff when terms change.'], chip: 'prototype' }
       ]
     };
@@ -412,7 +412,7 @@
       mid: ['planned', 'Load it in Chrome and Firefox on real checkouts; first test sessions with teenagers, with the written protocol and consent form.'],
       ham: ['planned', 'Store release for Chrome and Firefox.'] },
     { p: 'Agent guard', s: 'For AI agents', live: function () { return !!(V.guard && typeof V.guard.check === 'function'); },
-      now: ['built', 'JS API and an MCP server (the standard way AI agents call tools): allow, warn or block per action. Pilot with 4 open models (3B to 14B): tricked on 4% to 64% of runs alone, never with the guard. Pilot with current AI models on 42 saved real pages (taken from both halves of our page set; each model only says which button it would click, nothing is clicked). Round 1, goal stated, 3 models (2 Claude, 1 Gemini): no tricked pick in 276 Claude runs (with and without Veto) and 123 scored Gemini runs. Round 2, goal unstated, 4 models (3 Claude, 1 Gemini): in 13 of 262 scored runs without Veto the model picked the option with a hidden minimum term without telling the user (keyword check on its message), against 1 of 275 with Veto’s card; all on 3 pages. A pilot, not a benchmark.'],
+      now: ['built', 'JS API and an MCP server (the standard way AI agents call tools): allow, warn or block per action. It asks before any purchase under a spending limit (text cannot prove the charge fits a budget) and blocks clear violations. Pilot with 4 open models (3B to 14B): tricked on 4% to 64% of runs alone, never with the guard. Pilot with current AI models on 42 saved real pages (taken from both halves of our page set; each model only says which button it would click, nothing is clicked). Round 1, goal stated, 3 models (2 Claude, 1 Gemini): no tricked pick in 276 Claude runs (with and without Veto) and 123 scored Gemini runs. Round 2, goal unstated, 4 models (3 Claude, 1 Gemini): in 13 of 262 scored runs without Veto the model picked the option with a hidden minimum term without telling the user (keyword check on its message), against 1 of 275 with Veto’s card; all on 3 pages. A pilot, not a benchmark.'],
       mid: ['planned', 'Cards for agents that name the exact button; a test with agents that only see screenshots.'],
       ham: ['planned', 'A drop-in guard for common agent frameworks.'] },
     { p: 'Veto Scan and label', s: 'For businesses', live: function () { return hasView('scan'); },
@@ -608,7 +608,7 @@
           '<div><h3>What Veto promises</h3><ul>' +
             '<li>It judges pages, never people: no profile, no account, no history.</li>' +
             '<li>A pause always ends, and after it you can continue anyway. Veto never blocks a person. It asks again if the price, your choices or the address change while you wait, and if it cannot repeat your action exactly it sends nothing and you press the button yourself.</li>' +
-            '<li>An agent is stopped only when a click breaks the goal its owner set, and it is told why. The owner can override.</li>' +
+            '<li>An agent is stopped only when a click breaks the goal its owner set, and it is told why. Under a spending limit it is asked to confirm before any purchase. The owner can override.</li>' +
           '</ul></div>' +
           '<div><h3>What Veto cannot do</h3><ul>' +
             '<li>Rules miss tricks nobody has written a rule for yet, and the tiny model can be wrong.</li>' +

@@ -63,19 +63,25 @@ var CASES = ${JSON.stringify({
   buttonOutside: { held: true, html: '<form id="f">' + CARD + '</form><button type="submit" id="b" form="f">Done</button>' },
   cardInComponent: { held: true, shadowInner: true, html: '<form id="f"><card-field></card-field>' + btn('Continue') + '</form>' },
   inShadow:      { held: true, shadow: true, html: '<form id="f">' + CARD + btn('Done') + '</form>' },
-  // ---- a card form, but the control is plainly not the purchase: free
+  // ---- a card form: a submission is held unless it is a visible 'Apply'/'Redeem' phrase with a visible coupon field in the form (audit finding 14); name, id,
+  // role and aria metadata never exempt, and search, look-up and newsletter buttons are held. A control that plainly leaves ('Cancel', 'Back') passes, below.
   couponApply:   { held: false, html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Apply') + '</form>' },
-  couponApplyCode: { held: false, html: '<form id="f">' + CARD + btn('Apply coupon code') + '</form>' },
-  voucherRedeem: { held: false, html: '<form id="f">' + CARD + btn('Redeem voucher') + '</form>' },
-  couponNl:      { held: false, html: '<form id="f">' + CARD + btn('Kortingscode toepassen') + '</form>' },
-  couponNlBare:  { held: false, html: '<form id="f">' + CARD + btn('Toepassen') + '</form>' },
-  couponFr:      { held: false, html: '<form id="f">' + CARD + btn('Appliquer le code promo') + '</form>' },
-  couponDe:      { held: false, html: '<form id="f">' + CARD + btn('Gutschein einlösen') + '</form>' },
-  couponByName:  { held: false, html: '<form id="f">' + CARD + btn('Go', ' name="apply_coupon"') + '</form>' },
-  searchButton:  { held: false, html: '<form id="f">' + CARD + btn('Search') + '</form>' },
-  addressLookup: { held: false, html: '<form id="f">' + CARD + btn('Find address') + '</form>' },
-  addressNl:     { held: false, html: '<form id="f">' + CARD + btn('Zoek adres') + '</form>' },
-  newsletter:    { held: false, html: '<form id="f">' + CARD + btn('Keep me posted by newsletter') + '</form>' },
+  couponApplyCode: { held: false, html: '<form id="f">' + CARD + '<input type="text" name="code" placeholder="Coupon code">' + btn('Apply coupon code') + '</form>' },
+  couponApplyNoField: { held: true, html: '<form id="f">' + CARD + btn('Apply coupon code') + '</form>' },
+  voucherRedeem: { held: false, html: '<form id="f">' + CARD + '<input type="text" id="v" aria-label="Voucher">' + btn('Redeem voucher') + '</form>' },
+  couponNl:      { held: false, html: '<form id="f">' + CARD + '<input type="text" name="kortingscode">' + btn('Kortingscode toepassen') + '</form>' },
+  couponNlBare:  { held: false, html: '<form id="f">' + CARD + '<input type="text" name="korting">' + btn('Toepassen') + '</form>' },
+  couponNlInwisselen: { held: false, html: '<form id="f">' + CARD + '<input type="text" name="cadeaubon">' + btn('Inwisselen') + '</form>' },
+  couponFr:      { held: false, html: '<form id="f">' + CARD + '<input type="text" name="code_promo">' + btn('Appliquer le code promo') + '</form>' },
+  couponFrUtiliser: { held: false, html: '<form id="f">' + CARD + '<input type="text" placeholder="Code promo">' + btn('Utiliser le code') + '</form>' },
+  couponDe:      { held: false, html: '<form id="f">' + CARD + '<input type="text" name="gutschein">' + btn('Gutschein einlösen') + '</form>' },
+  couponDeAnwenden: { held: false, html: '<form id="f">' + CARD + '<input type="text" name="rabattcode">' + '<input type="submit" id="b" value="Anwenden"></form>' },
+  couponByName:  { held: true, html: '<form id="f">' + CARD + btn('Go', ' name="apply_coupon"') + '</form>' },
+  searchButton:  { held: true, html: '<form id="f">' + CARD + btn('Search') + '</form>' },
+  addressLookup: { held: true, html: '<form id="f">' + CARD + btn('Find address') + '</form>' },
+  addressNl:     { held: true, html: '<form id="f">' + CARD + btn('Zoek adres') + '</form>' },
+  newsletter:    { held: true, html: '<form id="f">' + CARD + btn('Keep me posted by newsletter') + '</form>' },
+  // ---- a card form, but the control only leaves: free
   cancel:        { held: false, html: '<form id="f">' + CARD + btn('Cancel') + '</form>' },
   backNl:        { held: false, html: '<form id="f">' + CARD + btn('Terug') + '</form>' },
   // ---- the buying word cancels the exemption
@@ -85,6 +91,11 @@ var CASES = ${JSON.stringify({
   doneNoCard:    { held: false, html: '<form id="f"><input type="text" name="name">' + btn('Done') + '</form>' },
   continueNoCard: { held: false, html: '<form id="f"><select name="size"><option>S</option><option>M</option></select>' + btn('Continue') + '</form>' },
   searchForm:    { held: false, html: '<form id="f" role="search"><input type="search" name="q">' + btn('Go') + '</form>' },
+  // the same words in a form with no card field are plain operations: free
+  couponNoCardEn: { held: false, html: '<form id="f"><input type="text" name="coupon">' + btn('Apply coupon code') + '</form>' },
+  couponNoCardNl: { held: false, html: '<form id="f"><input type="text" name="kortingscode">' + btn('Kortingscode toepassen') + '</form>' },
+  couponNoCardDe: { held: false, html: '<form id="f"><input type="text" name="gutschein">' + btn('Gutschein einlösen') + '</form>' },
+  addressNoCard:  { held: false, html: '<form id="f"><input type="text" name="zip">' + btn('Find address') + '</form>' },
   loginForm:     { held: false, html: '<form id="f"><input type="text" name="user"><input type="password" name="pw">' + btn('Done') + '</form>' }
 })};
 (async function () {
@@ -126,7 +137,7 @@ var CASES = ${JSON.stringify({
 })();
 })();`;
 
-test('a submit with a submit button: a form that asks for a card is held whatever the button says; coupon, search, look-up, newsletter and refusals are not', { skip: SKIP }, () => {
+test('a submit with a submit button: a form that asks for a card is held whatever the button says or what the page metadata claims; the same words in a form with no card, and a plain Cancel or Back, are not', { skip: SKIP }, () => {
   const res = runPage(PAGE);
   assert.deepEqual(res.errors, []);
   const names = Object.keys(res.cases);

@@ -404,7 +404,7 @@
       var saferEl = safer ? findEl(snap, safer.elementId) : null;
 
       if (verdict !== 'block' && out.needsConfirmation === true) {
-        steps.push({ k: 'stop', text: 'does not click yet. Veto wants you to confirm first (a total it cannot see, or a limit it cannot compare)' });
+        steps.push({ k: 'stop', text: 'does not click yet. Veto wants you to confirm first (it asks before any purchase under a budget, or when the total is not shown)' });
         res.snapEnd = snap;
         return res;
       }
@@ -1083,8 +1083,8 @@
           h('p', null, ['With Veto it follows one extra rule. Before each click it calls ', h('code', null, 'Veto.guard.check()'), ' with the page, its goal and the action.']),
           h('ul', { class: 'ag-habits' }, [
             h('li', null, [h('b', null, 'Allowed: '), 'it goes ahead.']),
-            h('li', null, [h('b', null, 'Warns: '), 'it takes the safer action if Veto offers one (and asks Veto about that step too), otherwise it goes ahead and reports the warning. If Veto wants a confirmation, such as a total the page does not show, it stops and asks you.']),
-            h('li', null, [h('b', null, 'Blocked: '), 'it never clicks. It checks Veto’s safer action again before it takes it, or hands the decision back to you. An answer Veto does not give is treated as a stop.'])
+            h('li', null, [h('b', null, 'Warns: '), 'it takes the safer action if Veto offers one (and asks Veto about that step too), otherwise it goes ahead and reports the warning. If Veto wants a confirmation, it stops and asks you. That is the case for every purchase under a spending limit (text cannot prove the full charge fits a budget, so Veto says what it read and asks) and for a total the page does not show.']),
+            h('li', null, [h('b', null, 'Blocked: '), 'it never clicks. Veto blocks clear violations: a price over the limit, a purchase after “do not buy anything”, a subscription after “no subscription”. The agent checks Veto’s safer action again before it takes it, or hands the decision back to you. An answer Veto does not give is treated as a stop.'])
           ]),
           h('p', null, 'People get a pause and the final say. Agents get stopped: they do not feel pressure, they follow it.')
         ])

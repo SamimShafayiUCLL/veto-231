@@ -311,20 +311,34 @@
   // characters that never reached the box are still unread. Undo and redo restore the count that belonged to the text they bring back;
   // with no record the count stays (the safe side). (Same helper as in app/messages.js; test/ext-msg-omit.test.mjs runs both.)
   function omitGuard() {
-    var whole = false, armedFor = null, hist = [];
-    function remember(v, n) { hist = hist.filter(function (h) { return h.v !== v; }); hist.push({ v: v, n: n }); if (hist.length > 12) hist.shift(); }
+    // One record per editing-history state: { k: the text's signature, n: the omitted count that went with it }. The box's own undo stack is
+    // not readable, so this one mirrors it: a committed edit drops the states after the current one and adds its own; undo and redo look for the
+    // text they brought back in THEIR direction from the current state, so the same text reached twice (an 8 000-character prefix before a cut
+    // and again after a paste) keeps the count of the state it really is. A text found in no state, or only on the wrong side, keeps the larger count.
+    var whole = false, armedFor = null, states = [], pos = -1;
+    function sig(v) { var h = 2166136261; for (var i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 16777619); } return v.length + ':' + (h >>> 0); }
+    function sync(before, extra) { var k = sig(before); if (pos < 0 || !states[pos] || states[pos].k !== k) { states = [{ k: k, n: extra }]; pos = 0; } }   // a text set by a script starts a new history
+    function push(v, n) { states = states.slice(0, pos + 1); states.push({ k: sig(v), n: n }); if (states.length > 200) states.shift(); pos = states.length - 1; }
     return {
       arm: function (box) { var v = String(box.value); whole = v.length > 0 && box.selectionStart === 0 && box.selectionEnd === v.length; armedFor = v; },
       next: function (box, e, prev, extra) {
         var type = String((e && e.inputType) || ''), v = String(box.value), before = String(prev || '');
         var all = whole && armedFor === before;
         whole = false; armedFor = null;
-        if (/^history/.test(type)) { for (var i = hist.length - 1; i >= 0; i--) if (hist[i].v === v) return hist[i].n; return extra; }
-        if (!v.trim()) { if (extra) { remember(before, extra); remember(v, 0); } return 0; }
-        if (extra && all && /^insert/.test(type)) { remember(before, extra); remember(v, 0); return 0; }
-        return extra;
+        if (/^history/.test(type)) {
+          var k = sig(v), dir = /redo/i.test(type) ? 1 : -1, big = extra;
+          for (var i = pos + dir; i >= 0 && i < states.length; i += dir) if (states[i].k === k) { pos = i; return states[i].n; }
+          for (var j = 0; j < states.length; j++) if (states[j].k === k && states[j].n > big) big = states[j].n;
+          return big;
+        }
+        sync(before, extra);
+        var n = extra;
+        if (!v.trim()) n = 0;
+        else if (extra && all && /^insert/.test(type)) n = 0;
+        push(v, n);
+        return n;
       },
-      forget: function () { whole = false; armedFor = null; hist = []; }
+      forget: function () { whole = false; armedFor = null; states = []; pos = -1; }
     };
   }
   var omit = omitGuard();

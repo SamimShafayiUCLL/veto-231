@@ -62,7 +62,8 @@
       const tail = rest ? (rest.match(/[.,;:!?)\]]+$/) || [''])[0] : '';
       const bracket = host.charAt(0) === '[', numeric = IPV4.test(host), dotted = bracket || numeric || host.indexOf('.') > 0;
       const labelled = RE_MAIL_LABEL.test(user);
-      if (!rest && (!pass || labelled || !dotted)) return m;                           // an address on its own: the e-mail rule below
+      // an explicit "user:pass@authority" is credentials whatever the host looks like (a single label, a port, no path): the host is all that stays
+      if (!rest && (!pass || labelled)) return m;                                        // an address on its own: the e-mail rule below
       if (!dotted && !pass && /^[?#]/.test(rest) && !/[=&\/]/.test(rest)) return m;      // "is it you@home?" : a sentence, not an address
       if (dotted && !/^[a-z]{2,24}$/i.test(host.slice(host.lastIndexOf('.') + 1)) && !bracket && !numeric) return m;   // "x@1.2.5b/" : not a host
       if (labelled && pass) return user + ':[email]' + tail;                                // mailto:anna@host?subject=Hi: the address, its query dropped

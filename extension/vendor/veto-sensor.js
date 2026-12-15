@@ -698,6 +698,11 @@
     if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
     const ty = (e.getAttribute('type') || 'text').toLowerCase();
     if (tag === 'INPUT' && NOT_TEXT_INPUT.has(ty)) return false;
+    // the engine's one card-field predicate (Veto.util.cardFieldAttrs), shared with the HTML reader and the agent guard; the lines below are the stand-in without a core
+    const CU = coreUtil();
+    if (CU && typeof CU.cardFieldAttrs === 'function') {
+      return CU.cardFieldAttrs({ type: ty, autocomplete: e.getAttribute('autocomplete'), name: e.getAttribute('name'), id: e.id, placeholder: e.getAttribute('placeholder'), ariaLabel: e.getAttribute('aria-label'), title: e.getAttribute('title'), label: labelText(e), inputmode: e.getAttribute('inputmode'), maxlength: e.getAttribute('maxlength') });
+    }
     if ((e.getAttribute('autocomplete') || '').toLowerCase().split(/\s+/).some(function (t) { return t.indexOf('cc-') === 0; })) return true;
     if (RE_CARD_FIELD.test([e.getAttribute('name'), e.id, e.getAttribute('placeholder'), e.getAttribute('aria-label'), e.getAttribute('title')].filter(Boolean).join(' '))) return true;
     if (/\d{4}[\s-]\d{4}[\s-]\d{4}/.test(e.getAttribute('placeholder') || '')) return true;
@@ -722,15 +727,21 @@
     return false;
   }
   // A search or navigation form: it looks things up, it is not a purchase, whatever else is on the page.
+  // The page's role="search" (on the form or around it) is metadata the page controls, so it proves nothing alone: a search is a form with a search
+  // field of its own (type=search, role=searchbox, or a text field named for a query) and NO card field. Card evidence always wins.
+  const RE_SEARCH_FIELD = /(?:^|[^a-z])(?:q|s|query|search\w*|terms?|keywords?|zoek\w*|recherche\w*|cherch\w*|such\w*|find|look[\s_-]?up)(?![a-z])/i;
+  function searchField(e) {
+    if (!e || !e.getAttribute || e.nodeType !== 1 || e.disabled === true) return false;
+    if ((e.getAttribute('role') || '').toLowerCase() === 'searchbox') return true;
+    if (e.tagName.toUpperCase() !== 'INPUT') return false;
+    const ty = (e.getAttribute('type') || 'text').toLowerCase();
+    if (ty === 'search') return true;
+    return (ty === 'text' || ty === '') && RE_SEARCH_FIELD.test([e.getAttribute('name'), e.id, e.getAttribute('aria-label'), e.getAttribute('placeholder')].filter(Boolean).join(' '));
+  }
   function isSearchForm(form) {
-    const role = (form.getAttribute('role') || '').toLowerCase();
-    if (role === 'search') return true;
+    if (formAsksCard(form)) return false;
     const list = formParts(form, 500);
-    for (let i = 0; i < list.length; i++) {
-      const e = list[i];
-      if (e.getAttribute && (((e.getAttribute('type') || '').toLowerCase() === 'search' && e.tagName.toUpperCase() === 'INPUT') || (e.getAttribute('role') || '').toLowerCase() === 'searchbox')) return true;
-    }
-    for (let p = form, k = 0; p && p.nodeType === 1 && k < 100; p = parentOf(p), k++) if ((p.getAttribute('role') || '').toLowerCase() === 'search') return true;
+    for (let i = 0; i < list.length; i++) if (searchField(list[i])) return true;
     return false;
   }
   function parentOf(n) { return n.parentElement || (n.parentNode && n.parentNode.host) || null; }
@@ -1227,10 +1238,12 @@
       const row = { id: it.id, role: it.role, text: text };
       const ch = checkedOf(el, it.tag, it.role);
       if (ch !== undefined) row.checked = ch;
+      // a genuine form field: the browser submits it, or leaves it out when it is disabled (a custom box with an ARIA role is neither)
+      if (it.tag === 'SELECT' || (it.tag === 'INPUT' && /^(?:checkbox|radio)$/i.test(el.getAttribute('type') || ''))) row.native = true;
       if (it.role === 'input' && it.tag === 'INPUT') {
         const ty = (el.getAttribute('type') || '').toLowerCase(), ac = (el.getAttribute('autocomplete') || '').toLowerCase();
         if (ty === 'password') row.secret = 'password';
-        else if (/^cc-(?:number|csc|exp)/.test(ac)) row.secret = 'card';
+        else if (/^cc-(?:number|csc|exp)/.test(ac) || cardField(el)) row.secret = 'card';
         else if (ac === 'one-time-code') row.secret = 'code';
       }
       if (ch !== undefined && (it.role === 'checkbox' || it.role === 'switch')) {
@@ -3178,7 +3191,28 @@
     }
     // The options that decide what is bought, found the way payment detection finds a form's parts: through open shadow roots and
     // through controls that belong to the form from outside it (form="id"); a form-less scope is walked as the composed tree.
-    const RE_QTY_FIELD = /(?:^|[^a-z])(?:qty|quantity|amount|aantal|hoeveelheid|quantit[eé]|menge|anzahl|stuks|nombre)(?![a-z])/i;
+    // Only a validated number reaches the fingerprint: an input of type number or range, or a text field that NAMES a quantity (its name, id,
+    // label or placeholder, camelCase and snake_case read alike: qty, orderQuantity, aantal, quantité, Menge, Anzahl) AND holds a plain number.
+    // Never arbitrary text: what a person typed into a free field is not a choice, and must not become part of what is compared.
+    const RE_QTY_WORD = /(?:^|[^a-z])(?:[a-z]{0,12}?)(?:qty|quantity|quantit[eé]|aantal|hoeveelheid|menge|anzahl|stuks|nombre)(?![a-z])/i;
+    const RE_PLAIN_NUMBER = /^\s*\d{1,6}(?:[.,]\d{1,3})?\s*$/;
+    function words(s) { return String(s == null ? '' : s).replace(/([a-z\u00e0-\u00ff])([A-Z])/g, '$1 $2').slice(0, 80); }
+    function labelWords(e) {
+      const out = [];
+      try {
+        const ls = e.labels;
+        for (let i = 0; ls && i < ls.length && i < 3; i++) out.push(textOf(ls[i]).slice(0, 60));
+      } catch (er) { /* ignore */ }
+      try {
+        const by = String(e.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
+        for (let i = 0; i < by.length && i < 3; i++) { const n = resolveId(e, by[i]); if (n) out.push(textOf(n).slice(0, 60)); }
+      } catch (er) { /* ignore */ }
+      return out;
+    }
+    function resolveId(e, id) { const r = e.getRootNode && e.getRootNode(); return r && r.getElementById ? r.getElementById(id) : doc.getElementById(id); }
+    function quantityNamed(e) {
+      return RE_QTY_WORD.test([e.getAttribute('name'), e.id, e.getAttribute('aria-label'), e.getAttribute('placeholder'), e.getAttribute('title')].filter(Boolean).map(words).concat(labelWords(e)).join(' '));
+    }
     function choiceControl(e) {
       if (!e || e.nodeType !== 1 || !e.tagName) return false;
       const tag = e.tagName.toUpperCase();
@@ -3186,7 +3220,7 @@
       if (tag !== 'INPUT') return false;
       const ty = (e.getAttribute('type') || 'text').toLowerCase();
       if (ty === 'checkbox' || ty === 'radio' || ty === 'number' || ty === 'range') return true;
-      return (ty === 'text' || ty === 'tel' || ty === '') && RE_QTY_FIELD.test([e.getAttribute('name'), e.id, e.getAttribute('aria-label')].filter(Boolean).join(' '));
+      return (ty === 'text' || ty === 'tel' || ty === '' || ty === 'search') && quantityNamed(e);
     }
     function choiceBits(scope) {
       const out = [];
@@ -3205,7 +3239,7 @@
           for (let k = 0; k < el.options.length; k++) if (el.options[k].selected) sel.push(el.options[k].value);
           out.push(nm + '=' + sel.join(','));
         } else if (el.type === 'checkbox' || el.type === 'radio') out.push(nm + '=' + (el.checked ? String(el.value) : '-'));
-        else out.push(nm + '=' + String(el.value));
+        else { const val = String(el.value); out.push(nm + '=' + (el.type === 'number' || el.type === 'range' || RE_PLAIN_NUMBER.test(val) ? val.trim() : '?')); }   // a number, or a mark that it is not one: no text
       }
       return out;
     }
@@ -3542,7 +3576,13 @@
       if (group === 'pay' || group === 'cta') return true;
       const id = markAttr(el, 'data-veto-id') || el.id;
       if (id && commitIds().has(id)) return true;
-      if (text.length > 60) return false;
+      // The shared classifier decides before any length rule: a long label with a strong pay or buy verb is a purchase ("Reject all and pay €90 ..."),
+      // and so is a long subscribe label that names a price. The length rule only keeps long prose (a clickable paragraph, a card, a long newsletter
+      // sign-up line with no price) from counting as a commit control.
+      if (text.length > 60) {
+        const pi = U && typeof U.purchaseIntent === 'function' ? U.purchaseIntent(text) : null;
+        if (!(pi && pi.strong && (pi.kind === 'pay' || (U.findPrices && U.findPrices(text).length > 0)))) return false;
+      }
       return U && typeof U.isCommit === 'function' ? U.isCommit(text) : COMMIT_FALLBACK.test(text);
     }
     // A fine-print pause holds only the sign-up for the offer the fine print is about: a control next to the
@@ -3585,13 +3625,68 @@
     // paying in the same label cancels the exemption ("Buy voucher", "Pay and subscribe").
     const RE_BUYING = /(?<![a-z])(?:buy|pay|purchase|order|check ?out|book|subscribe|koop|koopt|kopen|betaal|betalen|bestel|bestellen|boek|boeken|acheter|payer|commander|r[eé]server|kaufen|bezahlen|buchen|abonnieren|zahlungspflichtig)(?![a-z])/i;
     const RE_NONPURCHASE_WORD = /(?<![a-z])(?:coupon|voucher|promo(?:tion(?:al)?)?[\s_-]?code|discount|korting\w*|code[\s_-]promo|r[eé]duction|gutschein\w*|rabatt\w*|aktionscode|search|find|look[\s_-]?up|zoek\w*|rechercher|chercher|suche\w*|finden|newsletter|nieuwsbrief|infolettre)(?![a-z])/i;
-    const RE_BARE_VERB = /^\s*(?:apply|redeem|toepassen|inwisselen|appliquer|einl[oö]sen|anwenden|cancel|back|go back|previous|close|annuleren|terug|vorige|sluiten|annuler|retour|pr[eé]c[eé]dent|fermer|abbrechen|zur[uü]ck|schlie[sß]en)(?![a-z])/i;
-    function nonPurchaseOp(ctl) {
+    const RE_NAV_VERB = /^\s*(?:cancel|back|go back|previous|close|annuleren|terug|vorige|sluiten|annuler|retour|pr[eé]c[eé]dent|fermer|abbrechen|zur[uü]ck|schlie[sß]en)(?![a-z])/i;
+    const RE_BARE_VERB = /^\s*(?:apply|redeem|toepassen|inwisselen|appliquer|einl[oö]sen|anwenden)(?![a-z])/i;
+    const RE_COUPON_FIELD = /(?<![a-z])(?:coupon|voucher|cadeaubon|waardebon|kortingsbon|promo(?:tion(?:al)?)?[\s_-]?code|discount|korting\w*|code[\s_-]promo|r[eé]duction|gutschein\w*|rabatt\w*|aktionscode)(?![a-z])/i;
+    const RE_COUPON_ATTR = RE_COUPON_FIELD, RE_SEARCH_ATTR = /(?<![a-z])(?:search|find|look[\s_-]?up|zoek\w*|rechercher|chercher|suche\w*|finden)(?![a-z])/i, RE_NEWS_ATTR = /(?<![a-z])(?:newsletter|nieuwsbrief|infolettre)(?![a-z])/i;
+    // a field a person can see and use: not inert, not type=hidden, taking up room on the page (display:none anywhere above it leaves no box)
+    function shownField(e) {
+      try {
+        if ((e.getAttribute('type') || '').toLowerCase() === 'hidden' || e.hidden || inertComposed(e, rootEl)) return false;
+        if (!e.getClientRects || e.getClientRects().length === 0) return false;
+        const cs = win.getComputedStyle(e);
+        return cs.visibility !== 'hidden' && cs.visibility !== 'collapse' && cs.display !== 'none';
+      } catch (er) { return false; }
+    }
+    // The control's OWN visible words: its text, or the value of an input (never its name, id or aria-label, which the page sets unseen).
+    function visibleLabel(el) {
+      const tag = el.tagName.toUpperCase();
+      return String(tag === 'INPUT' ? (el.value || el.getAttribute('value') || '') : (el.textContent || '')).replace(/\s+/g, ' ').trim().slice(0, 120);
+    }
+    // "Apply", "Redeem", "Apply coupon code", "Kortingscode toepassen", "Utiliser le code", "Gutschein einlösen": an apply or redeem word, and nothing but
+    // the code's own nouns and small articles besides it. A pay, buy or subscribe verb, or a price, is another word, so it cannot qualify.
+    const RE_APPLY_WORD = /^(?:apply|redeem|toepassen|inwisselen|appliquer|utiliser|einl[oö]sen|anwenden)$/i;
+    const RE_APPLY_FILL = /^(?:code|codes|coupon|voucher|discount|promo|promotion|promotional|kortingscode|korting|bon|cadeaubon|gutschein|gutscheincode|rabatt|rabattcode|aktionscode|r[eé]duction|le|la|the|my|your|het|de|mijn|uw|den|die|das|mein|ihren|votre|mon|a|an|een|ein|une?)$/i;
+    function isApplyLabel(label) {
+      if (!label || label.length > 60 || RE_BUYING.test(label)) return false;
+      const U = root.Veto && root.Veto.util;
+      if (U && typeof U.purchaseIntent === 'function' && U.purchaseIntent(label).kind !== 'none') return false;
+      if (U && typeof U.findPrices === 'function' && U.findPrices(label).length) return false;
+      if (/[0-9\u20ac$\u00a3]/.test(label)) return false;
+      const toks = label.toLowerCase().replace(/[.:!]+$/, '').split(/[\s\u2019']+/).filter(Boolean);
+      if (!toks.length || toks.length > 5) return false;
+      let verb = 0;
+      for (let i = 0; i < toks.length; i++) { if (RE_APPLY_WORD.test(toks[i])) verb++; else if (!RE_APPLY_FILL.test(toks[i])) return false; }
+      return verb === 1;
+    }
+    // On a card form: a submission is let through only when ALL hold: the control's visible label is an apply or redeem phrase, it has no pay, buy,
+    // subscribe verb or price, and the form holds a visible, enabled coupon, voucher or discount code field. Metadata (name, id, role) never qualifies.
+    function couponApply(ctl, form) {
+      if (!isApplyLabel(visibleLabel(ctl))) return false;
+      return fieldWith(form, function (e, ty, words) { return (ty === 'text' || ty === '') && RE_COUPON_FIELD.test(words); });
+    }
+    function fieldWith(form, test) {
+      const list = formParts(form, 500);
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        if (!e || e.nodeType !== 1 || !e.getAttribute || e.disabled === true || e.tagName.toUpperCase() !== 'INPUT' || !shownField(e)) continue;
+        if (test(e, (e.getAttribute('type') || 'text').toLowerCase(), [e.getAttribute('name'), e.id, e.getAttribute('aria-label'), e.getAttribute('placeholder')].concat(labelWords(e)).filter(Boolean).join(' '))) return true;
+      }
+      return false;
+    }
+    // Is this control's operation plainly not a purchase? Its own visible words decide ("Apply coupon", "Find address", "Toepassen"; a word of
+    // buying cancels it). Its name, id and aria-label are page metadata: they count only when the form holds a field that corroborates them (a coupon
+    // or voucher code field, a search field, an e-mail field for a newsletter) and asks for no card.
+    function nonPurchaseOp(ctl, form) {
       const label = ctlText(ctl);
       if (RE_BUYING.test(label)) return false;
-      if (RE_BARE_VERB.test(label) || RE_NONPURCHASE_WORD.test(label)) return true;
-      const named = [ctl.getAttribute && ctl.getAttribute('name'), ctl.id, ctl.getAttribute && ctl.getAttribute('aria-label')];
-      for (let i = 0; i < named.length; i++) if (named[i] && RE_NONPURCHASE_WORD.test(String(named[i]))) return true;
+      if (RE_NAV_VERB.test(label) || RE_BARE_VERB.test(label) || RE_NONPURCHASE_WORD.test(label)) return true;
+      if (!form || formAsksCard(form)) return false;
+      const named = [ctl.getAttribute && ctl.getAttribute('name'), ctl.id, ctl.getAttribute && ctl.getAttribute('aria-label')].filter(Boolean).join(' ');
+      if (!named) return false;
+      if (RE_COUPON_ATTR.test(named) && fieldWith(form, function (e, ty, words) { return (ty === 'text' || ty === '') && RE_COUPON_FIELD.test(words); })) return true;
+      if (RE_SEARCH_ATTR.test(named) && isSearchForm(form)) return true;
+      if (RE_NEWS_ATTR.test(named) && fieldWith(form, function (e, ty) { return ty === 'email'; })) return true;
       return false;
     }
     // A submit button whose own label does not say "pay" ("Done", "Continue", "Weiter", "Doorgaan") but whose form takes card details is
@@ -3602,7 +3697,10 @@
       const text = ctlText(ctl);
       const U = root.Veto && root.Veto.util;
       if (refusesOnly(text)) return false;
-      if (nonPurchaseOp(ctl) || isSearchForm(form)) return false;
+      // A form that asks for a card is the payment step, whatever the page's metadata claims (name, id, role="search"): only a control that plainly
+      // leaves ("Cancel", "Back", "Terug") or a visible "Apply" with a visible coupon field in the form passes. No card: the exemptions below apply, then the pay mark.
+      if (formAsksCard(form)) return !(RE_NAV_VERB.test(text) || couponApply(ctl, form));
+      if (nonPurchaseOp(ctl, form) || isSearchForm(form)) return false;
       return formPaysEvidence(form);
     }
     function paymentForm(form) {

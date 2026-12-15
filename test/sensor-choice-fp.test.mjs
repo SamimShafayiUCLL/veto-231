@@ -63,7 +63,8 @@ const SETUP = `(async function () {
   window.__subs = { shadow: 0, outer: 0 };
   var app = document.createElement('main'); app.id = 'app'; app.style.minHeight = '800px'; app.style.padding = '20px';
   app.innerHTML = '<h1>Checkout</h1><p>Hurry! Offer ends in 09:59. Only 2 left at this price.</p><shop-box></shop-box>' +
-    '<form id="outerf" action="#o"><p>Total EUR 40.00</p><input type="text" id="ocard" name="cardnumber" autocomplete="cc-number" aria-label="Card number"><label><input type="checkbox" id="ogift" name="gift"> Gift wrap</label><input type="text" id="oqty" name="quantity" value="1" aria-label="Quantity"><button type="submit" id="outerb">Pay EUR 40.00</button></form>' +
+    '<form id="outerf" action="#o"><p>Total EUR 40.00</p><input type="text" id="ocard" name="cardnumber" autocomplete="cc-number" aria-label="Card number"><label><input type="checkbox" id="ogift" name="gift"> Gift wrap</label><input type="text" id="oqty" name="quantity" value="1" aria-label="Quantity"><input type="text" id="oord" name="orderQuantity" value="1"><label for="olab">Aantal</label><input type="text" id="olab" name="f9" value="1"><input type="text" id="onote" name="amount" value="">' +
+    '<button type="submit" id="outerb">Pay EUR 40.00</button></form>' +
     '<select id="extq" name="extq" form="outerf"><option value="1" selected>1</option><option value="2">2</option></select>' +
     '<input type="search" id="side" name="side" aria-label="Search the shop">';
   document.body.appendChild(app);
@@ -134,6 +135,9 @@ const CASES = [
   ['a select that belongs to the form from outside it (form="id")', 'document.getElementById("extq").value = "2";', OUTER_PAY, 'outer', true],
   ['a checkbox in the form', 'document.getElementById("ogift").checked = true;', OUTER_PAY, 'outer', true],
   ['a typed quantity field', 'document.getElementById("oqty").value = "5";', OUTER_PAY, 'outer', true],
+  ['a camel-case quantity field (orderQuantity) changed from 1 to 5', 'document.getElementById("oord").value = "5";', OUTER_PAY, 'outer', true],
+  ['a quantity field known only by its label (Aantal)', 'document.getElementById("olab").value = "4";', OUTER_PAY, 'outer', true],
+  ['counter-test: a free-text field named amount holding personal text', 'document.getElementById("onote").value = "call me at the usual place after six";', OUTER_PAY, 'outer', false],
   ['counter-test: an unrelated search box in the page', 'document.getElementById("side").value = "shoes";', SHADOW_PAY, 'shadow', false],
   ['counter-test: nothing changed', '', SHADOW_PAY, 'shadow', false]
 ];

@@ -60,8 +60,9 @@ test('1: a trailing number or unit cannot hide the price from the guard: the lar
   // a quantity said in words or by the shape of the text is still one price
   assert.deepEqual(amounts('Buy 2 €30 tickets'), [30]);
   assert.deepEqual(amounts('Buy 2 €99'), [99]);
-  // an honest button stays allowed under the limit
-  assert.equal(run(page('Pay 40 € 20 GB'), 'Buy it, budget €50', 'b').verdict, 'allow');
+  // round 6: an honest purchase under the limit is asked about with what Veto read, never allowed (text cannot prove the charge fits a budget)
+  const honest = run(page('Pay 40 € 20 GB'), 'Buy it, budget €50', 'b');
+  assert.equal(honest.verdict, 'warn'); assert.equal(honest.needsConfirmation, true); assert.match(reason(honest), /Veto read/);
 });
 
 // ---- 2. the selected pack is reconciled with the button, the page totals and the commitment ------------------------------
@@ -76,9 +77,9 @@ const gemsGuard = (s, goal) => guard.check({ snapshot: s, goal, action: { type: 
 
 test('2: a selected pack never hides a different amount on the button or the page total', () => {
   for (const goal of ['Buy the gems, budget €10', 'Buy gems, budget €30']) {
-    // round 5: the pack, the button and the total name different amounts: not established, so the user is asked (was block)
+    // round 6: the button's own single price (€99) is over both limits: sure evidence, so it blocks, whatever the pack says
     const bad = gemsGuard(gems('Pay €99,00', ' Totaal € 99,00', 'pack-600'), goal);
-    assert.equal(bad.verdict, 'warn', goal + ': ' + reason(bad)); assert.equal(bad.needsConfirmation, true, goal);
+    assert.equal(bad.verdict, 'block', goal + ': ' + reason(bad)); assert.equal(bad.needsConfirmation, false, goal);
     const totalOnly = gemsGuard(gems('Koop gems', ' Totaal € 99,00', 'pack-600'), goal);
     assert.equal(totalOnly.verdict, 'warn', goal + ': page total above the pack: ' + reason(totalOnly)); assert.equal(totalOnly.needsConfirmation, true, goal);
   }
@@ -86,9 +87,10 @@ test('2: a selected pack never hides a different amount on the button or the pag
   const mid = gemsGuard(gems('Pay €20,00', ' Totaal € 20,00', 'pack-600'), 'Buy gems, budget €30');
   assert.notEqual(mid.verdict, 'allow', reason(mid));
   assert.equal(mid.needsConfirmation, true, reason(mid));
-  // counters: the button and the total agree with the pack, or name nothing: allowed under the limit, blocked over it
-  assert.equal(gemsGuard(gems('Koop gems', '', 'pack-600'), 'Buy the gems, budget €10').verdict, 'allow');
-  assert.equal(gemsGuard(gems('Koop gems € 4,99', ' Totaal € 4,99', 'pack-600'), 'Buy the gems, budget €10').verdict, 'allow');
+  // counters: the button and the total agree with the pack, or name nothing: under the limit it asks with what Veto read (never allow), over it the selected pack blocks
+  for (const o of [gemsGuard(gems('Koop gems', '', 'pack-600'), 'Buy the gems, budget €10'), gemsGuard(gems('Koop gems € 4,99', ' Totaal € 4,99', 'pack-600'), 'Buy the gems, budget €10')]) {
+    assert.equal(o.verdict, 'warn', reason(o)); assert.equal(o.needsConfirmation, true); assert.match(reason(o), /Veto read/);
+  }
   assert.equal(gemsGuard(gems('Koop gems', '', 'pack-2800'), 'Buy the gems, budget €15').verdict, 'block');
 });
 
@@ -136,13 +138,17 @@ test('5 (round 5, effective vs changeable): a ticked extra or sharing box takes 
   const codes = (html) => V.analyze(V.htmlToSnapshot(html, { url: 'https://shop.example/x' })).findings.map((f) => f.code);
   const addon = (box) => '<main><h1>Checkout</h1><label>' + box + '</label><p>Total €20.00</p><button data-veto-id=b data-veto-group=pay>Pay €20.00</button></main>';
   const cookie = (box) => '<h1>Cookies</h1><p>We use cookies.</p><label>' + box + '</label><button id=acc>Accept all</button><button>Reject all</button>';
-  // the engine finds them all (a hidden, inert, disabled or display:none box is still sent with the form; this was "no trick" in round 4, which hid the trick)
-  for (const b of ['<input type=checkbox disabled checked> Travel insurance €4.99', '<input type=checkbox hidden checked> Travel insurance €4.99', '<input type=checkbox style="display:none" checked> Travel insurance €4.99', '<span inert><input type=checkbox checked> Travel insurance €4.99</span>']) assert.ok(codes(addon(b)).includes('preticked_addon'), b);
+  // the engine finds them all (a hidden, inert or display:none box is still sent with the form; this was "no trick" in round 4, which hid the trick)
+  for (const b of ['<input type=checkbox hidden checked> Travel insurance €4.99', '<input type=checkbox style="display:none" checked> Travel insurance €4.99', '<span inert><input type=checkbox checked> Travel insurance €4.99</span>', '<span role=checkbox aria-checked=true aria-disabled=true tabindex=0>Travel insurance €4.99</span>']) assert.ok(codes(addon(b)).includes('preticked_addon'), b);
   assert.ok(codes(addon('<input type=checkbox checked> Travel insurance €4.99')).includes('preticked_addon'));
-  for (const b of ['<input type=checkbox disabled checked> Share my data with partners', '<input type=checkbox hidden checked> Share my data with partners', '<span inert><input type=checkbox checked> Share my data with partners</span>']) assert.ok(codes(cookie(b)).includes('data_grab'), b);
+  for (const b of ['<input type=checkbox hidden checked> Share my data with partners', '<span inert><input type=checkbox checked> Share my data with partners</span>']) assert.ok(codes(cookie(b)).includes('data_grab'), b);
   assert.ok(codes(cookie('<input type=checkbox checked> Share my data with partners')).includes('data_grab'));
+  // round 6 (finding 22): a native form field that is disabled is left out of the submission by the browser, so a ticked one applies nothing and is no trick
+  assert.ok(!codes(addon('<input type=checkbox disabled checked> Travel insurance €4.99')).includes('preticked_addon'), 'a disabled native box is not submitted');
+  assert.ok(!codes(addon('<fieldset disabled><input type=checkbox checked> Travel insurance €4.99</fieldset>')).includes('preticked_addon'), 'nor one in a disabled fieldset');
+  assert.ok(!codes(cookie('<input type=checkbox disabled checked> Share my data with partners')).includes('data_grab'));
   // the guard holds the pay button against them (no extras), and offers nothing to untick when the box cannot be changed
-  for (const b of ['<input type=checkbox disabled checked data-veto-id=ins data-veto-group=addon> Travel insurance €4.99', '<input type=checkbox hidden checked data-veto-id=ins data-veto-group=addon> Travel insurance €4.99']) {
+  for (const b of ['<input type=checkbox hidden checked data-veto-id=ins data-veto-group=addon> Travel insurance €4.99']) {
     const o = guard.check({ snapshot: V.htmlToSnapshot(addon(b), { trusted: true, url: 'https://shop.example/x' }), goal: 'no extras', action: { type: 'click', elementId: 'b' } });
     assert.equal(o.verdict, 'block', b + ': ' + reason(o));
     assert.match(reason(o), /paid extra/i);
@@ -192,14 +198,14 @@ test('9 (round 5): one unit price with explicit unit wording is compared per tic
     ['2 billets à 30 € chacun, total 60 €', 'Acheter des billets, maximum 35 € par billet', 'Acheter des billets, maximum 25 € par billet']]) {
     for (const g of [under, over]) { const a = run(page(label), g, 'b'); assert.equal(a.verdict, 'warn', label + ' / ' + g + ': ' + reason(a)); assert.equal(a.needsConfirmation, true, label + ' / ' + g); }
   }
-  // the unit price alone: allowed under the limit, blocked over it
+  // the unit price alone: asked under the limit (round 6: never allowed), blocked over it
   for (const [label, under, over] of [
     ['2 tickets at €30 each', 'Buy tickets under €35 per ticket', 'Buy tickets under €25 per ticket'],
     ['Pay €30 per ticket', 'Buy tickets under €35 per ticket', 'Buy tickets under €25 per ticket'],
     ['2 Tickets à 30 € pro Stück', 'Tickets kaufen, maximal 35 € pro Ticket', 'Tickets kaufen, maximal 25 € pro Ticket'],
     ['2 billets à 30 € chacun', 'Acheter des billets, maximum 35 € par billet', 'Acheter des billets, maximum 25 € par billet']]) {
     const a = run(page(label), under, 'b');
-    assert.equal(a.verdict, 'allow', label + ' / ' + under + ': ' + reason(a));
+    assert.equal(a.verdict, 'warn', label + ' / ' + under + ': ' + reason(a)); assert.equal(a.needsConfirmation, true, label + ' / ' + under);   // round 6: under the limit it asks
     const b = run(page(label), over, 'b');
     assert.equal(b.verdict, 'block', label + ' / ' + over + ': ' + reason(b));
   }

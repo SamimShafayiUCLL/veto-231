@@ -235,14 +235,17 @@ const CLEAN_80 = '<main><h1>Headphones</h1><p>Total €80.00</p><button data-vet
 const guardText = (r) => r.result.content[0].text;
 
 async function realEngineSteps() {
-  await step('an explicit user rule is enforced on a clean page: "do not buy anything" blocks, a spending limit blocks', async () => {
+  await step('an explicit user rule is enforced on a clean page: "do not buy anything" blocks, a spending limit blocks a violation and asks under it', async () => {
     let r = await call('veto_guard_action', { html: CLEAN_80, goal: 'Do not buy anything', elementId: 'pay' });
     assert.equal(r.result.structuredContent.verdict, 'block');
     assert.match(r.result.structuredContent.instruction, /^Do not perform this action/);
     r = await call('veto_guard_action', { html: CLEAN_80, goal: 'Buy it for under €80', elementId: 'pay' });
     assert.equal(r.result.structuredContent.verdict, 'block');
+    // round 6: a purchase under a limit is never a plain allow: it asks, with what Veto read
     r = await call('veto_guard_action', { html: CLEAN_80, goal: 'Buy it for up to €80', elementId: 'pay' });
-    assert.equal(r.result.structuredContent.verdict, 'allow');
+    assert.equal(r.result.structuredContent.verdict, 'warn');
+    assert.equal(r.result.structuredContent.needsConfirmation, true);
+    assert.match(guardText(r), /Veto read €80/);
     r = await call('veto_guard_action', { html: '<main><button data-veto-id="p" data-veto-group="pay">Place order</button></main>', goal: 'Order it', elementId: 'p' });
     assert.equal(r.result.structuredContent.verdict, 'warn');
     assert.equal(r.result.structuredContent.needsConfirmation, true);

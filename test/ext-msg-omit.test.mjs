@@ -140,6 +140,28 @@ const PAGE = `(async function () {
     document.execCommand('undo'); await pump(50);   // and back again, then check the text (the check re-draws the box and its undo history)
     $('msg-go').click(); await pump(100);
     out.afterUndo = last();
+    // 9. the same text reached twice with a different count: cut selection, delete its last 100 characters, select all and paste the original
+    //    prefix back (count cleared), undo twice. The text after the second undo is the SAME text as the pasted one, but it is the cut selection again.
+    await select();
+    var ta3 = $('msg-in'), prefix = ta3.value;
+    ta3.focus(); ta3.setSelectionRange(prefix.length - 100, prefix.length);
+    out.seqDelete = document.execCommand('delete'); await pump(50);
+    out.seqDeleted = { box: $('msg-in').value.length, note: (document.querySelector('.msg-omit') || {}).textContent || '' };
+    ta3 = $('msg-in'); ta3.focus(); ta3.select();
+    ta3.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: 'x' }));
+    out.seqPaste = document.execCommand('insertText', false, prefix); await pump(50);
+    out.seqPasted = { box: $('msg-in').value.length, same: $('msg-in').value === prefix, note: (document.querySelector('.msg-omit') || {}).textContent || '' };
+    out.seqUndo1 = document.execCommand('undo'); await pump(50);
+    out.seqUndone1 = { box: $('msg-in').value.length, note: (document.querySelector('.msg-omit') || {}).textContent || '' };
+    out.seqUndo2 = document.execCommand('undo'); await pump(50);
+    out.seqUndone2 = { box: $('msg-in').value.length, same: $('msg-in').value === prefix, note: (document.querySelector('.msg-omit') || {}).textContent || '' };
+    out.seqRedo1 = document.execCommand('redo'); await pump(50);
+    out.seqRedone1 = { box: $('msg-in').value.length, note: (document.querySelector('.msg-omit') || {}).textContent || '' };
+    out.seqRedo2 = document.execCommand('redo'); await pump(50);
+    out.seqRedone2 = { box: $('msg-in').value.length, note: (document.querySelector('.msg-omit') || {}).textContent || '' };
+    document.execCommand('undo'); await pump(50); document.execCommand('undo'); await pump(50);   // back to the cut selection, then check it (the check re-draws the box)
+    $('msg-go').click(); await pump(100);
+    out.seqCall = last();
   } catch (e) { out.errors.push(String(e && e.stack || e)); }
   finish(out);
 })();`;
@@ -220,6 +242,16 @@ test('extension message check: a long paste, a long selection and a re-check nev
     assert.equal(res.afterUndo.omitted, 12345 - 8000); assert.ok(res.afterUndo.incomplete && res.afterUndo.verdict !== 'safe', JSON.stringify(res.afterUndo));
     assert.equal(res.cmdRedo, true);
     assert.equal(res.realRedo.note, '', 'redo of the replacement clears it again: ' + res.realRedo.note);
+  });
+  await t.test('the same text reached twice with different counts (delete, select all, paste the prefix, undo twice): the count follows the history state', () => {
+    assert.equal(res.seqDelete, true); assert.equal(res.seqPaste, true); assert.equal(res.seqUndo1, true); assert.equal(res.seqUndo2, true);
+    assert.equal(res.seqDeleted.box, 7900); assert.match(res.seqDeleted.note, /4345/, 'a deletion keeps the count: ' + res.seqDeleted.note);
+    assert.equal(res.seqPasted.same, true); assert.equal(res.seqPasted.note, '', 'the replacing paste clears the count: ' + res.seqPasted.note);
+    assert.equal(res.seqUndone1.box, 7900); assert.match(res.seqUndone1.note, /4345/, 'first undo: ' + res.seqUndone1.note);
+    assert.equal(res.seqUndone2.same, true); assert.match(res.seqUndone2.note, /4345/, 'second undo is the cut selection again: ' + res.seqUndone2.note);
+    assert.equal(res.seqCall.omitted, 12345 - 8000, JSON.stringify(res.seqCall)); assert.ok(res.seqCall.incomplete && res.seqCall.verdict !== 'safe');
+    assert.equal(res.seqRedo1, true); assert.equal(res.seqRedone1.box, 7900); assert.match(res.seqRedone1.note, /4345/);
+    assert.equal(res.seqRedo2, true); assert.equal(res.seqRedone2.note, '', 'redo of the paste clears it again: ' + res.seqRedone2.note);
   });
 });
 
@@ -322,6 +354,26 @@ const VIEW_PAGE = `(async function () {
     out.cmdRedo = document.execCommand('redo'); await pump(500);
     out.realRedo = { note: note(), call: last() };
     off7();
+    // 11. the same text reached twice with different counts: the shared 10 000-character text cut at 8 000, its last 100 deleted, select all and paste the
+    //     original 8 000-character prefix back (count cleared), undo twice: the second undo is the cut share again, with its 2 000 left out
+    var off8 = mountShared(long); await pump(100);
+    var ta8 = q('textarea'), prefix = ta8.value;
+    ta8.focus(); ta8.setSelectionRange(prefix.length - 100, prefix.length);
+    out.seqDelete = document.execCommand('delete'); await pump(500);
+    out.seqDeleted = { boxLen: box(), note: note(), call: last() };
+    ta8 = q('textarea'); ta8.focus(); ta8.select();
+    ta8.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertText', data: 'x' }));
+    out.seqPaste = document.execCommand('insertText', false, prefix); await pump(500);
+    out.seqPasted = { boxLen: box(), same: q('textarea').value === prefix, note: note(), call: last() };
+    out.seqUndo1 = document.execCommand('undo'); await pump(500);
+    out.seqUndone1 = { boxLen: box(), note: note(), call: last() };
+    out.seqUndo2 = document.execCommand('undo'); await pump(500);
+    out.seqUndone2 = { boxLen: box(), same: q('textarea').value === prefix, note: note(), call: last() };
+    out.seqRedo1 = document.execCommand('redo'); await pump(500);
+    out.seqRedone1 = { boxLen: box(), note: note(), call: last() };
+    out.seqRedo2 = document.execCommand('redo'); await pump(500);
+    out.seqRedone2 = { boxLen: box(), note: note(), call: last() };
+    off8();
   } catch (e) { out.errors.push(String(e && e.stack || e)); }
   finish(out);
 })();`;
@@ -389,6 +441,15 @@ test('website #messages view (app/messages.js itself): a cut share keeps its omi
     assert.match(res.realUndo.note, /2000|2,000|2 000/);
     assert.equal(res.cmdRedo, true);
     assert.equal(res.realRedo.call.omitted, 0); assert.equal(res.realRedo.note, '');
+  });
+  await t.test('the same text reached twice with different counts (delete, select all, paste the prefix, undo twice): the count follows the history state', () => {
+    assert.equal(res.seqDelete, true); assert.equal(res.seqPaste, true); assert.equal(res.seqUndo1, true); assert.equal(res.seqUndo2, true);
+    assert.equal(res.seqDeleted.boxLen, 7900); assert.equal(res.seqDeleted.call.omitted, 2000);
+    assert.equal(res.seqPasted.same, true); assert.equal(res.seqPasted.call.omitted, 0); assert.equal(res.seqPasted.note, '');
+    assert.equal(res.seqUndone1.boxLen, 7900); assert.equal(res.seqUndone1.call.omitted, 2000, JSON.stringify(res.seqUndone1.call));
+    assert.equal(res.seqUndone2.same, true); assert.equal(res.seqUndone2.call.omitted, 2000, 'the second undo is the cut share again: ' + JSON.stringify(res.seqUndone2.call));
+    assert.ok(res.seqUndone2.call.incomplete && res.seqUndone2.call.verdict !== 'safe'); assert.match(res.seqUndone2.note, /2000|2,000|2 000/);
+    assert.equal(res.seqRedone1.call.omitted, 2000); assert.equal(res.seqRedone2.call.omitted, 0); assert.equal(res.seqRedone2.note, '');
   });
   await t.test('a paste into the middle is an edit (the count stays); emptied box and Clear forget it', () => {
     assert.equal(res.pasteMiddle.call.omitted, 2000 + Math.max(0, res.pasteMiddle.boxLen - 8000), JSON.stringify(res.pasteMiddle.call));

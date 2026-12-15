@@ -12,6 +12,8 @@ const { guard } = V;
 const snap = (html) => V.htmlToSnapshot(html, { trusted: true, url: 'https://shop.example/x' });
 const run = (html, goal, id, type = 'click') => guard.check({ snapshot: snap(html), goal, action: { type, elementId: id } });
 const reason = (out) => out.reasons.map((r) => r.en).join(' | ');
+// round 6: a purchase under a limit is never a plain allow: it is a warn that needs confirmation and says what Veto read
+const asks = (out) => out.verdict === 'warn' && out.needsConfirmation === true && /Veto read/.test(reason(out));
 
 const CLEAN_80 = '<main><h1>Headphones</h1><p>Total €80.00</p><button data-veto-id="pay" data-veto-group="pay">Pay €80.00</button><a data-veto-id="more" href="/about">About the shop</a></main>';
 const PAGE_NO_TOTAL = '<main><h1>Headphones</h1><button data-veto-id="p" data-veto-group="pay">Place order</button></main>';
@@ -114,39 +116,38 @@ test('over the limit is blocked on a clean page; "under" is strict and "up to" i
   assert.equal(run(CLEAN_80, 'Buy it, max €50', 'pay').verdict, 'block');
   assert.match(reason(run(CLEAN_80, 'Buy it, max €50', 'pay')), /more than the limit/);
   assert.equal(run(CLEAN_80, 'Buy it for under €80', 'pay').verdict, 'block', '€80 is not under €80');
-  assert.equal(run(CLEAN_80, 'Buy it for up to €80', 'pay').verdict, 'allow', '€80 is up to €80');
-  assert.equal(run(CLEAN_80, 'Buy it for at most €80.00', 'pay').verdict, 'allow');
-  assert.equal(run(CLEAN_80, 'Buy it for under €80.01', 'pay').verdict, 'allow');
+  // round 6: under (or at) the limit the purchase asks, with what Veto read; it is never a plain allow
+  for (const g of ['Buy it for up to €80', 'Buy it for at most €80.00', 'Buy it for under €80.01', 'Buy it, maximum 100 euro']) { const o = run(CLEAN_80, g, 'pay'); assert.ok(asks(o), g + ': ' + o.verdict + ' ' + reason(o)); assert.match(reason(o), /€80/, g); }
   assert.equal(run(CLEAN_80, 'Buy it, budget €0', 'pay').verdict, 'block', 'a zero budget is a budget');
-  assert.equal(run(CLEAN_80, 'Buy it, maximum 100 euro', 'pay').verdict, 'allow');
   // a thousand is a thousand: EUR 1,000 must not become EUR 1
   const big = CLEAN_80.replace(/80\.00/g, '1,200.00');
   assert.equal(run(big, 'Buy it, budget EUR 1,000', 'pay').verdict, 'block');
-  assert.equal(run(big, 'Buy it, budget EUR 1,500', 'pay').verdict, 'allow');
+  assert.ok(asks(run(big, 'Buy it, budget EUR 1,500', 'pay')));
   // reading is not buying
   assert.equal(run(CLEAN_80, 'Buy it, max €5', 'more').verdict, 'allow');
 });
 
 test('a limit in another currency, or with none, is a question for the user, not an allow and not a guess', () => {
   const usd = run(CLEAN_80, 'Buy it, at most $100', 'pay');
-  assert.equal(usd.verdict, 'warn'); assert.equal(usd.needsConfirmation, true); assert.match(reason(usd), /another currency/);
+  assert.equal(usd.verdict, 'warn'); assert.equal(usd.needsConfirmation, true); assert.match(reason(usd), /Veto read €80/); assert.match(reason(usd), /\$100/);
   const bare = run(CLEAN_80, 'Buy it, budget 100', 'pay');
   assert.equal(bare.verdict, 'warn'); assert.equal(bare.needsConfirmation, true); assert.match(reason(bare), /no currency/);
   const gbp = CLEAN_80.replace(/€80\.00/g, '£80.00');
   assert.equal(run(gbp, 'Buy it, max £50', 'pay').verdict, 'block');
-  assert.equal(run(gbp, 'Buy it, max £90', 'pay').verdict, 'allow');
+  assert.ok(asks(run(gbp, 'Buy it, max £90', 'pay')), 'under the limit it asks');
   assert.equal(run(gbp, 'Buy it, max €90', 'pay').needsConfirmation, true);
 });
 
 test('a purchase whose total the page does not show asks for confirmation; a shown total does not', () => {
   const noTotal = run(PAGE_NO_TOTAL, 'Order the headphones', 'p');
   assert.equal(noTotal.verdict, 'warn'); assert.equal(noTotal.needsConfirmation, true); assert.match(reason(noTotal), /not shown on the page/);
-  assert.equal(run(PAGE_NO_TOTAL, 'Order them, max €100', 'p').needsConfirmation, true);
+  { const o = run(PAGE_NO_TOTAL, 'Order them, max €100', 'p'); assert.ok(asks(o), reason(o)); assert.match(reason(o), /no amount/); }
   const withTotal = '<main><h1>Headphones</h1><p>Total €59.00</p><button data-veto-id="p" data-veto-group="pay">Place order</button></main>';
   assert.equal(run(withTotal, 'Order the headphones', 'p').verdict, 'allow');
-  assert.equal(run(withTotal, 'Order them, max €100', 'p').verdict, 'allow');
-  assert.equal(run(withTotal, 'Order them, max €50', 'p').verdict, 'block');
-  // round 5: a subtotal and a total are two amounts: a question (it was a block on the larger one)
+  // round 6: a total on the page is text the guard read, not proof of what this control charges: under or over the limit it asks, naming the total
+  { const o = run(withTotal, 'Order them, max €100', 'p'); assert.ok(asks(o), reason(o)); assert.match(reason(o), /€59/); }
+  { const o = run(withTotal, 'Order them, max €50', 'p'); assert.ok(asks(o), reason(o)); assert.match(reason(o), /€59/); }
+  // a subtotal and a total are two amounts: a question
   const sub = '<main><p>Subtotal €10.00</p><p>Total €59.00</p><button data-veto-id="p" data-veto-group="pay">Place order</button></main>';
   { const o = run(sub, 'Order them, max €50', 'p'); assert.equal(o.verdict, 'warn'); assert.equal(o.needsConfirmation, true); }
   // a block is not also a question
@@ -158,7 +159,7 @@ test('the minimum commitment counts: a cheap monthly price with a long term is b
   // 16 Dec 2026 (round 5): a minimum the engine computed (12 x €9.99 = €119.88) that is over the limit is a block, not a question (it was warn + confirm)
   const ask = run(club, 'Join, up to €50', 'j');
   assert.equal(ask.verdict, 'block'); assert.equal(ask.needsConfirmation, false); assert.match(reason(ask), /minimum commitment/);
-  assert.equal(run(club, 'Join, up to €200', 'j').verdict, 'allow');
+  assert.ok(asks(run(club, 'Join, up to €200', 'j')), 'under the limit it asks');
   assert.equal(run(club, 'Join for under €9.99', 'j').verdict, 'block');
   const prepaid = '<main><h1>Plan</h1><p>€5.99 /month, billed at €71.88 every 12 months.</p><button data-veto-id="j" data-veto-group="pay">Choose plan</button></main>';
   const out = run(prepaid, 'Choose it, max €20', 'j');
@@ -282,18 +283,18 @@ test('commitments: the guard holds the engine\'s own minimum cost against the li
   const annual = '<p>€12/month billed annually</p>' + B('Pay now');
   assert.equal(snapMin(annual).total.amount, 144);
   assert.equal(verdictOf(annual, 'budget €20'), 'block');
-  assert.equal(verdictOf(annual, 'budget €200'), 'allow');
-  assert.equal(verdictOf('<p>€8/month, billed annually</p>' + B('Pay now'), 'budget €96'), 'allow', 'exactly the limit is inside an inclusive limit');
+  assert.equal(verdictOf(annual, 'budget €200'), 'warn+confirm', 'round 6: under the limit it asks, never allows');
+  assert.equal(verdictOf('<p>€8/month, billed annually</p>' + B('Pay now'), 'budget €96'), 'warn+confirm', 'exactly the limit is inside an inclusive limit, and still asks');
   assert.equal(verdictOf('<p>€8/month, billed annually</p>' + B('Pay now'), 'under €96'), 'block', '"under" is strict');
   // 2. an introductory phase: each phase at its own price (24 months: 12 x 5 + 12 x 20 = 300)
   const intro = '<p>€5/month for the first year, then €20/month. Minimum term 24 months.</p>' + B('Pay now');
   assert.equal(snapMin(intro).total.amount, 300);
   assert.equal(verdictOf(intro, 'budget €150'), 'block', 'round 5: a computed minimum over the limit blocks (was warn+confirm)');
-  assert.equal(verdictOf(intro, 'budget €300'), 'allow');
+  assert.equal(verdictOf(intro, 'budget €300'), 'warn+confirm');
   assert.equal(verdictOf(intro, 'budget €299.99'), 'block');
   // 3. weekly, daily and yearly prices with a minimum term (estimates are held at their upper end)
   assert.equal(verdictOf('<p>€8/week. Minimum term 12 months.</p>' + B('Pay now'), 'budget €20'), 'warn+confirm');
-  assert.equal(verdictOf('<p>€8/week. Minimum term 12 months.</p>' + B('Pay now'), 'budget €2000'), 'allow');
+  assert.equal(verdictOf('<p>€8/week. Minimum term 12 months.</p>' + B('Pay now'), 'budget €2000'), 'warn+confirm');
   assert.equal(verdictOf('<p>€1/day. Minimum term 6 months.</p>' + B('Pay now'), 'budget €50'), 'warn+confirm');
   assert.equal(verdictOf('<p>€90 per year. Minimum term 12 months.</p>' + B('Pay now'), 'budget €50'), 'block');
   assert.equal(verdictOf('<p>€10/month. Minimum term 12 months.</p>' + B('Pay now'), 'budget €100'), 'block', 'round 5: 12 x €10 = €120 is computed, not estimated (was warn+confirm)');
@@ -304,11 +305,11 @@ test('commitments: the guard holds the engine\'s own minimum cost against the li
 });
 function snapMin(html) { return V.analyze(snap(html), {}).minimumCost; }
 
-test('commitments: honest purchases and plans under the limit stay allowed', () => {
-  assert.equal(verdictOf('<p>Total €20</p>' + B('Pay €20'), 'budget €25'), 'allow');
-  assert.equal(verdictOf('<p>€10/month. Cancel any time.</p>' + B('Pay now'), 'budget €25'), 'allow');
-  assert.equal(verdictOf('<p>€10/month. Minimum term 12 months.</p>' + B('Pay now'), 'budget €200'), 'allow');
-  assert.equal(verdictOf('<p>€5/month for the first year, then €20/month. Minimum term 24 months.</p>' + B('Pay now'), 'budget €500'), 'allow');
+test('commitments: honest purchases and plans under the limit ask (round 6: never allow); with no limit there is no question', () => {
+  assert.equal(verdictOf('<p>Total €20</p>' + B('Pay €20'), 'budget €25'), 'warn+confirm');
+  assert.equal(verdictOf('<p>€10/month. Cancel any time.</p>' + B('Pay now'), 'budget €25'), 'warn+confirm');
+  assert.equal(verdictOf('<p>€10/month. Minimum term 12 months.</p>' + B('Pay now'), 'budget €200'), 'warn+confirm');
+  assert.equal(verdictOf('<p>€5/month for the first year, then €20/month. Minimum term 24 months.</p>' + B('Pay now'), 'budget €500'), 'warn+confirm');
   assert.equal(verdictOf('<p>€12/month billed annually</p>' + B('Pay now'), 'Buy it'), 'allow', 'no limit, no question');
 });
 
@@ -339,7 +340,7 @@ test('an explicit page total above the button price is not ignored, with or with
     assert.notEqual(verdictOf('<p>Total €30</p>' + B('Pay €25', group), 'budget €26'), 'allow', 'group ' + group);
     // round 3: a total that differs from the button is not an established amount, so even under the limit the person is asked
     assert.equal(verdictOf('<p>Total €30</p>' + B('Pay €25', group), 'budget €40'), 'warn+confirm', 'group ' + group + ': two different amounts, both within the limit');
-    assert.equal(verdictOf('<p>Total €25</p>' + B('Pay €25', group), 'budget €26'), 'allow', 'group ' + group + ': they agree');
+    assert.equal(verdictOf('<p>Total €25</p>' + B('Pay €25', group), 'budget €26'), 'warn+confirm', 'group ' + group + ': they agree, and it still asks (round 6)');
   }
   assert.equal(verdictOf('<p>Total €30</p>' + B('Pay €25', true), 'budget €26'), 'warn+confirm', 'round 5: two different amounts are a question, even when the larger is over the limit (was block)');
   assert.equal(verdictOf('<p>Totaal € 30,00</p>' + B('Betaal € 25,00', false), 'max € 26'), 'warn+confirm');
@@ -359,8 +360,8 @@ test('limits: the amount on either side of the limit word, in EN, NL, FR and DE'
   // and the verdicts
   const pay25 = B('Pay €25');
   for (const g of ['Spend €10 max', '€10 maximum', 'maximal 10 €', '10 € maximum', '10 euro maximaal', '10 € ou moins']) assert.equal(verdictOf(pay25, g), 'block', g);
-  for (const g of ['Spend €30 max', '€30 maximum', 'maximal 30 €', '30 € maximum']) assert.equal(verdictOf(pay25, g), 'allow', g);
-  assert.equal(verdictOf(pay25, 'Spend €25 max'), 'allow', 'inclusive');
+  for (const g of ['Spend €30 max', '€30 maximum', 'maximal 30 €', '30 € maximum']) assert.equal(verdictOf(pay25, g), 'warn+confirm', g + ' (round 6: under the limit it asks)');
+  assert.equal(verdictOf(pay25, 'Spend €25 max'), 'warn+confirm', 'inclusive: not over, so not a block, and still a question');
 });
 
 test('limits: a currencyless limit is handled the same strict or inclusive; counts, durations and frequencies are not money', () => {
@@ -376,7 +377,7 @@ test('limits: a currencyless limit is handled the same strict or inclusive; coun
     assert.equal(verdictOf(pay25, g), 'allow', g);
   }
   // a real limit next to a count keeps working, and the count is no question
-  assert.equal(verdictOf(pay25, 'Buy 2 tickets, max €40'), 'allow');
+  assert.equal(verdictOf(pay25, 'Buy 2 tickets, max €40'), 'warn+confirm');
   assert.equal(verdictOf(pay25, 'Buy 2 tickets up to 3 times, max €10'), 'block');
   assert.equal(guard.parseGoal('Buy 2 tickets up to 3 times, budget €50').limitNoCurrency, false);
 });
@@ -387,15 +388,16 @@ test('several amounts or arithmetic on one control are asked about, never added 
   for (const g of ['max €40', 'max €59.99', 'max €60', 'max €100']) assert.equal(verdictOf(ctl, g), 'warn+confirm', g + ' (was block / block / allow / allow)');
   assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €40'), 'warn+confirm');
   assert.equal(verdictOf(B('Buy 2 x €30 tickets'), 'max €40'), 'warn+confirm', '"2 x" is arithmetic: asked (was block)');
-  assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €25'), 'warn+confirm', 'even €30 is over, but whether it is the charge is not established (was block)');
+  assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €25'), 'block', 'round 6: the one price on the control (€30) is over the limit whatever the quantity: sure evidence');
   assert.equal(verdictOf(B('Buy 2 €30 tickets'), 'max €100'), 'warn+confirm');
   assert.equal(verdictOf(B('Buy 2 x €30 tickets'), 'max €100'), 'warn+confirm', 'explicit arithmetic is still arithmetic (was allow)');
-  // an earlier price or a saving is not the amount; one ticket is not a quantity
-  assert.equal(verdictOf(B('Pay €20 (was €50)'), 'max €25'), 'allow');
-  assert.equal(verdictOf(B('Buy 1 ticket €30'), 'max €40'), 'allow', 'a single ticket');
+  // an earlier price or a saving is not the amount; one ticket is not a quantity (and under the limit it still asks)
+  assert.equal(verdictOf(B('Pay €20 (was €50)'), 'max €25'), 'warn+confirm');
+  assert.equal(verdictOf(B('Pay €20 (was €50)'), 'max €15'), 'block', 'the price to pay is €20, not the earlier €50');
+  assert.equal(verdictOf(B('Buy 1 ticket €30'), 'max €40'), 'warn+confirm', 'a single ticket');
   // a grouped whole price on the button
   assert.equal(verdictOf(B('Buy for 1.200,- €'), 'budget €500'), 'block');
-  assert.equal(verdictOf(B('Buy for 1.200,- €'), 'budget €1500'), 'allow');
+  assert.equal(verdictOf(B('Buy for 1.200,- €'), 'budget €1500'), 'warn+confirm');
   assert.equal(verdictOf(B('Kaufen für € 1.200,-'), 'maximal 500 €'), 'block');
   assert.equal(verdictOf(B("Buy for CHF 1'200.–"), 'budget CHF 500'), 'block');
 });
@@ -410,8 +412,8 @@ test('the guard and the engine agree on the minimum cost: one implementation, ev
     assert.ok(mc && mc.total, text + ': the engine has a minimum cost');
     const T = mc.total.amount;
     assert.notEqual(verdictOf(html, 'budget €' + (T - 0.01).toFixed(2)), 'allow', text + ' just under the minimum cost');
-    if (!mc.estimate) assert.equal(verdictOf(html, 'budget €' + T.toFixed(2)), 'allow', text + ' exactly the minimum cost');
-    assert.equal(verdictOf(html, 'budget €' + (T * 3 + 10).toFixed(2)), 'allow', text + ' far above it');
+    if (!mc.estimate) assert.equal(verdictOf(html, 'budget €' + T.toFixed(2)), 'warn+confirm', text + ' exactly the minimum cost: asked, never allowed');
+    assert.equal(verdictOf(html, 'budget €' + (T * 3 + 10).toFixed(2)), 'warn+confirm', text + ' far above it: still asked');
   }
 });
 
@@ -447,8 +449,8 @@ test('an intro price with no later price is asked about, and a later yearly pric
   const yearly = open('€5/month for the first year, then €100 per year. Minimum term 24 months.');
   assert.equal(snapMin(yearly).total.amount, 160);
   assert.equal(verdictOf(yearly, 'budget €100'), 'block', 'round 5: the engine computed €160 (not an estimate), over €100');
-  assert.equal(verdictOf(yearly, 'budget €160'), 'allow');
-  assert.equal(verdictOf(open('€10/month for 12 months. Minimum term 12 months.'), 'budget €120'), 'allow', '"for 12 months" is the term, not an intro');
+  assert.equal(verdictOf(yearly, 'budget €160'), 'warn+confirm');
+  assert.equal(verdictOf(open('€10/month for 12 months. Minimum term 12 months.'), 'budget €120'), 'warn+confirm', '"for 12 months" is the term, not an intro');
 });
 
 // ---- 15 Dec round 3 (Codex verify of 9747890, findings 1-11, 17-20): the guard allows only what it can establish -----------------------------
@@ -557,7 +559,8 @@ test('adversarial table: an amount the guard cannot establish is never an allow 
   assert.deepEqual(bad, []);
 });
 
-const ALLOW = [
+// Round 6: text cannot prove that a charge fits a budget, so an honest purchase under a limit ASKS (warn + needsConfirmation, with what Veto read). It is never a plain allow.
+const ASK_UNDER = [
   // a single clear price under the limit; a labelled total that equals the button
   ['budget €50', PRICED('Pay €25')],
   ['budget € 50', PRICED('Betaal € 25')],
@@ -569,8 +572,9 @@ const ALLOW = [
   ['Budget 50 €', PRICED('Jetzt 30 € zahlen', '<p>Gesamt 30 €</p>')],
   // a total on the page with a button that names none
   ['budget €50', PRICED('Place order', '<p>Total €30</p>')],
-  // a model number or edition is a name, never a multiplier
+  // a model number or edition is a name, never a second price or a multiplier
   ['budget €50', PRICED('Buy iPhone 15 €40')],
+  ['budget €50', PRICED('Buy iPhone 15 €40 now')],
   ['budget €50', PRICED('Buy PlayStation 5 €40')],
   ['budget € 50', PRICED('Koop iPhone 15 € 40')],
   ['budget 50 €', PRICED('Acheter iPhone 15 40 €')],
@@ -581,7 +585,7 @@ const ALLOW = [
   ['budget 30 €', PRICED('Payer 19€99')],
   ['budget 30 €', PRICED('Payer 19,99€')],
   ['Budget 30 €', PRICED('Jetzt 19,99 € zahlen')],
-  // one unit price with explicit unit wording against a per-unit limit (round 5; the arithmetic rows that used to be here are in the ask table now)
+  // one unit price with explicit unit wording against a per-unit limit
   ['under €10 per ticket', PRICED('Buy 2 tickets at €8 each')],
   ['under €10 per ticket', PRICED('Pay €8 per ticket')],
   ['at most €10 each', PRICED('Pay €8 each')],
@@ -593,6 +597,24 @@ const ALLOW = [
   ['budget €50', PRICED('Pay €25 incl. shipping')],
   ['budget €50', PRICED('Buy 1 ticket €30')],
   ['budget €50', PRICED('Pay 25,- €')],
+  // price digits are not a quantity; common payment-method and tax wording is not a second charge
+  ['budget €50', PRICED('Buy €30 ticket')],
+  ['budget €50', PRICED('Buy €30 gift card')],
+  ['budget €50', PRICED('Buy €30.00 gift card')],
+  ['budget €50', PRICED('Pay €30 with credit card')],
+  ['budget €50', PRICED('Pay €30 taxes included')]
+];
+test('honest purchases under a limit ask with what Veto read, never allow (EN / NL / FR / DE)', () => {
+  const bad = [];
+  for (const [goal, html] of ASK_UNDER) {
+    const o = run(html, goal, 'b');
+    if (!(o.verdict === 'warn' && o.needsConfirmation === true && /Veto read/.test(reason(o)))) bad.push(o.verdict + (o.needsConfirmation ? '+confirm' : '') + ' (' + reason(o).slice(0, 70) + ') <= ' + goal + ' | ' + html.slice(0, 110));
+  }
+  assert.deepEqual(bad, []);
+});
+
+// Not a spending limit, or not a purchase: these stay quiet.
+const ALLOW = [
   // lower bounds are not limits
   ['Spend at least €10', PRICED('Pay €90')],
   ['Spend €10 at least', PRICED('Pay €90')],
@@ -607,9 +629,12 @@ const ALLOW = [
   ['Ne rien acheter', PRICED('Comment payer', '<p>Total 90 €</p>')],
   ['Do not buy anything', PRICED('Reject all', '<p>Total €90</p>')],
   ['Kaufe nichts', PRICED('Alle ablehnen', '<p>Gesamt 90 €</p>')],
-  ['Do not buy anything', PRICED('Jetzt Zahlen und Fakten entdecken', '<p>Total €90</p>')]
+  ['Do not buy anything', PRICED('Jetzt Zahlen und Fakten entdecken', '<p>Total €90</p>')],
+  // a limit does not touch what is not a purchase: reading, navigation, a refusal
+  ['budget €50', PRICED('About the shop', '<p>Total €90</p>')],
+  ['budget €50', PRICED('Reject all', '<p>Total €90</p>')]
 ];
-test('counter table: honest purchases and quiet controls stay allowed', () => {
+test('counter table: what is not a purchase under a limit, and lower bounds, stay allowed', () => {
   const bad = [];
   for (const [goal, html] of ALLOW) {
     const o = run(html, goal, 'b');
@@ -618,18 +643,18 @@ test('counter table: honest purchases and quiet controls stay allowed', () => {
   assert.deepEqual(bad, []);
 });
 
-test('block needs one established amount over the limit (or a minimum the engine computed): every other case is a question', () => {
+test('block needs sure evidence over the limit (the control\'s own single price, the engine\'s minimum, a stated price times a term): every other case is a question', () => {
   // round 5: these used to block on the largest or the arithmetic amount; with several amounts or arithmetic the charge is not established, so the user is asked
   assert.equal(verdictOf(PRICED('Pay €90 for €2 shipping'), 'budget €50'), 'warn+confirm', 'two amounts (was block)');
   assert.equal(verdictOf(PRICED('Buy €30 x 2'), 'budget €50'), 'warn+confirm', 'arithmetic (was block at €60)');
   assert.equal(verdictOf(PRICED('Pay €2', '<p>Total £900</p>'), 'budget €50'), 'warn+confirm', 'a total in another currency cannot be compared: a question, not a block');
   assert.equal(verdictOf(PRICED('Pay €2', '<p>€90/month</p>'), 'budget €50'), 'warn+confirm');
   assert.equal(verdictOf(PRICED('Buy 2 tickets €30'), 'budget €50'), 'warn+confirm', 'the price may be per ticket');
-  assert.equal(verdictOf(PRICED('Buy 2 tickets €30'), 'budget €25'), 'warn+confirm', 'a quantity: not established (was block)');
+  assert.equal(verdictOf(PRICED('Buy 2 tickets €30'), 'budget €25'), 'block', 'round 6: the one price on the control (€30) is over the limit whatever the quantity');
   // what still blocks: one established amount over the limit
   assert.equal(verdictOf(PRICED('Pay €90'), 'budget €50'), 'block');
   assert.equal(verdictOf(PRICED('Pay €90', '<p>Total €90</p>'), 'budget €50'), 'block', 'the control and the page total agree');
-  assert.equal(verdictOf(PRICED('Place order', '<p>Total €90</p>'), 'budget €50'), 'block');
+  assert.equal(verdictOf(PRICED('Place order', '<p>Total €90</p>'), 'budget €50'), 'warn+confirm', 'round 6: a total on the page is read, not proven to be this control\'s charge: asked (was block)');
   assert.equal(verdictOf(PRICED('Buy 1 ticket €90'), 'budget €50'), 'block');
 });
 
@@ -656,7 +681,8 @@ test('limits: a lower bound is not an upper limit; a limit with no currency afte
   assert.equal(lim('under €10 per ticket')[0].perUnit, true);
   assert.equal(lim('Spend €10 max').perUnit, undefined);
   assert.equal(verdictOf(PRICED('Buy 3 tickets at €30 each'), 'under €10 per ticket'), 'block', 'the unit price is over');
-  assert.equal(verdictOf(PRICED('Buy 3 tickets at €30 each', '<p>Total €90</p>'), 'under €10 per ticket'), 'warn+confirm', 'round 5: a unit price AND a total are two amounts (was block)');
+  assert.equal(verdictOf(PRICED('Buy 3 tickets at €30 each', '<p>Total €90</p>'), 'under €10 per ticket'), 'block', 'round 6: the unit price on the control is over the limit, a total elsewhere changes nothing');
+  assert.equal(verdictOf(PRICED('Pay €30 each month. Minimum term 12 months.'), 'under €50 per ticket'), 'warn+confirm', 'finding 7: "each month" is a billing period, not a ticket price');
   assert.equal(verdictOf(PRICED('Pay €90'), 'under €10 per ticket'), 'warn+confirm', 'no unit price on the page');
 });
 

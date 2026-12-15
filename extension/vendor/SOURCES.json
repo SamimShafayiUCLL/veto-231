@@ -17,23 +17,23 @@
       "injected": true
     },
     "veto-core.js": {
-      "bytes": 424723,
-      "sha256": "c6b48e7499d1aa98159c6de911c23cd58033fcd3a0a9dc87a50cfe66dbb88a02",
+      "bytes": 428402,
+      "sha256": "fe912961bf26a87d332c8671b2d8eb3243557cd66855fc44cc56312fb196af7c",
       "injected": true
     },
     "veto-html.js": {
-      "bytes": 46441,
-      "sha256": "a8b617a55ec1fe76294d182ec5617d216bdea744c2b96d81e1ec602f06fe72fd",
+      "bytes": 47787,
+      "sha256": "c2df24add99f3744d7b14490fde8e3f27ee4360b7cf2c6f4dd446bf9129cc682",
       "injected": false
     },
     "veto-guard.js": {
-      "bytes": 106642,
-      "sha256": "8ffdde7451fa5763f1da22abd052f3c866c7602567870663f318883f55d57c10",
+      "bytes": 101475,
+      "sha256": "50d440e80b8add8b12eaa5b2372f93d95fb1695ced60385de745a47995b3c32e",
       "injected": false
     },
     "veto-sensor.js": {
-      "bytes": 248887,
-      "sha256": "833e5ec4ab7f1b028f4ba4ca8188d71b60bd0acfa671a18012632fd64ecb4bff",
+      "bytes": 257851,
+      "sha256": "a0be38325e1c43c0a40cec24b8cabddf56ff78d576ab0aca3b3cf8d62a749606",
       "injected": true
     },
     "veto-msg.js": {

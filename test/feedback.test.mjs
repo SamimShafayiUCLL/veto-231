@@ -145,6 +145,32 @@ test('scrub: user information goes first, for any host form: single-label names,
   }
 });
 
+test('scrub: explicit user:pass@authority is credentials whatever the host looks like or whether a path follows (audit finding 24)', () => {
+  const cases = [
+    ['alice:pass@localhost:8080', 'localhost'],
+    ['alice:pass@internal', 'internal'],
+    ['alice:pass@localhost', 'localhost'],
+    ['alice:pass@fileserver:445', 'fileserver'],
+    ['alice:pass@intranet.corp.example', 'intranet.corp.example'],
+    ['alice:pass@[::1]:8080', '[ip]'],
+    ['alice:pass@192.168.0.4:22', '[ip]'],
+    ['bob:hunter2@nas', 'nas'],
+    ['Bob.Smith:p4ss%21@Printer', 'printer']
+  ];
+  for (const [input, want] of cases) {
+    assert.equal(scrub(input), want, input);
+    assert.equal(scrub('see ' + input + ', thanks'), 'see ' + want + ', thanks', 'in a sentence: ' + input);
+    assert.ok(!/alice|bob|pass|hunter2|p4ss/i.test(scrub(input)), 'no credentials left: ' + input);
+  }
+  // counter-tests: plain addresses stay [email]; a sentence with an "@" stays readable
+  for (const [input, want] of [['anna@mail.example', '[email]'], ['write to anna.dupont+shop@mail.example now', 'write to [email] now'], ['mailto:anna@mail.example', 'mailto:[email]'], ['meet @ 5pm at the station', 'meet @ 5pm at the station'], ['see you@home', 'see you@home']])
+    assert.equal(scrub(input), want, input);
+  // linear time on long runs of the credential shape
+  const t0 = Date.now();
+  scrub('a:'.repeat(5000) + '@' + 'b'.repeat(5000)); scrub('x:y@'.repeat(3000)); scrub(('u:p@h' + ' ').repeat(2000));
+  assert.ok(Date.now() - t0 < 3000, 'linear: ' + (Date.now() - t0) + ' ms');
+});
+
 test('scrub: counter-cases for user information: plain e-mail addresses stay [email], sentences with "@" stay readable', () => {
   const cases = [
     ['write to anna@mail.example now', 'write to [email] now'],

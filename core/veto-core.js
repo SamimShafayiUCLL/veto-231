@@ -192,6 +192,7 @@
   const RE_SYM_FIRST = /^(?:€|US\$|CA\$|CDN\$|AU\$|C\$|A\$|\$|£)/;
   const RE_NUM_BEFORE = /(?<![\p{L}\d.,'’])(\d{1,3}(?:[.,'’    ]\d{3})+|\d+)[   ]?$/u;
   const RE_QTY_NOUN_NEXT = new RegExp('^\\s?' + QTY_NOUN_AFTER, 'i');
+  const RE_ALT_CUE = /^(?:now|nu|maintenant|jetzt|nun|total|totaal|only|just|nur|enkel|alleen|seulement|for|voor|pour|f[üu]r|and|en|et|und|plus|then|dan|puis|dann|only|today|vandaag|aujourd'hui|heute|à|a|at|each|x)$/i;
   function withAltReadings(s, list) {
     let out = null;
     for (let i = 0; i < list.length; i++) {
@@ -205,6 +206,9 @@
       if (!isFinite(amount) || !(amount > 0)) continue;
       // positive evidence that the first number is a quantity: a counted noun after the price ("2 €30 tickets"), or a small whole number with the price ending the text ("Buy 2 €99")
       if (RE_QTY_NOUN_NEXT.test(rest) || (amount <= 20 && amount === Math.floor(amount) && /^\s*(?:$|[.,;:!?)\]])/.test(rest))) continue;
+      // a number that follows a name is a model or size ("iPhone 15 €40 now", "Galaxy S 24 €40"), not a second price: only a verb or a small joining word in front of it leaves it open
+      const wd = /([\p{L}][\p{L}\d'’-]*)[\s\u00a0]*$/u.exec(s.slice(Math.max(0, numAt - 24), numAt));
+      if (wd && !RE_ALT_CUE.test(wd[1]) && purchaseIntent(wd[1]).kind === 'none') continue;
       void at;
       if (!out) out = list.slice();
       p.alt = true;
@@ -667,6 +671,21 @@
     '(?:returned|sent back|destroyed|blocked|suspended|deactivated|locked|frozen|teruggestuurd|retour gestuurd|geretourneerd|vernietigd|geblokkeerd|opgeschort|gedeactiveerd|bevroren|retourné|renvoyé|détruit|bloqué|suspendu|désactivé|gelé)' +
     '|(?:extra|additional|bijkomende|supplémentaires?) (?:costs|fees|kosten|boete|frais)|\\ba fine\\b|\\bfined\\b|\\bpenalty\\b|\\bboete\\b|\\bamende\\b|legal action|juridische stappen|deurwaarder|incasso|huissier|poursuites|recouvrement' +
     '|(?:zurückgesendet|zurückgeschickt|vernichtet|gesperrt|blockiert|deaktiviert|eingefroren|gelöscht|retourniert|stillgelegt|suspendiert|eingeschränkt)|(?:zusätzliche|weitere|extra) (?:kosten|gebühren|mahngebühren)|mahngebühr\\w*|\\bbußgeld\\b|\\bstrafe\\b|\\bgeldstrafe\\b|\\binkasso\\b|rechtliche (?:schritte|konsequenzen|maßnahmen)|(?:strafrechtliche|gerichtliche)[rn]? (?:verfolgung|schritte)|strafanzeige|zwangsvollstreckung|gerichtsvollzieher|mahnverfahren');
+  // ONE card-field predicate for the HTML reader, the sensor and the agent guard (Veto.util.cardFieldAttrs for an element's attributes, Veto.util.isCardField for the
+  // words an element reached the engine with): the autocomplete tokens cc-*, names, ids, placeholders and labels in EN / NL / FR / DE, and a card-shaped numeric box.
+  const RE_CARD_NAME = /(?:^|[^a-z])(?:cc-[a-z]|card[\s_-]?(?:number|no|num|nr|holder|exp\w*|cvc|cvv|csc|verification)|cc[\s_-]?(?:number|num|csc|cvc|cvv|exp\w*|name|type)|(?:credit|debit|bank|payment)[\s_-]?card|cvc|cvv|csc|iban|expiry|expiration|kaart(?:nummer|nr|houder)?|bankkaart|kredietkaart|creditcard|vervaldatum|carte[\s_-]?(?:bancaire|bleue|de[\s_-]?cr[eé]dit)|num[eé]ro[\s_-]?de[\s_-]?(?:la[\s_-]?)?carte|date[\s_-]?d.expiration|cryptogramme|titulaire|kartennummer|kreditkarte(?:nummer)?|karteninhaber|kartenpr[uü]fnummer|pr[uü]fnummer|pr[uü]fziffer|ablaufdatum|g[uü]ltig[\s_-]?bis|sicherheitscode)(?![a-z])/i;
+  function cardFieldAttrs(o) {
+    o = o || {};
+    const ty = String(o.type || 'text').toLowerCase();
+    if (/^(?:hidden|checkbox|radio|submit|button|reset|image|range|color|file)$/.test(ty)) return false;
+    if (String(o.autocomplete || '').toLowerCase().split(/\s+/).some(function (t) { return t.indexOf('cc-') === 0; })) return true;
+    const hints = [o.name, o.id, o.placeholder, o.ariaLabel, o.title, o.label].filter(function (x) { return typeof x === 'string' && x; }).join(' ');
+    if (RE_CARD_NAME.test(hints) || (RE_CARD_FIELD.test(hints) && !RE_PIN_LABEL.test(hints))) return true;
+    if (/\d{4}[\s-]\d{4}[\s-]\d{4}/.test(String(o.placeholder || ''))) return true;
+    const ml = parseInt(o.maxlength, 10);
+    return String(o.inputmode || '').toLowerCase() === 'numeric' && ml >= 13 && ml <= 23;
+  }
+  function isCardFieldText(t) { t = String(t == null ? '' : t); return RE_CARD_FIELD.test(t) || RE_CARD_NAME.test(t); }
   const RE_CARD_FIELD = R('card ?number|kaartnummer|numéro de (?:la )?carte|\\bcvv\\b|\\bcvc\\b|expiry|vervaldatum|date d\'expiration|\\biban\\b|pin ?code|code pin|response code|card reader|kaartlezer|security code|beveiligingscode|code de sécurité|cryptogramme|kartennummer|kreditkartennummer|karten-?nr|prüfziffer|sicherheitscode|kartenprüfnummer|ablaufdatum|geheimzahl|kartenleser', 'i');
   const RE_NARRATIVE = R(
     '(?:parcel|package|shipment|delivery|pakket|pakje|zending|levering|bezorging|colis|envoi|livraison|paket|sendung)[^.!?]{0,60}(?:on hold|\\bheld\\b|is waiting|awaiting|could ?n[o\']t be delivered|undeliverable|failed|pending|wacht|in afwachting|niet (?:kunnen |konden |kon )?(?:worden )?(?:bezorg|gelever|afgelever)\\w*|vastgehouden|tegengehouden|geblokkeerd|en attente|n\'a pas pu être (?:livré|distribué)|retenu|bloqué|en souffrance|suspendu)' +
@@ -757,8 +776,10 @@
   const RE_WEAK_WORD = /^(?:join|confirm|continue to payment|get (?:it|started|plus)|start\b|bevestig|word lid|doorgaan naar betal|confirmer|débloquer|profiter|beitreten|bestätige|mitglied werden|j['’]en profite)/i;
   const RE_SUB_WORD = /^(?:subscribe|abonneer|abonnez|abonniere|abonneren|abonnieren|s['’]abonner|je m['’]abonne)/i;
   // negator right in front of the verb, with nothing but small connecting words between ("do not want to", "te", "zu")
-  const RE_NEG_BEFORE = /(?:^|[^\p{L}])(?:do(?:es)?(?:n['’]t| not)|don['’]t|never|not|no|without|cannot|can['’]t|won['’]t|nicht|nie|niemals|kein\w*|ohne|niet|nooit|geen|zonder|ne\s+(?:pas|jamais|plus)|pas|jamais|sans|stop|cancel|annul\w*|annuleer|annuleren|stornier\w*|abbestell\w*|opzeg\w*|r[ée]sili\w*|kündig\w*|unsubscribe)(?:\s+(?:to|te|zu|de|d['’]|want(?:ed)?\s+to|wish\s+to|need\s+to|will|ever|bitte|please|my|your|the|this|mijn|uw|jouw|mon|ma|mes|meine[nrms]?|deine[nrms]?|ihre[nrms]?|an?|any|een|une?|ein|eine))*\s*$/iu;
-  const RE_NEG_AFTER = /^\s*(?:nicht|niet|nooit|nie|pas|jamais|never|not)(?![\p{L}])/iu;
+  const RE_NEG_BEFORE = /(?:^|[^\p{L}])(?:do(?:es)?(?:n['’]t| not)|don['’]t|never|not|no|without|cannot|can['’]t|won['’]t|nicht|nie|niemals|kein\w*|ohne|niet|nooit|geen|zonder|ne\s+(?:pas|jamais|plus)|pas|jamais|sans|stop|cancel|annul\w*|annuleer|annuleren|stornier\w*|abbestell\w*|opzeg\w*|r[ée]sili\w*|kündig\w*|unsubscribe|not\s+now|niet\s+nu|nicht\s+jetzt|pas\s+maintenant)(?:\s+(?:to|te|zu|now|nu|jetzt|maintenant|de|d['’]|want(?:ed)?\s+to|wish\s+to|need\s+to|will|ever|bitte|please|my|your|the|this|mijn|uw|jouw|mon|ma|mes|meine[nrms]?|deine[nrms]?|ihre[nrms]?|an?|any|een|une?|ein|eine))*\s*$/iu;
+  // A negator right AFTER the verb only counts where the language puts it there ("betaal niet", "zahle nicht", "payez pas") and the clause ends or goes on with a time word
+  // ("niet meer", "nicht jetzt"): "Order not refundable", "Pay not later than today" and "Betaal niet later dan vandaag" are qualifiers of a purchase, not a refusal of it.
+  const RE_NEG_AFTER = /^\s*(?:nicht|niet|nooit|nie|pas|jamais)(?![\p{L}])(?=\s*(?:$|[.,;:!?)|/]|[-–—](?=\s|$)|(?:mehr|meer|jetzt|nu|nun|hier|daar|dort|maintenant|plus|encore|vandaag|heute|aujourd)(?![\p{L}])))/iu;
   // an information head noun that closes the label ("Order information", "Pay by card FAQ", "Order help")
   const RE_INFO_TAIL = /(?:^|[^\p{L}])(?:information|informations|info|infos|informatie|informationen|faqs?|help|hulp|hilfe|aide|support|uitleg|explanation|guide)(?:\s+(?:page|pagina|seite|center|centre|centrum|zentrum))?[\s)\]?.!:]*$/iu;
   // ...unless it is the thing that is used to pay ("with saved information", "mijn gegevens"), or the verb stands alone before an "and" ("Pay and get help")
@@ -1379,6 +1400,8 @@
         // sensor metadata, kept only in its validated shape: what kind of secret a field takes, and that a checkbox is a filter facet
         secret: e.secret === 'password' || e.secret === 'card' || e.secret === 'code' ? e.secret : undefined,
         facet: e.facet === true ? true : undefined,
+        // a genuine form field (checkbox, radio, select), as the reader or the sensor saw it: the browser leaves a disabled one out of the submission
+        native: e.native === true ? true : undefined,
         // availability: a control nobody can press (disabled, inert) or that is itself hidden for good; set only when true
         disabled: e.disabled === true ? true : undefined, inert: e.inert === true ? true : undefined, hidden: e.hidden === true ? true : undefined
       });
@@ -1800,6 +1823,8 @@
   function isTrue(v) { return v === true; }
   // One availability predicate for every check that is about what a person can do with a control: not switched off, not inert, not hidden for good.
   // (A control in a closed panel is a deeper layer, not an unavailable one.) A disabled "Reject all" is no refusal; a disabled pre-ticked box is no trick to act on.
+  // A native form field that is disabled is not submitted. (A custom box that only says aria-disabled still is: nothing stops the page reading it.)
+  function notSent(el) { return !!el && el.native === true && flagged(el.disabled); }
   function available(el, any) { const set = any ? flagged : isTrue; return !!el && !set(el.disabled) && !set(el.inert) && !set(el.hidden); }
 
   // Is this box part of a cookie / consent dialog? Judged by the text around the box, not the whole page:
@@ -1940,9 +1965,10 @@
   function detectExtrasAndFees(ctx) {
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      // A box that is ticked takes effect whether or not a person can still change it (hidden, inert or disabled does not stop it being sent). Availability
+      // A box that is ticked takes effect whether or not a person can still change it (hidden or inert does not stop it being sent). Availability
       // only decides what may be recommended as a remedy (the guard's safer action), never whether the trick is found.
-      if (el.checked !== true) continue;
+      // The one exception is a native form field that is disabled: the browser leaves it out of the submission, so it applies nothing.
+      if (el.checked !== true || notSent(el)) continue;
       // The person ticked it themselves (sensor knows preset === false): never "switched on for you". Undefined = unknown, keep flagging.
       if (el.preset === false) continue;
       if (el.group === 'consent' || el.group === 'plan') continue;
@@ -2091,7 +2117,7 @@
     // Pre-set data sharing
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      if (!isToggle(el) || el.checked !== true || el.preset === false) continue;
+      if (!isToggle(el) || el.checked !== true || el.preset === false || notSent(el)) continue;
       if (el.group !== 'consent' && !(ctx.consentCtx && el.group === undefined)) continue;
       if (RE_NECESSARY.test(el.text)) continue;
       if (el.group !== 'consent' && (isSettingsPage(ctx) || RE_OWN_DISPLAY.test(el.text))) continue;
@@ -4374,6 +4400,6 @@
     HELP: HELP,
     version: ENGINE,
     // Small pure helpers, exported for the guard, the scanner and the tests.
-    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, purchaseIntent: purchaseIntent, isDecline: function (t) { return RE_DECLINE_START.test(t); }, available: available, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
+    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, purchaseIntent: purchaseIntent, isDecline: function (t) { return RE_DECLINE_START.test(t); }, available: available, isCardField: isCardFieldText, cardFieldAttrs: cardFieldAttrs }
   };
 });

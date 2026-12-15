@@ -209,6 +209,14 @@
   }
   // Disabled as a browser treats it: the boolean attribute on a form control (presence is enough), aria-disabled on anything else,
   // or a disabled <fieldset> around it (its first <legend> excepted, as in HTML).
+  // The engine's own helpers (the card-field predicate), found when this reader runs: in a page after the core script, or required in Node.
+  function coreUtil() {
+    try {
+      if (root && root.Veto && root.Veto.util) return root.Veto.util;
+      if (typeof module === 'object' && module.exports && typeof require === 'function') return require('./veto-core.js').util;
+    } catch (e) { /* no core: the reader still works */ }
+    return null;
+  }
   function isDisabled(node) {
     const formCtl = /^(?:button|input|select|textarea|option|optgroup|fieldset)$/.test(node.tag);
     if (formCtl && 'disabled' in node.attrs) return true;
@@ -472,6 +480,13 @@
         if (isDisabled(node)) out.disabled = true;
         if (isInert(node)) out.inert = true;
         if (selfHidden(node)) out.hidden = true;
+        // a genuine form field (the browser itself submits or leaves out a checkbox, radio or select; a custom box with an ARIA role does neither)
+        if (/^(?:input|select)$/.test(node.tag) && /^(?:checkbox|radio|switch|option)$/.test(el.role)) out.native = true;
+        // a field that asks for a card: the engine's one predicate (autocomplete cc-*, names, labels in four languages, a card-shaped numeric box)
+        if (el.role === 'input' && (node.tag === 'input' || node.tag === 'textarea')) {
+          const U = coreUtil();
+          if (U && typeof U.cardFieldAttrs === 'function' && U.cardFieldAttrs({ type: a.type || 'text', autocomplete: a.autocomplete, name: a.name, id: a.id, placeholder: a.placeholder, ariaLabel: a['aria-label'], title: a.title, label: labelText(node).text, inputmode: a.inputmode, maxlength: a.maxlength })) out.secret = 'card';
+        }
       }
       out.prominence = el.prominence;
       out.layer = el.layer;
