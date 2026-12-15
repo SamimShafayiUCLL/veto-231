@@ -10,7 +10,11 @@
        of the model's text and requires each one to exist in the report (or in the facts built from it).
        9,99 / 9.99 / 1,800 / 1 800 / twelve / "1 year" = "12 months" are normalised before comparing.
        Also not ok: wrong language, empty, or a ramble (more than 8 sentences or 900 characters).
+       Typed: amounts must match a sum AND currency (and period) in the report, dates must be dates of the report, phone
+       numbers, e-mails and domains must be exactly ones the report names, quotes must be ordered spans of ONE report text.
+       Advice or reassurance against a flag/pause/block ("pay now", "this is fine", "kostenlos") is not ok (EN/NL/FR/DE).
        Not ok -> the UI shows template() instead. The check covers facts, not wording: it cannot prove a sentence is right.
+   Veto.explain.sanitizeReport(obj) -> { ok, report | error }: schema, bounds and size check of a pasted report; returns a clean copy.
    Veto.explain.template(report, lang, { minor }) -> string
        Deterministic plain-language explanation from the engine's own texts. Always available, no model.
 
@@ -452,39 +456,143 @@
     return null;
   }
 
+  /* ---- dates, amounts and contacts (typed facts) ---- */
+  const MONTHS = { jan: 1, january: 1, januari: 1, janvier: 1, januar: 1, 'jänner': 1, janner: 1, feb: 2, february: 2, februari: 2, 'février': 2, fevrier: 2, februar: 2,
+    mar: 3, march: 3, maart: 3, mars: 3, 'märz': 3, marz: 3, maerz: 3, apr: 4, april: 4, avril: 4, may: 5, mei: 5, mai: 5, jun: 6, june: 6, juni: 6, juin: 6,
+    jul: 7, july: 7, juli: 7, juil: 7, juillet: 7, aug: 8, august: 8, augustus: 8, 'août': 8, aout: 8, sep: 9, sept: 9, september: 9, septembre: 9,
+    oct: 10, october: 10, oktober: 10, octobre: 10, nov: 11, november: 11, novembre: 11, dec: 12, december: 12, 'décembre': 12, decembre: 12, dezember: 12, dez: 12 };
+  const MON = Object.keys(MONTHS).sort(function (a, b) { return b.length - a.length; }).join('|');
+  const SP = '[\\s\\u00a0\\u202f]';
+  const NOT_DUR = '(?!' + SP + '*(?:months?|days?|weeks?|years?|maanden|dagen|jours?|mois|tage|monate|jaar|jaren))';
+  const DATE_RE = new RegExp(
+    '(\\d{4})-(\\d{1,2})-(\\d{1,2})(?!\\d)' +
+    '|(\\d{1,2})([./-])(\\d{1,2})\\5(\\d{4}|\\d{2})(?!\\d)' +
+    '|(\\d{1,2})(?:st|nd|rd|th|er)?\\.?' + SP + '+(?:of' + SP + '+|de' + SP + '+|d\')?(' + MON + ')\\.?(?![A-Za-zÀ-ÿ])(?:' + SP + '+(\\d{4})(?!\\d))?' +
+    '|(?:^|[^A-Za-zÀ-ÿ])(' + MON + ')\\.?' + SP + '+(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)' + NOT_DUR + '(?:,?' + SP + '+(\\d{4})(?!\\d))?', 'gi');
+  function dateTok(y, mo, d, index, raw) {
+    mo = +mo; d = +d;
+    if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return null;
+    y = y == null ? null : (+y < 100 ? 2000 + (+y) : +y);
+    return { kind: 'date', text: raw, index: index, full: y == null ? null : y + '-' + mo + '-' + d, part: mo + '-' + d };
+  }
+  /* dd/mm/yyyy is the European reading; mm/dd only when the first number cannot be a day-of-month-first date */
+  function numericDate(a, b, y, index, raw) {
+    a = +a; b = +b;
+    if (a <= 31 && b <= 12) return dateTok(y, b, a, index, raw);
+    if (b <= 31 && a <= 12) return dateTok(y, a, b, index, raw);
+    return null;
+  }
+  function findDates(text) {
+    const out = [];
+    let m;
+    DATE_RE.lastIndex = 0;
+    while ((m = DATE_RE.exec(text))) {
+      let start = m.index, tok = null;
+      if (m[11]) start = m.index + m[0].indexOf(m[11]);
+      const prev = start > 0 ? text.charAt(start - 1) : '';
+      if (/[\d.,\/-]/.test(prev) && !m[11]) { DATE_RE.lastIndex = m.index + 1; continue; }
+      const raw = m[0].slice(start - m.index);
+      if (m[1]) tok = dateTok(+m[1], m[2], m[3], start, raw);
+      else if (m[4]) tok = numericDate(m[4], m[6], m[7], start, raw);
+      else if (m[8]) tok = dateTok(m[10], MONTHS[m[9].toLowerCase()], m[8], start, raw);
+      else if (m[11]) tok = dateTok(m[13], MONTHS[m[11].toLowerCase()], m[12], start, raw);
+      if (tok) { tok.length = raw.length; out.push(tok); }
+      else DATE_RE.lastIndex = m.index + 1;
+    }
+    return out;
+  }
+
+  const CUR_ISO = { '€': 'EUR', eur: 'EUR', euro: 'EUR', euros: 'EUR', '$': 'USD', usd: 'USD', dollar: 'USD', dollars: 'USD', '£': 'GBP', gbp: 'GBP', pound: 'GBP', pounds: 'GBP',
+    chf: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', isk: 'ISK', kr: 'KR', pln: 'PLN', 'zł': 'PLN', zl: 'PLN', czk: 'CZK', 'kč': 'CZK', kc: 'CZK', huf: 'HUF',
+    ron: 'RON', lei: 'RON', leu: 'RON', bgn: 'BGN', lev: 'BGN', hrk: 'HRK' };
+  const CUR_WORDS = '(?:euros?|eur|usd|dollars?|gbp|pounds?|chf|sek|nok|dkk|isk|kr|pln|zł|zl|czk|kč|kc|huf|ron|lei|leu|bgn|lev|hrk)';
+  const CUR_BEFORE = new RegExp('(€|\\$|£|(?:^|[^A-Za-zÀ-ÿ])' + CUR_WORDS + ')\\.?' + SP + '?[+\\-−]?$', 'i');
+  const CUR_AFTER = new RegExp('^' + SP + '?(€|\\$|£|' + CUR_WORDS + '(?![A-Za-zÀ-ÿ]))', 'i');
+  const PERIOD_AFTER = /^\s*(?:\/|per\s+|a\s+|an\s+|every\s+|each\s+|par\s+|pro\s+|je\s+|elke\s+|elk\s+|chaque\s+|jeden\s+|jede\s+|jedes\s+)\s*([A-Za-zÀ-ÿ]+)/i;
+  const PERIOD_ADV = /^\s*(monthly|yearly|annually|weekly|daily|maandelijks|jaarlijks|wekelijks|dagelijks|mensuel(?:le)?s?|annuel(?:le)?s?|hebdomadaires?|quotidien(?:ne)?s?|monatlich|jährlich|wöchentlich|täglich)(?![A-Za-zÀ-ÿ])/i;
+  const ADV_PERIOD = { monthly: 'month', yearly: 'year', annually: 'year', weekly: 'week', daily: 'day', maandelijks: 'month', jaarlijks: 'year', wekelijks: 'week', dagelijks: 'day',
+    mensuel: 'month', annuel: 'year', hebdomadaire: 'week', quotidien: 'day', monatlich: 'month', 'jährlich': 'year', 'wöchentlich': 'week', 'täglich': 'day' };
+  function periodOfWord(word) {
+    const u = durationOf(word);
+    if (!u) return null;
+    if (u[1] === 'mo') return u[2] === 12 ? 'year' : 'month';
+    if (u[1] === 'd') return u[2] === 7 ? 'week' : 'day';
+    return null;
+  }
+  function periodAfter(rest) {
+    let m = PERIOD_AFTER.exec(rest);
+    if (m) { const p = periodOfWord(m[1]); if (p) return p; }
+    m = PERIOD_ADV.exec(rest);
+    if (m) { const k = m[1].toLowerCase().replace(/(?:elle)?s?$/, ''); return ADV_PERIOD[m[1].toLowerCase()] || ADV_PERIOD[k] || null; }
+    return null;
+  }
+  function curCode(sym) {
+    const k = String(sym).trim().toLowerCase().replace(/^[^a-z€$£]+/, '');
+    return CUR_ISO[k] || CUR_ISO[sym] || null;
+  }
+  /* currency next to a number token: { cur, end } where end is the index after a trailing marker */
+  function currencyAround(text, index, end) {
+    let m = CUR_AFTER.exec(text.slice(end, end + 12));
+    if (m) { const c = curCode(m[1]); if (c) return { cur: c, end: end + m[0].length }; }
+    m = CUR_BEFORE.exec(text.slice(Math.max(0, index - 10), index));
+    if (m) { const c = curCode(m[1].replace(/^[^A-Za-zÀ-ÿ€$£]+/, '')); if (c) return { cur: c, end: end }; }
+    return null;
+  }
+
   /* Pull every checkable token out of a text. lang limits the number words (FR "onze" is not NL "onze"). */
   function tokens(text, lang) {
     text = String(text || '');
+    if (text.length > 60000) text = text.slice(0, 60000);
     const out = [];
     let m;
+    // dates first; their characters are blanked so the number scan does not read them again
+    const dates = findDates(text);
+    let scan = text;
+    dates.forEach(function (d) {
+      out.push(d);
+      scan = scan.slice(0, d.index) + new Array(d.length + 1).join(' ') + scan.slice(d.index + d.length);
+    });
     TOKEN_RE.lastIndex = 0;
-    while ((m = TOKEN_RE.exec(text))) {
+    while ((m = TOKEN_RE.exec(scan))) {
       const raw = m[0], index = m.index, end = index + raw.length;
       if (m[1]) { out.push({ kind: 'time', text: raw, index: index, key: timeKey(raw) }); continue; }
       if (m[2]) { out.push({ kind: 'phone', text: raw.trim(), index: index, key: digitsOnly(raw), values: numberValues(raw) }); continue; }
-      // skip digits glued to letters on the left (P1, 14C stays checked as 14: it is glued on the right only)
       const vals = numberValues(raw);
-      const unit = durationOf(nextWord(text, end));
-      const pct = /^\s?%|^\s?(?:percent|procent|pour\s?cent)/i.test(text.slice(end, end + 12));
-      const shown = raw + (pct ? '%' : '') + (unit ? ' ' + nextWord(text, end) : '');
+      const unit = durationOf(nextWord(scan, end));
+      const pct = /^\s?%|^\s?(?:percent|procent|pour\s?cent)/i.test(scan.slice(end, end + 12));
+      if (!unit && !pct) {
+        const cur = currencyAround(scan, index, end);
+        if (cur) {
+          out.push({ kind: 'amount', text: raw, index: index, values: vals, cur: cur.cur, period: periodAfter(scan.slice(cur.end, cur.end + 24)) });
+          continue;
+        }
+      }
+      const shown = raw + (pct ? '%' : '') + (unit ? ' ' + nextWord(scan, end) : '');
       if (unit) out.push({ kind: 'duration', text: shown, index: index, values: vals, dur: vals.map(function (v) { return unit[1] + ':' + Math.round(v * unit[2] * 1000) / 1000; }) });
       else out.push({ kind: pct ? 'percent' : 'number', text: shown, index: index, values: vals });
     }
     const words = NUM_WORDS[norm(lang)];
     const wre = /[A-Za-zÀ-ÿ]+/g;
-    while ((m = wre.exec(text))) {
+    while ((m = wre.exec(scan))) {
       const v = words[m[0].toLowerCase()];
       if (v == null) continue;
       const end = m.index + m[0].length;
-      const unit = durationOf(nextWord(text, end));
-      if (unit) out.push({ kind: 'duration', text: m[0] + ' ' + nextWord(text, end), index: m.index, values: [v], dur: [unit[1] + ':' + (v * unit[2])] });
+      const nw = nextWord(scan, end);
+      const unit = durationOf(nw);
+      if (unit) out.push({ kind: 'duration', text: m[0] + ' ' + nw, index: m.index, values: [v], dur: [unit[1] + ':' + (v * unit[2])] });
+      else if (CUR_ISO[nw.toLowerCase()] && /^[A-Za-zÀ-ÿ]{2,}$/.test(nw) && nw.length > 2) out.push({ kind: 'amount', text: m[0], index: m.index, values: [v], cur: CUR_ISO[nw.toLowerCase()], period: null });
       else out.push({ kind: 'number', text: m[0], index: m.index, values: [v] });
     }
-    // contacts: e-mail addresses and domains
-    const cre = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b(?:https?:\/\/)?(?:[a-z0-9-]+\.)+(?:be|com|org|net|eu|nl|fr|example|io|co|info|app)\b/gi;
-    while ((m = cre.exec(text))) out.push({ kind: 'contact', text: m[0], index: m.index, key: m[0].toLowerCase().replace(/^https?:\/\//, '') });
+    // contacts: e-mail addresses and domains (matched whole: a longer host or address is a different identity)
+    const cre = new RegExp('[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+|\\b(?:https?:\\/\\/)?(?:[a-z0-9-]+\\.)+(?:' + TLDS + ')\\b(?![\\w-]|\\.[\\w])', 'gi');
+    while ((m = cre.exec(text))) {
+      const prev = m.index > 0 ? text.charAt(m.index - 1) : '';
+      if (prev === '@') continue;
+      out.push({ kind: 'contact', text: m[0], index: m.index, key: m[0].toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '') });
+    }
     return out.sort(function (a, b) { return a.index - b.index; });
   }
+  const TLDS = 'be|com|org|net|eu|nl|fr|de|lu|at|it|es|pt|ie|pl|cz|sk|hu|ro|bg|hr|si|ee|lv|lt|fi|se|dk|gr|cy|mt|uk|ch|li|example|io|co|info|app|dev|ai|gov|edu|biz|online|shop|store|site|xyz';
 
   const QUOTE_RE = /“([^”“]{2,400})”|„([^“”„]{2,400})[“”]|«\s*([^»]{2,400}?)\s*»|‘([^’]{2,400})’|"([^"\n]{2,400})"/g;
   function normText(s) {
@@ -502,13 +610,28 @@
     return out;
   }
 
-  function walkStrings(x, out, key) {
-    if (x == null) return out;
-    if (key === 'engine' || key === 'ms' || key === 'elementIds' || key === 'elementId' || key === 'ref' || key === 'url') return out;
-    if (typeof x === 'string') out.strings.push(x);
-    else if (typeof x === 'number') out.numbers.push(x);
-    else if (Array.isArray(x)) x.forEach(function (v) { walkStrings(v, out, key); });
-    else if (typeof x === 'object') for (const k in x) walkStrings(x[k], out, k);
+  /* Bounded, iterative walk (no recursion): a pasted document may be deep or huge. */
+  const LIM = { depth: 12, nodes: 20000, chars: 400000 };
+  const SKIP_KEYS = { engine: 1, ms: 1, elementIds: 1, elementId: 1, ref: 1, url: 1 };
+  function walkStrings(root) {
+    const out = { strings: [], numbers: [], money: [] };
+    const stack = [[root, '', 0]];
+    let nodes = 0, chars = 0;
+    while (stack.length) {
+      const it = stack.pop(), x = it[0], key = it[1], depth = it[2];
+      if (x == null || SKIP_KEYS[key] === 1) continue;
+      if (++nodes > LIM.nodes) break;
+      if (typeof x === 'string') { chars += x.length; if (chars > LIM.chars) break; out.strings.push(x); }
+      else if (typeof x === 'number') out.numbers.push(x);
+      else if (depth >= LIM.depth) continue;
+      else if (Array.isArray(x)) { for (let i = x.length - 1; i >= 0; i--) stack.push([x[i], key, depth + 1]); }
+      else if (typeof x === 'object') {
+        if (typeof x.currency === 'string' && typeof x.amount === 'number') out.money.push({ amount: x.amount, currency: x.currency, period: typeof x.period === 'string' ? x.period : '' });
+        if (typeof x.currency === 'string' && typeof x.price === 'number') out.money.push({ amount: x.price, currency: x.currency, period: '' });
+        const ks = Object.keys(x);
+        for (let i = ks.length - 1; i >= 0; i--) stack.push([x[ks[i]], ks[i], depth + 1]);
+      }
+    }
     return out;
   }
 
@@ -521,35 +644,99 @@
     }
     return buildCorpus(report);
   }
+  function safe(fn) { try { return fn(); } catch (e) { return ''; } }
+  const KRONA = ['SEK', 'NOK', 'DKK', 'ISK', 'KR'];
   function buildCorpus(report) {
-    const w = walkStrings(report || {}, { strings: [], numbers: [] });
+    const w = walkStrings(report || {});
+    const sources = w.strings.slice();
     LANGS.forEach(function (l) {
-      w.strings.push(factsText(report || {}, l, {}));
-      w.strings.push(factsText(report || {}, l, { minor: true }));
-      w.strings.push(template(report || {}, l, {}));
-      w.strings.push(template(report || {}, l, { minor: true }));
+      // the facts and the template are what the model may paraphrase (numbers, names); they are not quotable text,
+      // because their glue words ("the small print says") would let two separate quotes read as one
+      [safe(function () { return factsText(report || {}, l, {}); }), safe(function () { return factsText(report || {}, l, { minor: true }); }),
+        safe(function () { return template(report || {}, l, {}); }), safe(function () { return template(report || {}, l, { minor: true }); })].forEach(function (f) { w.strings.push(f); });
     });
-    const nums = new Set(), times = new Set(), phones = new Set(), durs = new Set();
+    const nums = new Set(), times = new Set(), phones = new Set(), durs = new Set(), emails = new Set(), domains = new Set(),
+      datesFull = new Set(), datesPart = new Set(), money = new Map();
     const addNum = function (v) {
       if (!isFinite(v)) return;
       nums.add(Math.round(v * 10000) / 10000);
       if (v % 1) [2, 3].forEach(function (dp) { nums.add(Math.round(Number(v.toFixed(dp)) * 10000) / 10000); });
     };
+    const addMoney = function (cur, v, period) {
+      if (!isFinite(v)) return;
+      cur = String(cur || '').toUpperCase();
+      const curs = KRONA.indexOf(cur) >= 0 ? KRONA : [cur];
+      [Math.round(v * 10000) / 10000, Math.round(v * 100) / 100].forEach(function (x) {
+        curs.forEach(function (c) {
+          const k = c + '|' + x;
+          if (!money.has(k)) money.set(k, new Set());
+          money.get(k).add(period || '');
+        });
+      });
+    };
     w.numbers.forEach(addNum);
+    w.money.forEach(function (m) { addMoney(m.currency, m.amount, m.period === 'month' || m.period === 'year' || m.period === 'week' || m.period === 'day' ? m.period : ''); });
     const text = w.strings.join('\n');
     LANGS.forEach(function (l) {
       tokens(text, l).forEach(function (t) {
         if (t.kind === 'time') times.add(t.key);
-        else if (t.kind === 'phone') { phones.add(t.key); (t.values || []).forEach(addNum); }
-        else if (t.kind !== 'contact') {
+        else if (t.kind === 'phone') { if (!GROUPED.test(t.text)) phones.add(t.key); (t.values || []).forEach(addNum); }   // "12 345 678" is a number, not a phone
+        else if (t.kind === 'date') { if (t.full) datesFull.add(t.full); datesPart.add(t.part); }
+        else if (t.kind === 'contact') {
+          if (t.key.indexOf('@') >= 0) { emails.add(t.key); domains.add(t.key.split('@').pop().replace(/^www\./, '')); }
+          else domains.add(t.key);
+        } else {
           (t.values || []).forEach(addNum);
+          if (t.kind === 'amount') (t.values || []).forEach(function (v) { addMoney(t.cur, v, t.period); });
           (t.dur || []).forEach(function (d) { durs.add(d); });
         }
       });
     });
-    // a duration in the report ("12 mois") also allows the same span in other units ("1 year")
-    return { text: normText(text), nums: nums, times: times, phones: phones, durs: durs };
+    const seen = new Set();
+    const srcs = [];
+    sources.forEach(function (x) { const n = normText(x); if (n && !seen.has(n)) { seen.add(n); srcs.push(n); } });
+    return { text: normText(text), sources: srcs, nums: nums, times: times, phones: phones, durs: durs, emails: emails, domains: domains,
+      datesFull: datesFull, datesPart: datesPart, money: money };
   }
+
+  /* A quote is checked as ordered spans of ONE source string: pieces split at an ellipsis must come from the same
+     report text, in the same order, and each piece must start and end on a word (or number) boundary, so a
+     number can neither be cut ("2 months" out of "12 months") nor be borrowed from another text. */
+  const ALNUM = /[\p{L}\p{N}]/u;
+  function alignedAt(src, start, end) {
+    const first = src.charAt(start), last = src.charAt(end - 1), before = start > 0 ? src.charAt(start - 1) : '', after = end < src.length ? src.charAt(end) : '';
+    if (ALNUM.test(first) && before && ALNUM.test(before)) return false;
+    if (ALNUM.test(last) && after && ALNUM.test(after)) return false;
+    if (/\d/.test(first) && /[.,]/.test(before) && start > 1 && /\d/.test(src.charAt(start - 2))) return false;
+    if (/\d/.test(last) && /[.,]/.test(after) && /\d/.test(src.charAt(end + 1))) return false;
+    return true;
+  }
+  function spansIn(src, frags) {
+    let pos = 0;
+    for (let i = 0; i < frags.length; i++) {
+      let at = -1, from = pos;
+      while ((from = src.indexOf(frags[i], from)) >= 0) {
+        if (alignedAt(src, from, from + frags[i].length)) { at = from; break; }
+        from++;
+      }
+      if (at < 0) return false;
+      pos = at + frags[i].length;
+    }
+    return true;
+  }
+  function quoteOk(inner, c) {
+    const frags = normText(inner).split(/\s*(?:…|\.\.\.)\s*/).map(function (x) { return x.replace(/^[\s.,;:!?*()-]+|[\s.,;:!?()-]+$/g, ''); }).filter(function (x) { return x.length >= 2; });
+    if (!frags.length) return false;
+    for (let i = 0; i < c.sources.length; i++) if (spansIn(c.sources[i], frags)) return true;
+    return false;
+  }
+  function moneyOk(t, c) {
+    return t.values.some(function (v) {
+      const per = c.money.get(String(t.cur).toUpperCase() + '|' + v);
+      return !!per && (!t.period || per.has(t.period));
+    });
+  }
+  const GROUPED = /^\d{1,3}(?:[.,\s\u00a0\u202f\u2009]\d{3})+$/;
 
   function detectLang(text) {
     const words = normText(text).split(/[^a-zà-ÿ']+/);
@@ -572,20 +759,21 @@
     const insideQuote = function (i) { return qs.some(function (x) { return i > x.index && i < x.index + x.length; }); };
 
     qs.forEach(function (x) {
-      const frags = normText(x.text).split(/\s*(?:…|\.\.\.)\s*/).map(function (s) { return s.replace(/^[\s.,;:!?*()-]+|[\s.,;:!?()-]+$/g, ''); }).filter(function (s) { return s.length >= 2; });
-      const ok = frags.length > 0 && frags.every(function (s) { return c.text.indexOf(s) >= 0; });
-      items.push({ kind: 'quote', text: x.text, index: x.index, length: x.length, ok: ok });
+      items.push({ kind: 'quote', text: x.text, index: x.index, length: x.length, ok: quoteOk(x.text, c) });
     });
 
     tokens(text, lang).forEach(function (t) {
       if (insideQuote(t.index)) return;   // a verbatim quote already carries its own numbers
       let ok = false;
       if (t.kind === 'time') ok = c.times.has(t.key);
-      else if (t.kind === 'phone') ok = c.phones.has(t.key) || (t.values || []).some(function (v) { return c.nums.has(v); });
-      else if (t.kind === 'contact') ok = c.text.indexOf(t.key) >= 0;
+      else if (t.kind === 'date') ok = t.full ? c.datesFull.has(t.full) : c.datesPart.has(t.part);
+      else if (t.kind === 'amount') ok = moneyOk(t, c);
+      // a phone number must be an approved one exactly; a plain grouped number ("1 200 000") may also match a number
+      else if (t.kind === 'phone') ok = c.phones.has(t.key) || (GROUPED.test(t.text) && (t.values || []).some(function (v) { return c.nums.has(v); }));
+      else if (t.kind === 'contact') ok = t.key.indexOf('@') >= 0 ? c.emails.has(t.key) : c.domains.has(t.key);
       else if (t.kind === 'duration') ok = t.dur.some(function (d) { return c.durs.has(d); });   // "1 year" = "12 mois"
       else ok = t.values.some(function (v) { return c.nums.has(v) || c.phones.has(String(v)); });
-      items.push({ kind: t.kind, text: t.text, index: t.index, length: t.text.length, ok: ok });
+      items.push({ kind: t.kind, text: t.text, index: t.index, length: t.length || t.text.length, ok: ok });
     });
     items.sort(function (a, b) { return a.index - b.index; });
 
@@ -605,11 +793,12 @@
     // Verdict consistency: when Veto flags, pauses or blocks, an explanation must not reassure ("this is fine", "no
     // fees", "c'est gratuit"). Words inside a quote of the page, after "the page says", or negated do not count.
     const action = report && report.decision ? report.decision.action : null;
-    const reassuring = action === 'flag' || action === 'pause' || action === 'block' ? reassurance(text, insideQuote) : [];
+    const reassuring = action === 'flag' || action === 'pause' || action === 'block' ? reassurance(text, insideQuote, function (sent) { return c.sources.some(function (src) { return src.indexOf(sent) >= 0; }); }) : [];
     reassuring.forEach(function (r) { unsupported.push(r.text); });
     return { ok: !empty && !tooLong && unsupported.length === 0 && !wrongLang, unsupported: unsupported, items: items, counts: counts, wrongLang: wrongLang, empty: empty, tooLong: tooLong, sentences: nSent, reassuring: reassuring };
   }
 
+  /* Verdict consistency, part 1: reassurance ("this is fine", "no fees", "kostenlos"). */
   const RE_REASSURE = new RegExp([
     // EN
     "\\b(?:is|are|looks?|seems?|it's|it is|that's|that is|this is|they're)\\s+(?:(?:totally|completely|perfectly|quite|pretty|absolutely|probably)\\s+)?(?:fine|ok|okay|safe|honest|legit(?:imate)?|fair|harmless|trustworthy|free|a good deal)\\b",
@@ -622,23 +811,261 @@
     // FR
     "\\b(?:est|semble|sont|paraît|c'est|c’est)\\s+(?:(?:tout à fait|totalement|parfaitement|bien)\\s+)?(?:ok|correct|sûr|sans risque|honnête|fiable|gratuit|légitime|une bonne affaire)\\b",
     "\\bsans (?:aucuns? )?frais\\b", "\\baucuns? frais\\b", "\\brien à craindre\\b", "\\bpas de (?:souci|problème|piège|frais)\\b",
-    "\\bgratuit(?:e|s|es)?\\b(?!\\s*(?:pendant|d'essai|d’essai))", "\\bne coûte rien\\b", "\\bvous pouvez (?:acheter|payer|continuer|accepter) (?:sans crainte|en toute (?:confiance|sécurité))\\b"
+    "\\bgratuit(?:e|s|es)?\\b(?!\\s*(?:pendant|d'essai|d’essai))", "\\bne coûte rien\\b", "\\bvous pouvez (?:acheter|payer|continuer|accepter) (?:sans crainte|en toute (?:confiance|sécurité))\\b",
+    // DE
+    "\\b(?:ist|sind|wirkt|scheint|sieht|wirken|scheinen)\\s+(?:(?:völlig|ganz|total|absolut|wirklich|durchaus|vollkommen|eigentlich|ziemlich)\\s+)?(?:in ordnung|ok|okay|sicher|seriös|ehrlich|fair|harmlos|unbedenklich|vertrauenswürdig|legitim|gratis|kostenlos|umsonst|ein gutes angebot)\\b",
+    "\\bkeine? (?:versteckten |zusätzlichen |weiteren )?(?:kosten|gebühren|haken|falle|fallen|tricks?)\\b", "\\b(?:kein|keinen) grund zur sorge\\b", "\\bnichts (?:zu befürchten|zu verbergen|zu beanstanden)\\b",
+    "\\bkein (?:problem|risiko|haken)\\b", "\\bkeine sorge\\b", "\\bohne (?:risiko|kosten|gebühren|haken|versteckte kosten)\\b", "\\bkostet nichts\\b",
+    "\\b(?:kostenlos|kostenfrei|gebührenfrei|gratis|umsonst)(?:e|er|es|en|em)?\\b(?!\\s*(?:testen?|probe|test|probemonat|testmonat|probezeit|testphase|zeitraum|für\\s+\\d|bis|im\\s+ersten))",
+    "\\b(?:du|sie|man) (?:kannst|kann|können) (?:ruhig|bedenkenlos|getrost|problemlos|unbesorgt|gefahrlos)\\b"
   ].join('|'), 'gi');
-  const RE_NEG_BEFORE = /(?:\bnot|n't|n’t|\bniet|\bgeen|\bpas|\bjamais|\bnever|\bno longer|\bniet meer|\bplus|\bnooit)\s+(?:\S+\s+){0,2}$/i;
-  const RE_REPORTED = /\b(?:says?|claims?|promises?|calls? (?:it|this)|advertis\w*|zegt|beweert|belooft|noemt|(?:il|elle|on|qui|page) dit|dit que|affirme|prétend|promet|annonce|indique|essai|proef\w*|trial)\b[^.!?]*$/i;
-  function reassurance(text, insideQuote) {
+
+  /* Part 2: advice that goes against the decision ("pay now" on a flagged report). Recommending to pay, buy, sign up or
+     accept is the verdict's job and always the opposite of a flag, a pause or a block. */
+  const ACT = {
+    en: "(?:pay(?:ing)?|buy(?:ing)?|purchas(?:e|ing)|order(?:ing)?|subscrib(?:e|ing)|sign(?:ing)?\\s?up|accept(?:ing)?|agree(?:ing)?|check\\s?out|continue|proceed|go\\s+ahead)",
+    nl: "(?:betal(?:en)?|kop(?:en)?|bestel(?:len)?|abonneer(?:en)?|accepteer(?:en)?|doorgaan|verdergaan|akkoord\\s+gaan)",
+    fr: "(?:pay(?:er)?|achet(?:er)?|command(?:er)?|accept(?:er)?|continu(?:er)?|poursuivre|valider|vous\\s+abonner|vous\\s+inscrire)",
+    de: "(?:(?:be)?zahlen|kaufen|bestellen|abonnieren|akzeptieren|zustimmen|weitermachen|fortfahren|buchen)"
+  };
+  const NOT_COND = {
+    en: "(?!\\s*:)(?!\\s+(?:only|if|when|after|before|until|unless|once|nothing|nor|less|wisely|carefully|later|late|not|never|too|attention|heed|close|matters|is|are|was|were|will|can|may|might|has|have|had|does|do|did|means|makes)\\b)",
+    nl: "(?!\\s+(?:alleen|enkel|als|wanneer|nadat|voordat|tot|niets|niet|nooit|later|pas|aandacht|je|jij|u|we|ze|men|hij|zij)\\b)",
+    fr: "(?!\\s+(?:seulement|uniquement|que|si|quand|après|avant|jusqu|sauf|rien|pas|jamais|plus\\s+tard|attention)\\b)",
+    de: "(?!\\s+(?:nicht|nie|kein|erst|nur|bevor|wenn|falls|solange|später|ohne|aufmerksamkeit)\\b)"
+  };
+  const CLAUSE_START = "(?:^|[.!?…;:,\\n]\\s*|\\s[-–—]\\s+|\\b(?:so|just|simply|please|even|alsjeblieft|svp|bitte)\\s+)";
+  const RE_ADVICE_IMP = new RegExp('(' + CLAUSE_START + ')(?:go\\s+ahead\\s+and\\s+|do\\s+)?(?:' + [
+    "(?:pay|buy|purchase|order|subscribe|sign\\s?up|accept|agree|checkout)\\b" + NOT_COND.en,
+    "(?:confirm|complete)\\s+(?:the|your)\\s+(?:order|purchase|payment|subscription)\\b",
+    "proceed\\s+(?:to|with)\\s+(?:the\\s+|your\\s+)?(?:pay\\w*|check\\s?out|purchase|order|subscription|sign\\w*)\\b",
+    "click\\s+(?:on\\s+)?(?:accept|agree|buy|pay|confirm|subscribe)\\b",
+    "(?:betaal|koop|bestel|abonneer(?:\\s+je)?|accepteer|reken\\s+af)\\b" + NOT_COND.nl,
+    "schrijf\\s+je\\s+in\\b", "ga\\s+(?:gerust|maar)\\s+(?:door|verder)\\b", "ga\\s+(?:door|verder)\\s+met\\s+(?:betalen|bestellen|de\\s+(?:bestelling|betaling|aankoop))\\b",
+    "bevestig\\s+(?:de|je)\\s+(?:bestelling|betaling|aankoop)\\b", "klik\\s+(?:op\\s+)?(?:betalen|kopen|accepteren|akkoord|bestellen)\\b",
+    "(?:payez|paye|achetez|achète|commandez|commande|abonnez-vous|inscrivez-vous|acceptez)\\b" + NOT_COND.fr,
+    "validez\\s+(?:la|votre)\\s+(?:commande|paiement)\\b", "continuez\\s+(?:vers\\s+le\\s+paiement|à\\s+payer)\\b", "allez-y\\b",
+    "(?:bezahle|zahle|kaufe|bestelle|abonniere|akzeptiere|buche)\\b" + NOT_COND.de,
+    "(?:bezahlen|zahlen|kaufen|bestellen|abonnieren|akzeptieren|buchen)\\s+sie\\b" + NOT_COND.de,
+    "(?:zahl|kauf)\\s+(?:jetzt|sofort|ruhig|einfach|es|das|ihn|sie|nun|schnell)\\b", "stimm(?:e)?\\s+zu\\b", "stimmen\\s+sie\\s+zu\\b",
+    "melde\\s+dich\\s+an\\b", "bestätige\\s+(?:die|deine)\\s+(?:bestellung|zahlung|buchung)\\b", "mach\\s+(?:ruhig\\s+)?weiter\\b", "fahre\\s+fort\\b",
+    "(?:jetzt|sofort|ruhig|einfach)\\s+(?:zahlen|bezahlen|kaufen|bestellen|abonnieren|buchen|zustimmen|akzeptieren)\\b"
+  ].join('|') + ')', 'gi');
+  const ADV = { en: "(?:(?:safely|just|simply|now|also|go\\s+ahead|still|surely|definitely|easily)\\s+)+",
+    nl: "(?:(?:gerust|veilig|zonder\\s+zorgen|maar|best|ook|nu|zeker|meteen)\\s+)+",
+    fr: "(?:(?:sans\\s+crainte|en\\s+toute\\s+(?:confiance|sécurité)|tranquillement|maintenant|bien|déjà|sereinement)\\s+)+",
+    de: "(?:(?:ruhig|bedenkenlos|getrost|einfach|jetzt|sicher|gern(?:e)?|ohne\\s+sorge|problemlos|unbesorgt)\\s+)+" };
+  const RE_ADVICE_ANY = new RegExp([
+    // EN
+    "\\b(?:you|u)\\s+(?:can|may|could)\\s+" + ADV.en + ACT.en + "\\b",
+    "\\b(?:you|u)\\s+(?:should|ought\\s+to|might\\s+as\\s+well|had\\s+better)\\s+(?:now\\s+)?(?:pay|buy|purchase|order|subscribe|sign\\s?up|accept|agree|checkout)\\b",
+    "\\b(?:i|we)\\s+(?:recommend|suggest|advise|would\\s+say)\\b[^.!?]{0,30}?\\b(?:paying|buying|ordering|subscribing|accepting|signing\\s+up|to\\s+(?:pay|buy|order|subscribe|accept|sign)|you\\s+(?:pay|buy|order|subscribe|accept|sign))\\b",
+    "\\b(?:it\\s+is|it's|it’s|that\\s+is|that's|that’s)\\s+(?:safe|fine|ok(?:ay)?|good|wise|best|better|a\\s+good\\s+idea)\\s+to\\s+(?:pay|buy|order|subscribe|accept|sign|continue|proceed)\\b",
+    "\\b(?:pay|buy|order|subscribe|accept|checkout)\\s+(?:it\\s+|this\\s+|that\\s+)?(?:now|immediately|right\\s+away|straight\\s+away|at\\s+once|today)\\b",
+    // NL
+    "\\bje\\s+(?:kunt|kan|mag|kon)\\s+" + ADV.nl + ACT.nl + "\\b",
+    "\\bje\\s+(?:zou|zoudt|moest)\\s+(?:nu\\s+|best\\s+|beter\\s+|gerust\\s+)?(?:betalen|kopen|bestellen|abonneren|accepteren)\\b",
+    "\\bik\\s+(?:raad|adviseer|beveel)\\s+(?:je\\s+)?aan\\b[^.!?]{0,30}?\\b(?:betalen|kopen|bestellen|accepteren|abonneren)\\b",
+    "\\bhet\\s+is\\s+(?:veilig|prima|oké|ok|goed|verstandig|beter|slim)\\s+om\\s+(?:te\\s+)?(?:betalen|kopen|bestellen|accepteren|abonneren|doorgaan)\\b",
+    "\\b(?:betaal|koop|bestel|accepteer)\\s+(?:het\\s+|dit\\s+|dat\\s+)?(?:nu|meteen|direct|onmiddellijk|vandaag)\\b",
+    // FR
+    "\\b(?:vous|tu)\\s+(?:pouvez|peux|pourriez|pourrais)\\s+" + ADV.fr + ACT.fr + "\\b",
+    "\\b(?:vous|tu)\\s+(?:devriez|devrais|feriez\\s+mieux\\s+de)\\s+(?:payer|acheter|commander|accepter|vous\\s+abonner|continuer)\\b", "\\b(?:vous|tu)\\s+(?:pouvez|peux)\\s+y\\s+aller\\b",
+    "\\bn['’]hésitez\\s+pas\\s+à\\s+(?:payer|acheter|commander|accepter|vous\\s+abonner|continuer)\\b",
+    "\\bje\\s+(?:vous\\s+|te\\s+)?(?:conseille|recommande)\\s+(?:de\\s+)?(?:payer|acheter|commander|accepter|vous\\s+abonner)\\b",
+    "\\bil\\s+est\\s+(?:sûr|sans\\s+risque|prudent|bon|préférable)\\s+de\\s+(?:payer|acheter|commander|accepter|continuer)\\b",
+    "\\b(?:payez|achetez|commandez|acceptez|validez)\\s+(?:le\\s+|ça\\s+|cela\\s+)?(?:maintenant|immédiatement|tout\\s+de\\s+suite|aujourd['’]hui)\\b",
+    // DE
+    "\\b(?:du|sie)\\s+(?:kannst|kannst|könntest|solltest|darfst|können|sollten|dürfen)\\s+" + ADV.de + ACT.de + "\\b",
+    "\\b(?:du|sie)\\s+(?:solltest|sollten)\\s+(?:jetzt\\s+)?(?:zahlen|bezahlen|kaufen|bestellen|abonnieren|akzeptieren|zustimmen)\\b",
+    "\\b(?:kannst|könntest|können)\\s+(?:du|sie)\\s+" + ADV.de + ACT.de + "\\b",
+    "\\bich\\s+(?:empfehle|rate)\\s+(?:dir\\s+|ihnen\\s+)?(?:zu\\s+)?(?:[^.!?]{0,20}?\\b)?(?:zahlen|kaufen|bestellen|zuzustimmen|zu\\s+(?:zahlen|kaufen|bestellen|akzeptieren|abonnieren))\\b",
+    "\\bes\\s+ist\\s+(?:sicher|in\\s+ordnung|okay|ok|klug|besser|gut|ratsam|unbedenklich)\\s+(?:jetzt\\s+)?(?:zu\\s+)?(?:zahlen|kaufen|bestellen|akzeptieren|zustimmen|abonnieren)\\b",
+    "\\b(?:zahlen|bezahlen|kaufen|bestellen|akzeptieren)\\s+(?:sie\\s+)?(?:jetzt|sofort|gleich)\\b"
+  ].join('|'), 'gi');
+  const RE_NEG_BEFORE = /(?:\bnot|n't|n’t|\bnever|\bno longer|\bno need to|\bwithout|\bavoid(?:ing)?|\binstead of|\bbefore|\buntil|\bunless|\bif|\bwhether|\bwhen|\bonce|\bafter|\bniet|\bgeen|\bzonder|\bvermijd\w*|\bvoordat|\btot|\btenzij|\bals|\bnadat|\bwanneer|\bpas|\bjamais|\bplus|\bnooit|\bévit\w*|\bsans|\bavant\s+de|\bavant\s+que|\bjusqu\S*|\bsi|\bquand|\blorsque|\bnicht|\bkein\w*|\bnie|\bniemals|\bohne|\bvermeid\w*|\bbevor|\bbis|\bwenn|\bfalls|\bob|\bsolange|\bnachdem)\s+(?:\S+\s+){0,2}$/i;
+  const RE_REPORTED = /\b(?:says?|claims?|promises?|calls? (?:it|this)|advertis\w*|zegt|beweert|belooft|noemt|(?:il|elle|on|qui|page) dit|dit que|affirme|prétend|promet|annonce|indique|essai|proef\w*|trial|sagt|behauptet|verspricht|wirbt|nennt|laut|probe\w*|testphase|testmonat|probemonat)\b[^.!?]*$/i;
+  // what the page does to the reader: advice repeated as the page's own push is not Veto's advice
+  const RE_PUSH = /\b(?:says?|claims?|promises?|pushes|pressures?|urges?|rushes|forces|tricks?|tells|asks|wants|invites|encourages|tempts|tries to|dwingt|vraagt|wil|probeert|spoort|lokt|jaagt|zegt|beweert|pousse|presse|incite|oblige|demande|veut|invite|essaie|sagt|behauptet|drängt|zwingt|fordert|verlangt|will|möchte|versucht|drückt|bedrängt|lockt)\b[^.!?]*$/i;
+  function findAdvice(text, insideQuote, verbatim) {
     const out = [];
-    RE_REASSURE.lastIndex = 0;
-    let m;
-    while ((m = RE_REASSURE.exec(text))) {
-      const i = m.index;
-      if (insideQuote(i)) continue;
-      const before = text.slice(Math.max(0, i - 160), i);
-      const sentence = before.split(/[.!?…]\s/).pop();
-      if (RE_NEG_BEFORE.test(sentence) || RE_REPORTED.test(sentence)) continue;
-      out.push({ text: m[0], index: i });
+    [[RE_REASSURE, 'reassure', false], [RE_ADVICE_IMP, 'advice', true], [RE_ADVICE_ANY, 'advice', false]].forEach(function (spec) {
+      const re = spec[0];
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(text))) {
+        if (!m[0]) { re.lastIndex++; continue; }
+        const lead = spec[2] ? (m[1] || '').length : 0;
+        const i = m.index + lead, hit = m[0].slice(lead);
+        if (insideQuote(i)) continue;
+        const sentence = text.slice(Math.max(0, i - 160), i).split(/[.!?…]\s/).pop();
+        const clause = sentence.split(/[,;:]\s|\s[-–—]\s/).pop();
+        const ctx = spec[1] === 'advice' ? clause : sentence;
+        if (RE_NEG_BEFORE.test(ctx) || RE_REPORTED.test(ctx) || (spec[1] === 'advice' && RE_PUSH.test(ctx))) continue;
+        // Veto's own sentence, copied word for word from the report, is the authoritative text
+        if (verbatim) {
+          const from = i - sentence.length, rest = /[.!?…](?=\s|$)/.exec(text.slice(i + hit.length));
+          const whole = normText(text.slice(from, i + hit.length + (rest ? rest.index + 1 : text.length)));
+          if (whole.length >= 12 && verbatim(whole)) continue;
+        }
+        // a question is not a recommendation
+        const tail = /[.!?…](?=\s|$)/.exec(text.slice(i + hit.length));
+        if (spec[1] === 'advice' && tail && tail[0] === '?') continue;
+        out.push({ text: hit.trim(), index: i, type: spec[1] });
+      }
+    });
+    return out.sort(function (a, b) { return a.index - b.index; });
+  }
+  function reassurance(text, insideQuote, verbatim) { return findAdvice(text, insideQuote, verbatim); }
+
+  /* ------------------------------------------------------------------ */
+  /* A pasted report is data from outside: validate it against the full schema and rebuild a clean copy.            */
+  /* Veto.explain.sanitizeReport(obj) -> { ok: true, report } | { ok: false, error }                                */
+  /* Unknown fields are dropped, every field has a type and a bound, depth and size are limited, and the walk is    */
+  /* iterative. The copy is what gets rendered, put in a prompt and checked against.                                */
+  /* ------------------------------------------------------------------ */
+  function withinLimits(root) {
+    const stack = [[root, 0]];
+    let nodes = 0, chars = 0;
+    while (stack.length) {
+      const it = stack.pop(), x = it[0], d = it[1];
+      if (x == null || typeof x === 'boolean') continue;
+      if (++nodes > LIM.nodes) return false;
+      if (typeof x === 'string') { chars += x.length; if (chars > LIM.chars) return false; }
+      else if (typeof x === 'number') { if (!isFinite(x)) return false; }
+      else if (typeof x === 'object') {
+        if (d >= LIM.depth) return false;
+        const ks = Array.isArray(x) ? null : Object.keys(x);
+        const n = ks ? ks.length : x.length;
+        if (n > 5000) return false;
+        for (let i = 0; i < n; i++) stack.push([ks ? x[ks[i]] : x[i], d + 1]);
+      } else return false;
     }
-    return out;
+    return true;
+  }
+  function bad(path, why) { const e = new Error(path + ' ' + why); e.schema = true; throw e; }
+  function vObj(v, path) { if (!v || typeof v !== 'object' || Array.isArray(v)) bad(path, 'must be an object'); return v; }
+  function vArr(v, path, max) { if (!Array.isArray(v)) bad(path, 'must be a list'); if (v.length > max) bad(path, 'has too many entries'); return v; }
+  function vStr(v, path, max) { if (typeof v !== 'string') bad(path, 'must be text'); if (v.length > max) bad(path, 'is too long'); return v; }
+  function vNum(v, path, lo, hi) { if (typeof v !== 'number' || !isFinite(v) || v < lo || v > hi) bad(path, 'must be a number from ' + lo + ' to ' + hi); return v; }
+  function opt(o, k, fn) { return o[k] == null ? undefined : fn(o[k]); }
+  function vText(v, path) {   // a string or { en, nl, fr, de }
+    if (typeof v === 'string') return vStr(v, path, 2000);
+    const o = vObj(v, path), r = {};
+    LANGS.forEach(function (l) { if (o[l] != null) r[l] = vStr(o[l], path + '.' + l, 2000); });
+    if (!Object.keys(r).length) bad(path, 'needs text');
+    return r;
+  }
+  function vMoney(v, path) {
+    const o = vObj(v, path);
+    const r = { amount: vNum(o.amount, path + '.amount', 0, 1e9), currency: vStr(o.currency, path + '.currency', 3).toUpperCase() };
+    if (!/^[A-Z]{3}$/.test(r.currency)) bad(path + '.currency', 'must be a 3-letter code');
+    if (o.period != null) r.period = vStr(o.period, path + '.period', 20);
+    return r;
+  }
+  function vQuote(o, r, path) {
+    if (o.quote != null) r.quote = vStr(o.quote, path + '.quote', 2000);
+    if (o.source != null) r.source = vStr(o.source, path + '.source', 20);
+    return r;
+  }
+  function sanitizeReport(input) {
+    try {
+      if (!withinLimits(input)) return { ok: false, error: 'The report is too large or too deeply nested.' };
+      const r = vObj(input, 'report'), out = {};
+      out.findings = vArr(r.findings, 'findings', 100).map(function (f, i) {
+        const p = 'findings[' + i + ']';
+        f = vObj(f, p);
+        const o = { title: vText(f.title, p + '.title') };
+        if (f.pattern != null) o.pattern = vStr(f.pattern, p + '.pattern', 20);
+        if (f.code != null) o.code = vStr(f.code, p + '.code', 64);
+        if (f.stake != null) o.stake = vStr(f.stake, p + '.stake', 32);
+        if (f.severity != null) o.severity = vNum(f.severity, p + '.severity', 0, 10);
+        if (f.explain != null) o.explain = vText(f.explain, p + '.explain');
+        if (f.ask != null) o.ask = vText(f.ask, p + '.ask');
+        o.evidence = f.evidence == null ? [] : vArr(f.evidence, p + '.evidence', 50).map(function (e, j) {
+          e = vObj(e, p + '.evidence[' + j + ']');
+          return vQuote(e, { quote: vStr(e.quote, p + '.evidence[' + j + '].quote', 2000) }, p + '.evidence[' + j + ']');
+        });
+        return o;
+      });
+      if (r.truthGaps != null) out.truthGaps = vArr(r.truthGaps, 'truthGaps', 50).map(function (g, i) {
+        const p = 'truthGaps[' + i + ']';
+        g = vObj(g, p);
+        const o = { claim: vQuote(vObj(g.claim, p + '.claim'), { quote: vStr(g.claim.quote, p + '.claim.quote', 2000) }, p + '.claim'),
+          fact: vQuote(vObj(g.fact, p + '.fact'), { quote: vStr(g.fact.quote, p + '.fact.quote', 2000) }, p + '.fact') };
+        if (g.kind != null) o.kind = vStr(g.kind, p + '.kind', 40);
+        if (g.explain != null) o.explain = vText(g.explain, p + '.explain');
+        return o;
+      });
+      const d = vObj(r.decision, 'decision');
+      const action = vStr(d.action, 'decision.action', 10);
+      if (['allow', 'flag', 'pause', 'block'].indexOf(action) < 0) bad('decision.action', 'must be allow, flag, pause or block');
+      out.decision = { action: action, pauseSeconds: d.pauseSeconds == null ? 0 : vNum(d.pauseSeconds, 'decision.pauseSeconds', 0, 3600) };
+      out.decision.reasons = d.reasons == null ? [] : vArr(d.reasons, 'decision.reasons', 20).map(function (x, i) { return vText(x, 'decision.reasons[' + i + ']'); });
+      out.decision.help = d.help == null ? [] : vArr(d.help, 'decision.help', 10).map(function (h, i) {
+        const p = 'decision.help[' + i + ']';
+        h = vObj(h, p);
+        const o = { name: vStr(h.name, p + '.name', 200), contact: vStr(h.contact, p + '.contact', 200) };
+        if (h.id != null) o.id = vStr(h.id, p + '.id', 40);
+        if (h.role != null) o.role = vStr(h.role, p + '.role', 40);
+        return o;
+      });
+      if (r.pressure != null) {
+        const pr = vObj(r.pressure, 'pressure');
+        out.pressure = { level: vStr(pr.level, 'pressure.level', 10) };
+        if (['clear', 'caution', 'high'].indexOf(out.pressure.level) < 0) bad('pressure.level', 'must be clear, caution or high');
+        if (pr.score != null) out.pressure.score = vNum(pr.score, 'pressure.score', 0, 10000);
+        if (pr.outOf != null) out.pressure.outOf = vNum(pr.outOf, 'pressure.outOf', 0, 10000);
+      }
+      if (r.counts != null) {
+        const c = vObj(r.counts, 'counts');
+        out.counts = { tricks: vNum(c.tricks, 'counts.tricks', 0, 100000), gaps: vNum(c.gaps, 'counts.gaps', 0, 100000), total: vNum(c.total, 'counts.total', 0, 100000) };
+      }
+      if (r.commitment != null) {
+        const c = vObj(r.commitment, 'commitment'), o = {};
+        ['price', 'recurring', 'minTerm', 'cancelPath', 'humanContact'].forEach(function (k) {
+          const f = c[k], p = 'commitment.' + k;
+          if (f == null) { o[k] = null; return; }
+          vObj(f, p);
+          const x = {};
+          if (k === 'price') x.value = vMoney(f.value, p + '.value');
+          else if (k === 'minTerm') { x.value = vNum(f.value, p + '.value', 0, 1200); if (f.unit != null) x.unit = vStr(f.unit, p + '.unit', 20); if (f.prepaid != null) x.prepaid = !!f.prepaid; }
+          else x.value = vStr(f.value, p + '.value', 60);
+          o[k] = vQuote(f, x, p);
+        });
+        o.notFound = c.notFound == null ? [] : vArr(c.notFound, 'commitment.notFound', 10).map(function (k, i) { return vStr(k, 'commitment.notFound[' + i + ']', 20); });
+        out.commitment = o;
+      }
+      if (r.trueCost != null) {
+        const t = vObj(r.trueCost, 'trueCost'), o = {};
+        o.unit = t.unit == null ? '' : vStr(t.unit, 'trueCost.unit', 40);
+        if (t.spend != null) o.spend = vMoney(t.spend, 'trueCost.spend');
+        if (t.item != null) { const it = vObj(t.item, 'trueCost.item'); o.item = { units: vNum(it.units, 'trueCost.item.units', 0, 1e9) }; }
+        if (t.plan != null) o.plan = vArr(t.plan, 'trueCost.plan', 20).map(function (x, i) {
+          const p = 'trueCost.plan[' + i + ']';
+          x = vObj(x, p);
+          return { units: vNum(x.units, p + '.units', 0, 1e9), price: vNum(x.price, p + '.price', 0, 1e9), count: vNum(x.count, p + '.count', 0, 100000) };
+        });
+        if (t.leftoverUnits != null) o.leftoverUnits = vNum(t.leftoverUnits, 'trueCost.leftoverUnits', 0, 1e9);
+        if (t.leftoverValue != null) o.leftoverValue = vMoney(t.leftoverValue, 'trueCost.leftoverValue');
+        if (t.picked != null) {
+          const k = vObj(t.picked, 'trueCost.picked');
+          o.picked = { units: vNum(k.units, 'trueCost.picked.units', 0, 1e9), price: vNum(k.price, 'trueCost.picked.price', 0, 1e9), covers: !!k.covers,
+            leftoverUnits: vNum(k.leftoverUnits == null ? 0 : k.leftoverUnits, 'trueCost.picked.leftoverUnits', 0, 1e9) };
+          if (k.overpay != null) o.picked.overpay = vMoney(k.overpay, 'trueCost.picked.overpay');
+        }
+        out.trueCost = o;
+      }
+      if (r.minimumCost != null) {
+        const m = vObj(r.minimumCost, 'minimumCost');
+        if (m.line != null) out.minimumCost = { line: vText(m.line, 'minimumCost.line') };
+        if (out.minimumCost && typeof out.minimumCost.line === 'string') delete out.minimumCost;
+      }
+      return { ok: true, report: out };
+    } catch (e) {
+      if (e && e.schema) return { ok: false, error: 'This is not a report Veto can explain: ' + e.message + '.' };
+      return { ok: false, error: 'This is not a report Veto can explain.' };
+    }
   }
 
   return {
@@ -649,6 +1076,7 @@
       buildPrompt: buildPrompt,
       facts: factsText,
       check: check,
+      sanitizeReport: sanitizeReport,
       template: template,
       detectLang: function (t) { return detectLang(t).lang; },
       _tokens: tokens,

@@ -168,3 +168,109 @@ test('CLI --verify-label: matching label exits 0, a label copied from the ad cop
     assert.equal(run(page, '--verify-label', path.join(dir, 'other.json')).status, 2);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+// ---- output safety and label files ------------------------------------------------------------------------------
+import { safe, checkLabelTargets } from './veto-scan.mjs';
+
+test('safe(): terminal escapes, bidi and control characters are removed from imported text', () => {
+  assert.equal(safe('a\u001b[31mred\u001b[0m b'), 'ared b');
+  assert.equal(safe('x\u001b]0;owned title\u0007y'), 'xy');
+  assert.equal(safe('x\u001b]52;c;ZXZpbA==\u001b\\y'), 'xy');
+  assert.equal(safe('\u202eevil\u2066 text\u2069\u200b'), 'evil text');
+  assert.equal(safe('line one\r\nline two\tend\u0000\u0007'), 'line one line two end');
+  assert.equal(safe('tag\u{e0041}\u{e0042}s'), 'tags');
+  assert.equal(safe(null), '');
+  assert.equal(safe('plain, “curly”, ünïcode and 日本語 stay'), 'plain, “curly”, ünïcode and 日本語 stay');
+});
+
+const HOSTILE = '<main><p>Offer ends in 09:59. Only 2 left!</p><label><input type="checkbox" checked> Insurance \u202e\u001b[2J\u001b]0;pwned\u0007 +€9.90</label><button>Pay €19.90</button></main>';
+test('CLI text and Markdown output carry no escape, bidi or control characters from the page', { skip: !haveCore && 'core engine not present yet' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-hostile-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'page.html'), HOSTILE);
+    for (const fmt of ['text', 'md']) {
+      const r = run(dir, '--format', fmt, '--no-color');
+      assert.equal(r.status, 0, r.stderr);
+      assert.ok(!/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\u200b-\u200f]/.test(r.stdout), fmt + ' output has a control or bidi character');
+    }
+    const j = run(dir, '--format', 'json');
+    assert.ok(!/[\u202a-\u202e\u2066-\u2069\u200b-\u200f]/.test(j.stdout), 'json output has a raw bidi character');
+    assert.doesNotThrow(() => JSON.parse(j.stdout));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('CLI Markdown: file names with backticks, pipes and brackets stay inside code spans', { skip: !haveCore && 'core engine not present yet' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-md-'));
+  try {
+    const name = process.platform === 'win32' ? 'we`ird [x] `` name.html' : 'we`ird [x] | `` name.html';
+    fs.copyFileSync(path.join(HERE, 'examples', 'honest-booking.html'), path.join(dir, name));
+    const md = run(dir, '--format', 'md').stdout;
+    const row = md.split('\n').find((l) => l.includes('ird'));
+    assert.ok(row, md);
+    // a fence of three backticks (longer than the longest run inside the name), the pipe escaped for the table
+    assert.match(row, /^\| ``` ?\S*we`ird \[x\] (?:\\\| )?`` name\.html ?``` \|/, row);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('--label: two inputs that would write the same label are refused before anything is written', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-coll-'));
+  try {
+    const a = path.join(dir, 'page.html'), b = path.join(dir, 'page.htm');
+    fs.writeFileSync(a, '<p>one</p>'); fs.writeFileSync(b, '<p>two</p>');
+    assert.throws(() => checkLabelTargets([a, b], null, dir), /both page\.html and page\.htm|both page\.htm and page\.html/);
+    assert.doesNotThrow(() => checkLabelTargets([a, path.join(dir, 'other.html')], null, dir));
+    if (haveCore) {
+      const r = run(dir, '--label');
+      assert.equal(r.status, 2, r.stdout + r.stderr);
+      assert.deepEqual(fs.readdirSync(dir).sort(), ['page.htm', 'page.html'], 'nothing was written');
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('--label with --verify-label is refused when the label to verify is one the same run would write', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-overlap-'));
+  try {
+    const page = path.join(dir, 'page.html');
+    fs.writeFileSync(page, '<p>x</p>');
+    const out = labelPaths(page).json;
+    assert.throws(() => checkLabelTargets([page], out, dir), /would overwrite/);
+    assert.throws(() => checkLabelTargets([page], path.join(dir, '.', 'sub', '..', 'page.veto-label.json'), dir), /would overwrite/);
+    assert.doesNotThrow(() => checkLabelTargets([page], path.join(dir, 'published.json'), dir));
+    if (haveCore) {
+      fs.writeFileSync(out, JSON.stringify({ schema: 'veto-commitment-label/0.1', lines: {} }));
+      const before = fs.readFileSync(out, 'utf8');
+      const r = run(page, '--label', '--verify-label', out);
+      assert.equal(r.status, 2, r.stdout + r.stderr);
+      assert.equal(fs.readFileSync(out, 'utf8'), before, 'the published label was not overwritten');
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('--verify-label never says "matches every page" when a page could not be scanned', { skip: !haveCore && 'core engine not present yet' }, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-unchecked-'));
+  try {
+    const good = path.join(dir, 'a.html');
+    fs.copyFileSync(path.join(HERE, 'examples', 'honest-booking.html'), good);
+    assert.equal(run(good, '--label').status, 0);
+    const pub = labelPaths(good).json;
+    // a page too large to scan
+    fs.writeFileSync(path.join(dir, 'b.html'), Buffer.alloc(10 * 1024 * 1024 + 1, 32));
+    const r = run(dir, '--verify-label', pub);
+    assert.equal(r.status, 2, r.stdout);
+    assert.ok(!/matches every page/.test(r.stdout), r.stdout);
+    assert.match(r.stdout, /could not be checked against 1 of 2 pages/);
+    const md = run(dir, '--verify-label', pub, '--format', 'md');
+    assert.equal(md.status, 2);
+    assert.match(md.stdout, /could not be checked/);
+    const j = JSON.parse(run(dir, '--verify-label', pub, '--format', 'json').stdout);
+    assert.equal(j.summary.labelUnchecked, 1); assert.equal(j.summary.exitCode, 2);
+    // and with every page checked it still says so
+    fs.rmSync(path.join(dir, 'b.html'));
+    const ok = run(dir, '--verify-label', pub);
+    assert.equal(ok.status, 0, ok.stdout); assert.match(ok.stdout, /matches every page scanned/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('exit codes: an unchecked label is an error', () => {
+  assert.equal(exitCodeFor({ errors: 0, thresholdReached: 0, labelMismatches: 0, labelUnchecked: 1 }), 2);
+});

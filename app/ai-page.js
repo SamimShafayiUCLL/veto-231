@@ -28,7 +28,6 @@
   var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French', de: 'German' };
 
   function $(id) { return doc.getElementById(id); }
-  function esc(x) { return V.aiKit ? V.aiKit.esc(x) : String(x); }
   function mbText(mb) { return '~' + Math.round(mb) + ' MB'; }
 
   /* Same settings as the main showcase (read only). */
@@ -40,7 +39,9 @@
   function start() {
     var K = V.aiKit;
     if (!K || !V.explain || !V.analyze || !V.htmlToSnapshot) {
-      $('ap-model-st').innerHTML = '<span class="ap-err">The engine files did not load. Check that this page sits next to the core/ and app/ folders.</span>';
+      var errEl = $('ap-model-st'), sp = doc.createElement('span');
+      sp.className = 'ap-err'; sp.textContent = 'The engine files did not load. Check that this page sits next to the core/ and app/ folders.';
+      errEl.textContent = ''; errEl.appendChild(sp);
       return;
     }
     K.injectStyle();
@@ -60,7 +61,7 @@
       sceneId: null, source: 'scene', report: null, prompt: null,
       lang: LANGS.indexOf(params.get('lang')) >= 0 ? params.get('lang') : (LANGS.indexOf(settings.lang) >= 0 ? settings.lang : 'en'),
       minor: params.get('minor') === '1' || !!settings.minor,
-      model: 'qwen', forceCpu: false, dev: null, plan: null, gen: null, loading: false, running: false, stopper: null
+      model: 'qwen', forceCpu: false, dev: null, plan: null, gen: null, loading: false, running: false, stopper: null, epoch: 0, loadSeq: 0, cancelling: false
     };
     var want = params.get('scene');
     state.sceneId = scenes.some(function (x) { return x.id === want; }) ? want : (scenes.some(function (x) { return x.id === 'nightreel'; }) ? 'nightreel' : (scenes[0] && scenes[0].id));
@@ -70,15 +71,23 @@
       progT = $('ap-prog-t'), modelSt = $('ap-model-st'), runBtn = $('ap-run'), stopBtn = $('ap-stop'), speakBtn = $('ap-speak'),
       ranEl = $('ap-ran'), textEl = $('ap-text'), whyEl = $('ap-why'), tplEl = $('ap-tpl'), back = $('ap-back');
 
-    sceneSel.innerHTML = scenes.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + ' (' + esc(x.domain) + ')' + (x.kind === 'control' ? ', no tricks (for comparison)' : '') + '</option>'; }).join('');
+    var h = K.h, fill = K.fill;
+    sceneSel.textContent = '';
+    scenes.forEach(function (x) { sceneSel.appendChild(h('option', { value: x.id, text: x.name + ' (' + x.domain + ')' + (x.kind === 'control' ? ', no tricks (for comparison)' : '') })); });
 
     /* ---------------- the report and the prompt ---------------- */
     function scene() { for (var i = 0; i < scenes.length; i++) if (scenes[i].id === state.sceneId) return scenes[i]; return null; }
+    /* A run is bound to the report, language and reader it started with. Any change cancels it: its output is dropped. */
+    function cancelRun() {
+      state.epoch++;
+      if (state.stopper) { try { state.stopper.interrupt(); } catch (e) { /* already done */ } }
+    }
     function refreshReport() {
+      cancelRun();
       if (state.source === 'scene' && scene()) state.report = K.analyzeScene(scene(), state.minor).report;
       if (!state.report) return;
       state.prompt = V.explain.buildPrompt(state.report, { lang: state.lang, minor: state.minor });
-      repEl.innerHTML = (state.source === 'pasted' ? '<p class="ap-small">Using the report you pasted.</p>' : '') + K.reportHTML(state.report, state.lang);
+      fill(repEl, [state.source === 'pasted' ? h('p', { class: 'ap-small', text: 'Using the report you pasted.' }) : null, K.reportNode(state.report, state.lang)]);
       promptEl.textContent = 'SYSTEM\n' + state.prompt.system + '\n\nUSER\n' + state.prompt.user;
       promptEl.setAttribute('lang', state.lang);
       tplEl.textContent = (V.aiKit && V.aiKit.template ? V.aiKit.template : V.explain.template)(state.report, state.lang, { minor: state.minor });
@@ -88,8 +97,9 @@
       minorEl.checked = state.minor;
       back.setAttribute('href', 'index.html#ai' + (state.sceneId ? ':' + encodeURIComponent(state.sceneId) : ''));
       textEl.textContent = '';
-      whyEl.innerHTML = '';
-      ranEl.innerHTML = '';
+      textEl.removeAttribute('aria-busy');
+      whyEl.textContent = '';
+      ranEl.textContent = '';
       speakBtn.hidden = true;
       syncModelNote();
       if (state.dev) showDevice(state.dev);
@@ -107,9 +117,12 @@
       var st = $('ap-paste-st');
       var obj = null;
       try { obj = JSON.parse($('ap-json').value); } catch (e) { st.textContent = 'That is not valid JSON.'; return; }
-      if (!K.looksLikeReport(obj)) { st.textContent = 'That does not look like a Veto report (it needs findings and a decision).'; return; }
-      state.report = obj; state.source = 'pasted';
-      st.textContent = 'Report loaded: ' + obj.findings.length + ' finding' + (obj.findings.length === 1 ? '' : 's') + '.';
+      // the whole report is checked against the schema (types, bounds, size); only the clean copy is used
+      var chk = K.checkReport(obj);
+      if (!chk.ok) { st.textContent = chk.error; return; }
+      state.report = chk.report; state.source = 'pasted';
+      var nf = chk.report.findings.length;
+      st.textContent = 'Report loaded: ' + nf + ' finding' + (nf === 1 ? '' : 's') + '.';
       refreshReport();
     });
 
@@ -131,7 +144,7 @@
       var v = gpu ? m.gpu : m.cpu;
       return { device: gpu ? 'webgpu' : 'wasm', dtype: v.dtype, file: v.file, mb: v.mb + m.extraMb, weak: !gpu || (dev.mem && dev.mem < 4) };
     }
-    function li(ic, text) { return '<li' + (ic === 'alert' || ic === 'x' ? ' class="no"' : '') + '>' + text + '</li>'; }
+    function li(ic, kids) { return h('li', ic === 'alert' || ic === 'x' ? { class: 'no' } : null, typeof kids === 'string' ? [kids] : kids); }
 
     /* -> { plan: the planned weights file is cached, any: some file of this model is cached } */
     function cached(m, plan) {
@@ -179,17 +192,17 @@
 
     function showDevice(d) {
       var lines = [];
-      if (d.file) lines.push(li('alert', 'Opened from a file. Browsers block the model runtime and its cache on <code>file://</code>. Open this folder through a local server (for example <code>python -m http.server</code>) or any https host.'));
+      if (d.file) lines.push(li('alert', ['Opened from a file. Browsers block the model runtime and its cache on ', h('code', { text: 'file://' }), '. Open this folder through a local server (for example ', h('code', { text: 'python -m http.server' }), ') or any https host.']));
       else if (!d.secure) lines.push(li('alert', 'Not a secure context (http on a network address). WebGPU and the model cache need https or localhost.'));
       lines.push(li(d.webgpu ? 'check' : 'x', d.webgpu ? ('WebGPU: yes' + (d.f16 ? ', with 16-bit floats. The model runs on the graphics chip.' : ', but without 16-bit floats. The model would run on the processor.')) : 'WebGPU: not available here. The model would run on the processor.'));
       if (d.mem) lines.push(li('info', 'The browser reports about ' + d.mem + ' GB of memory' + (d.mem < 4 ? ', which is tight for a language model.' : '.')));
       lines.push(li(d.cache ? 'check' : 'x', d.cache ? 'Downloaded files are kept in this browser’s cache, so it is one download.' : 'No cache here: the model would download again on every visit.'));
       if (d.saveData) lines.push(li('alert', 'Data saver is on. The download is large.'));
-      devEl.innerHTML = lines.join('');
+      fill(devEl, lines);
       var plan = planFor(d, MODELS[state.model]);
       if (plan.weak || d.file || !d.secure) {
         weakEl.hidden = false;
-        weakEl.innerHTML = '<span lang="' + state.lang + '">' + esc(K.s('weak', state.lang)) + '</span>';
+        fill(weakEl, [h('span', { lang: state.lang, text: K.s('weak', state.lang) })]);
       }
     }
 
@@ -229,19 +242,34 @@
       if (g && g.pipe && typeof g.pipe.dispose === 'function') { try { g.pipe.dispose(); } catch (e) { /* freed */ } }
     }
 
+    /* Deletes every cached file of a model, then asks the cache again: -> { deleted, remaining } */
+    function purge(m) {
+      return Promise.resolve().then(function () { return root.caches.open(CACHE_NAME); }).then(function (c) {
+        function mine() { return c.keys().then(function (keys) { return keys.filter(function (rq) { return rq.url.indexOf('/' + m.id + '/') >= 0; }); }); }
+        return mine().then(function (list) {
+          return Promise.all(list.map(function (rq) { return c.delete(rq); })).then(function () { return mine(); }).then(function (left) { return { deleted: list.length, remaining: left.length }; });
+        });
+      });
+    }
+    function removedText(m, r) {
+      return r.remaining ? 'Removed ' + r.deleted + ' file' + (r.deleted === 1 ? '' : 's') + ' of ' + m.name + ', but ' + r.remaining + ' could not be deleted. Close other tabs that use this page and try again.'
+        : 'Removed ' + r.deleted + ' file' + (r.deleted === 1 ? '' : 's') + ' of ' + m.name + ' from this browser.';
+    }
+
     function load() {
       if (state.loading || !state.plan) return;
-      var m = MODELS[state.model], plan = state.plan, key = state.model;
+      var m = MODELS[state.model], plan = state.plan, key = state.model, seq = ++state.loadSeq;
       state.loading = true;
       loadBtn.disabled = true;
       loadBtn.textContent = 'Loading…';
+      removeBtn.hidden = false;
       progBox.hidden = false; bar.value = 0; bar.removeAttribute('value');
       progT.textContent = 'Loading the runtime from this folder…';
       modelSt.textContent = '';
       disposeGen();
       var files = {}, sawTotal = false, t0 = Date.now();
       function onProgress(p) {
-        if (!p) return;
+        if (!p || seq !== state.loadSeq) return;
         if (p.status === 'progress_total' && p.total) {
           sawTotal = true;
           bar.value = Math.min(100, p.progress || (100 * p.loaded / p.total));
@@ -257,12 +285,24 @@
           progT.textContent = 'Preparing the model on ' + (plan.device === 'webgpu' ? 'the graphics chip' : 'the processor') + '…';
         }
       }
+      // a download that was cancelled by "Remove" cannot be stopped inside the library: when it ends, drop its model and delete what it cached
+      function settleCancelled(o) {
+        if (o && o.pipe) { try { o.pipe.dispose(); } catch (e) { /* freed */ } }
+        return purge(m).then(function (r) { return removedText(m, r); }, function (e) { return 'Could not remove the files: ' + (e && e.message ? e.message : e); })
+          .then(function (msg) {
+            state.loading = false; state.cancelling = false;
+            progBox.hidden = true; modelSt.textContent = msg;
+            syncLoadButton();
+          });
+      }
       lib().then(function (T) {
+        if (seq !== state.loadSeq) return { T: T, pipe: null, cancelled: true };
         progT.textContent = 'Contacting huggingface.co…';
         return T.pipeline('text-generation', m.id, { device: plan.device, dtype: plan.dtype, progress_callback: onProgress }).then(function (pipe) {
           return { T: T, pipe: pipe };
         });
       }).then(function (o) {
+        if (seq !== state.loadSeq) return settleCancelled(o);
         state.loading = false;
         if (state.model !== key) { try { o.pipe.dispose(); } catch (e) { /* freed */ } syncLoadButton(); return; }
         state.gen = { key: key, T: o.T, pipe: o.pipe, plan: plan };
@@ -272,10 +312,11 @@
         runBtn.disabled = false;
         syncLoadButton(); syncModelNote();
       }).catch(function (err) {
+        if (seq !== state.loadSeq) return settleCancelled(null);
         state.loading = false;
         progBox.hidden = true;
         var msg = err && err.message ? err.message : String(err);
-        modelSt.innerHTML = '<span class="ap-err">The model did not load: ' + esc(msg) + '</span> The rules-only explanation below is the same verdict.';
+        fill(modelSt, [h('span', { class: 'ap-err', text: 'The model did not load: ' + msg }), ' The rules-only explanation below is the same verdict.']);
         syncLoadButton();
       });
     }
@@ -284,57 +325,63 @@
     removeBtn.addEventListener('click', function () {
       var m = MODELS[state.model];
       if (state.gen && state.gen.key === state.model) { disposeGen(); runBtn.disabled = true; }
-      Promise.resolve().then(function () { return root.caches.open(CACHE_NAME); }).then(function (c) {
-        return c.keys().then(function (keys) {
-          var mine = keys.filter(function (rq) { return rq.url.indexOf('/' + m.id + '/') >= 0; });
-          return Promise.all(mine.map(function (rq) { return c.delete(rq); })).then(function () { return mine.length; });
-        });
-      }).then(function (n) {
-        modelSt.textContent = 'Removed ' + n + ' file' + (n === 1 ? '' : 's') + ' of ' + m.name + ' from this browser.';
-        removeBtn.hidden = true; progBox.hidden = true;
+      var pending = state.loading;
+      if (pending) {
+        // cancel the load in progress: its result is thrown away and its cache files are deleted when it stops
+        state.loadSeq++; state.cancelling = true;
+        loadBtn.disabled = true; loadBtn.textContent = 'Cancelling…';
+        progT.textContent = 'Cancelling…';
+        modelSt.textContent = 'Cancelling the download. The library cannot stop a transfer already running, so its files are deleted as soon as it ends.';
+      }
+      purge(m).then(function (r) {
+        if (state.cancelling && state.loading) return;   // the cancelled load reports when it has ended
+        modelSt.textContent = removedText(m, r);
+        removeBtn.hidden = r.remaining === 0; progBox.hidden = true;
         syncLoadButton();
       }).catch(function (e) { modelSt.textContent = 'Could not remove the files: ' + (e && e.message ? e.message : e); });
     });
 
     /* ---------------- explain ---------------- */
-    function finish(text, stats) {
-      var res = V.explain.check(text, state.report, { lang: state.lang });
-      var m = MODELS[state.gen ? state.gen.key : state.model];
+    function finish(text, stats, snap) {
+      var res = V.explain.check(text, snap.report, { lang: snap.lang });
+      var m = MODELS[snap.modelKey];
       var how = m.name + ', ' + stats;
+      var tpl = V.aiKit && V.aiKit.template ? V.aiKit.template : V.explain.template;
       if (res.ok) {
         textEl.textContent = text;
-        textEl.setAttribute('lang', state.lang);
-        ranEl.innerHTML = '<span class="ai-chip ok"><span lang="' + state.lang + '">' + esc(K.s('checked', state.lang)) + '</span></span><span class="ap-small">' + esc(how) +
-          '. Checked ' + res.counts.numbers + ' number' + (res.counts.numbers === 1 ? '' : 's') + ', ' + res.counts.quotes + ' quote' + (res.counts.quotes === 1 ? '' : 's') + ', ' + res.counts.contacts + ' contact' + (res.counts.contacts === 1 ? '' : 's') + '.</span>';
-        whyEl.innerHTML = '';
+        textEl.setAttribute('lang', snap.lang);
+        fill(ranEl, [K.chip('ok', snap.lang, K.s('checked', snap.lang)), h('span', { class: 'ap-small', text: how + '. ' + K.checkedNote(res) })]);
+        whyEl.textContent = '';
       } else {
-        textEl.textContent = (V.aiKit && V.aiKit.template ? V.aiKit.template : V.explain.template)(state.report, state.lang, { minor: state.minor });
-        textEl.setAttribute('lang', state.lang);
-        ranEl.innerHTML = '<span class="ai-chip red"><span lang="' + state.lang + '">' + esc(K.s('replaced', state.lang)) + '</span></span><span class="ap-small">' + esc(how) + '.</span>';
-        var why = res.empty ? 'The model returned nothing.' :
-          res.tooLong ? 'The model did not keep it short: ' + res.sentences + ' sentences, ' + text.trim().length + ' characters (asked for 3 to 5 short sentences).' :
-          res.wrongLang ? 'The model answered in ' + (LANG_NAME[res.wrongLang] || res.wrongLang) + ' instead of ' + LANG_NAME[state.lang] + '.' :
-          'Not in the report: ' + res.unsupported.map(function (u) { return '<span class="bad">' + esc(u) + '</span>'; }).join(', ') + '.';
-        whyEl.innerHTML = '<p class="ap-small" style="margin:0">' + why + '</p><details class="ai-model" open><summary>What the model wrote (replaced)</summary><p class="ai-text" lang="' + state.lang + '">' + K.highlightHTML(text, res) + '</p></details>';
+        textEl.textContent = tpl(snap.report, snap.lang, { minor: snap.minor });
+        textEl.setAttribute('lang', snap.lang);
+        fill(ranEl, [K.chip('red', snap.lang, K.s('replaced', snap.lang)), h('span', { class: 'ap-small', text: how + '.' })]);
+        fill(whyEl, [K.whyPara(res, text, snap.lang, 'ap-small'),
+          h('details', { class: 'ai-model', open: '' }, [h('summary', { text: 'What the model wrote (replaced)' }), h('p', { class: 'ai-text', lang: snap.lang }, [K.highlightNode(text, res)])])]);
       }
-      speakBtn.hidden = !(V.voice && V.voice.available && V.voice.available(state.lang));
+      speakBtn.hidden = !(V.voice && V.voice.available && V.voice.available(snap.lang));
     }
 
     function run() {
       if (!state.gen || state.running || !state.prompt) return;
       var g = state.gen, T = g.T;
+      // everything this answer is checked against is fixed now; any later change of report, language or reader cancels the run
+      var my = state.epoch;
+      var snap = { report: state.report, lang: state.lang, minor: state.minor, modelKey: g.key };
+      var tpl = V.aiKit && V.aiKit.template ? V.aiKit.template : V.explain.template;
       state.running = true;
       runBtn.disabled = true; stopBtn.hidden = false; speakBtn.hidden = true;
-      whyEl.innerHTML = '';
+      whyEl.textContent = '';
       textEl.textContent = '';
       textEl.setAttribute('aria-busy', 'true');
-      textEl.setAttribute('lang', state.lang);
-      ranEl.innerHTML = '<span class="ai-chip">The model is writing…</span>';
+      textEl.setAttribute('lang', snap.lang);
+      fill(ranEl, [h('span', { class: 'ai-chip', text: 'The model is writing. You see its text only after it has been checked…' })]);
       var acc = '', tokens = 0, t0 = Date.now(), first = 0, degenerate = false;
       var stopper = state.stopper = new T.InterruptableStoppingCriteria();
+      // the answer is buffered: nothing is shown before the check has passed it
       var streamer = new T.TextStreamer(g.pipe.tokenizer, {
         skip_prompt: true, skip_special_tokens: true,
-        callback_function: function (t) { acc += t; textEl.textContent = acc; },
+        callback_function: function (t) { acc += t; },
         token_callback_function: function () {
           tokens++; if (!first) first = Date.now();
           // some GPUs overflow in 16-bit floats and the model emits only empty special tokens: stop early
@@ -354,16 +401,17 @@
           progBox.hidden = true;
           syncLoadButton();
         }
+        if (my !== state.epoch) return;   // the report, language or reader changed: this answer belongs to an old state
         var secs = (Date.now() - t0) / 1000;
         var tps = first && tokens > 1 ? (tokens - 1) / ((Date.now() - first) / 1000) : 0;
-        finish(String(text || '').trim(), tokens + ' tokens in ' + secs.toFixed(1) + ' s' + (tps ? ' (' + tps.toFixed(1) + ' per second)' : '') + (stopper.interrupted ? ', stopped early' : ''));
+        finish(String(text || '').trim(), tokens + ' tokens in ' + secs.toFixed(1) + ' s' + (tps ? ' (' + tps.toFixed(1) + ' per second)' : '') + (stopper.interrupted ? ', stopped early' : ''), snap);
       }).catch(function (err) {
-        textEl.textContent = (V.aiKit && V.aiKit.template ? V.aiKit.template : V.explain.template)(state.report, state.lang, { minor: state.minor });
-        ranEl.innerHTML = '<span class="ai-chip mark"><span lang="' + state.lang + '">' + esc(K.s('rules', state.lang)) + '</span></span>' +
-          '<span class="ap-small ap-err">The model stopped with an error: ' + esc(err && err.message ? err.message : err) + '</span>';
+        if (my !== state.epoch) return;
+        textEl.textContent = tpl(snap.report, snap.lang, { minor: snap.minor });
+        fill(ranEl, [K.chip('mark', snap.lang, K.s('rules', snap.lang)), h('span', { class: 'ap-small ap-err', text: 'The model stopped with an error: ' + (err && err.message ? err.message : String(err)) })]);
       }).then(function () {
-        state.running = false; state.stopper = null;
-        textEl.removeAttribute('aria-busy');
+        state.running = false; if (state.stopper === stopper) state.stopper = null;
+        if (my === state.epoch) textEl.removeAttribute('aria-busy');
         runBtn.disabled = !state.gen; stopBtn.hidden = true;
         if (state.forceCpu && !state.gen) runBtn.disabled = true;
       });

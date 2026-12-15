@@ -17,17 +17,17 @@ const VENDOR = join(HERE, 'vendor');
 const ICONS = join(HERE, 'icons');
 
 // Order matters: each file may use the ones before it. Injected = runs in every page's content script.
-const CORE_FILES = [
-  { name: 'veto-i18n.js', injected: true, required: false },
-  { name: 'veto-tiny-weights.js', injected: true, required: false },
-  { name: 'veto-tiny.js', injected: true, required: false },
+export const CORE_FILES = [
+  { name: 'veto-i18n.js', injected: true, required: true },
+  { name: 'veto-tiny-weights.js', injected: true, required: true },
+  { name: 'veto-tiny.js', injected: true, required: true },
   { name: 'veto-core.js', injected: true, required: true },
-  { name: 'veto-html.js', injected: false, required: false },   // options page only: the content script reads the live DOM
+  { name: 'veto-html.js', injected: false, required: true },   // options page only: the content script reads the live DOM
   { name: 'veto-guard.js', injected: false, required: false },   // agent-only; vendored for completeness
   { name: 'veto-sensor.js', injected: true, required: true },
-  { name: 'veto-msg.js', injected: false, required: false }      // message check; loaded by the popup only, never in pages
+  { name: 'veto-msg.js', injected: false, required: true }      // message check; loaded by the popup only, never in pages
 ];
-const OWN_CONTENT = ['lib/strings.js', 'lib/settings.js', 'lib/feedback.js', 'lib/dom.js', 'lib/commit.js', 'content.js'];
+export const OWN_CONTENT = ['lib/strings.js', 'lib/settings.js', 'lib/feedback.js', 'lib/dom.js', 'lib/commit.js', 'content.js'];
 
 const log = (...a) => console.log(...a);
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -52,6 +52,30 @@ function vendor() {
   }
   writeFileSync(join(VENDOR, 'SOURCES.json'), JSON.stringify(sources, null, 2) + '\n');
   return { sources, missing };
+}
+
+/* Checks that vendor/ is exactly what ../core produces and that the manifest lists what the build would list.
+   Returns a list of problems (empty = fine). pack.mjs calls it before it packs anything, so a stale or edited vendor copy can
+   never reach a store package. */
+export function verifyVendor() {
+  const problems = [];
+  let sources = null;
+  try { sources = JSON.parse(readFileSync(join(VENDOR, 'SOURCES.json'), 'utf8')); } catch (e) { return ['vendor/SOURCES.json is missing or unreadable: run node extension/build.mjs']; }
+  for (const f of CORE_FILES) {
+    const src = join(CORE, f.name), dst = join(VENDOR, f.name);
+    if (!existsSync(src)) { if (f.required) problems.push(`core/${f.name} is missing`); continue; }
+    const want = sha256(readFileSync(src));
+    if (!existsSync(dst)) { problems.push(`vendor/${f.name} is missing`); continue; }
+    if (sha256(readFileSync(dst)) !== want) problems.push(`vendor/${f.name} differs from core/${f.name}`);
+    const rec = sources.files && sources.files[f.name];
+    if (!rec || rec.sha256 !== want) problems.push(`vendor/SOURCES.json has no matching hash for ${f.name}`);
+  }
+  try {
+    const m = JSON.parse(readFileSync(join(HERE, 'manifest.json'), 'utf8'));
+    const expect = CORE_FILES.filter((f) => f.injected && existsSync(join(CORE, f.name))).map((f) => 'vendor/' + f.name).concat(OWN_CONTENT);
+    if (JSON.stringify(m.content_scripts[0].js) !== JSON.stringify(expect)) problems.push('manifest.json content-script list is out of step with the build');
+  } catch (e) { problems.push('manifest.json unreadable: ' + e.message); }
+  return problems;
 }
 
 // ---------- 3. manifest content scripts ----------
@@ -180,6 +204,12 @@ const isMain = !!process.argv[1] && norm(fileURLToPath(import.meta.url)) === nor
 if (isMain) {
   log('Veto extension build');
   const { sources, missing } = vendor();
+  // A required engine file that is not there must stop the build: an extension without it loads but never does anything.
+  const reqMissing = missing.filter((f) => f.required);
+  if (reqMissing.length) {
+    console.error(`BUILD FAILED: required engine file(s) missing in ${relative(process.cwd(), CORE) || CORE}: ${reqMissing.map((f) => f.name).join(', ')}. Build the core, then run this again.`);
+    process.exit(1);
+  }
   const js = syncManifest(sources);
   icons();
   // The internal Veto Lab variant (dist/lab-*): only when its builder is present (it is not part of the store or source packages).
@@ -190,10 +220,6 @@ if (isMain) {
   let total = 0;
   for (const f of js) total += statSync(join(HERE, f)).size;
   log(`  content script: ${js.length} files, ${(total / 1024).toFixed(1)} KB per page (unminified)`);
-  const reqMissing = missing.filter((f) => f.required);
-  if (missing.length) {
-    log(`  missing in ${relative(process.cwd(), CORE) || CORE}: ${missing.map((f) => f.name).join(', ')}`);
-    if (reqMissing.length) log('  WARNING: without veto-core.js and veto-sensor.js the extension loads but stays idle. Build the core, then run this again.');
-  }
+  if (missing.length) log(`  not in ${relative(process.cwd(), CORE) || CORE} (optional): ${missing.map((f) => f.name).join(', ')}`);
   log('Done. Load the folder unpacked: ' + HERE);
 }

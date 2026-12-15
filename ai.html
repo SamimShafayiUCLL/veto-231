@@ -7,7 +7,7 @@
 <!-- The one page of the showcase that may make network requests: public model files from Hugging Face, only after a tap.
      Scripts come only from this folder; 'wasm-unsafe-eval' lets the ONNX runtime compile its WebAssembly. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="description" content="A small open language model runs in your browser and puts Veto's verdict into plain words. Every number and quote it writes is checked against Veto's report.">
+<meta name="description" content="A small open language model runs in your browser and puts Veto's verdict into plain words. Before you see it, the amounts, dates, durations, contacts and quotes it writes are compared with Veto's report, and advice against the verdict is rejected.">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%232233c4'/%3E%3Cpath d='M8.4 8.2 14 20.2l5.6-12' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -92,8 +92,8 @@
   <div class="wrap">
     <div class="page-head">
       <h1>Explain the verdict with a model that runs in your browser</h1>
-      <p class="lede">A small open model puts Veto’s verdict into plain words. It sees only the rules’ report, and every number and quote it writes is checked against it.</p>
-      <p class="src">This is the only page of the showcase that makes network requests: it downloads public model files from huggingface.co once, after you tap. Your report and the explanation stay on this device. <a id="ap-back" href="index.html#ai">Back to the AI explainer</a></p>
+      <p class="lede">A small open model puts Veto’s verdict into plain words. It sees only the rules’ report. Before you see its text, the amounts, dates, durations, contacts and quotes in it are compared with that report, and advice that goes against the verdict is rejected.</p>
+      <p class="src">This is the only page of the showcase that makes network requests: it downloads public model files from huggingface.co once, after you tap. Your report and the explanation stay on this device. The download itself still tells huggingface.co and its storage hosts your network address and browser details, as any download does; if that is not acceptable, use the rules-only explanation, which needs no request. <a id="ap-back" href="index.html#ai">Back to the AI explainer</a></p>
       <noscript><p class="ap-err">This page needs JavaScript.</p></noscript>
     </div>
 
@@ -110,7 +110,7 @@
         </details>
         <div class="ap-lang"><span class="lbl" id="ap-lbl-lang">Explain in</span>
           <div class="choice" role="group" aria-labelledby="ap-lbl-lang" id="ap-lang">
-            <button type="button" data-v="en" lang="en">English</button><button type="button" data-v="nl" lang="nl">Nederlands</button><button type="button" data-v="fr" lang="fr">Français</button>
+            <button type="button" data-v="en" lang="en">English</button><button type="button" data-v="nl" lang="nl">Nederlands</button><button type="button" data-v="fr" lang="fr">Français</button><button type="button" data-v="de" lang="de">Deutsch</button>
           </div>
         </div>
         <label class="check"><input type="checkbox" id="ap-minor" name="ap-minor"> Reader is under 16</label>
@@ -122,7 +122,7 @@
         <h2>The model</h2>
         <fieldset class="ap-models" id="ap-models">
           <legend>Choose a model</legend>
-          <label><input type="radio" name="ap-model" value="qwen" checked><b>Qwen2.5 0.5B Instruct</b><span class="d" id="ap-d-qwen">Writes English, Dutch and French. Apache-2.0.</span></label>
+          <label><input type="radio" name="ap-model" value="qwen" checked><b>Qwen2.5 0.5B Instruct</b><span class="d" id="ap-d-qwen">Writes English, Dutch, French and German. Apache-2.0.</span></label>
           <label><input type="radio" name="ap-model" value="smol"><b>SmolLM2 135M Instruct</b><span class="d" id="ap-d-smol">Much smaller and faster, English only. Apache-2.0.</span></label>
         </fieldset>
         <ul class="ap-dev" id="ap-dev" aria-label="This device"></ul>
@@ -159,12 +159,13 @@
       <h2>How this page stays honest</h2>
       <ul class="ai-limits">
         <li>The verdict, the marks and the pause come from Veto’s rules. The model never changes them.</li>
-        <li>Every number, amount, percentage, duration, clock time, phone number, address and quote in the answer must appear in the report. If one does not, or the answer is in the wrong language, you get the rules-only explanation and can see where the model went wrong.</li>
-        <li>The check cannot prove every word is right. A small model can still describe a trick clumsily; it cannot slip in a price, a deadline or a quote that is not there.</li>
+        <li>What the check compares with the report: amounts (the sum, its currency and its period), dates, durations, clock times, percentages, phone numbers and e-mail or web addresses (each must be one the report names, exactly), and quotes (each must be copied from one text of the report, in order, with its numbers intact). It also rejects reassurance (“this is fine”, “no fees”) and advice to pay, buy, sign up or accept when Veto flagged, paused or blocked the page.</li>
+        <li>If something does not match, or the answer is in the wrong language or too long, you get the rules-only explanation and can see where the model went wrong. The model’s text is shown only after it has passed; nothing is shown while it is being written.</li>
+        <li>The check cannot prove a sentence is true. It does not read the wording: a small model can still describe a trick clumsily, mix up which fact belongs to which trick, or leave something out. It catches a figure, a date, a contact or a quote that the report does not contain, and the obvious conflicts with the verdict listed above; it does not catch every way of nudging you.</li>
       </ul>
       <details>
         <summary>Where the files come from, and where the model runs</summary>
-        <p>Model files come from huggingface.co and the storage hosts it redirects to; the page’s Content-Security-Policy allows no other host. The browser keeps the files in its cache, so the model also works offline next time. The library and its WebAssembly runtime are served from this folder (<code>vendor/llm/</code>).</p>
+        <p>Model files come from huggingface.co and the storage hosts it redirects to; the page’s Content-Security-Policy allows no other host. They are not bundled with this site (they are hundreds of megabytes), so the download is the one moment your network address and browser details reach those hosts; no report data is sent. The browser keeps the files in its cache, so the model also works offline next time. The library and its WebAssembly runtime are served from this folder (<code>vendor/llm/</code>).</p>
         <p>It runs on the graphics chip through WebGPU when the browser offers 16-bit floats there; otherwise on the processor, which is slower and uses more memory.</p>
       </details>
     </section>

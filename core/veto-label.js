@@ -116,6 +116,18 @@
       fr: function (total, n, per) { return 'au moins ' + total + ' (' + n + ' × ' + per + ')'; },
       de: function (total, n, per) { return 'mindestens ' + total + ' (' + n + ' × ' + per + ')'; }
     },
+    atLeastPrepaid: {
+      en: function (total) { return 'at least ' + total + ' (billed up front)'; },
+      nl: function (total) { return 'minstens ' + total + ' (vooraf aangerekend)'; },
+      fr: function (total) { return 'au moins ' + total + ' (facturé d’avance)'; },
+      de: function (total) { return 'mindestens ' + total + ' (im Voraus berechnet)'; }
+    },
+    atLeastAbout: {
+      en: function (total, n, per) { return 'at least about ' + total + ' (about ' + n + ' × ' + per + ')'; },
+      nl: function (total, n, per) { return 'minstens ongeveer ' + total + ' (ongeveer ' + n + ' × ' + per + ')'; },
+      fr: function (total, n, per) { return 'au moins environ ' + total + ' (environ ' + n + ' × ' + per + ')'; },
+      de: function (total, n, per) { return 'mindestens etwa ' + total + ' (etwa ' + n + ' × ' + per + ')'; }
+    },
     // The amount due at the last step, against the first total the page showed
     shownFirst: {
       en: function (first) { return 'Amount due at the last step. The page first showed ' + first + '.'; },
@@ -164,6 +176,12 @@
       cancel: { en: 'The label offers a way to cancel that the page or its terms do not allow.', nl: 'Het etiket belooft een manier van opzeggen die de pagina of de voorwaarden niet toelaten.', fr: 'L’étiquette promet un moyen de résilier que la page ou les conditions n’autorisent pas.', de: 'Das Etikett nennt einen Kündigungsweg, den die Seite oder ihre Bedingungen nicht erlauben.' },
       humanContact: { en: 'The label promises a contact the page does not give.', nl: 'Het etiket belooft een contact dat de pagina niet geeft.', fr: 'L’étiquette promet un contact que la page ne donne pas.', de: 'Das Etikett verspricht einen Kontakt, den die Seite nicht nennt.' },
       virtualCurrency: { en: 'The label gives a different game-money rate from the page.', nl: 'Het etiket geeft een andere koers voor het speelgeld dan de pagina.', fr: 'L’étiquette donne un autre taux de monnaie virtuelle que la page.', de: 'Das Etikett nennt einen anderen Spielgeld-Kurs als die Seite.' },
+      priceCurrency: { en: 'The label gives the price in a different currency from the page.', nl: 'Het etiket geeft de prijs in een andere munteenheid dan de pagina.', fr: 'L’étiquette donne le prix dans une autre devise que la page.', de: 'Das Etikett nennt den Preis in einer anderen Währung als die Seite.' },
+      pricePeriod: { en: 'The label and the page give the price for different periods.', nl: 'Het etiket en de pagina geven de prijs voor een andere periode.', fr: 'L’étiquette et la page donnent le prix pour des périodes différentes.', de: 'Das Etikett und die Seite nennen den Preis für unterschiedliche Zeiträume.' },
+      priceMinimum: { en: 'The label gives a different minimum total from the page.', nl: 'Het etiket geeft een ander minimumbedrag dan de pagina.', fr: 'L’étiquette donne un autre montant minimum que la page.', de: 'Das Etikett nennt einen anderen Mindestbetrag als die Seite.' },
+      autoRenewPeriod: { en: 'The label and the page renew for different periods.', nl: 'Het etiket en de pagina verlengen telkens met een andere periode.', fr: 'L’étiquette et la page se renouvellent par périodes différentes.', de: 'Das Etikett und die Seite verlängern um unterschiedliche Zeiträume.' },
+      invalid: { en: 'A line on the label is malformed (a value is missing or wrong).', nl: 'Een regel op het etiket is onjuist opgebouwd (een waarde ontbreekt of klopt niet).', fr: 'Une ligne de l’étiquette est mal formée (une valeur manque ou est fausse).', de: 'Eine Zeile des Etiketts ist fehlerhaft (ein Wert fehlt oder ist falsch).' },
+      unverifiable: { en: 'The label states this, but the page and its terms show nothing to check it against.', nl: 'Het etiket zegt dit, maar de pagina en de voorwaarden tonen niets om het aan te toetsen.', fr: 'L’étiquette l’affirme, mais la page et ses conditions ne montrent rien pour le vérifier.', de: 'Das Etikett behauptet das, aber Seite und Bedingungen zeigen nichts, woran es sich prüfen ließe.' },
       quote: { en: 'A quote on the label is not on the page or in its terms.', nl: 'Een citaat op het etiket staat niet op de pagina of in de voorwaarden.', fr: 'Une citation de l’étiquette ne figure ni sur la page ni dans les conditions.', de: 'Ein Zitat auf dem Etikett steht weder auf der Seite noch in den Bedingungen.' },
       schema: { en: 'This is not a Veto commitment label (schema veto-commitment-label/0.1).', nl: 'Dit is geen Veto-verbintenisetiket (schema veto-commitment-label/0.1).', fr: 'Ce n’est pas une étiquette d’engagement Veto (schéma veto-commitment-label/0.1).', de: 'Das ist kein Veto-Vertragsetikett (Schema veto-commitment-label/0.1).' },
       missing: { en: 'The label leaves out something the page or its terms say.', nl: 'Het etiket laat iets weg dat de pagina of de voorwaarden wel zeggen.', fr: 'L’étiquette omet quelque chose que la page ou les conditions disent.', de: 'Dem Etikett fehlt etwas, das die Seite oder ihre Bedingungen sagen.' }
@@ -389,7 +407,12 @@
       const period = cp.value.period && T.per[cp.value.period] ? cp.value.period : null;
       set('price', { amount: cp.value.amount, currency: cp.value.currency || 'EUR', period: period, includesEverything: cp.value.atLastStep ? true : null }, cp.quote, cp.source || 'page');
       if (cp.shown && typeof cp.shown.amount === 'number') L.price.value.shown = { amount: cp.shown.amount, currency: cp.shown.currency || 'EUR' };
-      if (/incl|ttc|tva compr|btw|tout compris|all[- ]in|everything included|alles inbegrepen/i.test(cp.quote || '') || (C.has && C.find(/TVA compr|incl\.? (?:btw|vat|tva)|including (?:vat|tax)|tout compris|alles inbegrepen|all taxes included/i))) L.price.value.includesEverything = true;
+      // Tax wording ("incl. VAT", "TTC", "btw inbegrepen") says the tax is in the price; it says nothing of mandatory fees (booking, service,
+      // delivery). Only a plain "everything included" says everything.
+      const RE_ALL_IN = /tout compris|all[- ]in\b|everything (?:is )?included|all (?:fees|charges|costs|taxes and fees) included|alles inbegrepen|alle kosten inbegrepen|alles inklusive|all-?inclusive price|inklusive aller (?:gebühren|kosten)/i;
+      const RE_TAX_IN = /\bincl\b|\bttc\b|tva compr|\bbtw\b|incl\.? (?:btw|vat|tva)|including (?:vat|tax)|inkl\.? (?:mwst|ust)|mwst\.? inbegriffen/i;
+      if (RE_ALL_IN.test(cp.quote || '') || (C.has && C.find(RE_ALL_IN))) L.price.value.includesEverything = true;
+      if (RE_TAX_IN.test(cp.quote || '') || (C.has && C.find(/TVA compr|incl\.? (?:btw|vat|tva)|including (?:vat|tax)|all taxes included|inkl\.? (?:mwst|ust)/i))) L.price.value.includesTax = true;
     }
 
     // 2. Billing period
@@ -412,7 +435,9 @@
       else if (neg) renew = { renews: false, periodMonths: null, quote: neg.quote, source: neg.source };
     }
     if (!every && renew && renew.renews) { every = periodOf(renew.quote); if (every) everyQuote = renew; }
-    if (!every && cp && cp.value && typeof cp.value.amount === 'number' && !(renew && renew.renews) && !(c.minTerm && c.minTerm.prepaid)) { every = 'once'; everyQuote = cp; }
+    // A billing frequency the label cannot name ("firstYear", "auto-renew", a word it does not know) is unknown, not a one-off purchase.
+    const unknownBilling = !every && ((c.recurring && c.recurring.value) || (cp && cp.value && cp.value.period && !T.every[cp.value.period]));
+    if (!every && !unknownBilling && cp && cp.value && typeof cp.value.amount === 'number' && !(renew && renew.renews) && !(c.minTerm && c.minTerm.prepaid)) { every = 'once'; everyQuote = cp; }
     if (every) set('billingPeriod', { every: every }, everyQuote && everyQuote.quote, everyQuote && everyQuote.source);
     const oneOff = every === 'once';
 
@@ -429,8 +454,10 @@
     // The least the whole commitment costs: the price line then says "€9.99 per month, at least €119.88 (12 × €9.99)",
     // so "everything included" is true of the commitment and not only of one month.
     const mc = r.minimumCost;
-    if (L.price.value && mc && mc.total && typeof mc.total.amount === 'number' && mc.count >= 2) {
+    if (L.price.value && mc && mc.total && typeof mc.total.amount === 'number' && (mc.count >= 2 || mc.prepaid)) {
       L.price.value.minimum = { count: mc.count, total: mc.total.amount, currency: mc.total.currency || L.price.value.currency };
+      if (mc.prepaid) L.price.value.minimum.prepaid = true;
+      if (mc.estimate) L.price.value.minimum.estimate = true;
     }
 
     // 5. Notice period
@@ -492,7 +519,8 @@
     if (tc && tc.unit) {
       const ev = vcFinding && vcFinding.evidence && vcFinding.evidence[1] ? vcFinding.evidence[1] : (vcFinding && vcFinding.evidence ? vcFinding.evidence[0] : null);
       set('virtualCurrency', {
-        used: true, unit: tc.unit, eurPerUnit: typeof tc.eurPerUnit === 'number' ? tc.eurPerUnit : null,
+        used: true, unit: tc.unit, eurPerUnit: typeof tc.eurPerUnit === 'number' ? tc.eurPerUnit : null,   // per unit, in `currency` (the key keeps its first name)
+        currency: tc.spend && tc.spend.currency ? tc.spend.currency : 'EUR', approx: tc.approx ? true : undefined,
         itemUnits: tc.item && tc.item.units || null, spend: tc.spend ? tc.spend.amount : null, leftoverUnits: tc.leftoverUnits || 0
       }, ev && ev.quote, ev && ev.source);
     } else if (vcFinding) {
@@ -565,7 +593,7 @@
     if (!v) return id === 'virtualCurrency' && ln.status === 'not_stated' ? pick(T.vcNoRate, lang) : pick(T.notStated, lang);
     switch (id) {
       case 'price': return money(v.amount, v.currency, lang) + (v.period && T.per[v.period] ? ' ' + pick(T.per[v.period], lang) : '') +
-        (v.minimum ? ', ' + T.atLeast[lang](money(v.minimum.total, v.minimum.currency, lang), v.minimum.count, money(v.amount, v.currency, lang)) : '');
+        (v.minimum ? ', ' + (v.minimum.prepaid ? T.atLeastPrepaid[lang](money(v.minimum.total, v.minimum.currency, lang)) : (v.minimum.estimate ? T.atLeastAbout : T.atLeast)[lang](money(v.minimum.total, v.minimum.currency, lang), v.minimum.count, money(v.amount, v.currency, lang))) : '');
       case 'billingPeriod': return pick(T.every[v.every], lang) || String(v.every);
       case 'minimumTerm': return v.months === 0 ? pick(T.none, lang) : (typeof v.months === 'number' ? T.months[lang](v.months) : pick(T.yes, lang));
       case 'noticePeriod': return v.days === 0 ? pick(T.none, lang) : T.days[lang](v.days);
@@ -585,7 +613,7 @@
       case 'virtualCurrency': {
         if (!v.used) return pick(T.notApplicable, lang);
         if (typeof v.eurPerUnit !== 'number') return pick(T.vcNoRate, lang);
-        return T.vcRate[lang](money(Math.round(v.eurPerUnit * 10000) / 100, 'EUR', lang), v.unit);
+        return T.vcRate[lang](money(Math.round(v.eurPerUnit * 10000) / 100, v.currency || 'EUR', lang), v.unit);
       }
     }
     return '';
@@ -593,7 +621,7 @@
   function detail(id, ln, lang) {
     const v = ln && ln.value;
     if (!v) return '';
-    if (id === 'virtualCurrency' && v.itemUnits && typeof v.spend === 'number') return T.vcLeft[lang](v.itemUnits, v.unit, money(v.spend, 'EUR', lang), v.leftoverUnits);
+    if (id === 'virtualCurrency' && v.itemUnits && typeof v.spend === 'number') return T.vcLeft[lang](v.itemUnits, v.unit, money(v.spend, v.currency || 'EUR', lang), v.leftoverUnits);
     if (id === 'price' && v.includesEverything === false) return pick(T.notInPrice, lang);
     if (id === 'price' && v.shown && typeof v.shown.amount === 'number' && Math.abs(v.shown.amount - v.amount) > 0.005) return T.shownFirst[lang](money(v.shown.amount, v.shown.currency, lang));
     if (id === 'cancel' && v.steps && (!ln.quote || ln.quote.quote !== v.steps)) return v.steps;
@@ -730,18 +758,54 @@
   /* ------------------------------------------------------------------ */
   /* verify: does a published label match the page?                     */
   /* ------------------------------------------------------------------ */
+  // The value of a stated line must be what the format says it is: a string is not a price, a missing field is not a zero.
+  const isNum = function (x) { return typeof x === 'number' && isFinite(x); };
+  const isCur = function (x) { return typeof x === 'string' && /^[A-Z]{3}$/.test(x); };
+  const isBool = function (x) { return typeof x === 'boolean'; };
+  const orNull = function (f) { return function (x) { return x == null || f(x); }; };
+  const LINE_SHAPE = {
+    price: { amount: isNum, currency: isCur, period: orNull(function (x) { return typeof x === 'string' && !!T.per[x]; }), includesEverything: orNull(isBool),
+      minimum: orNull(function (m) { return !!m && typeof m === 'object' && isNum(m.count) && m.count >= 1 && isNum(m.total) && isCur(m.currency); }) },
+    billingPeriod: { every: function (x) { return typeof x === 'string' && !!T.every[x]; } },
+    minimumTerm: { months: function (x) { return isNum(x) && x >= 0; } },
+    noticePeriod: { days: function (x) { return isNum(x) && x >= 0; } },
+    earlyCancelFee: { applies: isBool },
+    autoRenew: { renews: isBool, periodMonths: orNull(function (x) { return isNum(x) && x > 0; }) },
+    cancel: { channels: function (x) { return Array.isArray(x) && x.every(function (ch) { return typeof ch === 'string' && !!T.channel[ch]; }); }, only: orNull(isBool) },
+    humanContact: { channel: function (x) { return typeof x === 'string' && !!T.contact[x]; }, address: orNull(function (x) { return typeof x === 'string'; }) },
+    virtualCurrency: { used: isBool, eurPerUnit: orNull(function (x) { return isNum(x) && x >= 0; }), currency: orNull(isCur) }
+  };
+  function lineProblem(id, ln) {
+    if (ln == null || typeof ln !== 'object' || Array.isArray(ln)) return 'the line is not an object';
+    if (['stated', 'not_stated', 'not_applicable'].indexOf(ln.status) < 0) return 'status is ' + JSON.stringify(ln.status);
+    if (ln.status !== 'stated') return null;
+    const v = ln.value, shape = LINE_SHAPE[id];
+    if (v == null || typeof v !== 'object' || Array.isArray(v)) return 'a stated line has no value';
+    for (const k in shape) if (!shape[k](v[k])) return k + ' is ' + JSON.stringify(v[k]);
+    if (ln.quote != null && (typeof ln.quote !== 'object' || typeof ln.quote.quote !== 'string')) return 'quote is malformed';
+    return null;
+  }
+
   function verify(labelIn, snapshotIn, opts) {
     const o = opts || {};
     let label = labelIn;
-    const out = { ok: false, schemaOk: false, mismatches: [], checked: [], pageLabel: null };
+    const out = { ok: false, verified: false, schemaOk: false, mismatches: [], unverifiable: [], checked: [], pageLabel: null };
     if (typeof label === 'string') {
       try { label = JSON.parse(label); } catch (e) {
         out.mismatches.push({ field: 'schema', kind: 'invalid_json', label: null, page: null, text: tri(function (l) { return pick(T.mismatch.schema, l); }), detail: String(e && e.message || e) });
         return out;
       }
     }
-    if (!label || typeof label !== 'object' || label.schema !== SCHEMA || !label.lines || typeof label.lines !== 'object') {
+    if (!label || typeof label !== 'object' || label.schema !== SCHEMA || !label.lines || typeof label.lines !== 'object' || Array.isArray(label.lines)) {
       out.mismatches.push({ field: 'schema', kind: 'schema', label: label && label.schema || null, page: SCHEMA, text: tri(function (l) { return pick(T.mismatch.schema, l); }) });
+      return out;
+    }
+    // every line that is there must be well formed, or it is not checked (and the label does not pass)
+    const bad = LINES.filter(function (id) { return label.lines[id] !== undefined && lineProblem(id, label.lines[id]); });
+    if (bad.length) {
+      bad.forEach(function (id) {
+        out.mismatches.push({ field: id, kind: 'invalid_value', severity: 'high', label: label.lines[id], page: null, labelSays: null, pageSays: null, pageQuote: null, detail: lineProblem(id, label.lines[id]), text: tri(function (l) { return pick(T.mismatch.invalid, l); }) });
+      });
       return out;
     }
     out.schemaOk = true;
@@ -779,11 +843,16 @@
     });
 
     let a, b;
-    // price
+    // price: currency, amount and period are each compared; so is the minimum total
     a = val(Lb.price); b = val(P.price);
     if (a && b) {
-      if (typeof a.amount === 'number' && typeof b.amount === 'number' && Math.abs(a.amount - b.amount) > 0.005) mm('price', 'price', a.amount, b.amount, 'price');
+      if (String(a.currency || 'EUR') !== String(b.currency || 'EUR')) mm('price', 'price_currency', a.currency, b.currency, 'priceCurrency');
+      else if (typeof a.amount === 'number' && typeof b.amount === 'number' && Math.abs(a.amount - b.amount) > 0.005) mm('price', 'price', a.amount, b.amount, 'price');
+      else if ((a.period || null) !== (b.period || null)) mm('price', 'price_period', a.period || null, b.period || null, 'pricePeriod', 'medium');
       else if (a.includesEverything === true && b.includesEverything === false) mm('price', 'price_includes', true, false, 'priceAll');
+      const am = a.minimum || null, bm = b.minimum || null;
+      if (bm && !am) mm('price', 'price_minimum', null, bm, 'priceMinimum');
+      else if (am && bm && (am.count !== bm.count || Math.abs(am.total - bm.total) > 0.005 || String(am.currency) !== String(bm.currency))) mm('price', 'price_minimum', am, bm, 'priceMinimum');
     }
     // billing period
     a = val(Lb.billingPeriod); b = val(P.billingPeriod);
@@ -800,10 +869,11 @@
     a = val(Lb.earlyCancelFee); b = val(P.earlyCancelFee);
     if (a && b && b.applies && a.applies === false) mm('earlyCancelFee', 'cancel_fee', false, true, 'earlyCancelFee');
     else if (a && b && a.applies && b.applies === false) mm('earlyCancelFee', 'cancel_fee', true, false, 'earlyCancelFeeOther', 'medium');
-    // auto-renew
+    // auto-renew: the yes/no, then the period it renews for
     a = val(Lb.autoRenew); b = val(P.autoRenew);
     if (a && b && b.renews && a.renews === false) mm('autoRenew', 'auto_renew', false, true, 'autoRenew');
     else if (a && b && a.renews && b.renews === false) mm('autoRenew', 'auto_renew', true, false, 'autoRenewOther', 'medium');
+    else if (a && b && a.renews && b.renews && typeof a.periodMonths === 'number' && typeof b.periodMonths === 'number' && a.periodMonths !== b.periodMonths) mm('autoRenew', 'auto_renew_period', a.periodMonths, b.periodMonths, 'autoRenewPeriod', 'medium');
     // cancel channels
     a = val(Lb.cancel); b = val(P.cancel);
     if (a && b && Array.isArray(a.channels) && Array.isArray(b.channels) && b.channels.length) {
@@ -812,27 +882,38 @@
     } else if (a && !b && Array.isArray(a.channels) && a.channels.length && P.cancel && P.cancel.warnings && P.cancel.warnings.length) {
       mm('cancel', 'cancel_channel', a.channels, null, 'cancel');
     }
-    // human contact
+    // human contact: the channel and the address are compared apart from each other
     a = val(Lb.humanContact); b = val(P.humanContact);
     if (a && a.channel && a.channel !== 'login required') {
       if (!b || b.channel === 'login required') mm('humanContact', 'human_contact', a.channel, b ? b.channel : null, 'humanContact');
+      else if (b.channel !== a.channel) mm('humanContact', 'human_contact', a.channel, b.channel, 'humanContact');
+      else if (a.address && b.address && String(a.address).replace(/[\s.\-\/]/g, '').toLowerCase() !== String(b.address).replace(/[\s.\-\/]/g, '').toLowerCase()) mm('humanContact', 'human_contact', a.address, b.address, 'humanContact', 'medium');
       else if (a.address && !C.contains(a.address)) mm('humanContact', 'human_contact', a.address, b.address, 'humanContact', 'medium');
     }
     if (P.humanContact && P.humanContact.warnings && P.humanContact.warnings.some(function (w) { return w.kind === 'hidden_bot'; }) && a && a.channel && !(Lb.humanContact.warnings || []).length) {
       mm('humanContact', 'hidden_bot', a.channel, b ? b.channel : null, 'humanContact', 'medium');
     }
-    // virtual currency
+    // virtual currency: the rate, in the same currency
     a = val(Lb.virtualCurrency); b = val(P.virtualCurrency);
     if (b && b.used && typeof b.eurPerUnit === 'number' && Lb.virtualCurrency) {
-      if (!a || !a.used || typeof a.eurPerUnit !== 'number' || Math.abs(a.eurPerUnit - b.eurPerUnit) / b.eurPerUnit > 0.01) mm('virtualCurrency', 'virtual_currency', a ? a.eurPerUnit : null, b.eurPerUnit, 'virtualCurrency');
+      if (!a || !a.used || typeof a.eurPerUnit !== 'number' || String(a.currency || 'EUR') !== String(b.currency || 'EUR') || Math.abs(a.eurPerUnit - b.eurPerUnit) / b.eurPerUnit > 0.01) mm('virtualCurrency', 'virtual_currency', a ? a.eurPerUnit : null, b.eurPerUnit, 'virtualCurrency');
     }
-    // The page knows a commitment the label leaves out entirely.
-    ['price', 'minimumTerm', 'noticePeriod', 'earlyCancelFee', 'autoRenew', 'cancel', 'virtualCurrency'].forEach(function (f) {
+    // The page knows a commitment the label leaves out entirely (a recurring billing period included).
+    ['price', 'billingPeriod', 'minimumTerm', 'noticePeriod', 'earlyCancelFee', 'autoRenew', 'cancel', 'virtualCurrency'].forEach(function (f) {
       const pv = val(P[f]);
-      const matters = f === 'minimumTerm' ? pv && pv.months > 0 : f === 'noticePeriod' ? pv && pv.days > 0 : f === 'earlyCancelFee' ? pv && pv.applies : f === 'autoRenew' ? pv && pv.renews : f === 'virtualCurrency' ? pv && pv.used : !!pv;
+      const matters = f === 'minimumTerm' ? pv && pv.months > 0 : f === 'noticePeriod' ? pv && pv.days > 0 : f === 'earlyCancelFee' ? pv && pv.applies : f === 'autoRenew' ? pv && pv.renews : f === 'virtualCurrency' ? pv && pv.used : f === 'billingPeriod' ? pv && pv.every && pv.every !== 'once' : !!pv;
       if (!val(Lb[f]) && matters && !out.mismatches.some(function (m) { return m.field === f; })) mm(f, 'missing', null, pv, 'missing', /^(?:minimumTerm|earlyCancelFee|autoRenew)$/.test(f) ? 'high' : 'medium');
     });
     out.ok = out.mismatches.length === 0;
+    // A claim the page gives nothing to check it against is not confirmed, and is not a contradiction either: listed apart.
+    LINES.forEach(function (f) {
+      const lv = val(Lb[f]);
+      if (!lv || val(P[f]) || (P[f] && P[f].status === 'not_applicable')) return;
+      if (f === 'virtualCurrency' && !lv.used) return;
+      if (out.mismatches.some(function (m) { return m.field === f; })) return;
+      out.unverifiable.push({ field: f, kind: 'unverifiable', severity: 'low', label: lv, labelSays: tri(function (l) { return display(f, Lb[f], l); }), text: tri(function (l) { return pick(T.mismatch.unverifiable, l); }) });
+    });
+    out.verified = out.ok && out.unverifiable.length === 0;
     return out;
   }
 

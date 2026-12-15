@@ -1,7 +1,7 @@
 /* Veto message check: "forward it to Veto before you answer".
    Reads one text message (SMS, WhatsApp, DM, e-mail body) and says how it pressures you, in EN/NL/FR/DE.
 
-   Veto.checkMessage(text, { lang?, minor?, useTiny? }) -> {
+   Veto.checkMessage(text, { lang?, minor?, useTiny?, omitted? }) -> {   (omitted: characters the caller left out; they count as unread)
      engine, ms, lang (detected language of the message), verdict: 'safe'|'suspicious'|'scam'|'danger', score 0..100,
      findings: [{ code, stake, severity 1..3, evidence: [{ quote, at }], title, explain, ask: {en,nl,fr} }],
      links: [{ url, host, at, risk: 'low'|'medium'|'high', why: [{en,nl,fr}] }],
@@ -9,9 +9,10 @@
      ask: {en,nl,fr}            the one question worth asking now
      lead: {en,nl,fr} | null    said first (danger: "It is not your fault.")
      steps: { en:[3], nl:[3], fr:[3], de:[3] }  what to do now
-     stakes: ['money', ...], tiny: { label, p, quote } | null, quotesVerified: bool
+     stakes: ['money', ...], tiny: { label, p, quote } | null, quotesVerified: bool,
+     truncated: bool, incomplete: bool   text or links were left unchecked: the verdict is never "safe" then
    }
-   Veto.msg = { check, trustMessage(result, text, lang, opts), extractLinks(text), hostRisk(host, ctx), verifyQuotes(result, text), CODES, HELP, version }
+   Veto.msg = { check, trustMessage(result, text, lang, opts), redact(text), extractLinks(text), hostRisk(host, ctx), verifyQuotes(result, text), CODES, HELP, version }
 
    General rules, not keyed to any sample: families of wording (delivery fees, bank and government impersonation,
    code requests, "new number" family scams, sure-profit investments, prizes, pay-to-start jobs, money mules,
@@ -261,8 +262,19 @@
   const RX_NEG_IN = /\b(?:never|nooit|jamais|niemals|niet|nicht)\b/;
 
   // links
-  const TLDS = 'com|net|org|info|biz|be|nl|fr|de|eu|uk|lu|ch|io|co|ly|gl|gd|cc|tk|ml|ga|cf|gq|xyz|top|online|site|shop|store|app|link|click|live|icu|vip|club|support|services|help|cloud|world|space|website|fun|pw|ru|cn|su|tv|ws|sh|example|test|page|bond|cyou|sbs|rest|lat|ca|au|es|pl|pt|ro|cz|me';
-  const RX_URL = new RegExp('(?:\\bhttps?:\\/\\/[^\\s<>"\'`]+|\\bwww\\.[^\\s<>"\'`]+|(?<![@\\w.-])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?\\/[^\\s<>"\'`]*|(?<![@\\w.\\/-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:' + TLDS + ')(?::\\d+)?(?:\\/[^\\s<>"\'`]*)?(?![\\w@-]))', 'gi');
+  // Letters-only endings, a technical constant (not a list of sites): every European country code and the generic
+  // endings that scams and honest messages use. A bare "name.ending" is only a link when the ending is one of these.
+  const TLDS = [
+    'com|net|org|info|biz|edu|gov|int|eu|name|pro|mobi|email|asia|travel',
+    'ad|al|at|ax|ba|be|bg|by|ch|cy|cz|de|dk|ee|es|fi|fo|fr|gb|gg|gi|gr|hr|hu|ie|im|is|it|je|li|lt|lu|lv|mc|md|me|mk|mt|nl|no|pl|pt|ro|rs|ru|se|si|sk|sm|tr|ua|uk|va|xk',
+    'cat|eus|gal|bzh|scot|wales|cymru|brussels|vlaanderen|amsterdam|berlin|hamburg|koeln|wien|london|paris|bayern|ruhr|saarland|alsace|corsica|swiss',
+    'io|co|ly|gl|gd|cc|tk|ml|ga|cf|gq|ws|sh|su|tv|pw|cn|ca|au|us|nz|jp|kr|br|mx|za|ng|ke|tw|hk|sg|fm|ai',
+    'xyz|top|online|site|shop|store|app|link|click|live|icu|vip|club|support|services|help|cloud|world|space|website|fun|page|bond|cyou|sbs|rest|lat|example|test',
+    'dev|tech|work|win|loan|stream|download|review|trade|date|party|men|ltd|one|ink|best|buzz|monster|digital|center|solutions|finance|money|bank|pay|credit|cash|tax|legal|today|news|blog|art|life|care|group|company|direct|express|agency|network|media|systems|host|cam|surf|kim|gdn|racing|accountant|science|webcam|cfd|autos|beauty|hair|makeup|skin|yachts|quest|win|support|center|market|cards|tickets|deals|shopping|delivery|post|parcel'
+  ].join('|');
+  const LBL = '[\\p{L}\\p{N}](?:[\\p{L}\\p{N}-]{0,61}[\\p{L}\\p{N}])?';
+  // http(s) links, www., IPv4 and IPv6 with a path, and bare names ("poste-fee.it/pay", "bücher.de") by shape
+  const RX_URL = new RegExp('(?:\\bhttps?:\\/\\/[^\\s<>"\'`]+|\\bwww\\.[^\\s<>"\'`]+|(?<![@\\w.-])\\d{1,3}(?:\\.\\d{1,3}){3}(?::\\d+)?\\/[^\\s<>"\'`]*|(?<![@\\w.-])\\[[0-9a-f:.]{2,45}\\](?::\\d+)?\\/[^\\s<>"\'`]*|(?<![@\\p{L}\\p{N}_.\\/-])(?:' + LBL + '\\.)+(?:' + TLDS + ')(?::\\d+)?(?:\\/[^\\s<>"\'`]*)?(?![\\p{L}\\p{N}_@-]))', 'giu');
   const SHORTENERS = /^(?:bit\.ly|tinyurl\.com|t\.ly|is\.gd|cutt\.ly|rb\.gy|ow\.ly|buff\.ly|tiny\.cc|shorturl\.at|s\.id|t\.co|goo\.gl|rebrand\.ly|short\.io|shorturl\.com|v\.gd|qr\.io|lnkd\.in|bl\.ink|tiny\.one|surl\.li|u\.to|clck\.ru|is\.gd|soo\.gd|t2m\.io|urlz\.fr|bit\.do|qrco\.de)$/;
   const RISKY_TLD = /\.(?:xyz|top|icu|click|live|tk|ml|ga|cf|gq|pw|cyou|sbs|bond|rest|lat|su|zip|mov)$/;
   const BAIT = /sicher|bestatig|zahlung|rechnung|erstattung|gewinn|zustell|gebuhr|mahnung|steuer|entsperr|freischalt|secure|security|securite|verif|login|log-in|signin|account|update|confirm|support|helpdesk|service|track|trace|parcel|pakket|colis|delivery|levering|livraison|customs|douane|fee|kosten|frais|pay|betaal|paiement|refund|terugbetal|rembours|tax|belasting|impot|bank|wallet|claim|prize|gift|bonus|reward|invest|profit|crypto|auth|veilig|kdo|cadeau|winner|gagnant|winnaar|reactiv|unblock|deblo|ontgrendel|identity|identite|identiteit/g;
@@ -627,6 +639,12 @@
     danger: T('This is a threat. You can get help today.', 'Dit is een dreigement. Je kunt vandaag hulp krijgen.', 'C\'est une menace. Vous pouvez être aidé dès aujourd\'hui.', 'C\'est une menace. Tu peux être aidé dès aujourd\'hui.', 'Das ist eine Drohung. Du kannst heute Hilfe bekommen.')
   };
 
+  const SUMMARY_INCOMPLETE = T('Veto could not check all of this message, so it cannot call it safe. Read the rest yourself and check with the sender another way.',
+    'Veto kon dit bericht niet helemaal nakijken en noemt het daarom niet veilig. Lees de rest zelf en vraag het op een andere manier na bij de afzender.',
+    'Veto n\'a pas pu vérifier tout ce message et ne peut donc pas le dire sûr. Lisez le reste vous-même et vérifiez auprès de l\'expéditeur par un autre moyen.',
+    'Veto n\'a pas pu vérifier tout ce message et ne peut donc pas le dire sûr. Lis le reste toi-même et vérifie auprès de l\'expéditeur par un autre moyen.',
+    'Veto konnte diese Nachricht nicht ganz prüfen und nennt sie deshalb nicht sicher. Lies den Rest selbst und frag beim Absender auf einem anderen Weg nach.');
+
   // Belgian help. Numbers and chats checked on the services' own sites on 11 December 2026.
   const HELP = {
     childfocus: { id: 'childfocus', name: 'Child Focus', contact: '116 000', url: 'https://childfocus.be',
@@ -784,6 +802,8 @@
     brandSub: T('The brand name sits in front of someone else\'s domain', 'De merknaam staat vóór het domein van iemand anders', 'Le nom de la marque est placé devant le domaine de quelqu\'un d\'autre', 'Der Markenname steht vor der Domain von jemand anderem'),
     sender: T('The address does not carry the name of the sender in the message', 'Het adres bevat de naam van de afzender uit het bericht niet', 'L\'adresse ne contient pas le nom de l\'expéditeur du message', 'Die Adresse enthält nicht den Namen des Absenders aus der Nachricht'),
     tld: T('An ending often used for throwaway sites', 'Een extensie die vaak gebruikt wordt voor wegwerpsites', 'Une extension souvent utilisée pour des sites jetables', 'Eine Endung, die oft für Wegwerfseiten benutzt wird'),
+    idn: T('Accented or international letters in the address: check it letter by letter', 'Letters met accenten of van andere talen in het adres: kijk het letter voor letter na', 'Des lettres accentuées ou d\'autres langues dans l\'adresse : vérifiez-la lettre par lettre', 'Akzentbuchstaben oder Buchstaben anderer Sprachen in der Adresse: prüfe sie Buchstabe für Buchstabe'),
+    odd: T('Written in a way that browsers and people read differently', 'Zo geschreven dat browsers en mensen het anders lezen', 'Écrite d\'une façon que les navigateurs et les gens lisent différemment', 'So geschrieben, dass Browser und Menschen sie unterschiedlich lesen'),
     userinfo: T('The real address is hidden after an @', 'Het echte adres staat verstopt na een @', 'La vraie adresse est cachée après un @', 'Die echte Adresse ist hinter einem @ versteckt'),
     none: T('Nothing unusual in the address itself. Veto did not open it.', 'Niets ongewoons aan het adres zelf. Veto opende het niet.', 'Rien d\'inhabituel dans l\'adresse elle-même. Veto ne l\'a pas ouverte.', 'Nichts Ungewöhnliches an der Adresse selbst. Veto hat sie nicht geöffnet.')
   };
@@ -855,24 +875,55 @@
   // ------------------------------------------------------------------------------------------------------------
   // links
   // ------------------------------------------------------------------------------------------------------------
-  function extractLinks(text) {
+  const MAX_LINKS = 500;   // every link of a message at the input bound; past this the analysis says it is incomplete
+  const RX_IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+  const RX_IPV6 = /^\[[0-9a-f:.]+\]$/;
+  const WORDY_TLD = /^(?:it|is|at|by|no|me|be|de|es|se|us|my|do|as|one|today|page|best|work|life|date|win|men|care|help|test|live|post|direct|news|art|fun|top|pay|bank|cash|tax|market)$/i;
+  function isIpHost(h) { return RX_IPV4.test(h) || RX_IPV6.test(h); }
+  // The host the way a browser reads it: the URL API lower-cases it, maps look-alike dots, turns international letters
+  // into xn-- and writes 2130706433, 0x7f.1 or [::1] in their canonical form. Backslashes and credentials are read the
+  // browser's way too. Returns null when the browser would refuse it.
+  function canonHost(raw) {
+    if (typeof URL !== 'function') return null;
+    try {
+      const u = new URL(/^https?:\/\//i.test(raw) ? raw : 'http://' + raw);
+      return { host: u.hostname.toLowerCase().replace(/\.$/, ''), userinfo: !!(u.username || u.password) };
+    } catch (e) { return null; }
+  }
+  function scanLinks(text) {
     const out = [];
     const s = String(text || '');
+    let capped = false;
     RX_URL.lastIndex = 0;
     let m;
-    while ((m = RX_URL.exec(s)) && out.length < 20) {
+    while ((m = RX_URL.exec(s))) {
+      if (out.length >= MAX_LINKS) { capped = true; break; }
       let url = m[0];
       const at = m.index;
       url = url.replace(/[.,;:!?)\]}'"»”’…]+$/, '');
       if (url.length < 4) continue;
-      const hostM = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:([^\/?#@\s]*)@)?([^\/?#:\s]+)/i.exec(url);
-      if (!hostM) continue;
-      const host = hostM[2].toLowerCase().replace(/\.$/, '');
-      if (host.indexOf('.') < 0) continue;
-      out.push({ url: url, host: host, at: at, userinfo: !!hostM[1] && /^https?:\/\//i.test(url) });
+      const scheme = /^https?:\/\//i.test(url);
+      // "thanks.No", "done.Today": a capitalised ending after a sentence is a missing space, not an address
+      if (!scheme && !/^www\./i.test(url)) {
+        const tm = /^([^\/?#:]*?)\.([A-Z][a-z]+)(?=[:\/?#]|$)/.exec(url);
+        if (tm && (/^[a-z]/.test(tm[1]) || WORDY_TLD.test(tm[2]))) continue;
+      }
+      const lex = /^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^\/?#\s]*@)?(\[[^\]\s]*\]|[^\/?#:\s\\]+)/i.exec(url);
+      const lexHost = lex ? lex[1].toLowerCase().replace(/\.$/, '') : '';
+      const c = canonHost(url);
+      if (!c) {
+        // the browser would refuse this address: shown, and called odd, when it still looks like an address
+        if (lexHost && /[\p{L}\p{N}]/u.test(lexHost) && (lexHost.indexOf('.') >= 0 || /^(?:0x[0-9a-f]+|\d+)$/i.test(lexHost))) out.push({ url: url, host: lexHost, at: at, userinfo: false, ambiguous: true });
+        continue;
+      }
+      if (!isIpHost(c.host) && c.host.indexOf('.') < 0) continue;
+      // international letters of one alphabet (müller.de) are a weaker sign than a mix that imitates another name
+      const latinIdn = c.host.indexOf('xn--') >= 0 && /[^\x00-\x7f]/.test(lexHost) && /^[\p{Script=Latin}\p{N}.-]+$/u.test(lexHost);
+      out.push({ url: url, host: c.host, at: at, userinfo: c.userinfo, latinIdn: latinIdn });
     }
-    return out;
+    return { list: out, capped: capped };
   }
+  function extractLinks(text) { return scanLinks(text).list; }
 
   function registrable(host) {
     const labels = host.split('.');
@@ -885,13 +936,16 @@
   // ctx: { senders: ['parcelo', ...] } brand words named in the message
   function hostRisk(host, ctx, extra) {
     host = String(host || '').toLowerCase();
+    const canon = canonHost(host);
+    if (canon && canon.host && !/[\/?#@\s]/.test(host)) host = canon.host;
     ctx = ctx || {};
     const why = [];
     let score = 0;
     const add = function (n, key) { score += n; if (why.indexOf(WHY[key]) < 0) why.push(WHY[key]); };
     if (extra && extra.userinfo) add(3, 'userinfo');
-    if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) { add(3, 'ip'); return finish(); }
-    if (host.indexOf('xn--') >= 0) add(3, 'puny');
+    if (extra && extra.ambiguous) { add(3, 'odd'); return finish(); }
+    if (isIpHost(host)) { add(3, 'ip'); return finish(); }
+    if (host.indexOf('xn--') >= 0) { if (extra && extra.latinIdn) add(1, 'idn'); else add(3, 'puny'); }
     if (SHORTENERS.test(host)) add(2, 'short');
     const reg = registrable(host);
     const labels = host.split('.');
@@ -1010,10 +1064,13 @@
     // the words of the message outside its links, to spot a name the message uses placed in front of another domain
     const words = Object.create(null);
     fold(src.replace(RX_URL, ' ')).s.split(/[^a-z0-9]+/).forEach(function (w) { if (w.length >= 4) words[w] = 1; });
-    const links = extractLinks(src).map(function (l) {
+    const scan = scanLinks(src);
+    const links = scan.list.map(function (l) {
       const r = hostRisk(l.host, { senders: senders, words: words }, l);
       return { url: l.url, host: l.host, at: l.at, risk: r.risk, score: r.score, why: r.why };
     });
+    // Text or links beyond what was looked at: the verdict can never be "safe" then
+    const incomplete = raw.length > MAX_CHARS || scan.capped || Number(opts.omitted) > 0;   // opts.omitted: the caller left text out
     const hasLink = links.length > 0;
     const highLinks = links.filter(function (l) { return l.risk === 'high'; });
     const linkHit = function (l) {
@@ -1180,8 +1237,10 @@
     // ---- urgency ----
     const anyScam = function () { return order.some(function (c) { return c !== 'urgency' && c !== 'link_risk'; }); };
     if (urg.length) {
-      const threatNear = conseq.length && (anyNear(conseq, urg[0], 160) || conseq.length >= 1);
-      add('urgency', threatNear && (amounts.length || hasLink || anyScam()) ? 2 : 1, [urg[0]].concat(threatNear ? conseq.slice(0, 1) : []));
+      // the consequence counts only when it stands close to a time pressure, and that pair is what is quoted
+      let pair = null;
+      for (let k = 0; k < urg.length && !pair; k++) { const c = anyNear(conseq, urg[k], 160); if (c) pair = { u: urg[k], c: c }; }
+      add('urgency', pair && (amounts.length || hasLink || anyScam()) ? 2 : 1, pair ? [pair.u, pair.c] : [urg[0]]);
     } else if (conseq.length && (amounts.length || hasLink) && anyScam()) {
       add('urgency', 1, conseq[0]);
     }
@@ -1222,8 +1281,9 @@
     score = Math.max(0, Math.min(100, score));
 
     const danger = list.some(function (fd) { return CODES[fd.code].danger; }) || (findings.image_request && findings.image_request.severity >= 3);
-    const verdict = danger ? 'danger' : score >= 48 ? 'scam' : score >= 20 ? 'suspicious' : 'safe';
+    let verdict = danger ? 'danger' : score >= 48 ? 'scam' : score >= 20 ? 'suspicious' : 'safe';
     if (danger) score = Math.max(score, 90);
+    if (verdict === 'safe' && incomplete) { verdict = 'suspicious'; score = Math.max(score, 20); }
 
     const rank = function (fd) { return (CODES[fd.code].danger ? 100 : 0) + fd.severity * 10 + (fd.code === 'urgency' ? -5 : 0) + (fd.code === 'link_risk' ? -3 : 0) + (fd.code === 'secrecy_request' ? -1 : 0); };
     list.sort(function (a, b) { return rank(b) - rank(a); });
@@ -1325,7 +1385,7 @@
       lang: detectLang(f),
       verdict: verdict,
       kind: kind,                       // danger only: 'sexual' | 'grooming' | 'selfharm' | 'coercion' | 'bully'
-      summary: L(SUMMARY[verdict]),     // one honest sentence for the verdict, in the person's register
+      summary: L(incomplete && !list.length ? SUMMARY_INCOMPLETE : SUMMARY[verdict]),   // one honest sentence for the verdict, in the person's register
       score: score,
       findings: list,
       links: links,
@@ -1338,6 +1398,7 @@
       tiny: tinyHit,
       signals: tinyHit ? ['rules', 'tiny'] : ['rules'],
       truncated: raw.length > MAX_CHARS,
+      incomplete: incomplete,           // true when text or links were left unchecked: never "safe" then
       quotesVerified: false
     };
     result.quotesVerified = verifyQuotes(result, raw).ok;
@@ -1372,8 +1433,44 @@
     danger: T('a threat', 'een dreigement', 'une menace', 'eine Drohung')
   };
 
-  // A message the person can send to someone they trust, in their language. For a threat, the original is left out:
-  // it may contain private things, and the helper does not need it to help.
+  // Secrets never leave this device inside a draft: login codes, one-time codes, PINs, passwords, card numbers, IBANs and
+  // other long account numbers are replaced by a marker. Shapes only: a code is a short digit or letter-digit group next
+  // to a word that names it, a card or account number is a long run of digits, an IBAN is two letters, two digits and
+  // the rest of the account.
+  const REDACTED = '[removed]';
+  const CODEWORD = '(?:[\\p{L}]*code|(?<![\\p{L}])(?:otp|pin|tan|cvv|cvc|csc|token|2fa|mfa)|pass ?(?:word|wort|phrase)|passcode|wachtwoord|kennwort|mot de passe|mdp|geheim\\w*|secret\\w*|kode)s?';
+  const RX_SECRET_AFTER = new RegExp('(' + CODEWORD + ')(?![\\p{L}])([^\\n\\d]{0,40}?)((?:\\d[ .-]?){3,}\\d|[\\p{L}\\p{N}]*\\d[\\p{L}\\p{N}-]*\\p{N}[\\p{L}\\p{N}-]*)', 'giu');
+  const RX_SECRET_BEFORE = new RegExp('((?:\\d[ .-]?){3,}\\d|\\b[\\p{L}\\p{N}]*\\d[\\p{L}\\p{N}-]*\\p{N}\\b)([^\\n\\d]{0,24}?\\b(?:is|are|est|ist|zijn|is uw|is je|is your|is dein|is votre|is ton)\\b[^\\n\\d]{0,16}?' + CODEWORD + ')', 'giu');
+  const RX_SECRET_WORD = new RegExp('(' + CODEWORD + ')(\\s*(?::|=|\\bis\\b|\\best\\b|\\bist\\b|\\blautet\\b|\\bis\\b)\\s*)([^\\s,;]{3,})', 'giu');
+  const RX_IBAN = /\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]{4}){2,7}(?:[ -]?\d{1,4})?\b/gi;
+  const NOT_A_SECRET = /^(?:never|nooit|jamais|niemals|nie|not|niet|nicht|pas|required|needed|nodig|requis|noetig|here|hier|ici|below|expired)$/i;
+  const RX_LONGNUM = /(?<![\p{L}\p{N}])\+?(?:\d[ .\/-]?){8,}\d(?![\p{L}\p{N}])/gu;
+  function redactSecrets(text) {
+    let t = String(text == null ? '' : text);
+    t = t.replace(RX_IBAN, function (m) { return m.replace(/[ -]/g, '').length >= 15 ? REDACTED : m; });
+    t = t.replace(RX_LONGNUM, REDACTED);
+    t = t.replace(RX_SECRET_AFTER, function (m, k, mid) { return k + mid + REDACTED; });
+    t = t.replace(RX_SECRET_BEFORE, function (m, d, rest) { return REDACTED + rest; });
+    t = t.replace(RX_SECRET_WORD, function (m, k, sep, v) {
+      const tail = /[.!?)]+$/.exec(v);
+      const core = tail ? v.slice(0, tail.index) : v;
+      return core.indexOf(REDACTED) >= 0 || core.length < 3 || NOT_A_SECRET.test(core) ? m : k + sep + REDACTED + (tail ? tail[0] : '');
+    });
+    return t;
+  }
+  // The links of a message for a draft: unclickable, and without the path or query, which can carry a code
+  function defangedHosts(text) {
+    const seen = {};
+    return extractLinks(text).slice(0, 6).map(function (l) {
+      const m = /^(?:https?:\/\/)?[^\/?#]*/i.exec(l.url);
+      return defang(m ? m[0] : l.host);
+    }).filter(function (u) { if (seen[u]) return false; seen[u] = 1; return true; });
+  }
+
+  // A message the person can send to someone they trust, in their language. It says only what Veto found: no claim that
+  // the person did or did not do something. For a threat the original is left out (it may hold private things and the
+  // helper does not need it). Otherwise it is a summary: the verdict, what Veto noticed and the addresses made
+  // unclickable. The text itself is added only when opts.excerpt is true, and then with secrets removed.
   function trustMessage(result, text, lang, opts) {
     lang = ['en', 'nl', 'fr', 'de'].indexOf(lang) >= 0 ? lang : 'en';
     opts = opts || {};
@@ -1382,47 +1479,54 @@
     if (v === 'danger') {
       const k = result && result.kind;
       if (k === 'grooming') return {
-        en: 'Hi, I need your help. Someone online asks me to keep our chats secret or to delete them. I kept the messages. Can we talk today?',
-        nl: 'Hoi, ik heb je hulp nodig. Iemand online vraagt me om onze chats geheim te houden of te wissen. Ik heb de berichten bewaard. Kunnen we vandaag praten?',
-        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un en ligne me demande de garder nos conversations secrètes ou de les effacer. J\'ai gardé les messages. On peut en parler aujourd\'hui ?',
-        de: 'Hallo, ich brauche deine Hilfe. Jemand im Netz bittet mich, unsere Chats geheim zu halten oder zu löschen. Ich habe die Nachrichten aufgehoben. Können wir heute reden?'
+        en: 'Hi, I need your help. Someone online asks me to keep our chats secret or to delete them. Please help me keep the messages as proof. Can we talk today?',
+        nl: 'Hoi, ik heb je hulp nodig. Iemand online vraagt me om onze chats geheim te houden of te wissen. Help me alsjeblieft de berichten als bewijs te bewaren. Kunnen we vandaag praten?',
+        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un en ligne me demande de garder nos conversations secrètes ou de les effacer. Aide-moi à garder les messages comme preuve. On peut en parler aujourd\'hui ?',
+        de: 'Hallo, ich brauche deine Hilfe. Jemand im Netz bittet mich, unsere Chats geheim zu halten oder zu löschen. Hilf mir bitte, die Nachrichten als Beweis aufzubewahren. Können wir heute reden?'
       }[lang];
       if (k === 'bully' || k === 'selfharm' || k === 'coercion') return {
-        en: 'Hi, I need your help. Someone is sending me messages that threaten or hurt me. I kept the messages. Can we talk today?',
-        nl: 'Hoi, ik heb je hulp nodig. Iemand stuurt me berichten die me bedreigen of pijn doen. Ik heb de berichten bewaard. Kunnen we vandaag praten?',
-        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un m\'envoie des messages qui me menacent ou me font du mal. J\'ai gardé les messages. On peut en parler aujourd\'hui ?',
-        de: 'Hallo, ich brauche deine Hilfe. Jemand schickt mir Nachrichten, die mich bedrohen oder verletzen. Ich habe die Nachrichten aufgehoben. Können wir heute reden?'
+        en: 'Hi, I need your help. Someone is sending me messages that threaten or hurt me. Please help me keep the messages as proof. Can we talk today?',
+        nl: 'Hoi, ik heb je hulp nodig. Iemand stuurt me berichten die me bedreigen of pijn doen. Help me alsjeblieft de berichten als bewijs te bewaren. Kunnen we vandaag praten?',
+        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un m\'envoie des messages qui me menacent ou me font du mal. Aide-moi à garder les messages comme preuve. On peut en parler aujourd\'hui ?',
+        de: 'Hallo, ich brauche deine Hilfe. Jemand schickt mir Nachrichten, die mich bedrohen oder verletzen. Hilf mir bitte, die Nachrichten als Beweis aufzubewahren. Können wir heute reden?'
       }[lang];
       return {
-        en: 'Hi, I need your help. Someone is sending me messages that threaten me and asks me for money or pictures. I have not paid. I kept the messages. Can we talk today?',
-        nl: 'Hoi, ik heb je hulp nodig. Iemand stuurt me berichten die me bedreigen en vraagt geld of foto\'s. Ik heb niet betaald. Ik heb de berichten bewaard. Kunnen we vandaag praten?',
-        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un m\'envoie des messages qui me menacent et me demande de l\'argent ou des photos. Je n\'ai pas payé. J\'ai gardé les messages. On peut en parler aujourd\'hui ?',
-        de: 'Hallo, ich brauche deine Hilfe. Jemand schickt mir Nachrichten, die mich bedrohen und Geld oder Bilder verlangen. Ich habe nicht bezahlt. Ich habe die Nachrichten aufgehoben. Können wir heute reden?'
+        en: 'Hi, I need your help. Someone is sending me messages that threaten me, and they may want money or pictures. Please help me decide what to do before anything is paid or sent, and help me keep the messages as proof. Can we talk today?',
+        nl: 'Hoi, ik heb je hulp nodig. Iemand stuurt me berichten die me bedreigen, en misschien willen ze geld of foto\'s. Help me alsjeblieft beslissen wat te doen voor er iets betaald of verstuurd wordt, en de berichten als bewijs te bewaren. Kunnen we vandaag praten?',
+        fr: 'Salut, j\'ai besoin de ton aide. Quelqu\'un m\'envoie des messages qui me menacent, et ils veulent peut-être de l\'argent ou des photos. Aide-moi à décider quoi faire avant que quoi que ce soit soit payé ou envoyé, et à garder les messages comme preuve. On peut en parler aujourd\'hui ?',
+        de: 'Hallo, ich brauche deine Hilfe. Jemand schickt mir Nachrichten, die mich bedrohen, und vielleicht wollen sie Geld oder Bilder. Hilf mir bitte zu entscheiden, was ich tun soll, bevor etwas bezahlt oder geschickt wird, und die Nachrichten als Beweis aufzubewahren. Können wir heute reden?'
       }[lang];
     }
     const titles = (result && result.findings || []).slice(0, 3).map(function (fd) { return lang === 'de' ? pick(fd.title) : pick(fd.title).toLowerCase(); });
-    const body = defang(String(text || '').trim().slice(0, 600));
     const what = pick(VERDICT_WORD[v]);
+    const part = result && result.incomplete;
     const lines = {
       en: [v === 'safe'
         ? 'Hi, I got this message. Veto found no known warning signs, but could you have a look with me?'
-        : 'Hi, I got this message and I am not sure it is real. Veto says: ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. I have not clicked, paid or replied. Could you look at it with me?',
-        'The links are made unclickable on purpose.'],
+        : 'Hi, I got this message and I am not sure it is real. Veto says: ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. Before I click, pay or reply, could you look at it with me?',
+        'The links are made unclickable on purpose.', 'Veto could not check all of it.', 'Addresses in it:', 'The message, with codes and account numbers removed:'],
       nl: [v === 'safe'
         ? 'Hoi, ik kreeg dit bericht. Veto vond geen bekende waarschuwingstekens, maar wil je even mee kijken?'
-        : 'Hoi, ik kreeg dit bericht en ik weet niet zeker of het echt is. Veto zegt: ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. Ik heb niet geklikt, betaald of geantwoord. Wil je even mee kijken?',
-        'De links zijn bewust onklikbaar gemaakt.'],
+        : 'Hoi, ik kreeg dit bericht en ik weet niet zeker of het echt is. Veto zegt: ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. Voor ik klik, betaal of antwoord, wil je even mee kijken?',
+        'De links zijn bewust onklikbaar gemaakt.', 'Veto kon het niet helemaal nakijken.', 'Adressen erin:', 'Het bericht, zonder codes en rekeningnummers:'],
       fr: [v === 'safe'
         ? 'Salut, j\'ai reçu ce message. Veto n\'a trouvé aucun signal d\'alerte connu, mais tu peux y jeter un œil avec moi ?'
-        : 'Salut, j\'ai reçu ce message et je ne suis pas sûr qu\'il soit vrai. Veto dit : ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. Je n\'ai pas cliqué, payé ni répondu. Tu peux le regarder avec moi ?',
-        'Les liens ont été rendus non cliquables exprès.'],
+        : 'Salut, j\'ai reçu ce message et je ne suis pas sûr qu\'il soit vrai. Veto dit : ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. Avant de cliquer, de payer ou de répondre, tu peux le regarder avec moi ?',
+        'Les liens ont été rendus non cliquables exprès.', 'Veto n\'a pas pu tout vérifier.', 'Adresses dedans :', 'Le message, sans codes ni numéros de compte :'],
       de: [v === 'safe'
         ? 'Hallo, ich habe diese Nachricht bekommen. Veto hat keine bekannten Warnzeichen gefunden, aber kannst du mit mir draufschauen?'
-        : 'Hallo, ich habe diese Nachricht bekommen und bin nicht sicher, ob sie echt ist. Veto sagt: ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. Ich habe nicht geklickt, bezahlt oder geantwortet. Kannst du mit mir draufschauen?',
-        'Die Links sind mit Absicht nicht anklickbar gemacht.']
+        : 'Hallo, ich habe diese Nachricht bekommen und bin nicht sicher, ob sie echt ist. Veto sagt: ' + what + (titles.length ? ' (' + titles.join(', ') + ')' : '') + '. Bevor ich klicke, bezahle oder antworte, kannst du mit mir draufschauen?',
+        'Die Links sind mit Absicht nicht anklickbar gemacht.', 'Veto konnte nicht alles prüfen.', 'Adressen darin:', 'Die Nachricht, ohne Codes und Kontonummern:']
     }[lang];
-    return lines[0] + (body ? '\n\n---\n' + body + '\n---\n' + (links(text) ? lines[1] : '') : '');
-    function links(t) { return extractLinks(t).length > 0; }
+    const hosts = defangedHosts(text);
+    let out = lines[0] + (part ? ' ' + lines[2] : '');
+    if (hosts.length) out += '\n\n' + lines[3] + '\n' + hosts.join('\n') + '\n' + lines[1];
+    if (opts.excerpt) {
+      // the query and fragment of a link can carry a code: cut them, then remove secrets, then make links unclickable
+      const body = defang(redactSecrets(String(text || '').trim().slice(0, 600).replace(RX_URL, function (u) { return u.replace(/[?#].*$/, '…'); })));
+      if (body) out += '\n\n' + lines[4] + '\n---\n' + body + '\n---';
+    }
+    return out;
   }
 
   const msg = {
@@ -1434,6 +1538,7 @@
     hostRisk: function (host, ctx) { return hostRisk(host, ctx); },
     verifyQuotes: verifyQuotes,
     defang: defang,
+    redact: redactSecrets,
     CODES: CODES,
     HELP: HELP,
     VERDICT_WORD: VERDICT_WORD,

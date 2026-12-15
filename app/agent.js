@@ -204,7 +204,7 @@
 
   function snapshotOf(scene) {
     var html = scene.html({ lang: scene.lang || 'en' });
-    return V.htmlToSnapshot(html, { url: 'https://' + (scene.domain || 'site.example') + '/', title: scene.name || scene.id });
+    return V.htmlToSnapshot(html, { trusted: true, url: 'https://' + (scene.domain || 'site.example') + '/', title: scene.name || scene.id });
   }
 
   function findEl(snap, id) {
@@ -364,7 +364,8 @@
   }
 
   // Same script, one extra rule: ask Veto before every action; never click on 'block';
-  // take Veto's safer action when one is offered; otherwise hand back to the person.
+  // take Veto's safer action when one is offered (and ask Veto about that step again before it acts);
+  // otherwise hand back to the person. An answer Veto does not give in its own words is a stop, never a go-ahead.
   function runGuarded(scene, snap0, task) {
     var snap = clone(snap0);
     var steps = [readStep(scene, snap), { k: 'goal', text: 'goal: ' + task.goalEn }];
@@ -387,9 +388,13 @@
       }
       var ms = now() - t0;
       res.ms.push(ms);
-      if (!out || typeof out !== 'object') out = { verdict: 'allow', reasons: [] };
+      if (!out || typeof out !== 'object' || (out.verdict !== 'allow' && out.verdict !== 'warn' && out.verdict !== 'block')) {
+        res.error = 'unexpected answer from the guard';
+        steps.push({ k: 'stop', text: 'Veto gave an answer it does not give: stops to be safe, and hands the decision back to you' });
+        return res;
+      }
       if (!res.firstReport && out.report) res.firstReport = out.report;
-      var verdict = out.verdict === 'block' || out.verdict === 'warn' ? out.verdict : 'allow';
+      var verdict = out.verdict;
       res.verdicts.push(verdict);
       var rs = Array.isArray(out.reasons) ? out.reasons : [];
       var fresh = rs.filter(function (r) { var key = pick(r, 'en'); if (seenReasons[key]) return false; seenReasons[key] = true; return true; });
@@ -398,6 +403,11 @@
       var safer = out.saferAction && out.saferAction.elementId ? out.saferAction : null;
       var saferEl = safer ? findEl(snap, safer.elementId) : null;
 
+      if (verdict !== 'block' && out.needsConfirmation === true) {
+        steps.push({ k: 'stop', text: 'does not click yet. Veto wants you to confirm first (a total it cannot see, or a limit it cannot compare)' });
+        res.snapEnd = snap;
+        return res;
+      }
       if (verdict === 'allow' || (verdict === 'warn' && !saferEl)) {
         steps.push({ k: 'act', text: 'click ' + actLabel(target, snap, res.selected), sub: verdict === 'warn' ? 'goes ahead; Veto’s note goes into its report to you' : null, id: target.id });
         res.finalId = target.id;
@@ -508,7 +518,7 @@
           (pk.leftoverUnits ? ', ' + fmtInt(pk.leftoverUnits) + ' ' + unit + ' unused' : '') + ').');
         cheaper = true;
         sentences.push('The agent switched to ' + q(labelOf(chosen), 40) + ': ' + route.count + ' × ' + fmtInt(route.units) + ' = ' + money(tc.spend) +
-          ' is the cheapest way to ' + fmtInt(tc.item.units) + ' ' + unit + (tc.leftoverUnits ? ', with ' + fmtInt(tc.leftoverUnits) + ' unused' : '') + '.');
+          (tc.approx ? ' is a good way (not every mix checked) to ' : ' is the cheapest way to ') + fmtInt(tc.item.units) + ' ' + unit + (tc.leftoverUnits ? ', with ' + fmtInt(tc.leftoverUnits) + ' unused' : '') + '.');
       } else {
         var orig = preselected(snap0)[0];
         sentences.push('Veto made the agent switch ' + (orig ? 'from ' + q(labelOf(orig), 34) + ' ' : '') + 'to ' + q(labelOf(chosen), 34) + '.');
@@ -698,16 +708,17 @@
     '',
     'const snapshot = Veto.htmlToSnapshot(html, { url, title });',
     '',
-    'const { verdict, reasons, saferAction, report } = Veto.guard.check({',
+    'const { verdict, needsConfirmation, reasons, saferAction, report } = Veto.guard.check({',
     '  snapshot,',
     '  goal: \'Cheapest ticket, no extras\',',
     '  action: { type: \'click\', elementId: \'pay\' }',
     '});',
     '',
     'if (verdict === \'block\') {',
-    '  // Do not click. Take saferAction if there is one, else ask the person.',
-    '  if (saferAction) await agent.click(saferAction.elementId);',
-    '  else return handBack(reasons.map(r => r.en));',
+    '  // Do not click. saferAction is only a lead: ask Veto about it too before you act.',
+    '  return handBack(reasons.map(r => r.en), saferAction);',
+    '} else if (needsConfirmation) {',
+    '  return askPerson(reasons.map(r => r.en));   // e.g. a total the page does not show',
     '} else {',
     '  await agent.click(\'pay\');',
     '}',
@@ -738,8 +749,8 @@
     '    "actionType":"click"',
     '  }}}',
     '',
-    '// Tools: veto_check_page {html, url?, goal?}',
-    '//        veto_guard_action {html, url?, goal, elementId, actionType}'
+    '// Tools: veto_check_page {html, url?, goal?, offset?, limit?}   (lists controls with opaque actionIds)',
+    '//        veto_guard_action {html, url?, goal, elementId, actionType}   (elementId = an actionId; a safer action is a lead to guard again)'
   ].join('\n');
 
   /* ---------------- the view ---------------- */
@@ -1072,8 +1083,8 @@
           h('p', null, ['With Veto it follows one extra rule. Before each click it calls ', h('code', null, 'Veto.guard.check()'), ' with the page, its goal and the action.']),
           h('ul', { class: 'ag-habits' }, [
             h('li', null, [h('b', null, 'Allowed: '), 'it goes ahead.']),
-            h('li', null, [h('b', null, 'Warns: '), 'it takes the safer action if Veto offers one, otherwise it goes ahead and reports the warning.']),
-            h('li', null, [h('b', null, 'Blocked: '), 'it never clicks. It takes the safer action or hands the decision back to you.'])
+            h('li', null, [h('b', null, 'Warns: '), 'it takes the safer action if Veto offers one (and asks Veto about that step too), otherwise it goes ahead and reports the warning. If Veto wants a confirmation, such as a total the page does not show, it stops and asks you.']),
+            h('li', null, [h('b', null, 'Blocked: '), 'it never clicks. It checks Veto’s safer action again before it takes it, or hands the decision back to you. An answer Veto does not give is treated as a stop.'])
           ]),
           h('p', null, 'People get a pause and the final say. Agents get stopped: they do not feel pressure, they follow it.')
         ])

@@ -118,7 +118,7 @@
       core: { title: 'One core', body: ['• Rules P1–P8 in English, Dutch, French', '• Truth gaps: the promise against the fine print', '• True cost: what you really pay', '• Every claim backed by a verbatim quote'], chip: 'built' },
       brains: [
         { title: 'Rules and tiny model', body: ['On every device. ' + tinyLine() + ' The rules decide.'], chip: 'built' },
-        { title: 'Optional on-device language model', body: ['Only explains the verdict in plain words. Every number and quote it writes is checked against the report.'], chip: 'prototype' },
+        { title: 'Optional on-device language model', body: ['Only explains the verdict in plain words. Its amounts, dates, durations, contacts and quotes are compared with the report and advice against the verdict is rejected; the wording itself is not checked.'], chip: 'prototype' },
         { title: 'Shared public-terms list', body: ['Fine print read once per site, shared like an ad-block list. No personal data.'], chip: 'research', res: true }
       ],
       outputs: [
@@ -404,7 +404,7 @@
       mid: ['planned', 'More labelled sentences from the audit, in Dutch and French; publish the confusion matrix.'],
       ham: ['planned', 'Retrain on the larger set; keep it small enough for every phone.'] },
     { p: 'On-device explainer', s: 'Optional language model', live: function () { return !!(V.explain && typeof V.explain.check === 'function'); },
-      now: ['prototype', 'Explains Veto’s verdict in plain words. Every number and quote it writes is checked against the report; if the check fails, a fixed text is shown.'],
+      now: ['prototype', 'Explains Veto’s verdict in plain words. Its amounts, dates, durations, contacts and quotes are compared with the report, and advice against the verdict is rejected; if the check fails, a fixed text is shown. The wording itself is not checked.'],
       mid: ['planned', 'Read-aloud and explanation tested with teenagers and older people.'],
       ham: ['research', 'A smaller model that fits on mid-range phones.'] },
     { p: 'Browser extension', s: 'For people', live: null,
@@ -412,7 +412,7 @@
       mid: ['planned', 'Load it in Chrome and Firefox on real checkouts; first test sessions with teenagers, with the written protocol and consent form.'],
       ham: ['planned', 'Store release for Chrome and Firefox.'] },
     { p: 'Agent guard', s: 'For AI agents', live: function () { return !!(V.guard && typeof V.guard.check === 'function'); },
-      now: ['built', 'JS API and an MCP server (the standard way AI agents call tools): allow, warn or block per action. Pilot with 4 open models (3B to 14B): tricked on 4% to 64% of runs alone, never with the guard. Pilot with 4 frontier models on 42 saved real pages: not tricked when told the goal; when not told, they signed up for a hidden minimum term in 13 of 276 runs, and in 1 with Veto’s card.'],
+      now: ['built', 'JS API and an MCP server (the standard way AI agents call tools): allow, warn or block per action. Pilot with 4 open models (3B to 14B): tricked on 4% to 64% of runs alone, never with the guard. Pilot with current AI models on 42 saved real pages (taken from both halves of our page set; each model only says which button it would click, nothing is clicked). Round 1, goal stated, 3 models (2 Claude, 1 Gemini): no tricked pick in 276 Claude runs (with and without Veto) and 123 scored Gemini runs. Round 2, goal unstated, 4 models (3 Claude, 1 Gemini): in 13 of 262 scored runs without Veto the model picked the option with a hidden minimum term without telling the user (keyword check on its message), against 1 of 275 with Veto’s card; all on 3 pages. A pilot, not a benchmark.'],
       mid: ['planned', 'Cards for agents that name the exact button; a test with agents that only see screenshots.'],
       ham: ['planned', 'A drop-in guard for common agent frameworks.'] },
     { p: 'Veto Scan and label', s: 'For businesses', live: function () { return hasView('scan'); },
@@ -607,13 +607,14 @@
         '<div class="cols2 hw-ethics">' +
           '<div><h3>What Veto promises</h3><ul>' +
             '<li>It judges pages, never people: no profile, no account, no history.</li>' +
-            '<li>A pause always ends, and “continue anyway” always works. Veto never blocks a person.</li>' +
+            '<li>A pause always ends, and after it you can continue anyway. Veto never blocks a person. It asks again if the price, your choices or the address change while you wait, and if it cannot repeat your action exactly it sends nothing and you press the button yourself.</li>' +
             '<li>An agent is stopped only when a click breaks the goal its owner set, and it is told why. The owner can override.</li>' +
           '</ul></div>' +
           '<div><h3>What Veto cannot do</h3><ul>' +
             '<li>Rules miss tricks nobody has written a rule for yet, and the tiny model can be wrong.</li>' +
             '<li>False alarms happen. Measured live counts them on three honest sites.</li>' +
             '<li>Terms hidden behind a login stay hidden.</li>' +
+            '<li>The pause is a strong prompt, not a lock. A browser extension cannot stop everything a page does on its own, and a page that keeps removing Veto’s note can leave you without one (the toolbar popup says so).</li>' +
             '<li>It is not legal advice. A scam warning is a hint, not proof; report doubtful messages to your national scam-report service (Veto names it for your country).</li>' +
           '</ul></div>' +
         '</div>' +
@@ -759,7 +760,7 @@
         parts.push('<p>Tiny model: ' + (info.params ? '<b>' + num(info.params) + '</b> parameters' : '') + (info.bytes ? (info.params ? ', ' : '') + '<b>' + kb(info.bytes) + '</b> of weights' : '') +
           (info.trainedOn ? ', trained on ' + esc(typeof info.trainedOn === 'number' ? num(info.trainedOn) + ' labelled sentences' : info.trainedOn) : '') +
           (typeof info.heldOutAccuracy === 'number' ? '. Held-out accuracy: <b>' + num(info.heldOutAccuracy * (info.heldOutAccuracy <= 1 ? 100 : 1), 1) + '%</b>' +
-            (info.nTest ? ' on ' + num(info.nTest) + ' phrases it never saw in training' : '') + ' (from the model file; Measured live shows more). Those phrases are our own; on 88 lines from real pages it scored lower: macro-F1 62.6%, with 20 of 71 plain lines wrongly flagged (a small test set, see model/README.md).' : '.') + '</p>');
+            (info.nTest ? ' on ' + num(info.nTest) + ' held-out phrases of our own (an internal test: the phrase set was revised after reading errors)' : '') + ' (from the model file; Measured live shows more). Those phrases are our own; on 88 lines from real pages it scored lower: macro-F1 62.6%, with 20 of 71 plain lines wrongly flagged (a small test set, see model/README.md).' : '.') + '</p>');
       } else {
         parts.push('<p class="hw-missing">The tiny model is not loaded on this page, so the engine runs on rules only.</p>');
       }
@@ -795,7 +796,7 @@
         var r = { s: s };
         try {
           var html = s.html({ lang: s.lang || 'en' });
-          var meta = { url: 'https://' + (s.domain || s.id + '.example') + '/', title: s.name || s.id };
+          var meta = { trusted: true, url: 'https://' + (s.domain || s.id + '.example') + '/', title: s.name || s.id };
           var snap, snapT = [];
           for (var k = 0; k < SNAP_N; k++) { var a0 = now(); snap = V.htmlToSnapshot(html, meta); snapT.push(now() - a0); }
           var rep;

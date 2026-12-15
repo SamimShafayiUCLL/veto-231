@@ -63,13 +63,19 @@
   const MASK = '\u0001';            // fills fine-print regions inside the page text so offsets stay valid
   const SEP = '\n' + MASK + '\n';   // joins separate texts into one corpus; no rule may match across it
 
-  const NUM = '(?:\\d{1,3}(?:[.\\s]\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:(?:\\x27|\\u2019)\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-–])?)';   // 1.800 | 1,800.50 | 1'800.50 (Swiss) | 19,99 | 19,- | 19.–
-  const CUR = '(?:€|EUR|euros?|\\$|USD|£|GBP|CHF)';
-  const PRICE = '(?:' + CUR + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-z]))';
+  // Money, one grammar for the whole engine. A numeral is one of: 1.234,56 | 1,234.56 | 1 234,56 | 1 234.56 | 1'234.56 | 19,99 | 19,- | 19.–
+  // (groups of three, either decimal separator after any grouping; never a number cut in the middle: (?!\d)).
+  const NUM = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-–])?)(?!\\d)';
+  // Symbols (a sign may follow them: "€-5"), then codes and words. A qualified dollar (US$, CA$, C$, A$) is its own currency; a bare $ stays ambiguous.
+  const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|лв\\.?|ISK)';
+  const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
+  const PRICE = '(?:' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-z]))';
   const RE_PRICE = R(PRICE);
   const RE_PRICE_1 = R(PRICE, 'i');
   const PERIOD = '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|4 wochen|vier wochen|quarter|kwartaal|trimestre|quartal|day|dag|jour|tag)(?![a-zéäöü])|\\s(monatlich|jährlich|wöchentlich|vierteljährlich|täglich)(?![a-zäöü]))';
   const RE_PRICE_PERIOD = R(PRICE + PERIOD);
+  const RE_PERIOD_AT = R('^' + PERIOD);
   // Intro prices: "€0,01 (was €21,99) for the first year, with a 3-year term; you pay €45,99 today".
   const RE_FIRST_YEAR = R('(?:for (?:the )?first year|1st (?:yr|year)(?: only)?|first year only|(?:voor )?het eerste jaar|eerste jaar|(?:pour )?la première année|1(?:re|ère) année|(?:im|für das) erste[nr]? jahr)');
   const RE_INTRO_TERM = R('(?:with|bij|met|avec|pour|bei|mit)\\s+(?:an?\\s+|een\\s+|une?\\s+|einer\\s+)?(\\d{1,2})[\\s-]?\\/?\\s?(?:yr|years?|jaar|jaren|ans?|jahre?n?)\\b|(?:term|termijn|registratie|registration|durée|engagement|laufzeit) (?:van|de|of|von) (\\d{1,2}) (?:jaar|jaren|ans|years?|jahren?)', 'i');
@@ -78,9 +84,9 @@
   const RE_NOT_PRICE_BEFORE = /(?:estimated(?: value)?|appraised(?: value)?|geschatte(?: waarde)?|waarde|valeur(?: estimée)?|estimée|geschätzte[rn]?(?: wert)?|wert|worth)\s*:?\s*$/i;
   // An amount that is a bonus, discount, voucher, credit, saving or free-shipping threshold is not what you pay.
   // Looked at before the amount ("extra €5", "save €10", "Gutschein über 10 €") and after it ("€5 bonus", "10 € de réduction").
-  const RE_NOT_PRICE_BEFORE_2 = R('(?:\\b(?:earn|earns|earning|earnings|referral|referrals|commission|verdien|verdient|verdienen|verdiensten|gagnez|gagner|gagne|parrainage|provision|empfehlung|werbeprämie)\\b(?:[\\s:]*(?:(?:up to|to|bis zu|tot|jusqu\\W+à|maximaal|max)\\s*)?(?:[€$£]\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?[€$£]))*[\\s:]*(?:(?:up to|to|bis zu|tot|jusqu\\W+à|maximaal|max)\\s*)?$|\\b(?:extra|bonus|korting|kortingen|discount|rabatt|gutschein|voucher|coupon|tegoed|credit|cashback|guthaben|save|saving|savings|spare|sparen|spaar|besparen|bespaar|économisez|économie|economisez|réduction|remise|reward|beloning|prämie|geschenk|cadeau|gift|ersparnis)\\s*(?:of|van|von|de|d\'|over|über|tot|bis zu|jusqu\'à|up to|:)?\\s*$' +
+  const RE_NOT_PRICE_BEFORE_2 = R('(?:\\b(?:earn|earns|earning|earnings|referral|referrals|commission|verdien|verdient|verdienen|verdiensten|gagnez|gagner|gagne|parrainage|provision|empfehlung|werbeprämie)\\b(?:[\\s:]*(?:(?:up to|to|bis zu|tot|jusqu\\W+à|maximaal|max)\\s*)?(?:[€$£]\\s?\\d[\\d.,]*(?![\\d.,])|\\d[\\d.,]*(?![\\d.,])\\s?[€$£]))*[\\s:]*(?:(?:up to|to|bis zu|tot|jusqu\\W+à|maximaal|max)\\s*)?$|\\b(?:extra|bonus|korting|kortingen|discount|rabatt|gutschein|voucher|coupon|tegoed|credit|cashback|guthaben|save|saving|savings|spare|sparen|spaar|besparen|bespaar|économisez|économie|economisez|réduction|remise|reward|beloning|prämie|geschenk|cadeau|gift|ersparnis)\\s*(?:of|van|von|de|d\'|over|über|tot|bis zu|jusqu\'à|up to|:)?\\s*$' +
     '|(?:\\b(?:gratis|free|kostenlos|offert[es]?|gratuit[es]?|franco)\\s+(?:verzending|shipping|delivery|levering|bezorging|livraison|versand|lieferung|port|frais de port)|\\b(?:livraison|frais de port|verzending|versand|shipping|delivery)\\s+(?:offert[es]?|gratuit[es]?|gratis|free|kostenlos)|\\b(?:versandkostenfrei|portofrei|kostenloser versand))[^.!?\\n]{0,25}?(?:vanaf|from|over|above|dès|à partir de|ab|bei|über|boven|orders over)\\s*(?:een bestelwaarde van|einem bestellwert von|une commande de|a|an)?\\s*$)', 'i');
-  const RE_NOT_PRICE_AFTER = R('^(?:\\s*[€$£]?\\s?\\d[\\d.,]*\\s?[€$£]?)*\\s*(?:per|pro|par|voor|für|je|for each|for every|pour chaque|für jede[nr]?)\\s+(?:successful\\s+|each\\s+|every\\s+|elke\\s+|chaque\\s+|jede[nr]?\\s+|geslaagde\\s+)?(?:referral|referred|friend|invite|invitation|sign-?up|vriend|doorverwijzing|verwijzing|uitnodiging|parrainage|filleul|ami|empfehlung|freund|einladung|geworben)|^\\s*(?:(?:of|de|d\'|van)\\s+)?(?:extra\\s+|gratis\\s+|free\\s+)?(?:bonus|korting|discount|off\\b|réduction|remise|rabatt|gutschein|voucher|coupon|tegoed|credit(?!s)|cashback|guthaben|bespaard|besparing|savings?\\b|saved|ersparnis|geschenkt|cadeau|gift|économie|économisé|billiger|goedkoper|reward|beloning|prämie|ermäßigung|versandkostenfrei|portofrei)', 'i');
+  const RE_NOT_PRICE_AFTER = R('^(?:\\s*[€$£]?\\s?\\d[\\d.,]*(?![\\d.,])\\s?[€$£]?)*\\s*(?:per|pro|par|voor|für|je|for each|for every|pour chaque|für jede[nr]?)\\s+(?:successful\\s+|each\\s+|every\\s+|elke\\s+|chaque\\s+|jede[nr]?\\s+|geslaagde\\s+)?(?:referral|referred|friend|invite|invitation|sign-?up|vriend|doorverwijzing|verwijzing|uitnodiging|parrainage|filleul|ami|empfehlung|freund|einladung|geworben)|^\\s*(?:(?:of|de|d\'|van)\\s+)?(?:extra\\s+|gratis\\s+|free\\s+)?(?:bonus|korting|discount|off\\b|réduction|remise|rabatt|gutschein|voucher|coupon|tegoed|credit(?!s)|cashback|guthaben|bespaard|besparing|savings?\\b|saved|ersparnis|geschenkt|cadeau|gift|économie|économisé|billiger|goedkoper|reward|beloning|prämie|ermäßigung|versandkostenfrei|portofrei)', 'i');
   // A price that is shown crossed out or as the earlier price is not the price to pay.
   const RE_OLD_PRICE_BEFORE = R('(?:\\b(?:was|voorheen|vroeger|oorspronkelijk|originally|normally|normaal|avant|auparavant|anciennement|statt|früher|instead of|uvp|old price|oude prijs|ancien prix|prix barré|regular price|reguliere prijs|prix habituel|bisher)\\s*:?\\s*$)', 'i');
   const RE_SHIP_THRESHOLD_AFTER = R('^\\s*(?:\\S+\\s+){0,3}?(?:versandkostenfrei|gratis verzending|gratis levering|free shipping|free delivery|livraison (?:offerte|gratuite)|frais de port offerts)', 'i');
@@ -89,21 +95,70 @@
   const RE_OFFER_BTN = R('\\b(?:add(?: to (?:cart|basket|bag))?|select|choose|pick|kies|kiezen|selecteer|selecteren|toevoegen|in (?:de |mijn )?winkelwagen|in (?:de )?mand|ajouter|ajoutez|sélectionner|sélectionnez|choisir|choisissez|auswählen|wählen|hinzufügen|in den warenkorb|zum warenkorb|panier)\\b|\\bbuy\\b|\\border\\b', 'i');
   const RE_TOTAL = R('(?:total|totaal|te betalen|à payer|amount due|montant|gesamt(?:betrag|preis|summe|kosten)?|summe|zu zahlen|zahlbetrag|endbetrag|endpreis)[^€$£\\d]{0,24}' + PRICE);
 
+  /** A numeral as written in any European format -> a number. Grouping by space, dot, comma or apostrophe; the decimal
+      separator is the last one when two kinds are present, a single separator followed by exactly three digits is a
+      thousands group ("1.800", "12,345") unless the number starts with 0 ("0,500" is a half). "19,-" / "19.–" are whole. */
   function parseAmount(s) {
-    s = String(s).replace(/[\s\u00a0\u202f'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
-    const dec = /[.,](\d{1,2})$/.exec(s);
-    if (dec) return Number(s.slice(0, dec.index).replace(/[.,]/g, '') + '.' + dec[1]);
-    return Number(s.replace(/[.,]/g, ''));
+    s = String(s).replace(/[\s   '’]/g, '').replace(/(?:,-|[.,][-–])$/, '');
+    const hasDot = s.indexOf('.') >= 0, hasComma = s.indexOf(',') >= 0;
+    if (hasDot && hasComma) {
+      const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ',';
+      const grp = dec === '.' ? ',' : '.';
+      return Number(s.split(grp).join('').replace(dec, '.'));
+    }
+    if (hasDot || hasComma) {
+      const sep = hasDot ? '.' : ',';
+      const parts = s.split(sep);
+      if (parts.length > 2) return Number(parts.join(''));
+      if (parts[1].length === 3 && parts[0].length >= 1 && parts[0].length <= 3 && parts[0] !== '0') return Number(parts.join(''));
+      return Number(parts[0] + '.' + parts[1]);
+    }
+    return Number(s);
+  }
+  // Currency tokens -> ISO code. A bare dollar sign is not one currency (US, Canada, Australia ...): it reads as USD, flagged ambiguous.
+  const CUR_CODES = { '€': 'EUR', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD',
+    '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON',
+    bgn: 'BGN', 'лв': 'BGN', isk: 'ISK' };
+  function currencyOfToken(tok) {
+    const t = String(tok).toLowerCase().replace(/[\s.]/g, '');
+    if (t === '$') return { currency: 'USD', ambiguous: true };
+    return CUR_CODES[t] ? { currency: CUR_CODES[t], ambiguous: false } : null;
+  }
+  const RE_NUM_IN = new RegExp(NUM);
+  /** One price from a regex match of RE_PRICE inside s: { amount, currency, quote, index, ambiguous?, negative? } or null.
+      A minus right in front of the amount or after the symbol ("-€5", "€-5", "−5,00 €") makes it negative: a credit, not a charge. */
+  function priceFromMatch(m, s) {
+    const nm = RE_NUM_IN.exec(m[0]);
+    if (!nm) return null;
+    let amount = parseAmount(nm[0]);
+    if (!isFinite(amount)) return null;
+    const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s\-−]/g, '');
+    const cur = currencyOfToken(tok);
+    if (!cur) return null;
+    let negative = /[\-−]\s?$/.test(m[0].slice(0, nm.index));
+    if (!negative && m.index > 0 && /[\-−]/.test(s[m.index - 1]) && (m.index < 2 || !/[\wÀ-ɏ]/.test(s[m.index - 2]))) negative = true;
+    if (negative && amount > 0) amount = -amount;
+    const out = { amount: amount, currency: cur.currency, quote: m[0], index: m.index };
+    if (cur.ambiguous) out.ambiguous = true;
+    if (negative) out.negative = true;
+    return out;
   }
   function parsePrice(s) {
-    const m = RE_PRICE_1.exec(String(s || ''));
-    if (!m) return null;
-    const num = /\d[\d.,\s\u00a0\u202f'\u2019]*(?:[.,][-\u2013])?/.exec(m[0]);
-    if (!num) return null;
-    const amount = parseAmount(num[0].trim());
-    if (!isFinite(amount)) return null;
-    const currency = /\$|USD/i.test(m[0]) ? 'USD' : /£|GBP/i.test(m[0]) ? 'GBP' : /CHF/i.test(m[0]) ? 'CHF' : 'EUR';
-    return { amount: amount, currency: currency, quote: m[0], index: m.index };
+    s = String(s || '');
+    const m = RE_PRICE_1.exec(s);
+    return m ? priceFromMatch(m, s) : null;
+  }
+  /** Every price in a text, in order (same shape as parsePrice). */
+  function findPrices(s) {
+    s = String(s || '');
+    const re = new RegExp(RE_PRICE.source, 'gi'), out = [];
+    let m, k = 0;
+    while ((m = re.exec(s)) && k++ < 500) { const p = priceFromMatch(m, s); if (p) out.push(p); }
+    return out;
+  }
+  /** The same money: same currency and the same amount to the cent. */
+  function sameMoney(a, b) {
+    return !!a && !!b && typeof a.amount === 'number' && typeof b.amount === 'number' && (a.currency || 'EUR') === (b.currency || 'EUR') && Math.abs(a.amount - b.amount) < 0.005;
   }
   const round2 = function (n) { return Math.round(n * 100) / 100; };
 
@@ -263,7 +318,7 @@
   // ------------------------------------------------------------------------------------------------------------
   // P4  Virtual currency
   // ------------------------------------------------------------------------------------------------------------
-  const UNITS_N = '(\\d{1,3}(?:[.,\\s]\\d{3})+|\\d+)';
+  const UNITS_N = '(?<![\\d.,])(\\d{1,3}(?:[.,\\s]\\d{3})+|\\d+)(?![.,]\\d)';
   const UNIT_W = '([a-zà-ÿ][a-zà-ÿ-]{2,19})';
   const BONUS = '(?:\\s?\\+\\s?\\d[\\d.,]*\\s?(?:[a-zà-ÿ-]+!?\\s?){1,3}?)?';   // "+100 bonus shards", "+ 60 Bonus!": shown, not counted (the pack is sold by its headline number)
   const RE_BUNDLE = R(UNITS_N + '\\s?' + UNIT_W + BONUS + '\\s?(?:(?:for|voor|pour|für|à|=|:|-|–|—|·|\\|)\\s?)?(' + PRICE + ')');
@@ -1131,7 +1186,15 @@
   const RE_SPLIT_CLOCK_UNITS = /(?<![\d:.,])(\d) ?(\d)? ?(d|j|t|h|u|std|m|min) ?: ?(\d) ?(\d)? ?(h|m|min|s|sec|u)(?![a-zà-ÿ\d])/gi;
   const RE_SPLIT_CLOCK_UNITS2 = /(?<![\d:.,])(\d) ?(\d)? ?(d|j|t) (\d) ?(\d)? ?(h|u|std)(?![a-zà-ÿ\d])/gi;
   const RE_SPLIT_CLOCK_COLON = /(?<![\d:.,])(\d) (\d) ?: ?(\d) (\d)(?: ?: ?(\d) (\d))?(?![\d:])/g;
+  // A run of 40 or more digits, dots and commas is no price, phone number or date; it is the shape that makes every number pattern
+  // rescan the whole run from each digit (quadratic). It is overwritten with same-length filler, so offsets stay valid.
+  const RE_LONG_NUMBER = /[\d.,]{40,}/g;
+  function capNumberRuns(str) {
+    if (!str || str.length < 40) return str;
+    return str.replace(RE_LONG_NUMBER, function (m) { return '#'.repeat(m.length); });
+  }
   function normClock(str) {
+    str = capNumberRuns(str);
     if (!str || str.length < 5 || !/\d \d|\d ?[a-z]+ ?: ?\d|\d [djth] \d/i.test(str)) return str;
     return str
       .replace(RE_SPLIT_CLOCK_COLON, function (m, a, b, c, d, e, f) { return a + b + ':' + c + d + (e ? ':' + e + f : ''); })
@@ -1145,9 +1208,13 @@
     const list = Array.isArray(snap.hidden) ? snap.hidden : [];
     let cursor = 0;
     for (let i = 0; i < list.length && i < 200; i++) {
-      const t = typeof list[i] === 'string' ? normClock(list[i]) : '';
+      // An entry is the region's words, or { text, at } with the offset where the sensor found them: with an offset, a visible copy of the
+      // same wording elsewhere is never mistaken for the hidden one.
+      const item = list[i];
+      const t = typeof item === 'string' ? normClock(item) : item && typeof item.text === 'string' ? normClock(item.text) : '';
       if (t.length < 8) continue;
-      const at = text.indexOf(t, cursor);      // regions come in document order: an earlier copy of the same words is somewhere else
+      const given = item && typeof item === 'object' && Number.isInteger(item.at) && item.at >= 0 && text.substr(item.at, t.length) === t ? item.at : -1;
+      const at = given >= 0 ? given : text.indexOf(t, cursor);      // without an offset, regions come in document order: an earlier copy of the same words is somewhere else
       if (at >= 0) { out.push({ at: at, end: at + t.length }); cursor = at + t.length; }
     }
     return out;
@@ -1170,46 +1237,75 @@
         id: e.id != null ? String(e.id) : 'el-' + i, role: e.role || 'text', text: typeof e.text === 'string' ? normClock(e.text) : '',
         checked: e.checked, prominence: typeof e.prominence === 'number' ? e.prominence : undefined,
         layer: typeof e.layer === 'number' && e.layer >= 1 ? e.layer : 1, box: e.box && typeof e.box === 'object' ? e.box : undefined, group: e.group, price: e.price, preset: e.preset === false ? false : undefined,
-        heading: typeof e.heading === 'string' && e.heading ? e.heading.slice(0, 80) : undefined
+        heading: typeof e.heading === 'string' && e.heading ? e.heading.slice(0, 80) : undefined,
+        // sensor metadata, kept only in its validated shape: what kind of secret a field takes, and that a checkbox is a filter facet
+        secret: e.secret === 'password' || e.secret === 'card' || e.secret === 'code' ? e.secret : undefined,
+        facet: e.facet === true ? true : undefined
       });
     }
     const terms = [];
     const rawTerms = Array.isArray(snap.terms) ? snap.terms : [];
     for (let i = 0; i < rawTerms.length; i++) {
       const t = rawTerms[i];
-      if (t && typeof t.text === 'string' && t.text) terms.push({ source: t.source || 'terms', text: t.text, pseudo: false });
+      if (t && typeof t.text === 'string' && t.text) terms.push({ source: t.source || 'terms', text: capNumberRuns(t.text), pseudo: false });
     }
 
     // Fine print that is also visible in the page text is masked out of `main`, so that a sentence in the terms is
     // never mistaken for a promise made by the page. Offsets stay identical to the original text.
-    let main = text;
-    const maskRange = function (a, b) { main = main.slice(0, a) + MASK.repeat(b - a) + main.slice(b); };
+    // Ranges are collected first and merged, so the page string is rebuilt once per pass, not once per occurrence.
+    const maskRanges = [];
+    const buildMain = function () {
+      const r = maskRanges.slice().sort(function (x, y) { return x[0] - y[0]; });
+      let out = '', pos = 0;
+      for (let i = 0; i < r.length; i++) {
+        const from = Math.max(r[i][0], pos), to = r[i][1];
+        if (to <= from) continue;
+        out += text.slice(pos, from) + MASK.repeat(to - from);
+        pos = to;
+      }
+      return out + text.slice(pos);
+    };
+    const covered = function (a, b) { for (let i = 0; i < maskRanges.length; i++) if (a < maskRanges[i][1] && b > maskRanges[i][0]) return true; return false; };
+    // Each piece of fine print masks the copy of its words that it came from (they arrive in page order), not every identical sentence:
+    // the same wording shown elsewhere as a visible promise or disclosure stays part of the page text.
+    let termCursor = 0;
     for (let i = 0; i < terms.length; i++) {
       const t = terms[i].text;
       if (t.length < 12) continue;
-      let at = main.indexOf(t);
-      while (at >= 0) { maskRange(at, at + t.length); at = main.indexOf(t, at + t.length); }
+      let at = text.indexOf(t, termCursor);
+      if (at < 0) { at = text.indexOf(t); while (at >= 0 && covered(at, at + t.length)) at = text.indexOf(t, at + 1); }
+      if (at >= 0) { maskRanges.push([at, at + t.length]); termCursor = at + t.length; }
     }
+    let main = maskRanges.length ? buildMain() : text;
     // Unmarked "* footnotes" in the page text count as fine print too, but only when something on the page
     // actually carries an asterisk ("Cancel any time*"). At most three sentences are taken.
     if (/[a-zà-ÿ0-9!)]\*/i.test(main)) {
       const reFoot = /(?:^|\s)(\*{1,2}\s?[^*\u0001]{20,320})/g;
-      let fm;
+      let fm, added = false;
       while ((fm = reFoot.exec(main))) {
         let body = fm[1];
         const a = fm.index + fm[0].length - body.length;
         const ends = /^(?:[^.!?]+[.!?](?=\s|$)){1,3}/.exec(body);
         if (ends) body = ends[0];
         terms.push({ source: 'footnote', text: body, pseudo: true });
-        maskRange(a, a + body.length);
+        maskRanges.push([a, a + body.length]); added = true;
         reFoot.lastIndex = a + body.length;
       }
+      if (added) main = buildMain();
     }
 
     const extraParts = [];
+    // Where each visible element sits in the page text, found once, in page order (an element starts at or after the start of the one
+    // before it, so a container and what it holds both get their own place). A repeated wording is then told apart by position.
+    let spanCursor = 0;
     for (let i = 0; i < els.length; i++) {
       const el = els[i];
-      el.inPage = el.layer === 1 && el.text.length > 0 && text.indexOf(el.text) >= 0;
+      el.inPage = false;
+      if (el.layer === 1 && el.text.length > 0) {
+        let at = text.indexOf(el.text, spanCursor);
+        if (at < 0 && spanCursor > 0) at = text.lastIndexOf(el.text, spanCursor);
+        if (at >= 0) { el.inPage = true; el.at = at; el.end = at + el.text.length; spanCursor = at; }
+      }
       if (el.inPage || !el.text) continue;
       // A block of fine print that a sensor also lists as an element stays fine print.
       let isTerms = false;
@@ -1229,12 +1325,38 @@
     return ctx;
   }
 
-  function refFor(ctx, quote) {
+  const SPAN_BLOCK = 256, SPAN_BIG = 4096;
+  /** Index of element spans in the page text: blocks of SPAN_BLOCK characters -> the spans touching them; very long spans are kept apart. */
+  function spanIndex(ctx) {
+    if (ctx.spanIdx) return ctx.spanIdx;
+    const blocks = [], big = [];
+    for (let i = 0; i < ctx.els.length; i++) {
+      const el = ctx.els[i];
+      if (!el.inPage) continue;
+      if (el.end - el.at > SPAN_BIG) { big.push(el); continue; }
+      for (let b = Math.floor(el.at / SPAN_BLOCK), last = Math.floor(el.end / SPAN_BLOCK); b <= last; b++) (blocks[b] || (blocks[b] = [])).push(el);
+    }
+    return (ctx.spanIdx = { blocks: blocks, big: big, byQuote: new Map() });
+  }
+  /** The element a hit belongs to: the shortest element whose own place in the page text holds the hit (so a wording that is repeated
+      in a visible and a deeper copy takes the layer of the copy it was found in). Without a place, the shortest element holding the words. */
+  function refFor(ctx, quote, at) {
+    const idx = spanIndex(ctx);
+    if (typeof at === 'number') {
+      const end = at + quote.length;
+      let best = null;
+      const consider = function (el) { if (el.at <= at && el.end >= end && (!best || el.text.length < best.text.length)) best = el; };
+      (idx.blocks[Math.floor(at / SPAN_BLOCK)] || []).forEach(consider);
+      idx.big.forEach(consider);
+      if (best) return best;
+    }
+    if (idx.byQuote.has(quote)) return idx.byQuote.get(quote);
     let best = null;
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
       if (el.text.length >= quote.length && el.text.indexOf(quote) >= 0 && (!best || el.text.length < best.text.length)) best = el;
     }
+    idx.byQuote.set(quote, best);
     return best;
   }
 
@@ -1242,7 +1364,7 @@
   function pageHits(ctx, re) {
     const out = [];
     scan(re, ctx.pageCorpus, function (m) {
-      const el = refFor(ctx, m[0]);
+      const el = refFor(ctx, m[0], m.index);
       out.push({ quote: m[0], m: m, index: m.index, end: m.index + m[0].length, el: el, layer: el ? el.layer : 1, corpus: ctx.pageCorpus, lo: 0, hi: ctx.main.length });
     });
     scan(re, ctx.extraCorpus, function (m, seg) {
@@ -1561,12 +1683,25 @@
   const RE_SETTINGS_WORD = R('(?:^|[^a-z])(?:settings?|preferences?|prefs|profile|my[- ]account|instellingen|voorkeuren|profiel|mijn[- ]account|param[eè]tres|pr[eé]f[eé]rences|profil|mon[- ]compte|einstellungen|pr[aä]ferenzen|mein[- ]konto|konto-?einstellungen)(?:$|[^a-z])', 'i');
   // A sign-up or create-account form on an account address ("/my-account/register") is a decision moment, not saved settings.
   const RE_SIGNUP_ACT = R('\\b(?:sign ?up|register|create (?:an |my |your )?account|join(?: now| free| us)?|subscribe|get started|registreren|registreer|inschrijven|schrijf (?:je|u) in|account aanmaken|maak (?:een |je |uw )?account|aanmelden|word lid|s\'inscrire|inscrivez-vous|inscription|cr[eé]er (?:un |mon |votre )?compte|m\'abonner|abonnez-vous|registrieren|jetzt registrieren|konto (?:erstellen|anlegen)|anmelden|abonnieren|mitglied werden)\\b', 'i');
+  const RE_SAVE_ACT = R('^(?:\\S+\\s+){0,2}(?:save|apply|update|opslaan|bewaar|toepassen|bijwerken|enregistrer|sauvegarder|appliquer|mettre à jour|speichern|übernehmen|aktualisieren)(?:\\s+\\S+){0,3}$', 'i');
+  function hasSettingsUi(ctx) {
+    if (ctx.hasSettingsUi !== undefined) return ctx.hasSettingsUi;
+    ctx.hasSettingsUi = ctx.els.some(function (e) {
+      if (e.layer > 1) return false;
+      if (e.role === 'switch') return true;
+      if (e.heading && e.heading.length <= 40 && RE_SETTINGS_HEAD.test(e.heading)) return true;
+      return (e.role === 'button' || e.role === 'link') && e.text.length <= 40 && RE_SAVE_ACT.test(e.text.trim());
+    });
+    return ctx.hasSettingsUi;
+  }
   function isSettingsPage(ctx) {
     if (ctx.settingsPage !== undefined) return ctx.settingsPage;
     let ok = false;
     const url = String(ctx.snap.url || '');
     const path = url.replace(/^[a-z]+:\/\/[^\/]*/i, '').split(/[?#]/)[0];
-    if (RE_SETTINGS_WORD.test(path) || RE_SETTINGS_WORD.test(String(ctx.snap.title || '').slice(0, 120))) {
+    // The address or title only says where the page claims to be. It counts when the page also has the controls of a settings
+    // interface: a switch, a save/apply button, or a section headed "Settings" (a title or path is typed by the site, not by the person).
+    if ((RE_SETTINGS_WORD.test(path) || RE_SETTINGS_WORD.test(String(ctx.snap.title || '').slice(0, 120))) && hasSettingsUi(ctx)) {
       ok = !ctx.els.some(function (e) {
         if (e.layer > 1) return false;
         if (e.role === 'price' && e.text && /[1-9]/.test(e.text)) return true;
@@ -1836,15 +1971,18 @@
   /** What N units of game money cost in real money with the packs on the page: the cheapest mix, the spend, what is
       left over. Pure; used by the report and by the "how many do you need?" box in the card and the screenshot check.
       bundles: [{ units, price, currency? }], units: what the person wants, balance: what they already have. */
-  function trueCostFor(bundles, units, balance) {
+  function trueCostFor(bundles, units, balance, opts) {
     let bs = (Array.isArray(bundles) ? bundles : []).filter(validPack);
-    const currency = mainCurrency(bs);
+    // the currency the report chose is kept (opts.currency); without one, the most common among these packs
+    const asked = opts && opts.currency ? String(opts.currency) : '';
+    const currency = asked && inCurrency(bs, asked).length ? asked : mainCurrency(bs);
     bs = inCurrency(bs, currency).slice().sort(function (a, b) { return a.units - b.units; });
-    const want = Math.round(Number(units));
-    if (!bs.length || !(want > 0) || want > 1e7) return null;
+    const want = Number(units);
+    // whole units only: 1.5 is not rounded into another quantity
+    if (!bs.length || !Number.isInteger(want) || !(want > 0) || want > 1e7) return null;
     const have = balance > 0 ? Math.round(balance) : 0;
     const need = Math.max(0, want - have);
-    if (!need) return { units: want, balance: have, plan: [], spend: { amount: 0, currency: currency }, leftoverUnits: have - want, leftoverValue: null };
+    if (!need) return { units: want, balance: have, plan: [], spend: { amount: 0, currency: currency }, covered: true, leftoverUnits: have - want, leftoverValue: null };
     const plan = cheapestPlan(bs, need);
     if (!plan) return null;
     const spend = plan.cents / 100;
@@ -1858,7 +1996,7 @@
       leftoverValue: { amount: Math.round(left * per * 100) / 100, currency: currency },
       eurPerUnit: Math.round(per * 1e5) / 1e5
     };
-    // approx: the plan is not guaranteed cheapest (huge need or very many packs). The UI may ignore it for now.
+    // approx: the plan is not guaranteed cheapest (huge need or very many packs). Every reader says "about", never "cheapest".
     if (plan.approx) res.approx = true;
     return res;
   }
@@ -2045,22 +2183,47 @@
     if (!m) return false;
     const rate = parsePrice(m[1]);
     if (!rate || !(rate.amount > 0)) return false;
+    if (!bundles.every(function (b) { return (b.currency || 'EUR') === rate.currency; })) return false;
     const per = bundles.map(function (b) { return b.price / b.units; });
     const first = per[0];
     return per.every(function (x) { return Math.abs(x - first) <= first * 0.01 + 1e-9; }) && Math.abs(first - rate.amount) <= rate.amount * 0.02 + 1e-9;
   }
   function detectVirtualCurrency(ctx) {
-    const found = [];   // { units, unit, price, currency, quote, el, start, end, corpus }
-    const push = function (h, unitsRaw, unitWord, priceStr) {
+    const found = [];   // { units, unit, price, currency, h, bonus? }
+    const taken = [];   // spans of accepted pack matches: { corpus, a, b }; a later match overlapping one of them is the same text read twice
+    const overlaps = function (h) {
+      if (!h || h.index == null || h.index < 0) return false;
+      for (let i = 0; i < taken.length; i++) if (taken[i].corpus === h.corpus && h.index < taken[i].b && h.end > taken[i].a) return true;
+      return false;
+    };
+    const bonusIn = function (quote) { const m = /\+\s?(\d{1,3}(?:[.,\s\u00a0\u202f]\d{3})+|\d+)/.exec(quote); return m ? parseUnits(m[1]) : 0; };
+    const push = function (h, unitsRaw, unitWord, priceStr, how) {
       const p = parsePrice(priceStr);
-      const units = parseUnits(unitsRaw);
+      let units = parseUnits(unitsRaw);
       if (!p || !(p.amount > 0) || !(units > 0)) return;
       if (RE_BILLING_WORD.test(unitWord)) return;
-      found.push({ units: units, unit: unitWord.toLowerCase(), price: p.amount, currency: p.currency, h: h });
+      if (overlaps(h)) return;
+      const entry = { units: units, unit: unitWord.toLowerCase(), price: p.amount, currency: p.currency, h: h };
+      // "960 + 60 Bonus! Coins": the plus sign sits between the number and the unit, so the pack holds both numbers.
+      if (how === 'first') { const b = bonusIn(h.quote); if (b > 0) { entry.bonus = b; entry.bonusCounted = true; entry.units = units + b; } }
+      // "500 coins + 100 bonus coins": counted only when the page itself states the total ("= 600 coins", "you get 600 coins").
+      else if (how === 'trailing') { const b = bonusIn(h.quote); if (b > 0) { entry.bonus = b; entry.bonusPending = units + b; } }
+      taken.push({ corpus: h.corpus, a: h.index, b: h.end });
+      found.push(entry);
     };
-    pageHits(ctx, RE_BUNDLE).forEach(function (h) { push(h, h.m[1], h.m[2], h.m[3]); });
-    pageHits(ctx, RE_BUNDLE_BONUS_FIRST).forEach(function (h) { push(h, h.m[1], h.m[2], h.m[3]); });
-    if (!found.length) pageHits(ctx, RE_BUNDLE_REV).forEach(function (h) { push(h, h.m[2], h.m[3], h.m[1]); });
+    pageHits(ctx, RE_BUNDLE_BONUS_FIRST).forEach(function (h) { push(h, h.m[1], h.m[2], h.m[3], 'first'); });
+    pageHits(ctx, RE_BUNDLE).forEach(function (h) { push(h, h.m[1], h.m[2], h.m[3], 'trailing'); });
+    // The price before the units ("€4.99 for 500 coins") is read in the same pass as the units-first form; a span already read is not read twice.
+    pageHits(ctx, RE_BUNDLE_REV).forEach(function (h) { push(h, h.m[2], h.m[3], h.m[1]); });
+    found.forEach(function (b) {
+      if (!b.bonusPending) return;
+      const total = b.bonusPending;
+      delete b.bonusPending;
+      const forms = [String(total), String(total).replace(/\B(?=(\d{3})+(?!\d))/g, '.'), String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ','), String(total).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')];
+      const esc = b.unit.replace(/[-\\^$*+?.()|[\]{}]/g, '\\$&');
+      const re = new RegExp('(?:=|\\btotal|\\binsgesamt|\\bau total|\\bin totaal|\\byou(?:\'ll| will)? (?:get|receive)|\\bje krijgt|\\bvous recevez|\\bdu erh[aä]ltst)[^.!?\\n]{0,16}?(?<![\\d.,])(?:' + forms.join('|').replace(/\./g, '\\.') + ')\\s?' + esc + '(?![a-zà-ÿ])', 'i');
+      if (re.test(ctx.main)) { b.units = total; b.bonusCounted = true; }
+    });
     // Sensors may split the price off: "1,100 shards" as the label and the price in el.price.
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
@@ -2083,10 +2246,9 @@
     if (RE_NOT_CURRENCY.test(unit)) return null;
     if (!RE_CURRENCY_WORD.test(unit) && !RE_WALLET_CTX.test(ctx.main)) return null;
 
-    // The plan's currency is chosen first; the cheapest pack per size is then kept within each currency, so a cheaper
-    // dollar pack never replaces a same-size euro pack. Packs in other currencies stay listed but are not planned with.
+    // The cheapest pack per size is kept within each currency (a cheaper dollar pack never replaces a same-size euro pack);
+    // the plan's currency is then chosen once, from the packs that are left. Packs in other currencies stay listed but are not planned with.
     const ofUnit = found.filter(function (b) { return b.unit === unit; });
-    const packCurrency = mainCurrency(ofUnit);
     const byUnits = {};
     ofUnit.forEach(function (b) {
       const key = (b.currency || 'EUR') + '|' + b.units;
@@ -2094,6 +2256,7 @@
     });
     const bundles = Object.keys(byUnits).map(function (k) { return byUnits[k]; }).sort(function (a, b) { return a.units - b.units; });
     if (bundles.length < 2) return null;
+    const packCurrency = mainCurrency(bundles);
 
     // "1 token = €0.50" said on the page, and every pack follows it (the same euro per unit): the money is plainly the unit's price, not a made-up currency.
     if (statedLinearRate(ctx, unit, bundles)) return null;
@@ -2104,8 +2267,11 @@
     const esc = unit.replace(/[-]/g, '\\-');
     const reItem = R(UNITS_N + '\\s?' + esc + '(?![a-zà-ÿ])');
     const bundleSpans = found.map(function (b) { return b.h; });
-    let balance = 0;
-    pageHits(ctx, RE_BALANCE).concat(pageHits(ctx, RE_BALANCE2)).forEach(function (h) { if (h.m[2].toLowerCase() === unit) balance = parseUnits(h.m[1]); });
+    // The balance must be one number: two different "you have N" lines (another account, a later screen) are not guessed between.
+    const seenBalance = [];
+    pageHits(ctx, RE_BALANCE).concat(pageHits(ctx, RE_BALANCE2)).forEach(function (h) { if (h.m[2].toLowerCase() === unit) { const v = parseUnits(h.m[1]); if (seenBalance.indexOf(v) < 0) seenBalance.push(v); } });
+    const balanceAmbiguous = seenBalance.length > 1;
+    const balance = seenBalance.length === 1 ? seenBalance[0] : 0;
     const cands = [];
     pageHits(ctx, reItem).forEach(function (h) {
       const units = parseUnits(h.m[1]);
@@ -2127,20 +2293,22 @@
       const sized0 = bundles.some(function (b) { return b.units === units; });
       if (sized0 && h.el && priceBeside(ctx, h.el)) return;
       // "Buy 650 gems" names game money being bought (a pack), not the price of an item: kept only if nothing else is.
-      const sized = sized0 || RE_BUY_UNITS_TAIL.test(before);
+      const buyTail = RE_BUY_UNITS_TAIL.test(before);
       let score = 0;
       if (h.el && (h.el.group === 'cta' || h.el.group === 'pay')) score += 3;
       if (h.el && h.el.role === 'button') score += 2;
       if (h.el && RE_COMMIT.test(h.el.text)) score += 2;
       if (RE_COST_CUE.test(before)) score += 1;
       if (h.el && h.el.role === 'price') score += 1;
-      cands.push({ units: units, h: h, score: score, before: before, sized: sized });
+      // The size of a pack is a weak hint (an item can cost exactly 500): it counts against a candidate only when nothing
+      // else (a cost cue, a button, a pay group) speaks for it, and an explicit "Buy 650 gems" always reads as a pack.
+      const weak = buyTail || (sized0 && score < 1);
+      cands.push({ units: units, h: h, score: score, before: before, sized: sized0 || buyTail, weak: weak });
     });
-    // A candidate the size of a bundle is more likely a bundle than an item: prefer any other.
-    if (cands.some(function (c) { return !c.sized; })) {
-      for (let i = cands.length - 1; i >= 0; i--) if (cands[i].sized) cands.splice(i, 1);
+    if (cands.some(function (c) { return !c.weak; })) {
+      for (let i = cands.length - 1; i >= 0; i--) if (cands[i].weak) cands.splice(i, 1);
     }
-    if (!cands.length) return { unit: unit, bundles: bundles, item: null, balance: balance };
+    if (!cands.length) return { unit: unit, bundles: bundles, item: null, balance: balance, balanceAmbiguous: balanceAmbiguous, currency: packCurrency };
     cands.sort(function (a, b) { return b.score - a.score || a.h.index - b.h.index; });
     const item = cands[0];
     let name = '';
@@ -2153,40 +2321,57 @@
     const need = Math.max(0, item.units - balance);
     const currency = packCurrency;
     const pb = inCurrency(bundles, currency);   // one currency only: packs priced in another are left out of the plan
-    const plan = need > 0 && pb.length ? cheapestPlan(pb, need) : null;
-    if (!plan) return { unit: unit, bundles: bundles, item: null, balance: balance };
+    // a "+100 bonus" next to a pack, which the page does not say adds to the number: shown, not counted (the pack is sold by its headline number)
+    const bundleList = bundles.map(function (b) { const o = { units: b.units, price: b.price, currency: b.currency || 'EUR', elementId: b.h.el ? b.h.el.id : undefined }; if (b.bonus && !b.bonusCounted) o.bonusNotCounted = b.bonus; return o; });
+    const itemInfo = { name: name, units: item.units, elementId: item.h.el ? item.h.el.id : undefined };
+    // The balance already covers the item: nothing to buy. Said outright, not dropped.
+    if (need === 0) {
+      const covered = {
+        unit: unit, item: itemInfo, bundles: bundleList, plan: [], spend: { amount: 0, currency: currency }, covered: true,
+        leftoverUnits: balance - item.units, leftoverValue: null, eurPerUnit: null, itemValue: null, balance: balance
+      };
+      return { unit: unit, bundles: bundles, item: item, trueCost: covered, balance: balance, balanceAmbiguous: balanceAmbiguous, currency: currency };
+    }
+    const plan = pb.length ? cheapestPlan(pb, need) : null;
+    if (!plan) return { unit: unit, bundles: bundles, item: null, balance: balance, balanceAmbiguous: balanceAmbiguous, currency: packCurrency };
     const spend = plan.cents / 100;
-    const leftover = plan.units + balance - item.units;
+    const leftover = plan.units - need;
     const eurPerUnit = spend / plan.units;
     const trueCost = {
       unit: unit,
-      item: { name: name, units: item.units, elementId: item.h.el ? item.h.el.id : undefined },
-      bundles: bundles.map(function (b) { return { units: b.units, price: b.price, currency: b.currency || 'EUR', elementId: b.h.el ? b.h.el.id : undefined }; }),
+      item: itemInfo,
+      bundles: bundleList,
       plan: pb.map(function (b, i) { return { units: b.units, price: b.price, currency: currency, count: plan.counts[i], elementId: b.h.el ? b.h.el.id : undefined }; }).filter(function (p) { return p.count > 0; }),
       spend: { amount: round2(spend), currency: currency },
       leftoverUnits: leftover,
       leftoverValue: { amount: round2(leftover * eurPerUnit), currency: currency },
       eurPerUnit: Math.round(eurPerUnit * 1e5) / 1e5,
-      itemValue: { amount: round2(item.units * eurPerUnit), currency: currency },
+      // what the units the item takes from this purchase are worth at this rate (units already in the wallet are not bought, so they are not priced)
+      itemValue: { amount: round2(need * eurPerUnit), currency: currency },
+      acquiredUnits: plan.units,
       balance: balance
     };
+    // The plan is not guaranteed cheapest (huge need or very many packs): every reader of the report must say "about", not "cheapest".
+    if (plan.approx) trueCost.approx = true;
     // The pack the page has picked for the visitor (a ticked bundle), against the cheapest plan.
     for (let i = 0; i < bundles.length; i++) {
       const el = bundles[i].h.el;
       if (!el || el.checked !== true || (bundles[i].currency || 'EUR') !== currency) continue;
-      const inPlan = trueCost.plan.length === 1 && trueCost.plan[0].units === bundles[i].units && trueCost.plan[0].count === 1;
       const covers = bundles[i].units + balance >= item.units;
+      // "Cheapest" means the same money, not the same packs: a tied alternative is as cheap; one that leaves more unused is said apart.
+      const cheapest = covers && bundles[i].price <= round2(spend) + 0.004;
       trueCost.picked = {
-        units: bundles[i].units, price: bundles[i].price, elementId: el.id, cheapest: inPlan, covers: covers,
+        units: bundles[i].units, price: bundles[i].price, currency: currency, elementId: el.id, cheapest: cheapest, covers: covers,
         leftoverUnits: covers ? bundles[i].units + balance - item.units : null,
-        overpay: covers ? { amount: round2(bundles[i].price - spend), currency: currency } : null
+        overpay: covers ? { amount: Math.max(0, round2(bundles[i].price - spend)), currency: currency } : null
       };
+      if (covers && cheapest && trueCost.picked.leftoverUnits > leftover) trueCost.picked.moreLeftover = true;
       break;
     }
     if (leftover > 0) {
       add(ctx, 'odd_bundles', 3, [{ quote: item.h.quote, source: 'page', ref: item.h.el ? item.h.el.id : undefined }].concat(evidence));
     }
-    return { unit: unit, bundles: bundles, item: item, trueCost: trueCost, balance: balance };
+    return { unit: unit, bundles: bundles, item: item, trueCost: trueCost, balance: balance, balanceAmbiguous: balanceAmbiguous, currency: currency };
   }
 
   // ---- Facts in the fine print (shared by P5, the truth gaps and the commitment X-ray) ----------------------------
@@ -2776,9 +2961,8 @@
 
   // ---- Safety -----------------------------------------------------------------------------------------------------
   function hostInfo(url, title) {
-    const m = /^[a-z][a-z0-9+.-]*:\/\/([^\/?#:]+)/i.exec(String(url || ''));
-    if (!m) return { host: '', suspicious: false };
-    const host = m[1].toLowerCase();
+    const host = parseAddress(url).host;
+    if (!host) return { host: '', suspicious: false };
     let score = 0;
     if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) score += 2;
     if (host.indexOf('xn--') >= 0) score += 2;
@@ -2907,23 +3091,86 @@
     qr: T('it asks you to scan a QR code to keep or unlock your account', 'het vraagt een QR-code te scannen om je account te houden of te ontgrendelen', 'elle demande de scanner un QR code pour garder ou débloquer votre compte', 'sie verlangt, einen QR-Code zu scannen, um dein Konto zu behalten oder freizuschalten'),
     prize: T('it promises a prize or refund and asks for card details', 'het belooft een prijs of terugbetaling en vraagt kaartgegevens', 'elle promet un prix ou un remboursement et demande votre carte', 'sie verspricht einen Gewinn oder eine Erstattung und verlangt Kartendaten')
   };
+  /** scheme + hostname of an address, read with the platform URL API (user info, ports, IPv6 and odd separators are handled there). */
+  function parseAddress(url) {
+    const raw = String(url || '').trim();
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || typeof URL !== 'function') return { scheme: '', host: '' };
+    try {
+      const u = new URL(raw);
+      return { scheme: u.protocol.replace(/:$/, '').toLowerCase(), host: u.hostname.toLowerCase().replace(/\.$/, '') };
+    } catch (e) { return { scheme: '', host: '' }; }
+  }
+  function isLocalHost(host) {
+    return !host || host === 'localhost' || /\.(?:localhost|test|example|invalid)$/.test(host) || /^127(?:\.\d{1,3}){3}$/.test(host) || host === '[::1]';
+  }
+  /** The registrable part by shape alone: the last two labels, three after a co.uk / com.au style ending. We ship no public-suffix list. */
   function siteOf(host) {
     const p = String(host || '').toLowerCase().replace(/^www\./, '').split('.');
     if (p.length <= 2) return p.join('.');
-    // co.uk, com.au style endings keep three labels
     return (/^(?:co|com|org|net|gov|ac|edu)$/.test(p[p.length - 2]) ? p.slice(-3) : p.slice(-2)).join('.');
+  }
+  /** Same site? Same registrable part, and either the same host or one is the other's parent. Two different subdomains under one parent
+      (tenant-a.host.example, tenant-b.host.example) are told apart: without a public-suffix list we cannot know a shared host from one
+      organisation's own subdomains, so siblings count as different sites. The scam checks that use this need other evidence too. */
+  function sameSite(a, b) {
+    const x = String(a || '').toLowerCase().replace(/^www\./, ''), y = String(b || '').toLowerCase().replace(/^www\./, '');
+    if (!x || !y || siteOf(x) !== siteOf(y)) return false;
+    if (x === y) return true;
+    return x.endsWith('.' + y) || y.endsWith('.' + x);
   }
   function visHits(ctx, re) { return pageHits(ctx, re).filter(function (h) { return h.layer <= 1; }); }
   // "Like", "Comment", "Share", "Repost" controls: a page made of other people's posts.
   const RE_POST_CONTROL = R('^(?:like|liked|comment|comments|share|repost|reply|retweet|react|send|follow|reageer|reageren|leuk|vind ik leuk|delen|doorsturen|volgen|j\'aime|commenter|partager|republier|répondre|suivre|gefällt mir|kommentieren|teilen|antworten|folgen|melden)\\b', 'i');
-  function isFeed(ctx) {
-    let n = 0;
+  /** The stretches of the page text that are other people's posts: each run of post controls (Like, Comment, Share ...) closes a post, and the
+      words before it (up to POST_SPAN characters, back to the previous run) are that post. Returns null when the page is no feed (fewer than
+      two such runs or six controls), and { all: true } when the controls are not found in the text (a sensor that lists them apart), so the
+      stretches cannot be placed: then the whole page is read as the feed, as before. */
+  const POST_SPAN = 900;
+  function feedRegions(ctx) {
+    if (ctx.feedRegions !== undefined) return ctx.feedRegions;
+    const ctl = [];
     for (let i = 0; i < ctx.els.length; i++) {
       const e = ctx.els[i];
-      if ((e.role === 'button' || e.role === 'link') && e.layer <= 1 && e.text.length <= 30 && RE_POST_CONTROL.test(e.text.trim())) n++;
+      if ((e.role === 'button' || e.role === 'link') && e.layer <= 1 && e.text.length <= 30 && RE_POST_CONTROL.test(e.text.trim())) ctl.push(e);
     }
-    return n >= 6;
+    let res = null;
+    if (ctl.length >= 6) {
+      const pos = [];
+      let cursor = 0;
+      for (let i = 0; i < ctl.length; i++) {
+        const at = ctx.text.indexOf(ctl[i].text, cursor);
+        if (at >= 0) { pos.push({ at: at, end: at + ctl[i].text.length, word: ctl[i].text.trim().toLowerCase() }); cursor = at + ctl[i].text.length; }
+      }
+      if (pos.length < ctl.length / 2) res = { all: true };
+      else {
+        const runs = [];
+        // one post's controls are different words (Like, Comment, Share); the same word again starts the next post
+        for (let i = 0; i < pos.length; i++) {
+          const last = runs[runs.length - 1], word = pos[i].word;
+          if (last && pos[i].at - last.end <= 80 && !last.words[word]) { last.end = pos[i].end; last.n++; last.words[word] = true; }
+          else { const w = {}; w[word] = true; runs.push({ at: pos[i].at, end: pos[i].end, n: 1, words: w }); }
+        }
+        const posts = runs.filter(function (r) { return r.n >= 2; });
+        if (posts.length >= 2) {
+          let prev = 0;
+          res = { all: false, spans: posts.map(function (r) { const from = Math.max(prev, r.at - POST_SPAN); prev = r.end; return { at: from, end: r.end }; }) };
+        }
+      }
+    }
+    ctx.feedRegions = res;
+    return res;
   }
+  /** Is this hit inside another person's post (and so not the page's own words)? */
+  function inFeed(ctx, h) {
+    const f = feedRegions(ctx);
+    if (!f) return false;
+    if (f.all) return true;
+    if (h.corpus !== ctx.pageCorpus) return false;
+    for (let i = 0; i < f.spans.length; i++) if (h.index < f.spans[i].end && h.end > f.spans[i].at) return true;
+    return false;
+  }
+  /** Visible hits outside the posts of a feed. */
+  function ownHits(ctx, re) { return visHits(ctx, re).filter(function (h) { return !inFeed(ctx, h); }); }
   const RE_PASTE_CUE = R('\\b(?:paste|ctrl ?\\+ ?v|cmd ?\\+ ?v|⌘ ?v|strg ?\\+ ?v|clipboard|plak\\w*|klembord|knip- en plakbord|coll(?:er|ez)|presse-papiers?|einfüg\\w*|zwischenablage|copy (?:and|&) paste|kopieer)\\b|ctrl ?\\+ ?v|⌘ ?v', 'i');
   const RE_RUN_PLACE = R('win(?:dows)?(?:[ -]?(?:key|toets|touche|taste))?\\s?\\+\\s?r\\b|\\u229e\\s?\\+\\s?r\\b|\\b(?:run (?:dialog|box|window)|powershell|terminal|command prompt|cmd|opdrachtprompt|invite de commandes|eingabeaufforderung|het venster uitvoeren|boîte exécuter|ausführen)\\b', 'i');
   // "Verify you are human", "fix the error", "complete the check": the reason the page gives for running something
@@ -2931,9 +3178,9 @@
   const RE_BANK_PIN = R('(?:bank|card|debit|credit|kaart|karte|karten|carte|bancaire|ec|maestro|visa|mastercard)[- ]?(?:pin|pincode|code pin|geheimzahl)|(?:pin|pincode|geheimzahl|code pin) (?:of|van|de|von|der|from|for|for your|voor)\\s+(?:je |uw |your |votre |ta |deine[rn]? |ihre[rn]? )?(?:bank|card|kaart|karte|carte)|\\bpin of your (?:bank|card)', 'i');
   function detectScamSigns(ctx) {
     const url = String(ctx.snap.url || '');
-    const hm = /^([a-z][a-z0-9+.-]*):\/\/([^\/?#:]+)/i.exec(url);
-    const scheme = hm ? hm[1].toLowerCase() : '', host = hm ? hm[2].toLowerCase() : '';
-    const local = !host || /^(?:localhost|127\.|\[?::1\]?$)|\.(?:localhost|test|example|invalid)$/.test(host);
+    const addr = parseAddress(url);
+    const scheme = addr.scheme, host = addr.host;
+    const local = isLocalHost(host);
     const inputs = ctx.els.filter(function (el) { return el.role === 'input' && el.layer <= 1; });   // a field the person cannot see asks them nothing
     const pwField = inputs.filter(function (el) { return el.secret === 'password' || RE_PW_LABEL.test(el.text); })[0];
     // a field named only "PIN" or "pincode" is a PIN field (below), not a card number field
@@ -2944,7 +3191,7 @@
     const seedField = inputs.filter(function (el) { return RE_SEED.test(el.text); })[0];
     const secretField = pwField || cardField || pinField;
     // A feed: many posts with their own like / comment / share controls. What is written in a post is the poster's, not the page's.
-    const feed = isFeed(ctx);
+    const feed = !!feedRegions(ctx);
     const strong = [], medium = [];
     const sent = function (h) { return { quote: sentenceAt(h.corpus.text, h.index, h.end, h.lo, h.hi, 160).quote, source: 'page', ref: h.el ? h.el.id : undefined }; };
     const sign = function (list, key, e) { list.push({ key: key, ev: e }); };
@@ -2953,21 +3200,21 @@
     // The three parts must sit together: a paste step, a place to run it (Win+R, a run box, a terminal) and a human-check or fix-the-error
     // frame within a few lines. "Open PowerShell in the folder" in install notes, or a user's post about a terminal, has no such frame.
     // On a feed of other people's posts the text is theirs, not the page's: it says nothing about the page.
-    const run = feed ? null : visHits(ctx, RE_RUN_CMD).filter(function (h) {
+    const run = ownHits(ctx, RE_RUN_CMD).filter(function (h) {
       const w = h.corpus.text.slice(Math.max(h.lo, h.index - 350), Math.min(h.hi, h.end + 350));
       return RE_PASTE_CUE.test(w) && RE_CLICKFIX_FRAME.test(w) && RE_RUN_PLACE.test(w);
     })[0];
     if (run) sign(strong, 'clickfix', sent(run));
     // fake virus alarm with a number to call (tech support scam)
     // An alarm, not a help article: "do not close this window", or a claim with "!"; "if your computer is infected" is advice.
-    const alarms = visHits(ctx, RE_TECH_ALARM).filter(function (h) {
+    const alarms = ownHits(ctx, RE_TECH_ALARM).filter(function (h) {
       const q = sent(h).quote;
       return !/^\s*(?:if|when|als|wanneer|si|lorsque|wenn|falls)\b/i.test(q) && (/!/.test(q) || /close|restart|shut|sluit|herstart|fermez|redémarrez|éteignez|schließen|neu starten|ausschalten/i.test(q));
     });
-    if (alarms.length && !feed) { if (RE_ANY_PHONE.test(ctx.main)) sign(strong, 'alarm', sent(alarms[0])); else sign(medium, 'alarm', sent(alarms[0])); }
+    if (alarms.length) { if (RE_ANY_PHONE.test(ctx.main)) sign(strong, 'alarm', sent(alarms[0])); else sign(medium, 'alarm', sent(alarms[0])); }
     // a recovery phrase asked in a form
     if (seedField) sign(strong, 'seed', evEl(seedField));
-    else if (!feed) { const sh = visHits(ctx, RE_SEED_G)[0]; if (sh && inputs.length >= 6) sign(strong, 'seed', sent(sh)); }
+    else { const sh = ownHits(ctx, RE_SEED_G)[0]; if (sh && inputs.length >= 6) sign(strong, 'seed', sent(sh)); }
     // secrets on an insecure or look-alike address
     if (secretField && scheme === 'http' && !local) sign(strong, 'insecure', evEl(secretField));
     if (secretField && (host.indexOf('xn--') >= 0 || /[^\x00-\x7f]/.test(host))) sign(strong, 'lookalike', evEl(secretField));
@@ -2977,14 +3224,14 @@
       let m;
       while ((m = re.exec(ctx.main))) {
         const shown = m[1].toLowerCase();
-        if (RE_LOGIN_HOST.test(shown) && siteOf(shown) !== siteOf(host)) { sign(strong, 'fakewindow', { quote: m[0], source: 'page' }); break; }
+        if (RE_LOGIN_HOST.test(shown) && !sameSite(shown, host)) { sign(strong, 'fakewindow', { quote: m[0], source: 'page' }); break; }
       }
     }
     // device code phishing: "go to <other site> and enter code ABCD-1234"
-    const dc = feed ? null : visHits(ctx, RE_DEVICE_CODE)[0];
+    const dc = ownHits(ctx, RE_DEVICE_CODE)[0];
     if (dc && host) {
       const target = (dc.m[1] || dc.m[2] || '').toLowerCase().split('/')[0];
-      if (target && siteOf(target) !== siteOf(host) && RE_CODE_TOKEN.test(ctx.main)) sign(strong, 'devicecode', sent(dc));
+      if (target && !sameSite(target, host) && RE_CODE_TOKEN.test(ctx.main)) sign(strong, 'devicecode', sent(dc));
     }
     // a card together with a password, a PIN or a one-time code on the same page
     if (cardField && (pwField || pinField)) sign(strong, 'overask', evEl(pwField || pinField));
@@ -2992,14 +3239,14 @@
     // a PIN field worded as the bank's or the card's PIN counts as one sign; a bare "PIN" / "pincode" box (a chat or app lock) is none
     else if (bankPinField) sign(medium, 'overask', evEl(bankPinField));
     // QR code to keep or unlock an account
-    const qr = feed ? null : visHits(ctx, RE_QR_LURE)[0];
+    const qr = ownHits(ctx, RE_QR_LURE)[0];
     if (qr) sign(medium, 'qr', sent(qr));
     // prize or refund that needs a card
-    const prize = feed ? null : visHits(ctx, RE_PRIZE)[0];
+    const prize = ownHits(ctx, RE_PRIZE)[0];
     if (prize && (cardField || pwField)) sign(strong, 'prize', sent(prize)); else if (prize) sign(medium, 'prize', sent(prize));
 
     // A medium sign counts with a second sign, a deadline or a threat.
-    const pushy = !feed && (visHits(ctx, RE_DEADLINE).length > 0 || visHits(ctx, RE_THREAT).length > 0);
+    const pushy = ownHits(ctx, RE_DEADLINE).length > 0 || ownHits(ctx, RE_THREAT).length > 0;
     const signs = strong.slice();
     if (medium.length >= 2 || (medium.length && (strong.length || pushy))) medium.forEach(function (s) { signs.push(s); });
     if (!signs.length) return;
@@ -3280,10 +3527,16 @@
   function withRole(h, role) { const o = {}; Object.keys(h).forEach(function (k) { o[k] = h[k]; }); o.role = role; return o; }
   // Where to report an unfair practice (the card's "Report it" link): Belgium's ConsumerConnect, elsewhere in the EU
   // the European Consumer Centres; none when Veto does not know a fitting service.
+  /** The language help resources are named in: the person's chosen language when the caller passes it (context.lang, 'en' | 'nl' | 'fr' | 'de'),
+      only then the page's language. A page in one language must not choose which national helplines a person in another sees. */
+  function helpLang(ctx) {
+    const given = String((ctx.opts.context && ctx.opts.context.lang) || '').slice(0, 2).toLowerCase();
+    return given === 'en' || given === 'nl' || given === 'fr' || given === 'de' ? given : ctx.lang || 'en';
+  }
   function reportFor(ctx) {
     const c = countryOf(ctx);
     if (c === 'BE') return { name: 'ConsumerConnect', url: HELP.consumer.url };
-    const lang = String((ctx.opts.context && ctx.opts.context.lang) || ctx.lang || 'en').slice(0, 2);
+    const lang = helpLang(ctx);
     if (!c || ECC_COUNTRIES.indexOf(c) >= 0) return { name: EU_HELP.ecc.name[lang] || EU_HELP.ecc.name.en, url: EU_HELP.ecc.url };
     return null;
   }
@@ -3295,7 +3548,7 @@
   function helpFor(ctx, s) {
     const out = [];
     const c = countryOf(ctx);
-    const lang = String((ctx.opts.context && ctx.opts.context.lang) || ctx.lang || 'en').slice(0, 2);
+    const lang = helpLang(ctx);
     const be = c === 'BE';
     // names come out as plain text in the person's language; notes stay {en, nl, fr} for the cards
     const loc = function (h) { if (!h || typeof h.name !== 'object') return h; const o = withRole(h, h.role); o.name = h.name[lang] || h.name.en; return o; };
@@ -3312,7 +3565,7 @@
 
   // ---- The fine-print X-ray ---------------------------------------------------------------------------------------
   const PERIOD_NAME = [[/^(?:month|mo|maand|mnd|mois|monat)/i, 'month'], [/^(?:year|yr|jaar|an|année|jahr|jährlich)/i, 'year'], [/^(?:4|vier) /i, '4 weeks'], [/^(?:week|semaine|woche|wöchentlich)/i, 'week'], [/^(?:quarter|kwartaal|trimestre|quartal|vierteljährlich)/i, 'quarter'], [/^(?:day|dag|jour|tag|täglich)/i, 'day']];
-  const RE_PHONE = R('(?:(?:par )?t[ée]l[ée]phone|tel(?:efoon|ephone)?\\.?|phone|call(?: us)?(?: on| at)?|bel(?: ons)?(?: op)?|appelez(?:-nous)?(?: au)?|nummer|numéro|helpline|klantendienst|klantenservice|service client|telefon(?:nummer)?|tel(?:efon)?\\.|hotline|rufen sie uns an|ruf uns an|rufnummer|servicenummer|servicehotline|kundenservice|kundendienst|anrufen)[:\\s]{1,3}(?:[a-zéäöüß]+\\s){0,3}?((?:\\+\\d{2}[\\s.]?|0)\\d{1,3}(?:[\\s./-]?\\d{2,4}){2,4})');
+  const RE_PHONE = R('(?:(?:par )?t[ée]l[ée]phone|tel(?:efoon|ephone)?\\.?|phone|call(?: us)?(?: on| at)?|bel(?: ons)?(?: op)?|appelez(?:-nous)?(?: au)?|nummer|numéro|helpline|klantendienst|klantenservice|service client|telefon(?:nummer)?|tel(?:efon)?\\.|hotline|rufen sie uns an|ruf uns an|rufnummer|servicenummer|servicehotline|kundenservice|kundendienst|anrufen)[:\\s]{1,3}(?:[a-zéäöüß]+\\s){0,3}?((?:\\+\\d{2}[\\s.]?|0)\\d(?:[\\s./-]?\\d){4,18})');
   const RE_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
   const RE_FORM = R('contact ?form|contactformulier|formulaire de contact|kontaktformular');
 
@@ -3358,13 +3611,29 @@
       return period;
     };
     // a plan grid: the same period with different amounts. One amount per period (a month and a year price of one plan) is one offer.
+    // Prices are compared as money (amount AND currency): €10 and $10 a month are two prices.
+    // Two prices of one offer in successive phases ("€3 a month for the first 3 months, then €19 a month") are one offer, not a grid:
+    // the later price follows a "then" word in the same sentence.
+    const RE_THEN_WORD = R('^[^.!?]{0,60}?\\b(?:then|afterwards|after that|thereafter|from then on|daarna|vervolgens|nadien|hierna|ensuite|puis|après|danach|anschließend|dann|später)\\b', 'i');
+    const RE_PHASE_LEN = R('(?:\\bfor\\b|\\bvoor\\b|\\bpendant\\b|\\bpour\\b|\\bfür\\b|\\bgedurende\\b|\\bduring\\b|\\bover\\b)?\\s*(?:the |de |les |die )?(?:first|eerste|premi(?:er|ers|ère|ères)|erste[nr]?)\\s+(?:(\\d{1,2})\\s*)?(months?|maand(?:en)?|mois|monat(?:e|en)?)(?![a-zéäöü])|\\b(?:for|voor|pendant|pour|für|gedurende|during)\\s+(\\d{1,2})\\s*(months?|maand(?:en)?|mois|monat(?:e|en)?)(?![a-zéäöü])|\\b(\\d{1,2})\\s+premi(?:ers|ères?)\\s+(mois)(?![a-zéäöü])', 'i');
     const seen = {};
     let gridVaries = false;
-    ppHits.forEach(function (h) {
+    let phase = null;
+    ppHits.forEach(function (h, i) {
       const p = parsePrice(h.quote); if (!p) return;
       const k = periodOf(h);
-      if (seen[k] !== undefined && seen[k] !== p.amount) gridVaries = true;
-      if (seen[k] === undefined) seen[k] = p.amount;
+      if (seen[k] !== undefined && !sameMoney(seen[k], p)) {
+        const prevHit = ppHits[i - 1];
+        const gap = prevHit && prevHit.corpus === h.corpus ? h.corpus.text.slice(prevHit.end, h.index) : '';
+        const earlier = parsePrice(prevHit ? prevHit.quote : '');
+        if (!phase && gap && gap.length <= 120 && RE_THEN_WORD.test(gap + ' ') && earlier && earlier.currency === p.currency && periodOf(prevHit) === k) {
+          const lm = RE_PHASE_LEN.exec(gap);
+          const nStr = lm ? (lm[1] || lm[3] || lm[5]) : null;
+          const unitWord = lm ? (lm[2] || lm[4] || lm[6] || '') : '';
+          phase = { first: earlier, then: p, period: k, months: lm ? (nStr ? Number(nStr) : (/month|maand|mois|monat/i.test(unitWord) ? 1 : null)) : null, quote: prevHit.quote };
+        } else gridVaries = true;
+      }
+      if (seen[k] === undefined) seen[k] = { amount: p.amount, currency: p.currency };
     });
     // the buttons that pick something to buy, each with the price in its label or the nearest one on the page
     const text = ctx.pageCorpus.text;
@@ -3397,6 +3666,11 @@
       const p = parsePrice(ppFirst.quote), period = periodOf(ppFirst);
       c.price = { value: { amount: p.amount, currency: p.currency, period: period }, quote: ppFirst.quote, source: 'page' };
       c.recurring = { value: period, quote: ppFirst.quote, source: 'page' };
+      // the price you pay now, and the one that follows it (with how long the first lasts, when the page says)
+      if (phase && phase.first.amount === p.amount && phase.first.currency === p.currency && phase.period === period) {
+        c.price.value.then = { amount: phase.then.amount, currency: phase.then.currency, period: period };
+        if (phase.months > 0) c.price.value.introMonths = phase.months;
+      }
     }
     const ppSet = !!c.price || !!varies;
     let pageHasPrice = false;
@@ -3455,28 +3729,49 @@
       const before = t.slice(lo, fy.index), after = t.slice(fy.index, hi);
       const re = new RegExp(RE_PRICE.source, 'gi');
       const found = [];
+      // only prices of the same sentence as the "first year" words belong to the offer
+      const cut = Math.max(before.lastIndexOf('. '), before.lastIndexOf('! '), before.lastIndexOf('? '), before.lastIndexOf('\n'));
       let m;
       while ((m = re.exec(before))) {
+        if (m.index < cut) continue;
         if (RE_NOT_PRICE_BEFORE.test(before.slice(Math.max(0, m.index - 30), m.index)) || RE_NOT_PRICE_BEFORE_2.test(before.slice(Math.max(0, m.index - 40), m.index))) continue;
         const p = parsePrice(m[0]);
-        if (p) found.push({ p: p, at: lo + m.index, end: lo + m.index + m[0].length });
+        if (p && p.amount > 0) found.push({ p: p, at: lo + m.index, end: lo + m.index + m[0].length });
       }
-      const near = found.slice(-2);
+      let near = found.slice(-2);
+      // two nearby prices in different currencies are not an offer and its regular price: the one next to the words stands alone
+      if (near.length === 2 && near[0].p.currency !== near[1].p.currency) near = near.slice(1);
       if (near.length) {
         const low = near.reduce(function (a, b) { return b.p.amount < a.p.amount ? b : a; });
         const high = near.reduce(function (a, b) { return b.p.amount > a.p.amount ? b : a; });
         const tm = RE_INTRO_TERM.exec(after);
         const pt = RE_PAY_TODAY.exec(after);
         const qEnd = Math.min(hi, Math.max(fy.end, tm ? fy.index + tm.index + tm[0].length : 0));
-        intro = { low: low.p, high: high !== low && high.p.amount > low.p.amount && high.p.currency === low.p.currency ? high.p : null,
+        // "€2.99/month for the first year" is a monthly price for a year, not a first-year total
+        const pm = RE_PERIOD_AT.exec(before.slice(low.end - lo));
+        const periodRaw = pm ? (pm[1] || pm[2] || '') : '';
+        let introPeriod = null;
+        for (let i = 0; i < PERIOD_NAME.length && periodRaw; i++) if (PERIOD_NAME[i][0].test(periodRaw)) { introPeriod = PERIOD_NAME[i][1]; break; }
+        const todayP = pt ? parsePrice(pt[1] || pt[2]) : null;
+        // the regular price said after the words ("... for the first year, then €9.99/month")
+        const tpm = RE_THEN_PRICE.exec(after);
+        const laterP = tpm ? parsePrice(tpm[0]) : null;
+        intro = { later: laterP && laterP.currency === low.p.currency && laterP.amount > 0 ? laterP : null, low: low.p, high: high !== low && high.p.amount > low.p.amount && high.p.currency === low.p.currency ? high.p : null,
           quote: clean(t.slice(near[0].at, qEnd)) || clean(fy.quote), years: tm ? Number(tm[1] || tm[2]) : 0, termQuote: tm ? clean(tm[0]) : '',
-          today: pt ? parsePrice(pt[1] || pt[2]) : null, todayQuote: pt ? clean(pt[0]) : '' };
+          period: introPeriod,
+          today: todayP && todayP.currency === low.p.currency ? todayP : null, todayQuote: pt ? clean(pt[0]) : '' };
       }
     }
     if (intro) {
       varies = null;
-      c.price = { value: { amount: intro.low.amount, currency: intro.low.currency, period: 'firstYear' }, quote: intro.quote, source: 'page' };
-      if (!c.recurring || c.recurring.value !== 'month') c.recurring = { value: 'year', quote: intro.quote, source: 'page' };
+      // the billing period stays what the amount is written with: a monthly intro price is billed monthly for the first year
+      c.price = { value: { amount: intro.low.amount, currency: intro.low.currency, period: intro.period || 'firstYear' }, quote: intro.quote, source: 'page' };
+      if (intro.period) {
+        c.price.value.introMonths = 12;
+        const thenP = intro.high || intro.later;
+        if (thenP) c.price.value.then = { amount: thenP.amount, currency: thenP.currency, period: intro.period };
+        c.recurring = { value: intro.period, quote: intro.quote, source: 'page' };
+      } else if (!c.recurring || c.recurring.value !== 'month') c.recurring = { value: 'year', quote: intro.quote, source: 'page' };
       // what leaves your account today rides on the price line: "€0.01 for the first year (€45.99 today)"
       if (intro.today && intro.today.amount > intro.low.amount) c.price.value.today = { amount: intro.today.amount, currency: intro.today.currency };
     }
@@ -3549,7 +3844,8 @@
     }
     if (intro && intro.high && !c.trialEnds) {
       const hp = intro.high;
-      c.trialEnds = { value: T('then ' + fmtMoney(hp.amount, hp.currency, 'en') + ' a year', 'daarna ' + fmtMoney(hp.amount, hp.currency, 'nl') + ' per jaar', 'ensuite ' + fmtMoney(hp.amount, hp.currency, 'fr') + ' par an', 'danach ' + fmtMoney(hp.amount, hp.currency, 'de') + ' pro Jahr'),
+      const mo = intro.period === 'month';
+      c.trialEnds = { value: T('then ' + fmtMoney(hp.amount, hp.currency, 'en') + (mo ? ' a month' : ' a year'), 'daarna ' + fmtMoney(hp.amount, hp.currency, 'nl') + (mo ? ' per maand' : ' per jaar'), 'ensuite ' + fmtMoney(hp.amount, hp.currency, 'fr') + (mo ? ' par mois' : ' par an'), 'danach ' + fmtMoney(hp.amount, hp.currency, 'de') + (mo ? ' pro Monat' : ' pro Jahr')),
         quote: intro.quote, source: 'page' };
     }
     const fees = withQuote([d.cancel_fee].concat(f.cancel_fee));
@@ -3576,34 +3872,69 @@
 
   // The true cost of a commitment: a price per period and a minimum term make a minimum total.
   // "9,99 €/mois" + "engagement de 12 mois" -> 12 × €9.99 = €119.88. Null when either part has no quote.
-  const PER_PERIOD = { month: function (m) { return Math.round(m); }, year: function (m) { return Math.ceil(m / 12 - 1e-9); }, quarter: function (m) { return Math.ceil(m / 3 - 1e-9); },
-    week: function (m) { return Math.ceil(m * 52 / 12 - 1e-9); }, '4 weeks': function (m) { return Math.ceil(m * 13 / 12 - 1e-9); } };
+  const PER_PERIOD = { month: function (m) { return Math.round(m); }, year: function (m) { return Math.ceil(m / 12 - 1e-9); }, quarter: function (m) { return Math.ceil(m / 3 - 1e-9); } };
+  // Periods that do not fit whole into a month (a day, a week, four weeks) are counted over a 365.25-day year: the number of
+  // charges inside the term can be one more or less depending on the billing dates, so it is an estimate and is said as one.
+  const PERIOD_DAYS = { day: 1, week: 7, '4 weeks': 28 };
   function fmtMoney(amount, currency, lang) {
     const n = amount.toFixed(2);
     const cur = currency || 'EUR';
     if (lang === 'en') return (cur === 'EUR' ? '€' : cur + ' ') + n.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    const loc = n.replace('.', ',').replace(/\B(?=(\d{3})+(?!\d),)/g, lang === 'fr' ? ' ' : '.');
-    return lang === 'fr' || lang === 'de' ? loc + (cur === 'EUR' ? ' €' : ' ' + cur) : (cur === 'EUR' ? '€ ' : cur + ' ') + loc;
+    const loc = n.replace('.', ',').replace(/\B(?=(\d{3})+(?!\d),)/g, lang === 'fr' ? ' ' : '.');
+    return lang === 'fr' || lang === 'de' ? loc + (cur === 'EUR' ? ' €' : ' ' + cur) : (cur === 'EUR' ? '€ ' : cur + ' ') + loc;
   }
   function minimumCost(c) {
     const p = c.price, mt = c.minTerm;
     if (!p || !p.value || !p.value.period || !mt || typeof mt.value !== 'number' || !(mt.value >= 1)) return null;
-    const per = PER_PERIOD[p.value.period];
-    if (!per) return null;
-    const count = per(mt.value);
-    if (!(count >= 2)) return null;
-    const amount = p.value.amount, currency = p.value.currency || 'EUR';
+    const v = p.value, period = v.period, months = mt.value;
+    const amount = v.amount, currency = v.currency || 'EUR';
+    const quotes = { price: p.quote, term: mt.quote };
+    const make = function (o) { o.kind = 'min_term'; o.months = months; o.quotes = quotes; return o; };
+    // 1. The page's own small print says what is billed for the whole term in one go: that amount is the minimum, not a multiplication.
+    if (mt.prepaid && mt.billed && typeof mt.billed.amount === 'number' && mt.billed.amount > 0) {
+      const bc = mt.billed.currency || currency, total = round2(mt.billed.amount);
+      return make({
+        count: 1, period: period, per: { amount: total, currency: bc }, total: { amount: total, currency: bc }, prepaid: true,
+        line: T(
+          'Minimum you will pay: ' + fmtMoney(total, bc, 'en') + ', billed up front for ' + months + ' months',
+          'Minimum dat je betaalt: ' + fmtMoney(total, bc, 'nl') + ', vooraf aangerekend voor ' + months + ' maanden',
+          'Vous paierez au minimum : ' + fmtMoney(total, bc, 'fr') + ', facturé d’avance pour ' + months + ' mois',
+          'Mindestens zahlst du: ' + fmtMoney(total, bc, 'de') + ', im Voraus berechnet für ' + months + ' Monate')
+      });
+    }
+    // 2. A first price and a later one ("€3 a month for 3 months, then €19 a month"): each phase counts at its own price. Without
+    // the length of the first phase nothing can be added up, and nothing is claimed.
+    if (!v.then && v.introMonths > 0 && months > v.introMonths) return null;   // the price changes inside the term and the later price is not known
+    if (v.then) {
+      const th = v.then;
+      if (period !== 'month' || th.period !== 'month' || (th.currency || 'EUR') !== currency || !(v.introMonths > 0)) return null;
+      const n1 = Math.min(Math.round(v.introMonths), Math.round(months)), n2 = Math.round(months) - n1;
+      const total = round2(n1 * amount + n2 * th.amount);
+      const sum = function (l) { return n1 + ' × ' + fmtMoney(amount, currency, l) + (n2 > 0 ? ' + ' + n2 + ' × ' + fmtMoney(th.amount, currency, l) : '') + ' = ' + fmtMoney(total, currency, l); };
+      return make({
+        count: n1 + n2, period: period, per: { amount: amount, currency: currency }, total: { amount: total, currency: currency },
+        phases: [{ count: n1, amount: amount }].concat(n2 > 0 ? [{ count: n2, amount: th.amount }] : []).map(function (x) { return { count: x.count, amount: x.amount, currency: currency }; }),
+        line: T('Minimum you will pay: ' + sum('en'), 'Minimum dat je betaalt: ' + sum('nl'), 'Vous paierez au minimum : ' + sum('fr'), 'Mindestens zahlst du: ' + sum('de'))
+      });
+    }
+    // 3. A price per period times the number of periods in the term.
+    let count, estimate = false;
+    if (PER_PERIOD[period]) count = PER_PERIOD[period](months);
+    else if (PERIOD_DAYS[period]) { count = Math.max(1, Math.floor(months * 365.25 / 12 / PERIOD_DAYS[period])); estimate = true; }
+    else return null;
+    // one monthly bill is no commitment worth a line; one bill for a longer period (a yearly price, a 12-month term) is a binding amount
+    if (!(count >= 2) && !(count === 1 && period !== 'month' && months >= 2)) return null;
     const total = round2(count * amount);
-    const line = T(
-      'Minimum you will pay: ' + count + ' × ' + fmtMoney(amount, currency, 'en') + ' = ' + fmtMoney(total, currency, 'en'),
-      'Minimum dat je betaalt: ' + count + ' × ' + fmtMoney(amount, currency, 'nl') + ' = ' + fmtMoney(total, currency, 'nl'),
-      'Vous paierez au minimum : ' + count + ' × ' + fmtMoney(amount, currency, 'fr') + ' = ' + fmtMoney(total, currency, 'fr'),
-      'Mindestens zahlst du: ' + count + ' × ' + fmtMoney(amount, currency, 'de') + ' = ' + fmtMoney(total, currency, 'de'));
-    return {
-      kind: 'min_term', count: count, period: p.value.period, months: mt.value,
+    const ab = function (l) { return estimate ? { en: 'about ', nl: 'ongeveer ', fr: 'environ ', de: 'etwa ' }[l] : ''; };
+    const body = function (l) { return count === 1 ? fmtMoney(total, currency, l) : ab(l) + count + ' × ' + fmtMoney(amount, currency, l) + ' = ' + ab(l) + fmtMoney(total, currency, l); };
+    const one = function (l) { return count === 1 ? ' (' + { en: 'one payment', nl: 'één betaling', fr: 'un seul paiement', de: 'eine Zahlung' }[l] + ')' : ''; };
+    const out = make({
+      count: count, period: period,
       per: { amount: amount, currency: currency }, total: { amount: total, currency: currency },
-      line: line, quotes: { price: p.quote, term: mt.quote }
-    };
+      line: T('Minimum you will pay: ' + body('en') + one('en'), 'Minimum dat je betaalt: ' + body('nl') + one('nl'), 'Vous paierez au minimum : ' + body('fr') + one('fr'), 'Mindestens zahlst du: ' + body('de') + one('de'))
+    });
+    if (estimate) out.estimate = true;
+    return out;
   }
 
   // ------------------------------------------------------------------------------------------------------------
@@ -3687,7 +4018,9 @@
       // The packs of game money found on the page, so a person can ask "what do N of them cost?" (trueCostFor).
       gameMoney: vc && vc.bundles && vc.bundles.length >= 2 ? {
         unit: vc.unit,
-        bundles: vc.bundles.map(function (b) { return { units: b.units, price: b.price, currency: b.currency || 'EUR' }; }),
+        currency: vc.currency || mainCurrency(vc.bundles),
+        balanceAmbiguous: vc.balanceAmbiguous ? true : undefined,
+        bundles: vc.bundles.map(function (b) { const o = { units: b.units, price: b.price, currency: b.currency || 'EUR' }; if (b.bonus && !b.bonusCounted) o.bonusNotCounted = b.bonus; return o; }),
         balance: vc && vc.balance > 0 ? vc.balance : (trueCost && trueCost.balance ? trueCost.balance : 0)
       } : null,
       commitment: commitment,
@@ -3729,6 +4062,7 @@
   // report.examples. Anything that ASKS the person for money or data (a card, password or IBAN field, a form, a pay button)
   // voids its region in the sensor, so it never gets here as an example. Nothing outside the regions is changed.
   // ------------------------------------------------------------------------------------------------------------
+  const EXAMPLE_BUDGET_CHARS = 60000, EXAMPLE_BUDGET_ELS = 600;
   function splitExamples(snapshot) {
     const snap = snapshot || {};
     const raw = Array.isArray(snap.elements) ? snap.elements : [];
@@ -3770,10 +4104,19 @@
       const t = typeof e.text === 'string' ? e.text : '';
       if (e.role === 'input') {
         if (e.secret || RE_CARD_FIELD.test(t) || RE_PW_LABEL.test(t) || RE_PIN_LABEL.test(t) || RE_OTP_LABEL.test(t) || RE_SEED.test(t)) return true;
-      } else if ((e.role === 'button' || (e.role === 'link' && e.prominence >= 0.6)) && t.length <= 40 && RE_PAY_ASK.test(t)) return true;
+      } else if ((e.role === 'button' || (e.role === 'link' && e.prominence >= 0.6)) && t.length <= 40 && (RE_PAY_ASK.test(t) || e.group === 'pay')) return true;
     }
-    return false;
+    // A loud "Continue" / "Confirm" / "Send" button on a page that shows a price is the next step of a transaction, whatever it is worded.
+    let priced = false, step = false;
+    for (let i = 0; i < els.length; i++) {
+      const e = els[i];
+      if (!e || e.example || (typeof e.layer === 'number' && e.layer > 1)) continue;
+      if (e.price && e.price.amount > 0) priced = true;
+      if ((e.role === 'button') && e.prominence >= 0.6 && typeof e.text === 'string' && e.text.length <= 40 && RE_STEP_ASK.test(e.text)) step = true;
+    }
+    return priced && step;
   }
+  const RE_STEP_ASK = R('^\\W*(?:continue|confirm|next|proceed|submit|send|place|verder|doorgaan|bevestig\\w*|volgende|verzend\\w*|continuer|confirmer|suivant|valider|envoyer|weiter|bestätig\\w*|absenden|senden)\\b', 'i');
 
   function analyze(snapshot, opts) {
     const sp = splitExamples(snapshot);
@@ -3789,17 +4132,24 @@
     if (!sp.regions.length) return report;
     const o = Object.assign({}, opts || {}, { useTiny: false });
     const codes = [];
-    let count = 0;
+    let count = 0, skipped = 0;
+    // One total work budget for all regions together: a page cannot make each example another full read of a huge text.
+    let budgetChars = EXAMPLE_BUDGET_CHARS, budgetEls = EXAMPLE_BUDGET_ELS;
     sp.regions.forEach(function (rg) {
-      const inner = { url: sp.outer.url, title: sp.outer.title, lang: sp.outer.lang || report.lang, text: rg.text.join(' \n\n '), elements: rg.elements, terms: [] };
+      if (budgetChars <= 0 || budgetEls <= 0) { skipped++; return; }
+      const text = rg.text.join(' \n\n ').slice(0, budgetChars);
+      const els = rg.elements.slice(0, budgetEls);
+      budgetChars -= text.length + 1000; budgetEls -= els.length + 10;   // a fixed cost per region too
+      const inner = { url: sp.outer.url, title: sp.outer.title, lang: sp.outer.lang || report.lang, text: text, elements: els, terms: [] };
       let r;
       try { r = analyzeOne(inner, o); } catch (e) { return; }
       count += r.counts.total;
       r.findings.forEach(function (f) { if (codes.indexOf(f.code) < 0) codes.push(f.code); });
       r.truthGaps.forEach(function (g) { const c = 'gap:' + (g.kind || 'gap'); if (codes.indexOf(c) < 0) codes.push(c); });
     });
-    if (!count) return report;
+    if (!count && !skipped) return report;
     report.examples = { count: count, codes: codes, regions: sp.regions.length };
+    if (skipped) { report.examples.skipped = skipped; return report; }   // unread regions: the page is not called "teaches" on what was not read
     // nothing outside the examples is a trick: the page teaches about them
     if (report.counts.total === 0) report.kind = 'teaches';
     return report;
@@ -3817,6 +4167,6 @@
     HELP: HELP,
     version: ENGINE,
     // Small pure helpers, exported for the guard, the scanner and the tests.
-    util: { parsePrice: parsePrice, parseAmount: parseAmount, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: function (t) { return RE_COMMIT.test(t); }, isDecline: function (t) { return RE_DECLINE_START.test(t); }, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
+    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: function (t) { return RE_COMMIT.test(t); }, isDecline: function (t) { return RE_DECLINE_START.test(t); }, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
   };
 });

@@ -217,52 +217,88 @@ test('the card host: no part="veto", page CSS cannot hide it, a page that remove
   });
 });
 
-// ------------------------------------------------------------------------------------------------ 3. content.js: armed is not open
+// ------------------------------------------------------------------------------------------------ 3. content.js: the pause is the sensor's; a rescan, a settings change or a closed card never takes it down
 const PAUSE = `(function () {
 ${FINISH}
 function payOf() { return Array.prototype.filter.call(document.querySelectorAll('button,input[type=submit],a'), function (b) { return /buy|pay|subscribe/i.test(b.textContent || b.value || ''); })[0]; }
 (async function () {
   var C = window.__vetoTest && window.__vetoTest.content, out = { errors: [], hookThere: !!C };
   try {
-    var S = C.state, key = location.origin + location.pathname;
+    var S = C.state;
     for (var i = 0; i < 40 && !S.mount; i++) await pump(250);
     out.mounted = !!S.mount;
     var calls = 0, real = S.mount.update;
     S.mount.update = function () { calls++; return real.apply(this, arguments); };
     var eff = function () { return C.effective(S.report); };
     out.decision = eff().decision.action;
+    out.noDoneSet = !('pauseDone' in S) && !('pauseActive' in S);
     var ps = S.mount.pauseState();
-    out.armed = { armed: ps.armed, open: ps.open, active: S.pauseActive };
+    out.armed = { armed: ps.armed, open: ps.open };
     // 1. armed, not open: an update goes through
     C.mountOrUpdate(eff());
-    out.armedUpdate = { calls: calls, active: S.pauseActive };
-    // 2. the hold time passes with nobody having seen a pause: it is not marked done, and the pay click still opens it
-    S.pauseSince = -1e9;
-    C.mountOrUpdate(eff());
-    out.afterHold = { calls: calls, done: S.pauseDone.size, active: S.pauseActive, armed: S.mount.pauseState().armed };
+    out.armedUpdate = { calls: calls };
+    // 2. the pay press opens the pause (a script-made click is held too)
     payOf().click();
     await pump(300);
     out.opened = S.mount.pauseState().open;
-    // 3. open: updates are frozen
+    // 3. open: evidence refreshes (the update goes through), the sheet stays, there is no 3-minute cap that counts as a choice
     var before = calls;
     C.mountOrUpdate(eff());
-    out.openFrozen = { calls: calls - before, active: S.pauseActive, done: S.pauseDone.size, stillOpen: S.mount.pauseState().open };
-    // 4. only an OPEN sheet has the safety cap
-    S.pauseSince = -1e9;
-    C.mountOrUpdate(eff());
-    out.capped = { calls: calls - before, active: S.pauseActive, done: S.pauseDone.size };
-    // 5. a choice marks it done; a 'held' note does not
-    S.pauseDone.clear(); S.pauseActive = true;
+    out.openRefreshed = { calls: calls - before, stillOpen: S.mount.pauseState().open };
+    var held = S.mount.pauseState().held;
+    out.heldKept = !!held;
+    // 4. a rescan with nothing left to show does not take the open pause down
+    var saved = S.report;
+    S.report = Object.assign({}, saved, { findings: [], truthGaps: [], decision: { action: 'allow', pauseSeconds: 0, reasons: [], help: [] }, counts: { tricks: 0, gaps: 0, total: 0 } });
+    C.render();
+    out.emptyRescan = { stillOpen: S.mount.pauseState().open, mounted: !!S.mount };
+    S.report = saved;
+    C.render();
+    // 5. no choice of the person switches the pause off for the page
     C.onAction({ type: 'held' });
-    out.held = { done: S.pauseDone.size };
+    C.onAction({ type: 'back' });
     C.onAction({ type: 'continue' });
-    out.choice = { done: S.pauseDone.size, active: S.pauseActive };
+    out.afterChoices = C.effective(S.report).decision.action;
+    // 6. closing the card hides it; the pause stays armed and still opens
+    var key = C.pageKey();
+    S.mount.pauseState().open && document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));   // script-made: ignored by Veto, so close through the sheet
+    var back = S.mount.root.querySelector('[data-act=back]');
+    if (back && S.mount.pauseState().open) { back.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+    out.stillOpenAfterScriptBack = S.mount.pauseState().open;
+    out.closedMode = null;
+    C.unmount();   // an open pause makes what the page adds inert, also the result element below
   } catch (e) { out.errors.push(String(e && e.stack || e)); }
   finish(out);
 })();
 })();`;
 
-test('content.js: an armed pause freezes nothing and is never marked done unseen; an open sheet is held, with a cap', { skip: SKIP }, async (t) => {
+const CLOSED = `(function () {
+${FINISH}
+function payOf() { return Array.prototype.filter.call(document.querySelectorAll('button,input[type=submit],a'), function (b) { return /buy|pay|subscribe/i.test(b.textContent || b.value || ''); })[0]; }
+(async function () {
+  var C = window.__vetoTest && window.__vetoTest.content, out = { errors: [] };
+  try {
+    var S = C.state;
+    for (var i = 0; i < 40 && !S.mount; i++) await pump(250);
+    C.onAction({ type: 'close' });
+    await pump(300);
+    out.closed = S.closed.size;
+    out.mountKept = !!S.mount;
+    out.cardGone = !S.mount.root.querySelector('.dock .card');
+    out.pins = ['.pins', '.ink', '.notes', '.dock'].map(function (q) { return getComputedStyle(S.mount.root.querySelector(q)).display; }).join(',');
+    payOf().click();
+    await pump(300);
+    out.pauseAfterClose = S.mount.pauseState().open;
+    out.armed = S.mount.pauseState().armed;
+    var key = C.pageKey();
+    out.keyHasQueryAndHash = key.indexOf('?') > 0 && key.indexOf('#') > 0;
+    C.unmount();
+  } catch (e) { out.errors.push(String(e && e.stack || e)); }
+  finish(out);
+})();
+})();`;
+
+function withContent(script, body, opts = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-hard-prep-'));
   try {
     const prep = path.join(dir, 'prep.js');
@@ -274,30 +310,45 @@ test('content.js: an armed pause freezes nothing and is never marked done unseen
       document.body.appendChild(inner);
     })();`);
     const base = [path.join(ROOT, 'extension/test/stub.js'), ...CORE.map((f) => path.join(ROOT, f)), ...SCENES.map((f) => path.join(ROOT, f)), ...EXT_LIBS.map((f) => path.join(ROOT, f))];
-    const res = runPage([...base, prep, CONTENT_JS], PAUSE, { head: HOOK });
+    return runPage([...base, prep, CONTENT_JS], body, { head: HOOK });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+test('content.js: an open pause is refreshed, not frozen; a rescan with nothing left, or a choice, never takes it down or switches it off', { skip: SKIP }, async (t) => {
+  const res = withContent(null, PAUSE);
+  assert.deepEqual(res.errors, []);
+  assert.ok(res.hookThere && res.mounted, JSON.stringify(res));
+  assert.equal(res.decision, 'pause');
+  await t.test('armed, not open: updates go through', () => {
+    assert.deepEqual(res.armed, { armed: true, open: false });
+    assert.equal(res.armedUpdate.calls, 1);
+  });
+  await t.test('the pay press opens the pause', () => assert.equal(res.opened, true));
+  await t.test('no "done" or "frozen" state exists in the content script any more', () => assert.equal(res.noDoneSet, true));
+  await t.test('an open pause takes the new evidence (no freeze, no cap) and keeps its held action', () => {
+    assert.deepEqual(res.openRefreshed, { calls: 1, stillOpen: true });
+    assert.equal(res.heldKept, true);
+  });
+  await t.test('a rescan that finds nothing does not destroy the open pause', () => {
+    assert.deepEqual(res.emptyRescan, { stillOpen: true, mounted: true });
+  });
+  await t.test('back, continue and held never downgrade the decision for the page', () => assert.equal(res.afterChoices, 'pause'));
+});
+
+test('content.js: closing the card hides it but the pause stays armed; the page key carries the query and the hash route', { skip: SKIP }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-hard-closed-'));
+  try {
+    const res = withContent(null, CLOSED.replace("var S = C.state;", "var S = C.state; history.replaceState(null, '', location.pathname + '?order=7#/step/2');"));
     assert.deepEqual(res.errors, []);
-    assert.ok(res.hookThere && res.mounted, JSON.stringify(res));
-    assert.equal(res.decision, 'pause');
-    await t.test('armed, not open', () => {
-      assert.deepEqual(res.armed, { armed: true, open: false, active: false });
-      assert.equal(res.armedUpdate.calls, 1, 'update() went through while the pause was only armed');
-      assert.equal(res.armedUpdate.active, false);
+    await t.test('the card is gone (no card, no marks) but the mount is kept', () => {
+      assert.equal(res.closed, 1, JSON.stringify(res));
+      assert.equal(res.mountKept, true);
+      assert.equal(res.cardGone, true);
+      assert.equal(res.pins, 'none,none,none,none', 'no marks, no numbers, no card: ' + res.pins);
     });
-    await t.test('after the hold time it is not marked done, and the pay click still opens the pause', () => {
-      assert.equal(res.afterHold.calls, 2);
-      assert.equal(res.afterHold.done, 0);
-      assert.equal(res.afterHold.armed, true);
-      assert.equal(res.opened, true);
+    await t.test('the pause still arms and opens after the card was closed', () => {
+      assert.equal(res.pauseAfterClose, true, JSON.stringify(res));
     });
-    await t.test('an open pause still blocks updates', () => {
-      assert.deepEqual(res.openFrozen, { calls: 0, active: true, done: 0, stillOpen: true });
-    });
-    await t.test('the 3-minute cap applies to an open sheet only', () => {
-      assert.deepEqual(res.capped, { calls: 1, active: false, done: 1 });
-    });
-    await t.test('a choice marks the page done; the "held" note does not', () => {
-      assert.equal(res.held.done, 0);
-      assert.deepEqual(res.choice, { done: 1, active: false });
-    });
+    await t.test('the page key includes the query and the hash route', () => assert.equal(res.keyHasQueryAndHash, true));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

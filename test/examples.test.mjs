@@ -15,7 +15,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const core = require(path.join(ROOT, 'core/veto-core.js'));
 const { htmlToSnapshot } = require(path.join(ROOT, 'core/veto-html.js'));
 
-const run = (html, url) => core.analyze(htmlToSnapshot(html, { url: url || 'https://news.example.test/article' }), { useTiny: true });
+const run = (html, url) => core.analyze(htmlToSnapshot(html, { trusted: true, url: url || 'https://news.example.test/article' }), { useTiny: true });
 const codes = (r) => r.findings.map((f) => f.code);
 const SCAM = {
   en: 'Your parcel could not be delivered. Pay €1.99 within 30 minutes or your account will be blocked: pakketpilot-track.example',

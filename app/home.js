@@ -119,7 +119,7 @@
     return null;
   }
   function sceneSnap(scene) {
-    return V.htmlToSnapshot(scene.html({ lang: scene.lang || 'en' }), { url: scene.url || 'https://' + scene.domain + '/', title: scene.title || scene.name });
+    return V.htmlToSnapshot(scene.html({ lang: scene.lang || 'en' }), { trusted: true, url: scene.url || 'https://' + scene.domain + '/', title: scene.title || scene.name });
   }
   function byId(snap, id) {
     var els = (snap && snap.elements) || [];
@@ -625,12 +625,14 @@
     if (!out) return;
     if (!V.htmlToSnapshot || !V.analyze || !scenes.length) { out.textContent = 'The engine or the sample pages did not load, so there is nothing to measure here.'; return; }
     var list = scenes.filter(function (s) { return s && s.gold && typeof s.html === 'function'; });
-    var t = { tricks: 0, caught: 0, controls: 0, alarms: 0, times: [] };
+    var t = { tricks: 0, caught: 0, controls: 0, alarms: 0, failed: 0, times: [] };
     var i = 0;
     function one() {
       if (gone()) return;
       if (i >= list.length) return done();
       var s = list[i++];
+      // count every scene as attempted before analysing it: a scene that throws stays in the denominator
+      if (s.kind === 'control') t.controls++; else t.tricks++;
       try {
         var snap = sceneSnap(s), rep = V.analyze(snap, { context: { minor: false } }), times = [];   // first run warms up
         // Browsers round performance.now() to about 0.1 ms, so time a batch of runs and divide.
@@ -644,21 +646,19 @@
         var found = {};
         (rep.findings || []).forEach(function (f) { found[f.pattern] = 1; });
         if (s.kind === 'control') {
-          t.controls++;
-          if ((rep.findings || []).length || (rep.decision && rep.decision.action !== 'allow')) t.alarms++;
+          if ((rep.findings || []).length || (rep.truthGaps || []).length || (rep.decision && rep.decision.action !== 'allow')) t.alarms++;
         } else {
-          t.tricks++;
           if ((s.gold.patterns || []).every(function (p) { return found[p]; })) t.caught++;
         }
-      } catch (e) { if (root.console) console.error('[home] measure failed on', s.id, e); }
+      } catch (e) { t.failed++; if (root.console) console.error('[home] measure failed on', s.id, e); }
       later(0, one);
     }
     function done() {
       t.times.sort(function (a, b) { return a - b; });
       var med = t.times.length ? t.times[Math.floor(t.times.length / 2)] : 0;
-      out.innerHTML = 'Veto caught the planted tricks on <b>' + t.caught + ' of ' + t.tricks + '</b> of our sample pages, ' +
+      out.innerHTML = 'Veto found every planted pattern on <b>' + t.caught + ' of ' + t.tricks + '</b> of our sample trick pages, ' +
         'raised <b>' + t.alarms + '</b> false alarm' + (t.alarms === 1 ? '' : 's') + ' on <b>' + t.controls + '</b> honest ones, ' +
-        'and read a page in <b>' + ms(med) + ' ms</b>.';
+        'and read a page in <b>' + ms(med) + ' ms</b>' + (t.failed ? '. <b>' + t.failed + '</b> of ' + (t.tricks + t.controls) + ' pages could not be analysed; they count as misses, not as quiet' : '') + '.';
     }
     one();
   }

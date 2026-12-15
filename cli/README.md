@@ -25,11 +25,15 @@ node cli/veto-scan.mjs <file-or-dir...> [options]
 | `--no-color` | | colour on a terminal | Plain output. `NO_COLOR` is honoured too. |
 | `--label` | | off | Write a Commitment Label next to each page: `<page>.veto-label.json` and `<page>.veto-label.html`. `--lang` sets the card's language. |
 | `--business` | name | none | Business name printed on the label. |
-| `--verify-label` | `<file>` | none | Check a published label (JSON) against every page scanned. Any mismatch exits 1. |
+| `--verify-label` | `<file>` | none | Check a published label (JSON) against every page scanned. Any mismatch exits 1; a page that could not be scanned exits 2 and is never reported as matching. |
 | `-h`, `--help` | | | Usage. |
 | `-v`, `--version` | | | Tool, engine and Node versions. |
 
 Folders are scanned recursively, in name order. `node_modules`, `.git` and other dot folders are skipped, and symlinked folders are not followed. A file over 10 MB is reported as an error rather than scanned.
+
+`--label` names the files from the page name without its extension, so `page.html` and `page.htm` in one run are refused before anything is written, and `--label` together with a `--verify-label` file that the same run would write is refused too (verify a label that is published somewhere else).
+
+Text and Markdown output is cleaned of terminal escape sequences, bidirectional and other control characters that came from the pages or file names, and file names are written as Markdown code spans. JSON output escapes bidirectional characters as `\uXXXX`.
 
 ### Thresholds
 
@@ -45,7 +49,7 @@ Folders are scanned recursively, in name order. `node_modules`, `.git` and other
 |---|---|
 | `0` | Everything scanned; no page reached the threshold (or no `--fail-on`). |
 | `1` | At least one page reached the `--fail-on` threshold, or `--verify-label` found a line on the label that the page contradicts. |
-| `2` | Usage error, no HTML found, the core engine is missing, or a file could not be scanned. A run with errors always exits 2, because its results are incomplete. |
+| `2` | Usage error, no HTML found, the core engine is missing, or a file could not be scanned (with `--verify-label`, a page that could not be checked against the label counts). A run with errors always exits 2, because its results are incomplete. |
 
 ## Examples
 

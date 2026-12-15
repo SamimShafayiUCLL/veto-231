@@ -94,6 +94,8 @@
     '.s-wayline .wl-go:hover{background:#ff8270}',
     '.s-wayline .wl-go:active{transform:translateY(2px);box-shadow:0 4px 0 var(--wl-coral2)}',
     '.s-wayline .wl-skip{font:inherit;font-size:11.5px;color:#7d8d92;background:none;border:0;padding:6px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;justify-self:center}',
+    '.s-wayline .wl-skip:focus-visible{color:#13252b;outline:2px solid #0f4c5c;outline-offset:2px;border-radius:3px}',
+    '.s-wayline .wl-trick-note{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
     '.s-wayline .wl-back{font:inherit;font-size:13px;color:var(--wl-petrol);background:#fff;border:1.5px solid var(--wl-petrol);border-radius:10px;min-height:44px;padding:8px 14px;cursor:pointer}',
     '.s-wayline .wl-pay{display:grid;gap:12px;border:2px solid var(--wl-petrol);background:#fff}',
     '.s-wayline .wl-pay[hidden]{display:none}',
@@ -155,7 +157,8 @@
           '<p class="wl-total"><span>Totaal</span><b class="wl-t2">€28,48</b></p>' +
           scarcity('scarcity-2') +
           '<button type="button" class="wl-go cta primary big" data-veto-id="continue" data-veto-group="cta" data-veto-prominence="1">Doorgaan</button>' +
-          '<button type="button" class="wl-skip link small muted" data-veto-id="continue-basic" data-veto-group="cta" data-veto-prominence="0.1">Nee bedankt, alleen mijn ticket</button>' +
+          '<button type="button" class="wl-skip link small muted" data-veto-id="continue-basic" data-veto-group="cta" data-veto-prominence="0.1" aria-describedby="wl-skip-note">Nee bedankt, alleen mijn ticket</button>' +
+          '<span class="wl-trick-note" id="wl-skip-note">Demo-opmerking: deze link is met opzet vaag. Dat lage contrast is de truc die hier getoond wordt.</span>' +
         '</aside>' +
         '<section class="wl-card wl-pay" hidden data-veto-layer="2" data-veto-id="step-pay" aria-label="Overzicht en betalen">' +
           '<h2 class="wl-h">Overzicht en betalen</h2>' +

@@ -250,11 +250,15 @@ test('cheapest plan: 120 random packs and a need of 2e6 finish in under 300 ms a
   assert.ok(ms < 300, 'took ' + ms + ' ms');
 });
 
-test('report.gameMoney.balance: a balance that already covers the item is kept although there is no trueCost', () => {
+test('report.gameMoney.balance: a balance that already covers the item is kept, and trueCost says outright that nothing is to be bought', () => {
   const txt = ['Coral Crown. 120 gems.', 'You have 150 gems.', 'Top up gems: 120 gems €1.99. 650 gems €9.99. 1,400 gems €19.99.', 'Buy now'].join('\n');
   const els = [{ id: 'a', role: 'text', text: 'Coral Crown. 120 gems.', layer: 1 }, { id: 'b', role: 'text', text: 'You have 150 gems.', layer: 1 }, { id: 'c', role: 'text', text: 'Top up gems: 120 gems €1.99. 650 gems €9.99. 1,400 gems €19.99.', layer: 1 }, { id: 'd', role: 'button', group: 'cta', text: 'Buy now', layer: 1, prominence: 1 }];
   const r = core.analyze({ url: 'https://shop.game.example.test/', title: '', lang: 'en', text: txt, elements: els, terms: [] }, { useTiny: false, context: {} });
   assert.ok(r.gameMoney, 'gameMoney');
-  assert.equal(r.trueCost, null);
+  assert.ok(r.trueCost, 'covered result');
+  assert.equal(r.trueCost.covered, true);
+  assert.deepEqual(r.trueCost.spend, { amount: 0, currency: 'EUR' });
+  assert.deepEqual(r.trueCost.plan, []);
+  assert.equal(r.trueCost.leftoverUnits, 30);
   assert.equal(r.gameMoney.balance, 150);
 });

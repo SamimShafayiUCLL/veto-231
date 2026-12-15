@@ -49,9 +49,11 @@
   }
 
   /* ---------------------------------------------------------------- words Veto reads specially (EN, NL, FR) */
-  const NUM = '(?:\\d{1,3}(?:[.\\s]\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-)?)';
-  const CUR = '(?:€|EUR|euros?|\\$|USD|£|GBP)';
-  const RE_PRICE = new RegExp('(?:' + CUR + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-z]))', 'i');
+  // Same money grammar as the core (Veto.util.parsePrice reads the amount when the core is loaded): every EU currency +
+  // USD/GBP/CHF/CAD, space/dot/comma/apostrophe grouping, either decimal separator, a sign after the symbol.
+  const NUM = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-\\u2013])?)(?!\\d)';
+  const CUR = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|ISK)';
+  const RE_PRICE = new RegExp('(?:' + CUR + '\\s?[\\-\\u2212]?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-z]))', 'i');
   const RE_PRICE_G = new RegExp(RE_PRICE.source, 'gi');
   // A clock that shows seconds is a timer on its own; "08:15" or "3 u 40 min" only next to countdown words.
   const RE_TIMER_STRONG = /\b\d{1,2}:\d{2}:\d{2}\b|\b\d{1,2}\s?(?:m|min)\s?\d{1,2}\s?(?:s|sec)\b/i;
@@ -92,15 +94,29 @@
       const p = u.parsePrice(s);
       return p ? { amount: p.amount, currency: p.currency } : null;
     }
-    const m = RE_PRICE.exec(String(s || ''));
+    s = String(s || '');
+    const m = RE_PRICE.exec(s);
     if (!m) return null;
-    const num = /\d[\d.,\s]*/.exec(m[0]);
-    if (!num) return null;
-    let t = num[0].replace(/\s/g, '');
-    const dec = /[.,](\d{1,2})$/.exec(t);
-    const amount = dec ? Number(t.slice(0, dec.index).replace(/[.,]/g, '') + '.' + dec[1]) : Number(t.replace(/[.,]/g, ''));
+    const nm = new RegExp(NUM).exec(m[0]);
+    if (!nm) return null;
+    let amount = amountOfNumeral(nm[0]);
     if (!isFinite(amount)) return null;
-    return { amount: amount, currency: /\$|USD/i.test(m[0]) ? 'USD' : /£|GBP/i.test(m[0]) ? 'GBP' : 'EUR' };
+    const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
+    const currency = CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR');
+    if (/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index)) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) amount = -Math.abs(amount);
+    return { amount: amount, currency: currency };
+  }
+  const CUR_MAP = { '€': 'EUR', 'euro': 'EUR', 'euros': 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', 'sfr': 'CHF', 'zł': 'PLN', 'kč': 'CZK', 'lei': 'RON' };
+  function amountOfNumeral(s) {
+    s = String(s).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
+    const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
+    if (d && c) { const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','; return Number(s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.')); }
+    if (d || c) {
+      const parts = s.split(d ? '.' : ',');
+      if (parts.length > 2 || (parts[1].length === 3 && parts[0].length <= 3 && parts[0] !== '0')) return Number(parts.join(''));
+      return Number(parts[0] + '.' + parts[1]);
+    }
+    return Number(s);
   }
   function isValueLike(s) {
     const t = s.trim();

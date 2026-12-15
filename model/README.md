@@ -38,11 +38,13 @@ No phrase is copied from the demo scenes in `scenes/`. `test/tiny.test.mjs` chec
 ## How it was evaluated
 
 1. Near-duplicates are merged first: two phrases that tokenise identically ("Only 2 left" / "Only 7 left") count as one (4 removed).
-2. **Split:** stratified 80/20, decided by a seeded hash of each phrase's normalised text (`model/split.mjs`). 1,550 train, 387 held out. Adding new phrases never moves old ones between the two parts.
+2. **Split:** stratified 80/20, decided by a seeded hash of each phrase's normalised text (`model/split.mjs`). 1,550 train, 387 held out. That membership is frozen in `model/split-frozen.json`; a new phrase goes by a fixed hash threshold, so adding phrases never moves an old one between the two parts (`test/split-frozen.test.mjs`). Before 15 Dec the split was rank-based, which did not guarantee this; the frozen file is exactly the split the shipped model was measured on.
 3. **Choices** (feature set, L2 strength, class balancing) were made by 5-fold cross-validation on the training part only (`node model/train.mjs --sweep`). The held-out part played no role in them.
 4. The shipped int8 model is scored once on the held-out part, through the same `Veto.tiny.score()` the browser calls. The test suite recomputes that number and checks it against `metrics.json`.
 
-### Results (`model/metrics.json`, trained 2026-12-10)
+### Results (`model/metrics.json`, trained 2026-12-10): an internal evaluation
+
+The held-out part is our own phrases, and the corpus was revised between rounds after reading errors (see below), so these are internal numbers, not an untouched test. Translations of a phrase can sit on both sides of the split (the split is by phrase, not by phrase family).
 
 | | value |
 |---|---|
@@ -123,11 +125,11 @@ We tried the distillation idea from the roadmap below, and the shipped model is 
 - The same hashed features as v1, with one hidden layer of 24 units.
 - 393k parameters, 527 KB, about 14 µs per phrase.
 - Chosen by 5-fold cross-validation on our own handwritten training phrases only.
-- A neutral bias of 2.5, chosen by a rule fixed in advance on a dev set of real wording.
+- A neutral bias of 2.5, chosen by a rule fixed in advance on a dev set of real wording. The bias sweep printed held-out and challenge scores next to the dev score; the rule used only the dev score, but those numbers were visible while choosing, so we cannot rule out that they influenced the choice (the sweep no longer prints them before the configuration is frozen).
 
 **Two real-wording sets**, labelled by hand before any v2 model was scored on them:
 - `real-src.txt`: 133 phrases quoted in our Belgian audit (107 after removing lines already in the corpus). It was looked at during development, so it is the dev set.
-- `real2-src.txt`: 89 lines, 88 scored. These are audit sentences we had not used, plus text from three Belgian company home pages. It is the final test, scored once.
+- `real2-src.txt`: 89 lines, 88 scored. These are audit sentences we had not used, plus text from three Belgian company home pages. It was the test set for the v2 and v3 ship decisions (each candidate scored on it once). Having decided two releases (v2 and v3 were both judged on it, and v3 was trained with real lines that overlap it), it is a development set now, not a clean test set. Rule from 15 Dec 2026: the next candidate is judged only on newly sampled real lines, drawn independently of every existing set (other sites, collected after the candidate's configuration is frozen) and scored once; `train2.mjs --bias-sweep` no longer prints held-out or challenge scores while a configuration is being chosen (`--after-freeze` adds them).
 
 | | v1 (shipped) | v2 candidate |
 |---|---|---|
@@ -182,7 +184,7 @@ Speeds vary between runs.
 
 **Honest limits and extra checks** (`v3/extra.json`)
 - Real2 is tiny. 95% intervals: v3 pressure caught 13/17 [0.53, 0.90], v1 16/17 [0.73, 0.99]; v3 false alarms 8/71 [0.06, 0.21], v1 20/71 [0.19, 0.40]; macro-F1 bootstrap (2,000 resamples) v3 [0.51, 0.88], v1 [0.47, 0.82], v2 [0.45, 0.80]. The false-alarm gap is real; the pressure-caught gap and the macro-F1 gap are within noise.
-- Production operating point (`tinyPass`: label urgency/scarcity/confirmshaming with p >= 0.9; the element-shape prefilter is ignored here). Real2 has 8 such pressure lines. With b: v1 flags 3/8 with 1/71 false alarms, v2 5/8 with 2/71, v3 4/8 with 1/71. On raw probabilities (b = 0): v1 3/8 and 1, v2 5/8 and 5, v3 5/8 and 3. Dev (14 such lines): v1 6 with 1/83, v2 7 with 3/83, v3 8 with 2/83.
+- Production operating point (`tinyPass`: label urgency/scarcity/confirmshaming with p >= 0.9; the element-shape prefilter is ignored here, so this is not the full deployed pipeline: the shipped engine only asks the model about some elements). Real2 has 8 such pressure lines. With b: v1 flags 3/8 with 1/71 false alarms, v2 5/8 with 2/71, v3 4/8 with 1/71. On raw probabilities (b = 0): v1 3/8 and 1, v2 5/8 and 5, v3 5/8 and 3. Dev (14 such lines): v1 6 with 1/83, v2 7 with 3/83, v3 8 with 2/83.
 - Leaks: 37 of the 88 real2 lines share a run of 3 consecutive words with a line in some model's training data (corpus-train, teacher or v3 real lines); none is an exact or Jaccard >= 0.7 copy. On the other 51 lines: v1 F1 0.635, 7/8 caught, 9/43 false alarms; v2 0.698, 5/8, 6/43; v3 0.774, 5/8, 3/43. The ranking does not change, but 8 pressure lines are too few to say anything about recall.
 - Real2 per language (pressure caught / false alarms on neutral): nl 3 lines: v1 3, v3 2 / 37 neutral: v1 9, v3 2; fr 4 lines: v1 3, v3 2 / 11 neutral: v1 3, v3 1; en 10 lines: v1 10, v3 9 / 21 neutral: v1 7, v3 5; de: 2 neutral lines, 1 and 0 false alarms.
 - The 57 real positives come from an AI labeller, not a human audit, and are mostly reassurance claims. Held-out confirmshaming F1 fell (0.81 to 0.76) and the model remains weak on rare pressure types in real wording.

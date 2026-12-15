@@ -110,7 +110,7 @@
       var html = '<html lang="' + (c.lang || 'en') + '"><body><main><p>' + t(c.claim) + '</p>' +
         (c.buttons ? '<div>' + c.buttons.map(function (b) { return '<button type="button">' + t(b) + '</button>'; }).join('') + '</div>' : '') + '</main>' +
         (c.terms ? '<section data-veto-terms="' + (c.termsSource || 'terms') + '"><p>' + t(c.terms) + '</p></section>' : '') + '</body></html>';
-      var r = V.analyze(V.htmlToSnapshot(html, { url: 'https://example.test/' + c.id }), { useTiny: false });
+      var r = V.analyze(V.htmlToSnapshot(html, { trusted: true, url: 'https://example.test/' + c.id }), { useTiny: false });
       var x = c.expect || {}, ok;
       var kinds = (r.truthGaps || []).map(function (g) { return g.kind; }), codes = (r.findings || []).map(function (f) { return f.code; });
       if (x.gaps) ok = kinds.some(function (k) { return x.gaps.indexOf(k) >= 0; }) && (r.truthGaps || []).every(function (g) { return g.claim && g.claim.quote && g.fact && g.fact.quote; });
@@ -209,7 +209,7 @@
         '<div class="scroll"><table class="au-chart"><caption class="sr">Share of sites showing each pressure pattern</caption>' +
           '<thead><tr><th scope="col">Pattern</th><th scope="col" class="num">Sites</th><th scope="col"><span class="sr">Share as a bar</span></th><th scope="col" class="num">Rate</th><th scope="col" class="num">95% range</th></tr></thead>' +
           '<tbody id="au-chart">' + chartRows() + '</tbody></table></div>' +
-        '<p class="src" style="margin-top:12px">The 95% range is where the true rate could plausibly be, given how few sites we could check (Wilson interval, computed in your browser). With ' + top.observed + ' sites, ' + esc(topId) + ' could be anywhere from ' + Math.round(ci[0] * 100) + '% to ' + Math.round(ci[1] * 100) + '%: a strong signal, not a precise rate.</p>' +
+        '<p class="src" style="margin-top:12px">The 95% range shows how much a rate from this few sites could move by chance (Wilson interval, computed in your browser). With ' + top.observed + ' sites, ' + esc(topId) + ' could be anywhere from ' + Math.round(ci[0] * 100) + '% to ' + Math.round(ci[1] * 100) + '%: a strong signal, not a precise rate. It is not a measure of how common the pattern is on the web: we picked the sites by hand (services that teenagers, students and families use in Belgium), looked once, logged out, and some sites could not be scored, so the range does not describe all sites.</p>' +
         '<div class="cols2" style="margin-top:32px">' +
           '<div><h3>Patterns per site</h3><table class="tbl-small"><caption class="sr">How many of the ' + ids.length + ' patterns each scored site showed</caption><tbody>' +
             '<tr><td>Two patterns</td><td class="num">' + twoPlus + '</td></tr>' +

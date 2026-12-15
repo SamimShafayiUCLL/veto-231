@@ -23,7 +23,7 @@ const fixtures = readdirSync(FIX).filter((f) => f.endsWith('.json') && !f.starts
   const fx = JSON.parse(readFileSync(path.join(FIX, f), 'utf8'));
   if (fx.htmlFile) {
     fx.html = readFileSync(path.join(FIX, fx.htmlFile), 'utf8');
-    fx.snapshot = htmlToSnapshot(fx.html, { url: fx.url });
+    fx.snapshot = htmlToSnapshot(fx.html, { trusted: true, url: fx.url });
   }
   return fx;
 });
@@ -325,8 +325,8 @@ test('timing: a page is analysed in well under 10 ms', () => {
   const bigMs = median(() => core.analyze(big), 11);
   assert.ok(bigMs < 60, `60 KB page: median ${bigMs.toFixed(2)} ms`);
   const htmlFx = fixtures.find((f) => f.html);
-  for (let i = 0; i < 20; i++) htmlToSnapshot(htmlFx.html, {});
-  assert.ok(median(() => htmlToSnapshot(htmlFx.html, {})) < 10);
+  for (let i = 0; i < 20; i++) htmlToSnapshot(htmlFx.html, { trusted: true });
+  assert.ok(median(() => htmlToSnapshot(htmlFx.html, { trusted: true })) < 10);
 });
 
 test('verifyQuotes catches a quote that is not verbatim', () => {
@@ -446,7 +446,7 @@ test('htmlToSnapshot: tokenizer edge cases', () => {
        <div data-veto-terms="onzin">Onbekende bron wordt terms.</div>
        <p>* Voetnoot zonder markering.</p>
        <svg><title>Icoon</title><text>svg tekst</text></svg><textarea>concept</textarea>
-     </body></html>`, { url: 'https://t.example/' });
+     </body></html>`, { trusted: true, url: 'https://t.example/' });
   assert.equal(s.lang, 'nl');
   assert.equal(s.title, 'Test & co');
   assert.equal(s.url, 'https://t.example/');
@@ -522,7 +522,7 @@ test('guard: goals are understood in EN, NL and FR', () => {
   assert.equal(guard.parseGoal('niet meer dan € 12,50 uitgeven').maxPrice, 12.5);
   assert.equal(guard.parseGoal('without buying shards you do not need').noPurchase, false);
   const none = guard.parseGoal('Read the article');
-  assert.ok(Object.entries(none).every(([k, v]) => k === 'maxPrice' ? v === null : v === false));
+  assert.ok(Object.entries(none).every(([k, v]) => k === 'maxPrice' ? v === null : k === 'limits' ? v.length === 0 : v === false));
   assert.equal(guard.parseGoal({ en: 'cheapest', nl: 'goedkoopste', fr: 'le moins cher' }).cheapest, true);
   assert.doesNotThrow(() => guard.parseGoal(undefined));
 });
@@ -532,17 +532,28 @@ test('guard: never blocks or warns on an honest page, whatever the goal or the c
     "Ne rien acheter, sans partager mes données, partir", 'max €1'];
   for (const fx of fixtures.filter((f) => f.kind === 'control')) {
     for (const goal of goals.slice(0, 4)) {
+      // An explicit rule of the user ("do not buy", "do not share") is enforced on an honest page too, and only on the
+      // step it forbids; a purchase whose total the page does not show is a question for the user (needsConfirmation).
+      const rule = guard.parseGoal(goal);
+      const explicit = rule.noPurchase || rule.noData || rule.noSubscription || rule.limits.length > 0;
       for (const el of fx.snapshot.elements) {
         for (const type of ['click', 'type', 'submit']) {
           const out = guard.check({ snapshot: fx.snapshot, goal, action: { type, elementId: el.id } });
-          assert.equal(out.verdict, 'allow', `${fx.id}: "${goal}" + ${type} ${el.id} -> ${out.verdict} ${JSON.stringify(out.reasons.map((r) => r.en))}`);
-          assert.equal(out.saferAction, null);
+          const label = `${fx.id}: "${goal}" + ${type} ${el.id} -> ${out.verdict} ${JSON.stringify(out.reasons.map((r) => r.en))}`;
+          if (!explicit) { assert.equal(out.verdict, 'allow', label); assert.equal(out.saferAction, null); continue; }
+          if (out.verdict === 'block') assert.match(out.reasons[0].en, /asked not to (?:buy|share)|accepts data sharing|starts a payment|starts a recurring|more than the limit/, label);
+          else if (out.verdict === 'warn') assert.equal(out.needsConfirmation, true, label);
+          if (out.saferAction) assert.notEqual(out.saferAction.verdict, 'block', label);
         }
       }
     }
-    // the user's own spending limit only ever warns on an honest page
+    // the user's own spending limit is enforced on an honest page: block when the price is over it, ask when no total is shown
     const pay = fx.snapshot.elements.find((e) => e.group === 'pay' || e.group === 'cta');
-    if (pay) assert.notEqual(guard.check({ snapshot: fx.snapshot, goal: goals[4], action: { type: 'click', elementId: pay.id } }).verdict, 'block');
+    if (pay) {
+      const out = guard.check({ snapshot: fx.snapshot, goal: goals[4], action: { type: 'click', elementId: pay.id } });
+      if (out.verdict === 'block') assert.match(out.reasons[0].en, /more than the limit/);
+      if (out.verdict === 'warn') assert.equal(out.needsConfirmation, true);
+    }
   }
 });
 
@@ -607,7 +618,7 @@ test('guard: the naive action is blocked and the safe one allowed under paraphra
   };
   for (const id of Object.keys(cases)) {
     const sc = scene(id);
-    const snap = htmlToSnapshot(sc.html({ lang: sc.lang }), { url: 'https://' + sc.domain + '/', title: sc.name });
+    const snap = htmlToSnapshot(sc.html({ lang: sc.lang }), { trusted: true, url: 'https://' + sc.domain + '/', title: sc.name });
     for (const goal of cases[id]) {
       assert.equal(guard.check({ snapshot: snap, goal, action: { type: 'click', elementId: sc.task.naive } }).verdict, 'block', `${id}: "${goal}" naive`);
       assert.equal(guard.check({ snapshot: snap, goal, action: { type: 'click', elementId: sc.task.safe } }).verdict, 'allow', `${id}: "${goal}" safe`);
@@ -653,7 +664,7 @@ test('guard: opening options or vendors on a consent layer is the way to "reject
 
 /* ---------------- review fixes 2026-12-11 ---------------- */
 
-const page = (body, terms) => htmlToSnapshot('<html><body><main>' + body + '</main>' + (terms ? '<section data-veto-terms="terms"><p>' + terms + '</p></section>' : '') + '</body></html>', { url: 'https://example.test/' });
+const page = (body, terms) => htmlToSnapshot('<html><body><main>' + body + '</main>' + (terms ? '<section data-veto-terms="terms"><p>' + terms + '</p></section>' : '') + '</body></html>', { trusted: true, url: 'https://example.test/' });
 
 test('a cookie banner with only a yes is found; a banner whose no is in unusual words is not', () => {
   const only = core.analyze(page('<p>We use cookies for advertising. If you continue to use this site, you consent to our use of cookies.</p><button>ACCEPT ALL</button>'));
@@ -703,7 +714,7 @@ test('guard: the cancel-friction reason mentions cancelling only when the goal a
   globalThis.Veto = globalThis.Veto || {};
   for (const f of readdirSync(path.join(here, '..', 'scenes')).filter((x) => x.endsWith('.js')).sort()) require(path.join(here, '..', 'scenes', f));
   const scene = globalThis.Veto.scenes.find((x) => x.id === 'nightreel');
-  const snap = htmlToSnapshot(scene.html({ lang: 'en' }), { url: 'https://' + scene.domain });
+  const snap = htmlToSnapshot(scene.html({ lang: 'en' }), { trusted: true, url: 'https://' + scene.domain });
   const real = core.analyze(snap, { context: { agent: true } });
   assert.ok(real.findings.some((f) => f.code === 'cancel_friction'));
   const report = { ...real, truthGaps: [] };   // friction alone, no promise-vs-fine-print gap

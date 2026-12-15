@@ -3,8 +3,8 @@
 
    Veto.voice.available(lang?) -> boolean   speech works here (and, with lang, a matching voice is installed)
    Veto.voice.speak(text, lang, { rate, onstart, onend }) -> { ok, reason?, voice?, matched? }
-       reason: 'unsupported' (no speechSynthesis) | 'empty' (no text)
-       matched: false when no voice for that language exists, so the device's default voice reads it
+       reason: 'unsupported' (no speechSynthesis) | 'empty' (no text) | 'no-local-voice' (no on-device voice; never a network voice)
+       matched: false when no voice for that language exists. speak() then does NOT fall back to the default voice: it refuses to read (ok: false, reason 'no-local-voice', matched: false), so nothing is read by a wrong-language or network voice
    Veto.voice.stop()            stops anything Veto is reading
    Veto.voice.speaking()        -> boolean
    Veto.voice.pickVoice(lang)   -> SpeechSynthesisVoice | null   (nl: nl-BE, then nl-*; fr: fr-BE, then fr-*; de: de-DE, de-AT, de-CH, de-BE, de-*; en: en-IE, en-GB, en-*)

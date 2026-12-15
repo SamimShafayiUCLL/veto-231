@@ -41,7 +41,7 @@ test('nine scenes are registered: six tricks, three honest controls', () => {
 for (const scene of scenes) {
   test(scene.id + ' (' + scene.kind + ')', () => {
     const html = scene.html({ lang: 'en' });
-    const snap = htmlToSnapshot(html, { url: 'https://' + scene.domain, title: scene.name });
+    const snap = htmlToSnapshot(html, { trusted: true, url: 'https://' + scene.domain, title: scene.name });
     const report = core.analyze(snap);
     const gold = scene.gold || {};
     const found = [...new Set(report.findings.map((f) => f.pattern))].sort();
@@ -118,15 +118,15 @@ for (const scene of scenes) {
 test('the report language does not change what is found', () => {
   for (const scene of scenes) {
     if (scene.lang === 'en') continue;
-    const a = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { url: 'https://' + scene.domain }));
-    const b = core.analyze(htmlToSnapshot(scene.html({ lang: scene.lang }), { url: 'https://' + scene.domain }));
+    const a = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { trusted: true, url: 'https://' + scene.domain }));
+    const b = core.analyze(htmlToSnapshot(scene.html({ lang: scene.lang }), { trusted: true, url: 'https://' + scene.domain }));
     assert.deepEqual(a.findings.map((f) => f.code).sort(), b.findings.map((f) => f.code).sort(), scene.id);
   }
 });
 
 test('a minor gets a pause at least as long, and youth help on safety scenes', () => {
   for (const scene of scenes) {
-    const snap = htmlToSnapshot(scene.html({ lang: 'en' }), { url: 'https://' + scene.domain });
+    const snap = htmlToSnapshot(scene.html({ lang: 'en' }), { trusted: true, url: 'https://' + scene.domain });
     const adult = core.analyze(snap);
     const minor = core.analyze(snap, { context: { minor: true } });
     assert.ok(minor.decision.action !== 'pause' || minor.decision.pauseSeconds === 20, scene.id);
@@ -142,7 +142,7 @@ test('a minor gets a pause at least as long, and youth help on safety scenes', (
 test('pressure scores are on a 0..100 scale, out of 100, and tell the trick scenes apart', () => {
   const scores = {};
   for (const scene of scenes) {
-    const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { url: 'https://' + scene.domain }));
+    const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { trusted: true, url: 'https://' + scene.domain }));
     assert.equal(r.pressure.outOf, 100);
     assert.ok(r.pressure.score >= 0 && r.pressure.score < 100, scene.id + ' ' + r.pressure.score);
     if (scene.kind === 'trick') scores[scene.id] = r.pressure.score;
@@ -156,7 +156,7 @@ test('pressure scores are on a 0..100 scale, out of 100, and tell the trick scen
 
 test('Shardfall: the pre-selected pack is a real loss and the guard names it', () => {
   const scene = scenes.find((s) => s.id === 'shardfall');
-  const snap = htmlToSnapshot(scene.html({ lang: 'en' }), { url: 'https://' + scene.domain });
+  const snap = htmlToSnapshot(scene.html({ lang: 'en' }), { trusted: true, url: 'https://' + scene.domain });
   const r = core.analyze(snap);
   const tc = r.trueCost;
   assert.deepEqual(tc.plan.map((p) => [p.units, p.count]), [[500, 4]]);
@@ -173,7 +173,7 @@ test('Shardfall: the pre-selected pack is a real loss and the guard names it', (
 
 test('Nightreel: the minimum a 12-month commitment costs is in the report', () => {
   const scene = scenes.find((s) => s.id === 'nightreel');
-  const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { url: 'https://' + scene.domain }));
+  const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { trusted: true, url: 'https://' + scene.domain }));
   assert.equal(r.minimumCost.count, 12);
   assert.equal(r.minimumCost.total.amount, 119.88);
   assert.equal(r.minimumCost.line.en, 'Minimum you will pay: 12 × €9.99 = €119.88');
@@ -182,7 +182,7 @@ test('Nightreel: the minimum a 12-month commitment costs is in the report', () =
 
 test('Wayline: the price is the amount due at the last step, with the first total kept', () => {
   const scene = scenes.find((s) => s.id === 'wayline');
-  const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { url: 'https://' + scene.domain }));
+  const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { trusted: true, url: 'https://' + scene.domain }));
   assert.equal(r.commitment.price.value.amount, 32.43);
   assert.equal(r.commitment.price.value.atLastStep, true);
   assert.equal(r.commitment.price.shown.amount, 28.48);
@@ -190,7 +190,7 @@ test('Wayline: the price is the amount due at the last step, with the first tota
 
 test('quotes are tidy: no avatar initial, no stray footnote star, no space inside brackets', () => {
   for (const scene of scenes) {
-    const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { url: 'https://' + scene.domain }));
+    const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { trusted: true, url: 'https://' + scene.domain }));
     const qs = r.findings.flatMap((f) => f.evidence.map((e) => e.quote)).concat(r.truthGaps.flatMap((g) => [g.claim.quote, g.fact.quote]));
     for (const c of ['price', 'minTerm', 'cancelPath', 'humanContact']) if (r.commitment[c]) qs.push(r.commitment[c].quote);
     for (const q of qs) {
@@ -203,7 +203,7 @@ test('quotes are tidy: no avatar initial, no stray footnote star, no space insid
 
 test('agent card stays under 1,200 characters for every scene', () => {
   for (const scene of scenes) {
-    const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { url: 'https://' + scene.domain }));
+    const r = core.analyze(htmlToSnapshot(scene.html({ lang: 'en' }), { trusted: true, url: 'https://' + scene.domain }));
     const card = guard.agentCard(r);
     assert.ok(typeof card === 'string' && card.length > 0 && card.length < 1200, scene.id + ' ' + card.length);
   }

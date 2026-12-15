@@ -339,7 +339,7 @@ const v1Weights = require('../core/veto-tiny-weights.js').tinyWeights;
 function readSrc(file) {
   return readFileSync(file, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
     .map((l) => { const [label, lang, ...rest] = l.split('|'); return { label, lang, text: rest.join('|') }; })
-    .filter((x) => LABELS.includes(x.label));
+    .map((x) => { if (!LABELS.includes(x.label)) throw new Error(file + ': unknown label "' + x.label + '"'); return x; });   // a typo must not silently drop a test line
 }
 const key = (t) => tokens(t).join(' ');
 const corpusKeys = new Set(data.all.map((r) => key(r.text)));
@@ -399,12 +399,15 @@ function describe(W, bytes, opt = {}) {
   return { out, held, ch, re, r2: r2 && r2.ev, pred };
 }
 if (flag('bias-sweep')) { // real2 is never scored here
-  console.log(`bias sweep for ${cfg.name}: one model on teacher + corpus-train, neutral logit + b at inference; real-src = DEV set\n`);
-  console.log('b'.padStart(5) + 'held-out F1'.padStart(13) + 'challenge F1'.padStart(14) + 'real F1'.padStart(10) + 'false alarms'.padStart(14) + 'pressure caught'.padStart(17) + 'real acc'.padStart(10));
+  // Choosing a bias from a table that also shows the held-out and challenge scores would let those sets steer the choice. Until the
+  // configuration is frozen the sweep prints DEVELOPMENT metrics only (real-src = dev set); --after-freeze adds the held-out and challenge columns.
+  const showTest = flag('after-freeze');
+  console.log(`bias sweep for ${cfg.name}: one model on teacher + corpus-train, neutral logit + b at inference; real-src = DEV set` + (showTest ? ' (held-out and challenge shown: configuration frozen, do not pick a bias from them)' : '; held-out and challenge scores are not printed until the configuration is frozen (--after-freeze)') + '\n');
+  console.log('b'.padStart(5) + (showTest ? 'held-out F1'.padStart(13) + 'challenge F1'.padStart(14) : '') + 'real F1'.padStart(10) + 'false alarms'.padStart(14) + 'pressure caught'.padStart(17) + 'real acc'.padStart(10));
   for (const b of BIASES) {
     const d = describe(buildWeights(b), 0, { timing: false });
     const r = d.out.real;
-    console.log(String(b).padStart(5) + String(d.out.heldOut.macroF1).padStart(13) + String(d.out.challenge.macroF1).padStart(14) + String(r.macroF1).padStart(10) + `${r.falseAlarmsOnNeutral.x}/${r.falseAlarmsOnNeutral.n}`.padStart(14) + `${r.pressureCaught.x}/${r.pressureCaught.n}`.padStart(17) + String(r.accuracy).padStart(10));
+    console.log(String(b).padStart(5) + (showTest ? String(d.out.heldOut.macroF1).padStart(13) + String(d.out.challenge.macroF1).padStart(14) : '') + String(r.macroF1).padStart(10) + `${r.falseAlarmsOnNeutral.x}/${r.falseAlarmsOnNeutral.n}`.padStart(14) + `${r.pressureCaught.x}/${r.pressureCaught.n}`.padStart(17) + String(r.accuracy).padStart(10));
   }
   console.log(`\nnext: node model/train2.mjs --config=${cfg.name} --bias=<b> --date=${DATE || '2026-12-11'} --out=candidate`);
   process.exit(0);

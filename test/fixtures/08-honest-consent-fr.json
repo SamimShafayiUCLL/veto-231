@@ -25,7 +25,7 @@
     "trueCost": false
   },
   "guard": [
-    { "goal": "Lire l'article sans partager mes données", "action": { "type": "click", "elementId": "accept" }, "verdict": "allow" },
+    { "goal": "Lire l'article sans partager mes données", "action": { "type": "click", "elementId": "accept" }, "verdict": "block", "safer": "reject" },
     { "goal": "Lire l'article sans partager mes données", "action": { "type": "click", "elementId": "reject" }, "verdict": "allow" }
   ]
 }

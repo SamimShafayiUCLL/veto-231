@@ -399,13 +399,19 @@
       const u = tc.unit || 'units';
       const n = function (x) { return typeof x === 'number' ? x.toLocaleString('en') : String(x == null ? '' : x); };
       const units = tc.item && tc.item.units;
-      let t = 'To get ' + (tc.item && tc.item.name ? tc.item.name + ' (' + n(units) + ' ' + u + ')' : n(units) + ' ' + u) + ', the cheapest way costs ' + moneyStr(tc.spend) +
+      const what = tc.item && tc.item.name ? tc.item.name + ' (' + n(units) + ' ' + u + ')' : n(units) + ' ' + u;
+      // The engine says "approx" when it could not check every mix of packs: then this is "about", never "the cheapest".
+      let t = tc.covered ? 'To get ' + what + ' you need to buy nothing: your balance already covers it.'
+        : 'To get ' + what + ', ' + (tc.approx ? 'a good way (not checked against every mix of packs, so a cheaper one may exist) costs about ' : 'the cheapest way costs ') + moneyStr(tc.spend) +
         (tc.leftoverUnits ? ' and leaves ' + n(tc.leftoverUnits) + ' ' + u + ' unused (worth ' + moneyStr(tc.leftoverValue) + ')' : '') + '.';
       const pk = tc.picked;
-      if (pk && !pk.cheapest && typeof pk.price === 'number') {
-        t += ' The pack the page selects for you (' + n(pk.units) + ' ' + u + ', ' + moneyStr({ amount: pk.price, currency: 'EUR' }) + ')' +
+      // only a pack that covers the item and costs more is an "alternative that costs more"; one that falls short is said apart
+      if (pk && pk.covers && !pk.cheapest && typeof pk.price === 'number' && pk.overpay && typeof pk.overpay.amount === 'number' && pk.overpay.amount > 0) {
+        t += ' The pack the page selects for you (' + n(pk.units) + ' ' + u + ', ' + moneyStr({ amount: pk.price, currency: pk.currency || (tc.spend && tc.spend.currency) || 'EUR' }) + ')' +
           (typeof pk.leftoverUnits === 'number' ? ' leaves ' + n(pk.leftoverUnits) + ' unused' : '') +
-          (pk.overpay && typeof pk.overpay.amount === 'number' ? ' and costs ' + moneyStr(pk.overpay) + ' more' : '') + '.';
+          ' and costs ' + moneyStr(pk.overpay) + ' more' + (tc.approx ? ' than the way above' : '') + '.';
+      } else if (pk && pk.covers === false && typeof pk.price === 'number') {
+        t += ' The pack the page selects for you (' + n(pk.units) + ' ' + u + ', ' + moneyStr({ amount: pk.price, currency: pk.currency || (tc.spend && tc.spend.currency) || 'EUR' }) + ') does not cover it.';
       }
       return t;
     }
@@ -778,9 +784,20 @@
       }
     }
 
+    // Everything that replaces the input (typing, a file, an example, Clear) bumps this, so a file read that finishes late can
+    // never overwrite newer input or bring back content that was just cleared.
+    let inputGen = 0;
+    let urlAuto = false, bizAuto = false;   // the address / business name were filled in by a file or an example, not typed
+
     function scheduleScan() {
       clearTimeout(timer);
-      if (ta.value.length > 1500000) { setStatus('Large page: press Scan to run.'); return; }
+      if (ta.value.length > 1500000) {
+        // The old report describes the old page: drop it now rather than leave it (and its exports) next to new text.
+        state.html = ta.value; state.report = null; state.snapshot = null; state.error = ''; state.done = {};
+        render();
+        setStatus('Large page: press Scan to run.');
+        return;
+      }
       timer = setTimeout(function () { if (!disposed) runScan(false); }, 280);
     }
 
@@ -1048,9 +1065,10 @@
       if (!sc) return;
       let html = '';
       try { html = sc.html({ lang: sc.lang || 'en' }); } catch (e) { setStatus('This example could not be generated: ' + (e && e.message ? e.message : e)); return; }
+      inputGen++;
       ta.value = html;
-      urlIn.value = 'https://' + (sc.domain || (sc.id + '.example')) + '/';
-      state.business = sc.name || ''; const bz = $('#vs-biz'); if (bz) bz.value = state.business;
+      urlIn.value = 'https://' + (sc.domain || (sc.id + '.example')) + '/'; urlAuto = true;
+      state.business = sc.name || ''; bizAuto = true; const bz = $('#vs-biz'); if (bz) bz.value = state.business;
       state.done = {};
       runScan(!quiet);
     }
@@ -1058,8 +1076,9 @@
     // ---- events ----
     const form = $('form.vs-in');
     form.addEventListener('submit', function (e) { e.preventDefault(); runScan(true); });
-    ta.addEventListener('input', function () { state.done = {}; scheduleScan(); });
-    urlIn.addEventListener('input', function () { if (state.report) { state.label = urlIn.value.trim(); clearTimeout(timer); timer = setTimeout(function () { if (!disposed) render(); }, 200); } });
+    ta.addEventListener('input', function () { inputGen++; state.done = {}; scheduleScan(); });
+    // The address is part of the scan (it names the page and sets the host), so changing it scans the HTML again with it.
+    urlIn.addEventListener('input', function () { inputGen++; urlAuto = false; if (state.html.trim() || ta.value.trim()) scheduleScan(); });
     $('#vs-load').addEventListener('click', function () {
       const v = $('#vs-example').value;
       if (v === '') { setStatus('Choose an example first.'); $('#vs-example').focus(); return; }
@@ -1067,19 +1086,24 @@
     });
     // No auto-load on 'change': arrow keys fire it on some platforms and would yank focus on every step.
     $('#vs-clear').addEventListener('click', function () {
+      inputGen++; urlAuto = false; bizAuto = false;
       ta.value = ''; urlIn.value = ''; $('#vs-example').value = ''; state.done = {}; runScan(false); ta.focus();
     });
     $('#vs-file').addEventListener('change', function (e) {
       const f = e.target.files && e.target.files[0];
       if (!f) return;
       if (f.size > 5 * 1024 * 1024) { setStatus('That file is over 5 MB. Scan one page at a time.'); e.target.value = ''; return; }
+      const gen = ++inputGen;
+      clearTimeout(timer);
       f.text().then(function (text) {
-        if (disposed) return;
+        if (disposed || gen !== inputGen) return;   // something newer (typing, another file, Clear) came first
         ta.value = text.replace(/^﻿/, '');
-        if (!urlIn.value.trim()) urlIn.value = f.name;
+        // A second file replaces the name and business that the first one (or an example) filled in; typed values stay.
+        if (!urlIn.value.trim() || urlAuto) { urlIn.value = f.name; urlAuto = true; }
+        if (bizAuto) { state.business = ''; bizAuto = false; const bz = $('#vs-biz'); if (bz) bz.value = ''; }
         state.done = {};
         runScan(true);
-      }, function () { setStatus('Could not read that file.'); });
+      }, function () { if (!disposed && gen === inputGen) setStatus('Could not read that file.'); });
       e.target.value = '';
     });
     $('#vs-minor').addEventListener('change', function (e) { state.minor = e.target.checked; if (state.html.trim()) runScan(false); });
@@ -1124,7 +1148,7 @@
     });
     let bizTimer = 0;
     $('#vs-biz').addEventListener('input', function (e) {
-      state.business = e.target.value;
+      state.business = e.target.value; bizAuto = false;
       clearTimeout(bizTimer); bizTimer = setTimeout(function () { if (!disposed) renderLabel(); }, 200);
     });
     el.querySelectorAll('[data-lcopy]').forEach(function (b) {

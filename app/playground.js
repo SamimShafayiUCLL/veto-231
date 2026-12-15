@@ -392,7 +392,7 @@
       if (!alive || !siteEl || !state.veto || !core) return;
       var scene = sceneById(state.sceneId);
       if (!scene) return;
-      var meta = { url: 'https://' + (scene.domain || scene.id + '.example') + '/', title: scene.name || scene.id };
+      var meta = { trusted: true, url: 'https://' + (scene.domain || scene.id + '.example') + '/', title: scene.name || scene.id };
       var t0 = performance.now(), t1, t2, newSnap, newReport;
       try {
         if (sensor) newSnap = V.sensor.snapshot(siteEl, meta);
@@ -648,12 +648,12 @@
         var planTxt = (tc.plan || []).map(function (p) { return (p.count > 1 ? p.count + ' × ' : '') + fmtUnits(p.units, lang) + ' ' + unit; }).join(' + ');
         h.push('<details class="pg-more"><summary>What it really costs</summary><table><tbody>' +
           (tc.item ? '<tr><th scope="row">You want</th><td>' + (tc.item.name ? esc(tc.item.name) + ' (' : '') + esc(fmtUnits(tc.item.units, lang)) + ' ' + unit + (tc.item.name ? ')' : '') + '</td></tr>' : '') +
-          (planTxt ? '<tr><th scope="row">Cheapest way</th><td>' + esc(planTxt) + '</td></tr>' : '') +
-          (tc.spend ? '<tr><th scope="row">You pay</th><td><b>' + esc(fmtMoney(tc.spend, lang)) + '</b></td></tr>' : '') +
+          (planTxt ? '<tr><th scope="row">' + (tc.covered ? 'Nothing to buy' : tc.approx ? 'A way (not every mix checked)' : 'Cheapest way') + '</th><td>' + esc(planTxt) + '</td></tr>' : '') +
+          (tc.spend ? '<tr><th scope="row">' + (tc.approx ? 'You pay about' : 'You pay') + '</th><td><b>' + esc(fmtMoney(tc.spend, lang)) + '</b></td></tr>' : '') +
           (typeof tc.leftoverUnits === 'number' ? '<tr><th scope="row">Left over</th><td>' + esc(tc.leftoverUnits) + ' ' + unit + (tc.leftoverValue ? ' (' + esc(fmtMoney(tc.leftoverValue, lang)) + ' you cannot spend on this)' : '') + '</td></tr>' : '') +
-          (tc.picked && !tc.picked.cheapest && typeof tc.picked.units === 'number' ? '<tr><th scope="row">The page picked</th><td>' + esc(fmtUnits(tc.picked.units, lang)) + ' ' + unit + ' for ' + esc(fmtMoney({ amount: tc.picked.price, currency: 'EUR' }, lang)) +
+          (tc.picked && !tc.picked.cheapest && typeof tc.picked.units === 'number' ? '<tr><th scope="row">The page picked</th><td>' + esc(fmtUnits(tc.picked.units, lang)) + ' ' + unit + ' for ' + esc(fmtMoney({ amount: tc.picked.price, currency: tc.picked.currency || (tc.spend && tc.spend.currency) || 'EUR' }, lang)) +
             (typeof tc.picked.leftoverUnits === 'number' ? ', ' + esc(fmtUnits(tc.picked.leftoverUnits, lang)) + ' left over' : '') +
-            (tc.picked.overpay && tc.picked.overpay.amount > 0 ? ': <b>' + esc(fmtMoney(tc.picked.overpay, lang)) + ' more</b> than the cheapest way' : '') + '</td></tr>' : '') +
+            (tc.picked.covers !== false && tc.picked.overpay && tc.picked.overpay.amount > 0 ? ': <b>' + esc(fmtMoney(tc.picked.overpay, lang)) + ' more</b> than ' + (tc.approx ? 'the way above' : 'the cheapest way') : (tc.picked.covers === false ? ': it does not cover it' : '')) + '</td></tr>' : '') +
           (typeof tc.eurPerUnit === 'number' ? '<tr><th scope="row">Per ' + unit.replace(/s$/, '') + '</th><td>' + esc(fmtMoney({ amount: tc.eurPerUnit, currency: 'EUR' }, lang, 4)) + '</td></tr>' : '') +
         '</tbody></table></details>');
       }

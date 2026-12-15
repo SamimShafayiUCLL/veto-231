@@ -10,7 +10,14 @@
        -> { update(report, opts?), relayout(), destroy(), pauseNow(), pauseState(), host }
        pauseOn 'commit' (default): marks and card show at once; the pause sheet appears only when the reader
          activates a pay/commit control (click, Enter, Space or form submit) on a page whose decision is 'pause'.
-         The action is held; 'Continue anyway' (after the countdown) replays it once, 'Take me back' drops it.
+         The action is held; 'Continue anyway' (after the countdown) replays it once, 'Take me back' (and Escape) drops it.
+         The pause is a strong prompt, not a lock. It is bound to a transaction fingerprint (address with query and #hash, where the
+         action goes, the label's letters, the amounts, the ticked options): a change while it is open restarts it, and a step that was
+         continued passes only while that fingerprint is unchanged. Only a step a person started is replayed (isTrusted; a submit
+         counts inside a user gesture); a script-made one is held and never repeated. A replay that cannot be reproduced exactly (the
+         submitter is gone) sends nothing, onAction gets { type: 'replay-failed' }, and the step is held again next time. While a pause
+         is open another step is held back. onAction also gets 'changed' and 'protection-lost' / 'protection-restored' (the page keeps
+         removing the host). mode 'none': no marks and no card, the pause stays armed.
        pauseOn 'load': the pause sheet opens as soon as the report says 'pause' (wave-1 behaviour).
        pocketMoney: euros a week; when set, the true cost is also shown in weeks of pocket money.
        sheet: false = the host shows its own panel: no floating bottom sheet when the frame is narrow (marks and
@@ -50,13 +57,24 @@
     has: function () { return false; }
   };
   function I() { return (root.Veto && root.Veto.i18n) || nodeI18n || FALLBACK_I18N; }
+  // The engine's helpers (one money parser, the calculator), when the core is loaded; the sensor still runs without it.
+  function coreUtil() {
+    try {
+      if (root && root.Veto && root.Veto.util) return root.Veto.util;
+      if (typeof module === 'object' && module.exports && typeof require === 'function') return require('./veto-core.js').util;
+    } catch (e) { /* the stand-ins in this file */ }
+    return null;
+  }
 
   // ---------------------------------------------------------------------------------------------
   // small utilities
   // ---------------------------------------------------------------------------------------------
   function now() { return (root.performance && root.performance.now) ? root.performance.now() : Date.now(); }
   // private-use glyphs (U+E000-U+F8FF) are icon-font pictures: boxes to a reader, never words; they stand in for a gap
-  function clean(s) { return String(s == null ? '' : s).replace(/[\uE000-\uF8FF]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  // Zero-width and bidirectional control characters are removed (not turned into a gap): "pre\u200Bticked" must read as one word for
+  // the detectors, and a hidden RLO/LRI must not reorder the words around a quote shown to the reader.
+  const INVISIBLE_RE = /[\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]/g;
+  function clean(s) { return String(s == null ? '' : s).replace(INVISIBLE_RE, '').replace(/[\uE000-\uF8FF]/g, ' ').replace(/\s+/g, ' ').trim(); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function r1(n) { return Math.round(n * 10) / 10; }
   function cssStr(s) { return String(s).replace(/["\\]/g, '\\$&'); }
@@ -65,46 +83,65 @@
   // ---------------------------------------------------------------------------------------------
   // prices and timers in text
   // ---------------------------------------------------------------------------------------------
-  const NUM = '(\\d{1,3}(?:[.,\\u00a0\\u202f ]\\d{3})+(?:[.,]\\d{1,2})?(?!\\d)|\\d+(?:[.,]\\d{1,2})?)';
-  const PRICE_PRE = new RegExp('(€|\\bEUR\\b|\\bCHF\\b|\\$|£)\\s?([+-]?)' + NUM, 'i');
-  const PRICE_POST = new RegExp(NUM + '\\s?(€|\\bEUR\\b|\\bCHF\\b|\\beuros?\\b|\\bfranken\\b)', 'i');
-  const PRICE_HINT = /(€|\bEUR\b|\bCHF\b|\beuros?\b|\bfranken\b|\$|£)/i;
+  // Money: the engine's one parser (Veto.util.parsePrice / findPrices, in veto-core.js) reads every price when the core is
+  // loaded; the stand-in below follows the same grammar for when it is not (every EU currency + USD/GBP/CHF/CAD,
+  // space/dot/comma/apostrophe grouping, either decimal separator, signs, a bare dollar read as USD).
+  const NUM = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-\\u2013])?)(?!\\d)';
+  const CUR_S = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|\\bEUR\\b|\\beuros?\\b|\\bUSD\\b|\\bCAD\\b|\\bAUD\\b|\\bGBP\\b|\\bCHF\\b|\\bSFr\\.?|\\bfranken\\b|\\bSEK\\b|\\bNOK\\b|\\bDKK\\b|\\bPLN\\b|zł|\\bCZK\\b|Kč|\\bHUF\\b|\\bRON\\b|\\blei\\b|\\bBGN\\b|\\bISK\\b)';
+  const PRICE_RE = new RegExp('(?:' + CUR_S + '\\s?[\\-\\u2212]?' + NUM + '|' + NUM + '\\s?' + CUR_S + '(?![a-z]))', 'i');
+  const PRICE_HINT = /(€|\bEUR\b|\bCHF\b|\beuros?\b|\bfranken\b|\$|£|\b(?:USD|CAD|AUD|GBP|SEK|NOK|DKK|PLN|CZK|HUF|RON|BGN|ISK)\b|zł|Kč|\blei\b)/i;
   const CLOCK_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/;
   const TIMER_CUE = /\b(ends?|ending|left|remaining|expires?|hurry|countdown|nog|eindigt|loopt af|resterend|resterende|binnen|plus que|reste|restant|expire|termine|encore|within|noch|endet|läuft ab|verbleibend|nur noch|innerhalb|bleiben|restzeit|angebot endet)\b/i;
 
   function parseAmount(s) {
-    s = String(s).replace(/[\s\u00a0\u202f]/g, '');
-    const lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
-    if (lc >= 0 && ld >= 0) {
-      const dec = lc > ld ? ',' : '.', th = dec === ',' ? '.' : ',';
-      s = s.split(th).join('').replace(dec, '.');
-    } else if (lc >= 0 || ld >= 0) {
-      const c = lc >= 0 ? ',' : '.';
-      const parts = s.split(c);
-      if (parts.length > 2 || (parts[1] && parts[1].length === 3)) s = parts.join('');
-      else s = parts.join('.');
+    s = String(s).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
+    const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
+    if (d && c) { const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','; return Number(s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.')); }
+    if (d || c) {
+      const parts = s.split(d ? '.' : ',');
+      if (parts.length > 2 || (parts[1].length === 3 && parts[0].length <= 3 && parts[0] !== '0')) return Number(parts.join(''));
+      return Number(parts[0] + '.' + parts[1]);
     }
-    const v = parseFloat(s);
-    return isFinite(v) ? v : NaN;
+    return Number(s);
   }
-  function currencyOf(sym) {
-    const c = String(sym).toLowerCase();
-    if (c === '$') return 'USD';
-    if (c === '£') return 'GBP';
-    if (c === 'chf' || c === 'franken') return 'CHF';
-    return 'EUR';
+  const CUR_MAP = { '€': 'EUR', 'euro': 'EUR', 'euros': 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', 'sfr': 'CHF', 'franken': 'CHF', 'zł': 'PLN', 'kč': 'CZK', 'lei': 'RON' };
+  function priceOfMatch(m, s) {
+    const nm = new RegExp(NUM).exec(m[0]);
+    if (!nm) return undefined;
+    let amount = parseAmount(nm[0]);
+    if (!isFinite(amount)) return undefined;
+    const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
+    const out = { amount: Math.round(amount * 100) / 100, currency: CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR') };
+    if (/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index)) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) { out.amount = -Math.abs(out.amount); out.negative = true; }
+    if (tok === '$') out.ambiguous = true;
+    return out;
   }
-  /** First money amount in a piece of text, e.g. '+€9.90' -> { amount: 9.9, currency: 'EUR' }. */
+  /** First money amount in a piece of text, e.g. '+€9.90' -> { amount: 9.9, currency: 'EUR' }; a credit ("-€5") is negative. */
   function parsePrice(text) {
     const s = String(text || '');
     if (!PRICE_HINT.test(s)) return undefined;
-    const a = PRICE_PRE.exec(s), b = PRICE_POST.exec(s);
-    let m = null;
-    if (a && (!b || a.index <= b.index)) m = { amount: parseAmount(a[3]), currency: currencyOf(a[1]) };
-    else if (b) m = { amount: parseAmount(b[1]), currency: currencyOf(b[2]) };
-    if (!m || !isFinite(m.amount)) return undefined;
-    m.amount = Math.round(m.amount * 100) / 100;
-    return m;
+    const u = coreUtil();
+    if (u && typeof u.parsePrice === 'function') {
+      const p = u.parsePrice(s);
+      if (!p) return undefined;
+      const o = { amount: Math.round(p.amount * 100) / 100, currency: p.currency };
+      if (p.ambiguous) o.ambiguous = true;
+      if (p.negative) o.negative = true;
+      return o;
+    }
+    const m = PRICE_RE.exec(s);
+    return m ? priceOfMatch(m, s) : undefined;
+  }
+  /** Every money amount written in a text, in order: [{ amount, currency }]. */
+  function findPrices(text) {
+    const s = String(text || '');
+    if (!PRICE_HINT.test(s)) return [];
+    const u = coreUtil();
+    if (u && typeof u.findPrices === 'function') return u.findPrices(s).map(function (p) { return { amount: Math.round(p.amount * 100) / 100, currency: p.currency }; });
+    const re = new RegExp(PRICE_RE.source, 'gi'), out = [];
+    let m, k = 0;
+    while ((m = re.exec(s)) && k++ < 400) { const p = priceOfMatch(m, s); if (p) out.push({ amount: p.amount, currency: p.currency }); }
+    return out;
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -150,44 +187,98 @@
   function claim(el) { if (el && el.nodeType === 1) OWN_HOSTS.add(el); return el; }
   // What other visitors wrote (a live chat, a comment thread) is not the site speaking: a chat line saying "autoplay is on"
   // or "last chance lol" must not become a finding about the page. A one-to-one chat with the app itself stays in.
+  // The class, id or role is only a hint, and a page writes those itself: a checkout inside <div class="comments"> must still be read.
+  // So a region is "others'" only when it carries the hint AND asks for nothing (no password, card field or pay / subscribe button):
+  // a comment thread or a chat has none, a payment step has. The answer is remembered per region for the read in progress.
   const UGC_RE = /(?:^|[\s_-])(?:chat-(?:scrollable|room|line|list)|live-?chat|comments?(?:-(?:section|list|thread|area))?|disqus_thread)(?=$|[\s_-])/i;
-  function isOthers(el) {
+  const RE_TXN_WORD = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|abonneer|payer|acheter|commander|bezahlen|kaufen|zahlungspflichtig|abonnieren)(?![a-z])/i;
+  let UGC = new WeakMap();
+  function ugcHint(el) {
     if (el.getAttribute('role') === 'log') return true;
     const tag = el.tagName;
     if (tag === 'YTD-COMMENTS' || tag === 'YT-LIVE-CHAT-RENDERER') return true;
     const cls = typeof el.className === 'string' ? el.className : '';
     return (!!cls && UGC_RE.test(cls)) || (!!el.id && UGC_RE.test(el.id));
   }
-  function skipped(el) { return isOverlay(el) || isOthers(el); }
-  function visit(c, out) {
-    const nt = c.nodeType;
-    if (nt === 3) { out.push(c.data); return; }
-    if (nt !== 1) return;
-    const tag = c.tagName.toUpperCase();
-    if (SKIP.has(tag) || skipped(c)) return;
-    if (EXSKIP && EXSKIP.has(c)) return;   // an example region is read apart (see exampleMap)
-    if (tag === 'BR') { out.push(' '); return; }
-    if (tag === 'INPUT') {
-      const ty = (c.getAttribute('type') || '').toLowerCase();
-      if (BTN_TYPES.has(ty) && c.value) out.push(' ', c.value, ' ');
-      return;
+  function transactionIn(region) {
+    let list;
+    try { list = region.querySelectorAll('input,button,[role="button"],a[href]'); } catch (e) { return false; }
+    for (let i = 0; i < list.length && i < 200; i++) {
+      const e = list[i];
+      if (e.disabled || isOverlay(e)) continue;
+      const tag = e.tagName.toUpperCase();
+      if (tag === 'INPUT') {
+        const ty = (e.getAttribute('type') || 'text').toLowerCase();
+        if (ty === 'password' || /^(?:cc-|one-time-code)/i.test(e.getAttribute('autocomplete') || '')) return true;
+        if (ty === 'submit' || ty === 'button') { if (RE_TXN_WORD.test(e.value || e.getAttribute('aria-label') || '')) return true; }
+        else if (!NOT_TEXT_INPUT.has(ty) && RE_ASK_FIELD.test([e.getAttribute('name'), e.id, e.getAttribute('placeholder'), e.getAttribute('aria-label')].filter(Boolean).join(' '))) return true;
+      } else {
+        const t = clean(e.textContent || e.getAttribute('aria-label') || '');
+        if (t.length <= 40 && RE_TXN_WORD.test(t)) return true;
+      }
     }
-    if (tag === 'SLOT' && c.assignedNodes) {
-      const nodes = c.assignedNodes({ flatten: true });
-      if (nodes.length) { for (let i = 0; i < nodes.length; i++) visit(nodes[i], out); return; }
-    }
-    let block = c.namespaceURI === HTML_NS && !INLINE.has(tag);
-    // a <span> styled as a block or flex box reads as its own line: keep words from gluing together
-    if (!block && DISP && c.namespaceURI === HTML_NS) block = blockDisplay(c);
-    if (block) out.push(' ');
-    collect(c.shadowRoot || c, out);
-    if (block) out.push(' ');
+    return false;
   }
+  function isOthers(el) {
+    if (!ugcHint(el)) return false;
+    let v = UGC.get(el);
+    if (v === undefined) { v = !transactionIn(el); UGC.set(el, v); }
+    return v;
+  }
+  function skipped(el) { return isOverlay(el) || isOthers(el); }
+  // What a person types (a form field, a text area, an editable region, a text box) is theirs, not the page's: it is never read,
+  // not into the text, not into a control's name, and so never into a quote or a log. Placeholders and labels are the page's words.
+  const EDITABLE_ROLES = new Set(['textbox', 'searchbox']);
+  function editableAttr(c) {
+    const ce = c.getAttribute('contenteditable');
+    if (ce !== null && ce.toLowerCase() !== 'false') return true;
+    return EDITABLE_ROLES.has((c.getAttribute('role') || '').toLowerCase());
+  }
+  function inEditable(el) {
+    for (let p = el, k = 0; p && p.nodeType === 1 && k < 80; p = p.parentElement, k++) if (editableAttr(p) || p.tagName === 'TEXTAREA') return true;
+    return false;
+  }
+  // Reading is iterative (a page can nest tens of thousands of elements deep) and bounded in nodes and characters; `textCut`
+  // says that the budget ended a read, so the snapshot can report that its text is partial.
+  const MAX_TEXT_NODES = 300000, MAX_TEXT_CHARS = 2500000, TEXT_POST = { post: true };
+  let textCut = false;
+  let LIGHT = false;   // snapshot({ light: true }): a bounded sample for a page that was too slow to read in full (fewer elements, less text)
   function collect(node, out) {
-    for (let c = node.firstChild; c; c = c.nextSibling) visit(c, out);
+    const stack = [];
+    for (let k = node.lastChild; k; k = k.previousSibling) stack.push(k);
+    let nodes = 0, chars = 0;
+    while (stack.length) {
+      const c = stack.pop();
+      if (c === TEXT_POST) { out.push(' '); continue; }
+      if (++nodes > (LIGHT ? 60000 : MAX_TEXT_NODES)) { textCut = true; break; }
+      const nt = c.nodeType;
+      if (nt === 3) { chars += c.data.length; if (chars > (LIGHT ? 400000 : MAX_TEXT_CHARS)) { textCut = true; break; } out.push(c.data); continue; }
+      if (nt !== 1) continue;
+      const tag = c.tagName.toUpperCase();
+      if (SKIP.has(tag) || skipped(c)) continue;
+      if (EXSKIP && EXSKIP.has(c)) continue;   // an example region is read apart (see exampleMap)
+      if (tag === 'BR') { out.push(' '); continue; }
+      if (tag === 'INPUT') {
+        const ty = (c.getAttribute('type') || '').toLowerCase();
+        if (BTN_TYPES.has(ty) && c.value) out.push(' ', c.value, ' ');   // a button's value is its label; any other input's value is the person's
+        continue;
+      }
+      if (tag === 'TEXTAREA' || editableAttr(c)) continue;
+      if (tag === 'SLOT' && c.assignedNodes) {
+        const assigned = c.assignedNodes({ flatten: true });
+        if (assigned.length) { for (let i = assigned.length - 1; i >= 0; i--) stack.push(assigned[i]); continue; }
+      }
+      let block = c.namespaceURI === HTML_NS && !INLINE.has(tag);
+      // a <span> styled as a block or flex box reads as its own line: keep words from gluing together
+      if (!block && DISP && c.namespaceURI === HTML_NS) block = blockDisplay(c);
+      if (block) { out.push(' '); stack.push(TEXT_POST); }
+      const src = c.shadowRoot || c;
+      for (let k = src.lastChild; k; k = k.previousSibling) stack.push(k);
+    }
   }
   function textOf(el) {
     if (!el) return '';
+    if (el.nodeType === 1 && el.parentElement && inEditable(el)) return '';
     const out = [];
     collect(el.shadowRoot || el, out);
     return clean(out.join(''));
@@ -195,7 +286,7 @@
   function directText(el) {
     let s = '';
     for (let c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) s += c.data;
-    return s;
+    return s.replace(INVISIBLE_RE, '');
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -284,7 +375,24 @@
   function controlRole(el, tag) {
     const dr = markAttr(el, 'data-veto-role');
     if (dr && ROLES.has(dr)) return dr;
-    const ar = (el.getAttribute('role') || '').toLowerCase();
+    let ar = (el.getAttribute('role') || '').toLowerCase();
+    // A declared ARIA role may add meaning, never take it away: what the browser itself treats as a secret field or a submit
+    // control stays one, whatever role="..." says (a page can write it on anything: role="presentation" on a card field).
+    if (ar) {
+      const toggle = ar === 'switch' || ar === 'checkbox' || ar === 'radio' || ar === 'menuitemcheckbox' || ar === 'menuitemradio';
+      if (tag === 'INPUT') {
+        const ty = (el.getAttribute('type') || 'text').toLowerCase();
+        if (ty === 'hidden') return null;
+        if (ty === 'checkbox' || ty === 'radio') { if (!toggle) ar = ''; }
+        else if (BTN_TYPES.has(ty) || ty === 'image') ar = '';
+        else ar = '';   // password, card, code, text, e-mail ...: a data-entry field
+      } else if (tag === 'SELECT' || tag === 'TEXTAREA') {
+        ar = '';
+      } else if (tag === 'BUTTON' && !toggle) {
+        const bt = (el.getAttribute('type') || '').toLowerCase();
+        if (bt === 'submit' || (!bt && el.form)) ar = '';   // a submit button stays a button
+      }
+    }
     if (ar) {
       if (ar === 'button' || ar === 'menuitem' || ar === 'tab') return 'button';
       if (ar === 'link') return 'link';
@@ -384,33 +492,64 @@
     if (!doc || WATCHED.has(doc) || typeof doc.addEventListener !== 'function') return;
     WATCHED.add(doc);
     const note = function (e) {
-      if (!e || !e.isTrusted || !e.target || typeof e.target.closest !== 'function') return;
-      let b = e.target.closest(BOX_SEL);
-      if (!b) { const lab = e.target.closest('label'); if (lab && lab.control && lab.control.matches && lab.control.matches(BOX_SEL)) b = lab.control; }
-      if (b) USER_SET.add(b);
+      // only a real person's event counts: a script's .click() or dispatched change (isTrusted false) is the page's own doing
+      if (!e || !e.isTrusted) return;
+      if (e.type === 'keydown' && e.key !== ' ' && e.key !== 'Enter') return;
+      const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];   // a box inside a shadow tree is retargeted to its host
+      const t = path[0] && path[0].nodeType === 1 ? path[0] : e.target;
+      if (!t || typeof t.closest !== 'function') return;
+      let b = t.closest(BOX_SEL);
+      if (!b) { const lab = t.closest('label'); if (lab && lab.control && lab.control.matches && lab.control.matches(BOX_SEL)) b = lab.control; }
+      // a click on a row's own words ("Receive offers" next to a custom switch): the one box in the same small block
+      for (let a = t.parentElement, up = 0; !b && a && up < 3 && a.nodeName !== 'BODY'; a = a.parentElement, up++) {
+        let found = null;
+        try { found = a.querySelectorAll(BOX_SEL); } catch (err) { found = null; }
+        if (found && found.length === 1) b = found[0];
+        else if (found && found.length > 1) break;
+      }
+      if (b) { USER_SET.add(b); touched(doc); }
     };
-    doc.addEventListener('change', note, true);
+    // not 'change': the browser fires it (with isTrusted true) after a script's own .click() on a box, so it cannot tell a person from a page;
+    // a real toggle always comes with a trusted click (mouse, label, touch) or key press, which are noted here
     doc.addEventListener('click', note, true);
+    doc.addEventListener('keydown', note, true);
   }
-  // A form that posted back to itself and re-rendered (same origin and path as the referrer): the boxes it shows as
-  // `checked` are the person's own earlier choices coming back, not the site's. Trade-off: a site that pre-ticks on a
-  // re-displayed form is rare; a false "switched on for you" on the person's own choice is worse.
+  // A form that posts back to itself and re-renders (same origin and path as the referrer) shows the boxes the person ticked
+  // as `checked`: their own earlier choices coming back, not the site's. But the same path as referrer also describes a fresh
+  // checkout reached by a link, so that alone proves nothing: it counts only when Veto saw the person tick a box on this path
+  // earlier in this tab (a marker in sessionStorage, written on a trusted event only), or the browser itself restored the form.
+  const TOUCH_KEY = 'veto.touched:';
+  function touched(doc) {
+    try { const w = doc.defaultView; if (w && w.sessionStorage && w.location) w.sessionStorage.setItem(TOUCH_KEY + w.location.pathname, '1'); } catch (e) { /* storage blocked */ }
+  }
   function postedBack(doc) {
     try {
       const ref = doc.referrer, loc = doc.location;
       if (!ref || !loc) return false;
       const r = new URL(ref);
-      return r.origin === loc.origin && r.pathname === loc.pathname;
+      if (r.origin !== loc.origin || r.pathname !== loc.pathname) return false;
+      const w = doc.defaultView;
+      return !!(w && w.sessionStorage && w.sessionStorage.getItem(TOUCH_KEY + loc.pathname) === '1');
     } catch (e) { return false; }
   }
+  // the browser put the form back as it was (back / forward / reload): a box that differs from the page's own markup is the person's
+  function formRestored(doc) {
+    try {
+      const w = doc.defaultView, e = w && w.performance && w.performance.getEntriesByType ? w.performance.getEntriesByType('navigation')[0] : null;
+      return !!e && (e.type === 'back_forward' || e.type === 'reload');
+    } catch (err) { return false; }
+  }
   try { if (typeof document !== 'undefined') watchUser(document); } catch (e) { /* no document */ }
+  // Was a box that is ON now switched on by the site, or by the person? Only a trusted event of the person's own (USER_SET) or a
+  // restored choice says the person; a script that ticks it later (no trusted event) is the site's doing, as is the page's own markup.
   function presetOf(el, tag, ch) {
     if (el.ownerDocument) watchUser(el.ownerDocument);
+    if (!ch) return false;
     if (USER_SET.has(el)) return false;
     if (tag === 'INPUT' && el.defaultChecked === true) return !postedBack(el.ownerDocument);
-    // Not ticked in the page's own markup: ticked later by a script of the site counts as the site's, by the person as theirs (USER_SET).
-    if (!FIRST_SEEN.has(el)) FIRST_SEEN.set(el, !!ch);
-    return FIRST_SEEN.get(el);
+    if (tag === 'INPUT' && formRestored(el.ownerDocument)) return false;   // ticked, not in the markup, the browser restored it
+    if (!FIRST_SEEN.has(el)) FIRST_SEEN.set(el, true);
+    return true;
   }
   // A long list of boxes that are mostly empty is a filter or a choice list ("Parking 70", "Free WiFi 173"):
   // what the person ticks there is their own search, not something the site switched on.
@@ -434,15 +573,24 @@
   // the same on their own. Cookie boxes are left to the engine.
   const RE_BOX_CONSENT = /cookie|tracking|toestemming|consent|traceurs|témoins|privacy-?instellingen|privacy settings/i;
   const RE_BOX_FORM = /nieuwsbrief|newsletter|e-?mail ?ad|infolettre|inschrijven|subscribe|abonne[rz]|sign up|meld je aan/i;
+  // The words must belong to THIS control's own form: inside a <form> only that form's text counts (and the search stops at its
+  // edge); outside a form the block must stay small and hold few controls, so a newsletter blurb elsewhere in a big ancestor
+  // does not turn an unrelated button into a sign-up button.
+  const GROUP_CTRL = 'button,input,select,textarea,a[href],[role="button"]';
   function groupFromBox(el) {
-    let p = el.parentElement;
     const own = (el.textContent || '').length;
+    const form = el.closest ? el.closest('form') : null;
+    let p = el.parentElement;
     for (let up = 0; up < 6 && p && p.nodeName !== 'BODY'; up++, p = p.parentElement) {
       const t = p.textContent || '';
       if (t.length > 2000) break;
-      if (t.length < own + 15) continue;
-      if (RE_BOX_CONSENT.test(t)) return '';   // cookie boxes keep the engine's own pairing
-      if (RE_BOX_FORM.test(t)) return 'form';
+      const atForm = form && p === form;
+      if (!form && up > 0) { let n = 0; try { n = p.querySelectorAll(GROUP_CTRL).length; } catch (e) { n = 0; } if (n > 6) break; }
+      if (t.length >= own + 15) {
+        if (RE_BOX_CONSENT.test(t)) return '';   // cookie boxes keep the engine's own pairing
+        if (RE_BOX_FORM.test(t)) return 'form';
+      }
+      if (atForm) break;
     }
     return '';
   }
@@ -453,16 +601,30 @@
       const n = parseInt(lv.getAttribute('data-veto-layer'), 10);
       if (n >= 1) return n;
     }
-    let n = 1, steps = 0;
-    for (let p = el; p && p !== rootEl && steps < 40; p = p.parentElement, steps++) {
+    let n = 1, steps = 0, faded = false;
+    for (let p = el; p && p !== rootEl && steps < 40; p = parentOf(p), steps++) {
       if (p.hasAttribute('hidden')) { n++; continue; }
       if (p.tagName === 'DETAILS' && !p.open) {
         const s = el.closest('summary');
         if (!(s && s.parentElement === p)) { n++; continue; }
       }
       if (isZero && win.getComputedStyle(p).display === 'none') n++;
+      // laid out but not drawn: visibility:hidden on the control itself (it inherits, so the control's own value is what counts),
+      // or opacity 0 on it or any ancestor (an invisible control still takes the click)
+      if (!faded && !isZero && drawnNothing(p, p === el, win)) { faded = true; n++; }
     }
     return n;
+  }
+  function parentOf(n) { return n.parentElement || (n.parentNode && n.parentNode.host) || null; }
+  function drawnNothing(p, self, win) {
+    let v = DISP && DISP.hide ? DISP.hide.get(p) : undefined;
+    if (v === undefined) {
+      let cs = null;
+      try { cs = win.getComputedStyle(p); } catch (e) { cs = null; }
+      v = cs ? { vis: cs.visibility === 'hidden' || cs.visibility === 'collapse', fade: parseFloat(cs.opacity) === 0 || cs.contentVisibility === 'hidden' } : { vis: false, fade: false };
+      if (DISP && DISP.hide) DISP.hide.set(p, v);
+    }
+    return v.fade || (self && v.vis);
   }
 
 
@@ -471,12 +633,13 @@
   // ---------------------------------------------------------------------------------------------
   // A tab panel of another tab, a hidden or display:none block, a collapsed <details> body, an aria-hidden panel that takes no room.
   // Element rows carry `layer` for this; plain text has no row, so the region's own text is listed (outermost regions only, in page order).
-  const MAX_HIDDEN = 60, MAX_HIDDEN_CHARS = 4000;
+  const MAX_HIDDEN = 120, MAX_HIDDEN_CHARS = 4000, MAX_HIDDEN_TOTAL = 60000;
   function unseenNode(el, win, laidOut) {
     if (el.hasAttribute('hidden')) return true;
     let r = null;
     try { r = el.getBoundingClientRect(); } catch (e) { r = null; }
     if (zeroRect(r) && win.getComputedStyle(el).display === 'none') return true;
+    if (!zeroRect(r) && laidOut && drawnNothing(el, true, win)) return true;   // takes room but draws nothing: opacity 0, visibility hidden
     const role = (el.getAttribute('role') || '').toLowerCase();
     const ah = el.getAttribute('aria-hidden') === 'true';
     if (role !== 'tabpanel' && !ah) return false;
@@ -495,26 +658,33 @@
     }
     return empty;   // aria-hidden that takes no room; an aria-hidden block that is on screen is decoration or a page behind a dialog
   }
+  // Returns the regions, and `cut: true` when a limit ended the walk early: some hidden text is then not listed, so the snapshot
+  // says so (sensor.hiddenCut) and a reader must not treat "not listed as hidden" as "seen".
   function hiddenRegions(rootEl, win, laidOut) {
     const out = [];
-    let seen = 0, chars = 0;
+    let seen = 0, chars = 0, cut = false;
     const take = function (node) {
       const t = textOf(node);
-      if (t.length >= 8 && out.length < MAX_HIDDEN && chars < MAX_HIDDEN_CHARS * 5) { out.push(t.length > MAX_HIDDEN_CHARS ? t.slice(0, MAX_HIDDEN_CHARS).trim() : t); chars += t.length; }
+      if (t.length < 8) return;
+      if (out.length >= MAX_HIDDEN || chars >= MAX_HIDDEN_TOTAL) { cut = true; return; }
+      out.push(t.length > MAX_HIDDEN_CHARS ? t.slice(0, MAX_HIDDEN_CHARS).trim() : t); chars += t.length;
     };
-    (function walk(node) {
-      for (let c = node.firstElementChild; c && seen < MAX_SCAN; c = c.nextElementSibling) {
-        seen++;
-        const tag = c.tagName.toUpperCase();
-        if (SKIP.has(tag) || skipped(c)) continue;
-        if (c !== rootEl && unseenNode(c, win, laidOut)) { take(c); continue; }
-        if (tag === 'DETAILS' && !c.open) {
-          for (let k = c.firstElementChild; k; k = k.nextElementSibling) { if (k.tagName.toUpperCase() === 'SUMMARY') walk(k); else if (!skipped(k)) take(k); }
-          continue;
-        }
-        walk(c.shadowRoot || c);
+    const stack = [];
+    const kids = function (node) { for (let k = node.lastElementChild; k; k = k.previousElementSibling) stack.push(k); };
+    kids(rootEl);
+    while (stack.length) {
+      const c = stack.pop();
+      if (++seen > MAX_SCAN) { cut = true; break; }
+      const tag = c.tagName.toUpperCase();
+      if (SKIP.has(tag) || skipped(c)) continue;
+      if (c !== rootEl && unseenNode(c, win, laidOut)) { take(c); continue; }
+      if (tag === 'DETAILS' && !c.open) {
+        for (let k = c.firstElementChild; k; k = k.nextElementSibling) { if (k.tagName.toUpperCase() === 'SUMMARY') kids(k); else if (!skipped(k)) take(k); }
+        continue;
       }
-    })(rootEl);
+      kids(c.shadowRoot || c);
+    }
+    out.cut = cut;
     return out;
   }
 
@@ -537,9 +707,26 @@
   const RE_ASK_FIELD = /(?:^|[^a-z])(?:card[\s_-]?(?:number|no|num|holder)|cc[\s_-]?(?:number|num|csc|exp|name)|(?:credit|debit|bank)[\s_-]?(?:card|code|pin)|cvc|cvv|csc|iban|bic|pass(?:word|wort|code|phrase)|wachtwoord|mot de passe|passwort|kennwort|pin(?:code)?|code pin|geheimzahl|one[\s_-]?time|otp|(?:security|verification|sms|bank) code|kaart(?:nummer|nr)?|bankkaart|carte|numéro de carte|kartennummer|kreditkarte|secret|seed|recovery|herstelzin)(?![a-z])/i;
   const RE_PAY_BTN = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|confirm|log ?in|sign ?in|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|bevestig|abonneer|inloggen|aanmelden|payer|acheter|achat|commander|valider|confirmer|s.abonner|connexion|se connecter|bezahlen|kaufen|zahlungspflichtig|abonnieren|bestätigen|anmelden|einloggen)/i;
   const NOT_TEXT_INPUT = new Set(['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset', 'image', 'range', 'color', 'file']);
+  // A region named an example by words the page wrote itself (a heading, a caption, an aria-label) is only believed when nothing in it
+  // can be used: no enabled control the person could press or fill (decorative mock-ups, aria-hidden or inert, do not count).
+  const LIVE_SEL = 'button,input:not([type="hidden"]),select,textarea,[role="button"],[role="checkbox"],[role="switch"],[role="radio"]';
+  function liveControlIn(n) {
+    let found;
+    try { found = n.querySelectorAll ? n.querySelectorAll(LIVE_SEL) : []; } catch (e) { return false; }
+    const test = function (e) {
+      if (e.disabled || isOverlay(e)) return false;
+      return !(e.closest && e.closest('[aria-hidden="true"],[inert]'));
+    };
+    if (n.nodeType === 1 && n.matches && n.matches(LIVE_SEL) && test(n)) return true;
+    for (let i = 0; i < found.length && i < 100; i++) if (test(found[i])) return true;
+    return false;
+  }
+  let ASK_BUDGET = 0;   // elements one exampleMap() may still look into (bounded work on a page full of "example" headings)
   function asksDom(n) {
     const list = [n];
     const found = n.querySelectorAll ? n.querySelectorAll('input,textarea,select,button,[role="button"],a') : [];
+    ASK_BUDGET -= 1 + Math.min(found.length, 300);
+    if (ASK_BUDGET < 0) return true;   // out of budget: treated as asking, so nothing is hidden from the analysis on a doubt
     for (let i = 0; i < found.length && i < 300; i++) list.push(found[i]);
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
@@ -561,6 +748,7 @@
     return false;
   }
   const RANK = /^H([1-6])$/;
+  const MAX_EX_UNITS = 300, MAX_EX_SIBLINGS = 150;
   /** exampleMap(rootEl) -> { map: Map(node -> unit), units: [unit] }  (units that ask nothing; unit = { id, nodes }) */
   function exampleMap(rootEl) {
     const out = { map: new Map(), units: [] };
@@ -570,7 +758,9 @@
     try { list = rootEl.querySelectorAll(PAGE_MARKS ? EX_LABELLED_MARKED : EX_LABELLED_GENERIC); } catch (e) { return out; }
     const units = [];
     const take = new Set();
-    for (let i = 0; i < list.length && i < 4000; i++) {
+    const headed = new Set();   // siblings already part of an example heading's unit: a repeated heading adds nothing twice
+    ASK_BUDGET = 20000;
+    for (let i = 0; i < list.length && i < 4000 && units.length < MAX_EX_UNITS; i++) {
       const el = list[i];
       if (isOverlay(el)) continue;
       const tag = el.tagName.toUpperCase();
@@ -582,36 +772,42 @@
       const hm = RANK.exec(tag);
       if (hm) {
         const lt = textOf(el);
-        if (lt.length <= 90 && RE_EX_LABEL.test(lt)) {
+        if (lt.length <= 90 && RE_EX_LABEL.test(lt) && !headed.has(el)) {
           const nodes = [el], rank = Number(hm[1]);
-          for (let sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) {
+          headed.add(el);
+          let sibs = 0;
+          for (let sib = el.nextElementSibling; sib && sibs < MAX_EX_SIBLINGS; sib = sib.nextElementSibling, sibs++) {
             const sm = RANK.exec(sib.tagName.toUpperCase());
             if (sm && Number(sm[1]) <= rank) break;
-            if (!isOverlay(sib)) nodes.push(sib);
+            if (headed.has(sib)) continue;   // an inner example heading (or an earlier unit) already holds it
+            if (!isOverlay(sib)) { nodes.push(sib); headed.add(sib); }
           }
-          units.push({ id: 0, nodes: nodes });
+          units.push({ id: 0, nodes: nodes, said: true });
         }
         if (!el.matches(EX_SEL)) continue;
       }
       if (tag === 'FIGCAPTION' || tag === 'CAPTION') {
         const lt = textOf(el);
-        if (el.parentElement && lt.length <= 120 && RE_EX_LABEL.test(lt) && !take.has(el.parentElement)) { take.add(el.parentElement); units.push({ id: 0, nodes: [el.parentElement] }); }
+        if (el.parentElement && lt.length <= 120 && RE_EX_LABEL.test(lt) && !take.has(el.parentElement)) { take.add(el.parentElement); units.push({ id: 0, nodes: [el.parentElement], said: true }); }
         continue;
       }
-      let yes = el.matches(EX_SEL);
+      let yes = el.matches(EX_SEL), said = false;
       if (!yes) {
         const lab = clean(el.getAttribute('aria-label')) || labelledBy(el);
         yes = lab.length > 0 && lab.length <= 90 && RE_EX_LABEL.test(lab);
+        said = yes;
       }
       if (!yes && el.getAttribute('aria-hidden') === 'true') {
         const cls = typeof el.className === 'string' ? el.className : '';
         yes = RE_EX_CLASS.test(cls) && textOf(el).length >= 12;   // a decorative mock-up named like one; not any hidden wrapper
+        said = yes;
       }
-      if (yes && !take.has(el)) { take.add(el); units.push({ id: 0, nodes: [el] }); }
+      if (yes && !take.has(el)) { take.add(el); units.push({ id: 0, nodes: [el], said: said }); }
     }
     let n = 0;
     for (let i = 0; i < units.length; i++) {
       const u = units[i];
+      if (u.said && u.nodes.some(liveControlIn)) continue;   // the page's own say-so is not enough for a region with live controls in it
       if (u.nodes.some(asksDom)) continue;
       u.id = ++n;
       out.units.push(u);
@@ -647,19 +843,45 @@
   }
 
   /** scan(): one pass over the DOM in document order; returns the elements Veto will describe, with stable ids. */
+  // Every element under rootEl in reading order, as the person meets them: open shadow trees are entered (a host's shadow content
+  // replaces its light children; slotted nodes are met at their <slot>), regions that are not the page's own (Veto's hosts, other
+  // people's chat) are left out whole, and there is no recursion (a page can nest thousands deep). At most `limit` elements.
+  function composedElements(rootEl, limit) {
+    const out = [], stack = [];
+    const kids = function (node) { for (let k = node.lastElementChild; k; k = k.previousElementSibling) stack.push(k); };
+    kids(rootEl.shadowRoot || rootEl);
+    let cut = false;
+    while (stack.length) {
+      const el = stack.pop();
+      const tag = el.tagName.toUpperCase();
+      const skip = SKIP.has(tag);
+      if (!skip && skipped(el)) continue;
+      if (!skip) {
+        if (out.length >= limit) { cut = true; break; }
+        out.push(el);
+      }
+      if (tag === 'SLOT' && el.assignedElements) {
+        const a = el.assignedElements({ flatten: true });
+        if (a.length) { for (let k = a.length - 1; k >= 0; k--) stack.push(a[k]); continue; }
+      }
+      kids(el.shadowRoot || el);
+    }
+    return { list: out, cut: cut };
+  }
+  const MAX_COLLECT = 60000, MAX_PRIO_FIELDS = 80, MAX_PRIO_COMMIT = 80;
+
   function scan(rootEl) {
-    const all = rootEl.querySelectorAll('*');
-    const n = Math.min(all.length, MAX_SCAN);
-    const list = [], ids = new Set(), map = new Map(), ignored = [];
+    const walked = composedElements(rootEl, MAX_COLLECT);
+    const all = walked.list;
+    const maxScan = LIGHT ? 2000 : MAX_SCAN, maxEl = LIGHT ? 150 : MAX_ELEMENTS;
+    const n = Math.min(all.length, maxScan);
+    const list = [], ids = new Set(), map = new Map();
     let auto = 0;
     const counters = {};
     let i = 0;
-    for (; i < n && list.length < MAX_ELEMENTS; i++) {
+    for (; i < n && list.length < maxEl; i++) {
       const el = all[i];
       const tag = el.tagName.toUpperCase();
-      if (SKIP.has(tag)) continue;
-      if (skipped(el)) { ignored.push(el); continue; }
-      if (ignored.length && ignored.some(function (g) { return g.contains(el); })) continue;
       let role = controlRole(el, tag);
       const explicit = markAttr(el, 'data-veto-id');
       if (role === 'option') {
@@ -669,7 +891,7 @@
       if (!role && explicit) role = guessRole(el);
       if (!role && auto < MAX_AUTO) {
         const dt = directText(el);
-        if (/\d/.test(dt)) {
+        if (/\d/.test(dt) && !inEditable(el)) {   // what a person types into an editable region is not read
           const inside = el.parentElement && el.parentElement.closest(PAGE_MARKS ? INSIDE_SEL_MARKED : INSIDE_SEL);
           const insideRoot = inside && (inside === rootEl || rootEl.contains(inside));
           if (!insideRoot) {
@@ -691,62 +913,104 @@
       }
       ids.add(id);
       map.set(id, el);
-      list.push({ el: el, tag: tag, role: role, id: id });
+      list.push({ el: el, tag: tag, role: role, id: id, ord: i });
     }
-    if (n < all.length || list.length >= MAX_ELEMENTS) {
+    // The cap ended the first pass early (or the page is longer than it reads). What is left is not simply dropped: the controls that
+    // decide what you agree to or pay are taken from the whole rest of the page, in this order of importance:
+    //   1. boxes, switches and choices (pre-ticked add-ons, opt-outs: they often sit in a footer form),
+    //   2. secret and payment fields (password, card, one-time code) and the buttons worded as paying or subscribing,
+    //   3. the last buttons and links of the page (a cookie banner is appended at the very end).
+    // Whatever still does not fit is counted (`omitted`), so a report can say that it is incomplete.
+    let capped = false, omitted = 0;
+    if (n < all.length || list.length >= maxEl) {
+      capped = true;
       const have = new Set(list.map(function (it) { return it.el; }));
-      const forms = rootEl.querySelectorAll(FORM_SEL);
-      let added = 0;
-      for (let i = 0; i < forms.length && added < MAX_FORM; i++) {
-        const el = forms[i];
-        if (have.has(el)) continue;
-        let skip = false;
-        for (let p = el, k = 0; p && k < 60; p = p.parentElement, k++) { if (p.nodeType === 1 && skipped(p)) { skip = true; break; } if (p === rootEl) break; }
-        if (skip) continue;
-        const tag = el.tagName.toUpperCase();
-        const role = controlRole(el, tag);
-        if (!role) continue;
+      let added = 0, forms = 0, fields = 0, commits = 0;
+      const addExtra = function (k, el, tag, role) {
         let id = markAttr(el, 'data-veto-id') || (el.id && !ids.has(el.id) ? el.id : '');
         if (!id || ids.has(id)) { counters[role] = (counters[role] || 0) + 1; id = role + '-' + counters[role]; while (ids.has(id)) { counters[role]++; id = role + '-' + counters[role]; } }
         ids.add(id); map.set(id, el); have.add(el); added++;
-        list.push({ el: el, tag: tag, role: role, id: id });
+        list.push({ el: el, tag: tag, role: role, id: id, ord: k });
+      };
+      for (let k = i; k < all.length && (forms < MAX_FORM || fields < MAX_PRIO_FIELDS || commits < MAX_PRIO_COMMIT); k++) {
+        const el = all[k];
+        if (have.has(el)) continue;
+        const tag = el.tagName.toUpperCase();
+        const role = controlRole(el, tag);
+        if (!role || role === 'link' || role === 'text') continue;
+        if (forms < MAX_FORM && el.matches(FORM_SEL)) { forms++; addExtra(k, el, tag, role); continue; }
+        if (fields < MAX_PRIO_FIELDS && tag === 'INPUT' && role === 'input') {
+          const ty = (el.getAttribute('type') || 'text').toLowerCase();
+          const hint = [el.getAttribute('name'), el.id, el.getAttribute('placeholder'), el.getAttribute('aria-label'), el.getAttribute('autocomplete')].filter(Boolean).join(' ');
+          if (ty === 'password' || /^(?:cc-|one-time-code)/i.test(el.getAttribute('autocomplete') || '') || RE_ASK_FIELD.test(hint)) { fields++; addExtra(k, el, tag, role); continue; }
+        }
+        if (commits < MAX_PRIO_COMMIT && role === 'button') {
+          const label = clean((tag === 'INPUT' ? el.value : el.textContent) || el.getAttribute('aria-label') || '');
+          if (label.length <= 40 && RE_TXN_WORD.test(label)) { commits++; addExtra(k, el, tag, role); continue; }
+        }
       }
-      // A cookie banner is usually appended at the very end of the page, past the cap on a long page. The last buttons and links of the page are taken too,
-      // so the choice the person is asked to make is read even when the page above it is long.
       const taken = { button: 0, link: 0 };
       for (let k = all.length - 1; k >= i && (taken.button < MAX_TAIL_BUTTONS || taken.link < MAX_TAIL_LINKS); k--) {
         const el = all[k];
         if (have.has(el)) continue;
         const tag = el.tagName.toUpperCase();
-        if (SKIP.has(tag)) continue;
         const role = controlRole(el, tag);
         if (role !== 'button' && role !== 'link') continue;
         if (taken[role] >= (role === 'button' ? MAX_TAIL_BUTTONS : MAX_TAIL_LINKS)) continue;
-        let skip = false;
-        for (let p = el, q = 0; p && q < 60; p = p.parentElement, q++) { if (p.nodeType === 1 && skipped(p)) { skip = true; break; } if (p === rootEl) break; }
-        if (skip) continue;
-        let id = markAttr(el, 'data-veto-id') || (el.id && !ids.has(el.id) ? el.id : '');
-        if (!id || ids.has(id)) { counters[role] = (counters[role] || 0) + 1; id = role + '-' + counters[role]; while (ids.has(id)) { counters[role]++; id = role + '-' + counters[role]; } }
-        ids.add(id); map.set(id, el); have.add(el); taken[role]++; added++;
-        list.push({ el: el, tag: tag, role: role, id: id });
+        taken[role]++;
+        addExtra(k, el, tag, role);
       }
       // keep document order: the engine reads controls in the order a person meets them
-      if (added) list.sort(function (a, b) { return a.el === b.el ? 0 : (a.el.compareDocumentPosition(b.el) & 4 ? -1 : 1); });
+      if (added) list.sort(function (a, b) { return a.ord - b.ord; });
+      // what is left unread: controls past the cap that no pass took
+      for (let k = i; k < all.length && k < i + 20000; k++) {
+        const el = all[k];
+        if (have.has(el)) continue;
+        const r = controlRole(el, el.tagName.toUpperCase());
+        if (r && r !== 'option' && r !== 'text') omitted++;
+      }
     }
-    return { list: list, map: map, scanned: n };
+    return { list: list, map: map, scanned: n, total: all.length, walkCut: walked.cut, capped: capped, omitted: omitted };
   }
 
   const idMaps = new WeakMap(); // rootEl -> Map(id -> element), from the last snapshot or scan
+  /** elementOf(rootEl, id): the live element behind a snapshot row's id (from the last snapshot of rootEl), or null once it left the page. */
+  function elementOf(rootEl, id) { const m = rootEl && idMaps.get(rootEl); const el = m ? m.get(String(id)) : null; return el && el.isConnected ? el : null; }
 
   function detectLang(rootEl, opts) {
     const ok = function (l) { l = String(l || '').slice(0, 2).toLowerCase(); return (l === 'en' || l === 'nl' || l === 'fr' || l === 'de') ? l : undefined; };
     if (opts && opts.lang) return ok(opts.lang);
+    const doc = rootEl.ownerDocument;
+    // The document's own language wins: a banner or a widget in another language (lang on the first child) is not the page's language.
+    if (rootEl === doc.body || rootEl === doc.documentElement) return ok(doc.documentElement.getAttribute('lang')) || ok(doc.body && doc.body.getAttribute('lang'));
     const own = rootEl.getAttribute('lang') || (rootEl.firstElementChild && rootEl.firstElementChild.getAttribute('lang'));
     if (own) return ok(own);
-    const doc = rootEl.ownerDocument;
-    if (rootEl === doc.body || rootEl === doc.documentElement) return ok(doc.documentElement.getAttribute('lang'));
     const inner = rootEl.querySelector('[lang]');
     return inner ? ok(inner.getAttribute('lang')) : undefined;
+  }
+
+  // The declared language is corroborated by the words: common function words of the four languages, counted in the first part of the
+  // text. A page that says lang="en" and is written in Dutch (or says nothing) gets the language of its words, but only on a clear margin.
+  const STOP = {
+    en: /\b(?:the|and|you|your|with|this|that|are|will|from|have|our)\b/g,
+    nl: /\b(?:het|een|van|je|jouw|voor|niet|wij|bent|ook|naar|deze|wordt|uw|onze|zijn)\b/g,
+    fr: /\b(?:les|des|une|vous|votre|pour|avec|dans|nous|pas|est|sur|sont|notre|ces)\b/g,
+    de: /\b(?:der|und|ist|nicht|sie|mit|für|ein|eine|wir|auf|das|ihr|ihre|werden|sich)\b/g
+  };
+  function corroborateLang(declared, text) {
+    const s = String(text || '').slice(0, 8000).toLowerCase();
+    if (s.length < 80) return declared;
+    const score = {};
+    let best = '', second = 0;
+    for (const l in STOP) {
+      const m = s.match(STOP[l]);
+      score[l] = m ? m.length : 0;
+    }
+    for (const l in score) if (!best || score[l] > score[best]) best = l;
+    for (const l in score) if (l !== best && score[l] > second) second = score[l];
+    if (score[best] < 8 || best === declared) return declared;
+    if (!declared) return score[best] >= second * 2 ? best : declared;
+    return score[declared] * 3 < score[best] && score[best] >= second * 2 ? best : declared;
   }
 
   /* The title of the section a control sits in: the nearest heading above it (h1-h6, role=heading, legend), or a
@@ -788,11 +1052,17 @@
       out.url = out.url || markAttr(rootEl, 'data-veto-url') || markAttr(first, 'data-veto-url') || (win.location ? String(win.location.href) : '');
       out.title = out.title || markAttr(rootEl, 'data-veto-title') || markAttr(first, 'data-veto-title') || doc.title || '';
       out.lang = detectLang(rootEl, opts);
-      DISP = { win: win, cache: new WeakMap() };
-      return fill(out, rootEl, doc, win, t0);
-    } finally { DISP = null; PAGE_MARKS = prevMarks; }
+      DISP = { win: win, cache: new WeakMap(), hide: new WeakMap() };
+      UGC = new WeakMap();
+      textCut = false;
+      LIGHT = !!(opts && opts.light);
+      const res = fill(out, rootEl, doc, win, t0);
+      if (!(opts && opts.lang)) res.lang = corroborateLang(res.lang, res.text);
+      return res;
+    } finally { DISP = null; LIGHT = false; PAGE_MARKS = prevMarks; }
   }
   function fill(out, rootEl, doc, win, t0) {
+    let hiddenCut = false;
     const ex = exampleMap(rootEl);
     EXSKIP = ex.map.size ? ex.map : null;
     try { out.text = textOf(rootEl); } finally { EXSKIP = null; }
@@ -839,9 +1109,18 @@
       rows.push({ row: row, raw: raw, el: el });
     }
     // prominence: 1 = the most visually dominant control
+    // The reference is the largest control, but bounded: one unusually big element (a hero button, a banner link) must not squash
+    // every other control towards 0. With five controls or more, the reference never exceeds 3 x the 75th-percentile
+    // control (the big one still reads as 1, the rest keep their relative standing).
     let max = 0;
-    for (const r of rows) if (CONTROL_ROLES.has(r.row.role) && r.raw > max) max = r.raw;
+    const ctrl = [];
+    for (const r of rows) if (CONTROL_ROLES.has(r.row.role) && r.raw > 0) { ctrl.push(r.raw); if (r.raw > max) max = r.raw; }
     if (!max) for (const r of rows) if (r.raw > max) max = r.raw;
+    if (ctrl.length >= 5) {
+      ctrl.sort(function (a, b) { return a - b; });
+      const q75 = ctrl[Math.min(ctrl.length - 1, Math.floor(ctrl.length * 0.75))];
+      if (q75 > 0) max = Math.min(max, q75 * 3);
+    }
     for (const r of rows) {
       const fixed = PAGE_MARKS ? parseFloat(r.el.getAttribute('data-veto-prominence')) : NaN;
       if (isFinite(fixed)) r.row.prominence = clamp(fixed, 0, 1);
@@ -854,7 +1133,8 @@
       EXSKIP = ex.map.size ? ex.map : null;
       const hid = hiddenRegions(rootEl, win, laidOut);
       if (hid.length) out.hidden = hid;
-    } catch (e) { /* unreadable regions: nothing is marked */ } finally { EXSKIP = null; }
+      hiddenCut = !!hid.cut;
+    } catch (e) { hiddenCut = true; /* unreadable regions: nothing is marked, and the report says so */ } finally { EXSKIP = null; }
     // fine print
     const termEls = PAGE_MARKS ? Array.prototype.slice.call(rootEl.querySelectorAll('[data-veto-terms]')) : [];
     if (PAGE_MARKS && rootEl.hasAttribute('data-veto-terms')) termEls.unshift(rootEl);
@@ -875,7 +1155,11 @@
       });
       if (regions.length || out.elements.some(function (e) { return e.example; })) out.examples = regions;
     }
-    out.sensor = { version: VERSION, ms: Math.round((now() - t0) * 100) / 100, scanned: sc.scanned };
+    // Coverage: what the limits left out. `incomplete` is true when anything was cut, so a report built from this snapshot can say
+    // that it is partial (text past the budget, controls past the cap, hidden text past the list, a page walk that stopped early).
+    const cov = { light: LIGHT, total: sc.total, elements: out.elements.length, omitted: sc.omitted, capped: sc.capped, walkCut: sc.walkCut, textCut: textCut, hiddenCut: hiddenCut };
+    out.sensor = { version: VERSION, ms: Math.round((now() - t0) * 100) / 100, scanned: sc.scanned, coverage: cov,
+      incomplete: !!(sc.omitted > 0 || sc.walkCut || textCut || hiddenCut || cov.light) };
     return out;
   }
 
@@ -969,6 +1253,8 @@
     'position:absolute;inset:0;pointer-events:none;font:16px/1.5 var(--font);color:var(--ink);text-align:start;letter-spacing:normal;word-spacing:normal;text-transform:none;font-style:normal;font-weight:400;-webkit-text-size-adjust:100%;color-scheme:light}',
     '.vt.dark{--bg:#161616;--sub:#1e1e1e;--ink:#ececea;--mute:#a9a9a6;--rule:#343434;--act:#a9b4ff;--find:#f0938d;--find-bg:#2b1d1d;--ok:#8fd3ad;color-scheme:dark}',
     '.vt.big{font-size:19px}',
+    '.vt.sys{--font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}',
+    '.m-none .ink,.m-none .notes,.m-none .pins,.m-none .dock{display:none}',
     '.vt *,.vt *::before,.vt *::after{box-sizing:border-box}',
     '.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;margin:-1px;padding:0;border:0}',
     '.vt :focus-visible{outline:3px solid var(--act);outline-offset:2px}',
@@ -1067,6 +1353,7 @@
     '.note .lnk{display:block;pointer-events:auto;min-height:32px;font-size:14px}',
     '.lnk{background:none;border:0;padding:0;min-height:36px;color:var(--act);text-decoration:underline;text-underline-offset:3px;cursor:pointer;font-size:15px}',
     // claim vs fine print: two quotes, a red rule on the left
+    '.q,.pg{unicode-bidi:plaintext}',
     '.q{font-style:italic}',
     '.q::before{content:"\\201C"}.q::after{content:"\\201D"}',
     '.cvf{border-inline-start:3px solid var(--find);padding:2px 0 2px 14px;margin:0 0 14px}',
@@ -1132,6 +1419,8 @@
     '.wait.ready{color:var(--ink);font-weight:600}',
     '.lead2{margin:0 0 12px}',
     '.held{font-size:15px;color:var(--mute);margin:0 0 12px;overflow-wrap:anywhere}',
+    '.held q{font-style:italic;color:var(--ink);unicode-bidi:isolate}',
+    '.note2{margin:0 0 12px;padding:8px 10px;border-inline-start:3px solid var(--find);background:var(--sub);font-size:15px}',
     '.qq{font-size:20px;line-height:1.35;margin:2px 0 14px}',
     '.qq i{font-style:italic}',
     '.qq+.qa{margin-top:-6px}',
@@ -1174,6 +1463,12 @@
     return a;
   }
   function safeUrl(u) { return /^https?:\/\//i.test(String(u || '')) ? String(u) : ''; }
+  function originOnly(u) {
+    try {
+      const p = new URL(String(u || ''));
+      return (p.protocol === 'http:' || p.protocol === 'https:') && p.hostname ? p.protocol + '//' + p.hostname : '';
+    } catch (e) { return ''; }
+  }
   function shortUrl(u) { return String(u).replace(/^https?:\/\//i, '').replace(/\/$/, ''); }
 
   // ---------------------------------------------------------------------------------------------
@@ -1199,7 +1494,7 @@
       cardSig: '', lastLive: '', pause: null, dismissedKey: null, raf: 0, timers: new Set(), destroyed: false, revealAt: 0,
       inerted: [], cleanups: [], prevPosition: null, reattached: 0, gaveUp: false,
       // wave 2: pause at the commit moment, read aloud, ask someone, pocket money
-      pauseOn: 'commit', passed: null, served: {}, bypass: false, pocketMoney: null, url: '',
+      pauseOn: 'commit', passes: [], served: {}, bypass: false, probe: null, inertMap: new Map(), inertMo: null, lastBody: null, reattachAt: [], lostTold: false, nextRetry: 0, pocketMoney: null, url: '',
       speakingIn: '', toolMsg: { card: '', pause: '' }, askText: { card: '', pause: '' },
       corner: 'auto', // with float: 'auto' (the side with fewer marks, bottom) or 'br' | 'bl' | 'tr' | 'tl'
       dismiss: false, // { dismiss: true }: each finding gets "Not a trick here"; the host remembers it (onAction 'not-a-trick')
@@ -1221,6 +1516,30 @@
     function pk(o) { return I().pick(o, st.lang); }
     function money(a, c) { const i = I(); return i.money ? i.money(a, c || 'EUR', st.lang) : '€' + Number(a).toFixed(2); }
     function num(n) { const i = I(); return i.num ? i.num(n, st.lang) : String(n); }
+    // Wording for the pause that the shared string table does not have (EN, NL, FR, DE). {name} slots only; page text never goes in here.
+    const XS = {
+      'card.youPayAbout': ['You pay about', 'Je betaalt ongeveer', 'Vous payez environ', 'Du zahlst etwa'],
+      'card.approxNote': ['Veto did not check every mix of packs, so this is about the cheapest, not a promise.', 'Veto heeft niet elke combinatie van pakketten nagekeken, dus dit is ongeveer het goedkoopst, geen belofte.', 'Veto n’a pas vérifié toutes les combinaisons de packs : c’est à peu près le moins cher, pas une promesse.', 'Veto hat nicht jede Kombination von Paketen geprüft: Das ist ungefähr das Günstigste, kein Versprechen.'],
+      'card.coveredBalance': ['Your balance already covers this: nothing to buy.', 'Je saldo dekt dit al: je hoeft niets te kopen.', 'Votre solde couvre déjà cela : rien à acheter.', 'Dein Guthaben deckt das bereits: Du musst nichts kaufen.'],
+      'card.calcWhole': ['Type a whole number of {unit}.', 'Typ een geheel aantal {unit}.', 'Tapez un nombre entier de {unit}.', 'Gib eine ganze Zahl von {unit} ein.'],
+      'pause.answerCostAbout': ['A way to get there: {plan} for about {v}. Veto did not check every mix, so a cheaper one may exist.', 'Een route: {plan} voor ongeveer {v}. Veto heeft niet elke combinatie nagekeken, dus een goedkopere kan bestaan.', 'Une option : {plan} pour environ {v}. Veto n’a pas vérifié toutes les combinaisons : il peut en exister une moins chère.', 'Ein Weg: {plan} für etwa {v}. Veto hat nicht jede Kombination geprüft, ein günstigerer kann existieren.'],
+      'pause.notLock': ['This pause is a strong prompt, not a lock: a page can still act on its own.', 'Deze pauze is een sterk signaal, geen slot: een pagina kan nog altijd zelf iets doen.', 'Cette pause est un signal fort, pas un verrou' + ' ' + ': une page peut encore agir de son côté.', 'Diese Pause ist ein starker Hinweis, keine Sperre: Eine Seite kann trotzdem von selbst handeln.'],
+      'pause.pressed': ['The page calls the button you pressed:', 'De pagina noemt de knop waarop je drukte:', 'La page appelle le bouton que vous avez pressé' + ' ' + ':', 'Die Seite nennt den Knopf, den du gedrückt hast:'],
+      'pause.changed': ['The page changed (price, choices, address or what the button does). Look again before you continue.', 'De pagina veranderde (prijs, keuzes, adres of wat de knop doet). Kijk opnieuw voor je verdergaat.', 'La page a changé (prix, choix, adresse ou action du bouton). Regardez de nouveau avant de continuer.', 'Die Seite hat sich geändert (Preis, Auswahl, Adresse oder was der Knopf tut). Sieh noch einmal hin, bevor du weitermachst.'],
+      'pause.busy': ['Another action was held back while this pause is open. Choose here first.', 'Een andere actie werd tegengehouden terwijl deze pauze openstaat. Kies eerst hier.', 'Une autre action a été retenue pendant cette pause. Choisissez d’abord ici.', 'Eine weitere Aktion wurde zurückgehalten, solange diese Pause offen ist. Entscheide zuerst hier.'],
+      'pause.scriptHeld': ['A script on the page started this, not you. Veto will not repeat it. If you continue, press the button again yourself.', 'Een script op de pagina startte dit, niet jij. Veto herhaalt het niet. Ga je verder, druk dan zelf opnieuw op de knop.', 'Un script de la page a lancé ceci, pas vous. Veto ne le répétera pas. Si vous continuez, appuyez vous-même de nouveau sur le bouton.', 'Ein Skript der Seite hat das gestartet, nicht du. Veto wiederholt es nicht. Wenn du weitermachst, drücke den Knopf selbst noch einmal.'],
+      'pause.replayFailed': ['Veto could not repeat your action exactly, so it did not send anything. Press the button again yourself. Veto still watches.', 'Veto kon je actie niet exact herhalen en stuurde dus niets door. Druk zelf opnieuw op de knop. Veto blijft meekijken.', 'Veto n’a pas pu répéter exactement votre action et n’a donc rien envoyé. Appuyez vous-même de nouveau sur le bouton. Veto reste attentif.', 'Veto konnte deine Aktion nicht genau wiederholen und hat deshalb nichts gesendet. Drücke den Knopf selbst noch einmal. Veto bleibt aufmerksam.'],
+      'pause.pressAgain': ['Press the button again to go on. Veto will not pause for this same step again.', 'Druk opnieuw op de knop om verder te gaan. Veto pauzeert niet nog eens voor dezelfde stap.', 'Appuyez de nouveau sur le bouton pour continuer. Veto ne refera pas de pause pour cette même étape.', 'Drücke den Knopf noch einmal, um weiterzumachen. Veto pausiert für denselben Schritt nicht noch einmal.'],
+      'commit.passed2': ['You chose to continue with this step. Veto asks again if the price, the choices, the address or the page change.', 'Je koos om met deze stap door te gaan. Veto vraagt het opnieuw als de prijs, de keuzes, het adres of de pagina verandert.', 'Vous avez choisi de continuer cette étape. Veto redemandera si le prix, les choix, l’adresse ou la page changent.', 'Du hast dich für diesen Schritt entschieden. Veto fragt erneut, wenn sich Preis, Auswahl, Adresse oder Seite ändern.'],
+      'protect.lost': ['Veto lost its place on this page: the page keeps removing it. Veto cannot guard this page. Take care before you pay.', 'Veto verloor zijn plek op deze pagina: de pagina blijft het verwijderen. Veto kan deze pagina niet bewaken. Wees voorzichtig voor je betaalt.', 'Veto a perdu sa place sur cette page' + ' ' + ': la page le retire sans cesse. Veto ne peut pas surveiller cette page. Faites attention avant de payer.', 'Veto hat seinen Platz auf dieser Seite verloren: Die Seite entfernt es immer wieder. Veto kann diese Seite nicht bewachen. Sei vorsichtig, bevor du zahlst.']
+    };
+    function tx(k, v) {
+      const e = XS[k];
+      if (!e) return tr(k, v);
+      let s = e[{ en: 0, nl: 1, fr: 2, de: 3 }[st.lang] || 0];
+      if (v) Object.keys(v).forEach(function (n) { s = s.split('{' + n + '}').join(String(v[n])); });
+      return s;
+    }
     function later(fn, ms) { const run = scoped(fn); const id = setTimeout(function () { st.timers.delete(id); run(); }, ms); st.timers.add(id); return id; }
     function listen(target, type, fn, o) {
       if (!target) return;
@@ -1309,7 +1628,8 @@
     const PIN = [['display', 'block'], ['visibility', 'visible'], ['opacity', '1'], ['position', 'absolute'], ['z-index', '2147483647'],
       ['pointer-events', 'none'], ['transform', 'none'], ['translate', 'none'], ['rotate', 'none'], ['scale', 'none'], ['clip-path', 'none'],
       ['clip', 'auto'], ['filter', 'none'], ['backdrop-filter', 'none'], ['mask', 'none'], ['contain', 'none'], ['content-visibility', 'visible'],
-      ['float', 'none'], ['max-width', 'none'], ['max-height', 'none']];
+      ['float', 'none'], ['max-width', 'none'], ['max-height', 'none'], ['mix-blend-mode', 'normal'], ['isolation', 'isolate'],
+      ['direction', 'ltr'], ['writing-mode', 'horizontal-tb'], ['zoom', '1'], ['text-transform', 'none'], ['font-size', '16px']];
     function pinHost() {
       for (let i = 0; i < PIN.length; i++) {
         const p = PIN[i][0], v = PIN[i][1];
@@ -1348,8 +1668,15 @@
     const srList = wrap.querySelector('.srlist');
     const live = wrap.querySelector('.live');
 
+    // Where the host belongs: the document's CURRENT body (a page can swap its body for a new one), else the root element,
+    // or, for a framed mount, the frame element itself.
+    function expectedParent() {
+      if (!docRoot) return rootEl;
+      const b = doc.body;
+      return b && b.nodeName === 'BODY' && b.isConnected ? b : doc.documentElement;
+    }
     function attach() {
-      if (docRoot) { (doc.body || doc.documentElement).appendChild(host); return; }
+      if (docRoot) { expectedParent().appendChild(host); st.lastBody = doc.body || null; return; }
       if (st.prevPosition === null) {
         const pos = win.getComputedStyle(rootEl).position;
         if (pos === 'static') { st.prevPosition = rootEl.style.position || ''; rootEl.style.position = 'relative'; }
@@ -1358,21 +1685,35 @@
       rootEl.appendChild(host);
     }
     attach();
-    // If the page takes the host out of the document, put it back: once per removal, and at most MAX_REATTACH times per mount.
-    // After that the page keeps removing it, so Veto stops fighting (no endless loop) and leaves st.gaveUp for the caller.
-    const MAX_REATTACH = 5;
-    let parentMo = null;
+    // If the page takes the host out of the document, or moves it somewhere else (not under the expected parent), put it back.
+    // At most MAX_REATTACH times inside a RETRY_MS window; after that the page keeps fighting, Veto stops for now, says so through
+    // onAction ({ type: 'protection-lost' }) and tries once more after RETRY_MS (a render), so one bad moment is not for ever.
+    const MAX_REATTACH = 5, RETRY_MS = 10000;
+    let parentMo = null, bodyMo = null;
+    function hostPlaced() { return host.isConnected && host.parentNode === expectedParent(); }
     function watchParent() {
       if (!win.MutationObserver) return;
       if (parentMo) parentMo.disconnect();
-      const p = host.parentNode;
-      if (!p) return;
       if (!parentMo) parentMo = new win.MutationObserver(scoped(function () { ensureAttached(); }));
-      parentMo.observe(p, { childList: true });
+      const p = expectedParent();
+      if (p) parentMo.observe(p, { childList: true });
+      // a replaced <body> never shows up as a change of the old one: watch the root element's children as well
+      if (docRoot && doc.documentElement) parentMo.observe(doc.documentElement, { childList: true });
     }
     function ensureAttached() {
-      if (st.destroyed || host.isConnected || !rootEl.isConnected) return;
-      if (st.reattached >= MAX_REATTACH) { st.gaveUp = true; return; }
+      if (st.destroyed || !rootEl.isConnected && !docRoot) return;
+      if (hostPlaced()) {
+        if (st.gaveUp && st.lostTold) { st.gaveUp = false; st.lostTold = false; st.reattachAt = []; emit({ type: 'protection-restored' }); }
+        return;
+      }
+      const t = Date.now();
+      st.reattachAt = st.reattachAt.filter(function (x) { return t - x < RETRY_MS; });
+      if (st.reattachAt.length >= MAX_REATTACH) {
+        st.gaveUp = true;
+        if (!st.lostTold) { st.lostTold = true; announce(tx('protect.lost')); emit({ type: 'protection-lost' }); }
+        return;
+      }
+      st.reattachAt.push(t);
       st.reattached++;
       attach();
       watchParent();
@@ -1385,10 +1726,13 @@
     const mqMotion = win.matchMedia ? win.matchMedia('(prefers-reduced-motion: reduce)') : null;
     function syncEnv() {
       const de = doc.documentElement;
-      const theme = de.getAttribute('data-theme');
+      // Only Veto's own site (page marks on) may steer the look from its own markup. On any other page the card follows the
+      // person's browser preferences and Veto's settings alone: a page's theme attribute or class names must not restyle it.
+      const own = st.pageMarks;
+      const theme = own ? de.getAttribute('data-theme') : null;
       st.dark = theme === 'dark' || (theme !== 'light' && !!(mqDark && mqDark.matches));
-      st.still = !!(opts.calm || de.classList.contains('calm') || (mqMotion && mqMotion.matches));
-      st.big = !!(opts.bigText || de.classList.contains('big-text'));
+      st.still = !!(opts.calm || (own && de.classList.contains('calm')) || (mqMotion && mqMotion.matches));
+      st.big = !!(opts.bigText || (own && de.classList.contains('big-text')));
     }
     function applyClasses() {
       const c = ['vt', 'm-' + st.mode];
@@ -1403,6 +1747,7 @@
       if (st.float && st.corner.charAt(0) === 't') c.push('ct');
       if (st.noSheet) c.push('nosheet');
       if (st.pause) c.push('paused');
+      if (!st.pageMarks) c.push('sys');   // a page's own @font-face (even one named like ours) never sets the card's type
       const s = c.join(' ');
       if (wrap.className !== s) wrap.className = s;
     }
@@ -1503,15 +1848,23 @@
         decision: R.decision || { action: 'allow', pauseSeconds: 0, reasons: [], help: [] },
         quotesVerified: R.quotesVerified,
         counts: R.counts && typeof R.counts === 'object' ? R.counts : null,
+        minimumCost: R.minimumCost && typeof R.minimumCost === 'object' ? R.minimumCost : null,
+        stacked: R.stacked && typeof R.stacked === 'object' ? R.stacked : null,
         saferAction: R.saferAction || (R.decision && R.decision.saferAction) || null
       };
     }
     // The smallest visible element whose own text holds the quote (first visible one in reading order).
+    // Remembered only for one render() (cleared at its start): a miss is never kept, and a hit is used only while the element is still
+    // in the page and still holds the words, so a page that changed its wording does not keep an outline on the old element.
     const quoteCache = new Map();
     function findByQuote(q) {
       q = clean(String(q || '')).toLowerCase();
       if (q.length < 4 || q.length > 200) return null;
-      if (quoteCache.has(q)) { const c = quoteCache.get(q); if (!c || c.isConnected) return c; }
+      if (quoteCache.has(q)) {
+        const c = quoteCache.get(q);
+        if (c && c.isConnected && clean(c.textContent || '').toLowerCase().indexOf(q) >= 0) return c;
+        quoteCache.delete(q);
+      }
       let found = null, fallback = null;
       const tw = doc.createTreeWalker(rootEl, 4, null);
       for (let n = tw.nextNode(), k = 0; n && k < 20000; n = tw.nextNode(), k++) {
@@ -1534,7 +1887,7 @@
         if (found) break;
       }
       const res = found || fallback;
-      quoteCache.set(q, res);
+      if (res) quoteCache.set(q, res);
       return res;
     }
     // A finding with no element to outline: say so, and show the words it was read from, so the card never highlights nothing in silence.
@@ -1542,7 +1895,8 @@
       const ev = (f.evidence || []).filter(function (e) { return e && e.quote && e.source === 'page'; })[0];
       if (!ev) return '';
       const q = String(ev.quote).replace(/\s+/g, ' ').trim();
-      return q.length > 140 ? q.slice(0, 137) + '...' : q;
+      // the page's words sit inside Veto's sentence: isolated (FSI ... PDI), so a right-to-left run cannot reorder what is around it
+      return '\u2068' + (q.length > 140 ? q.slice(0, 137) + '...' : q) + '\u2069';
     }
     function buildDefs() {
       const R = st.report;
@@ -1855,7 +2209,7 @@
       st.raf2 = raf(place);
     }
     // the card shows unless the reader chose marks only, or the host hides the bottom sheet ({ sheet: false })
-    function hasCard() { return st.mode !== 'markup' && !(st.noSheet && st.sheet); }
+    function hasCard() { return st.mode !== 'markup' && st.mode !== 'none' && !(st.noSheet && st.sheet); }
     function isCollapsed() { return st.collapsed != null ? st.collapsed : st.sheet; }
     function layout() {
       if (st.destroyed) return;
@@ -1944,7 +2298,7 @@
       }
 
       // 4) numbered markers at the top-left outside corner of each finding's first mark
-      const showPins = st.mode !== 'card';
+      const showPins = st.mode !== 'card' && st.mode !== 'none';
       const pinPos = {};
       const placed = [];
       allDefs().forEach(function (d) {
@@ -2061,8 +2415,14 @@
     // 'armed': the pause waits for the commit moment; 'passed': the reader chose to continue; '' otherwise
     function commitState() {
       if (st.pauseOn !== 'commit' || !pauseWanted()) return '';
-      if (st.passed && !(hasSafety() && !st.passed.safety)) return 'passed';
-      return 'armed';
+      return passedHere() ? 'passed' : 'armed';
+    }
+    // A pass is for one step of one page state: the same address (path, query and hash), the same money on the page. Anything else
+    // that changes (a price, a plan, another route) is armed again.
+    function passedHere() {
+      if (!st.passes.length) return false;
+      const url = curUrl(), ms = moneySig(), safe = hasSafety();
+      return st.passes.some(function (p) { return p.url === url && p.money === ms && (!safe || p.safety); });
     }
     function priceText(p) {
       return money(p.amount, p.currency) + (p.period && hasKey('per.' + p.period) ? ' ' + tr('per.' + p.period) : '');
@@ -2087,7 +2447,7 @@
     function commitBanner() {
       const c = commitState();
       if (!c) return null;
-      return mk('p', { class: 'lede armed' + (c === 'passed' ? ' done' : '') }, [c === 'passed' ? tr('commit.passed') : armedText()]);
+      return mk('p', { class: 'lede armed' + (c === 'passed' ? ' done' : '') }, [c === 'passed' ? tx('commit.passed2') : armedText()]);
     }
     function voiceApi() { const v = root.Veto && root.Veto.voice; return v && typeof v.speak === 'function' ? v : null; }
     // quiet text links: Read aloud, Ask someone (and, in the card, Report it). Returns a list of nodes.
@@ -2171,7 +2531,7 @@
       out.push(sentence(tr('voice.verdict', { v: verdictText() })));
       out.push(summaryLive());
       const c = commitState();
-      if (c) out.push(c === 'passed' ? tr('commit.passed') : armedText());
+      if (c) out.push(c === 'passed' ? tx('commit.passed2') : armedText());
       const defs = st.defs.slice().sort(function (a, b) { return (Number(b.f.severity) || 0) - (Number(a.f.severity) || 0); });
       defs.slice(0, 4).forEach(function (d, k) {
         out.push((k + 1) + '. ' + sentence(pk(d.f.title) || d.f.code) + ' ' + sentence(pk(d.f.explain)));
@@ -2195,7 +2555,9 @@
       const pl = payLine(); if (pl) bits.push(pl);
       const q = criticalAsk(); if (q) bits.push(sentence(q));
       let msg = tr('askp.msg', { summary: bits.join(' ') });
-      const u = safeUrl(st.url);
+      // A message that leaves the device carries only where the page is (scheme and host), never its path, query or fragment:
+      // those can hold an order number, a session token or a name.
+      const u = originOnly(st.url);
       if (u) msg += '\n' + tr('askp.page', { url: shortUrl(u) });
       return msg;
     }
@@ -2290,12 +2652,7 @@
     function foundCount() { return counts().total; }
     // every money amount written on the page (to check a computed total against what the page itself shows)
     function pagePrices(el) {
-      const text = textOf(el || rootEl), out = [];
-      [[new RegExp(PRICE_PRE.source, 'gi'), 3], [new RegExp(PRICE_POST.source, 'gi'), 1]].forEach(function (p) {
-        let m, k = 0;
-        while ((m = p[0].exec(text)) && k++ < 400) { const v = parseAmount(m[p[1]]); if (isFinite(v)) out.push(Math.round(v * 100) / 100); }
-      });
-      return out;
+      return findPrices(textOf(el || rootEl));   // [{ amount, currency }]: an amount is compared only with the same currency
     }
     // extras ticked for you: the total without them, shown only when the page itself shows that amount too
     function withoutExtras() {
@@ -2316,7 +2673,8 @@
       });
       const rest = Math.round((p.amount - sum) * 100) / 100;
       if (!n || !(rest > 0)) return null;
-      if (!pagePrices().some(function (v) { return Math.abs(v - rest) < 0.005; })) return null;
+      if (!pagePrices().some(function (v) { return v.currency === cur && Math.abs(v.amount - rest) < 0.005; })) return null;
+      if (pagePrices().some(function (v) { return v.currency === cur && Math.abs(v.amount - rest) < 0.005 && Math.abs(v.amount - p.amount) < 0.005; })) return null;
       return { total: p.amount, rest: rest, currency: cur };
     }
     function totLine(label, value, cls, sub) {
@@ -2420,7 +2778,9 @@
               return (p.count > 1 ? p.count + ' × ' : '') + num(p.units) + ' ' + U;
             }).join(' + ')));
           }
-          out.push(totLine(tr('card.youPay'), money(C.spend.amount, C.spend.currency || cur), 'main'));
+          out.push(totLine(C.approx ? tx('card.youPayAbout') : tr('card.youPay'), money(C.spend.amount, C.spend.currency || cur), 'main'));
+          if (C.covered) out.push(mk('p', { class: 'nf' }, [tx('card.coveredBalance')]));
+          if (C.approx) out.push(mk('p', { class: 'nf' }, [tx('card.approxNote')]));
           if (C.leftoverUnits != null && C.leftoverUnits > 0) {
             const lv = C.leftoverValue && typeof C.leftoverValue.amount === 'number' ? ', ' + tr('card.worth', { v: money(C.leftoverValue.amount, C.leftoverValue.currency || cur) }) : '';
             out.push(totLine(tr('card.leftover', { unit: U }), num(C.leftoverUnits) + lv, '', tr('card.leftoverNote')));
@@ -2432,12 +2792,14 @@
         const outEl = mk('div', { class: 'calc-out', 'aria-live': 'polite' }, []);
         const Ut = root.Veto && root.Veto.util;
         const canCalc = !!(GM && GM.bundles && GM.bundles.length && Ut && typeof Ut.trueCostFor === 'function');
-        const calcKey = canCalc ? JSON.stringify([GM.unit, GM.bundles]) : '';
+        // a typed amount belongs to this item on this page: another item with the same packs starts from its own amount
+        const calcKey = canCalc ? JSON.stringify([GM.unit, GM.bundles, GM.balance || 0, item.name || '', item.elementId || '', item.units == null ? null : item.units, (doc.location && doc.location.href) || '']) : '';
         const typed = canCalc && st.calc && st.calc.key === calcKey ? st.calc.units : null;
-        const show = function (units) {
+        const show = function (units, fractional) {
           let C = null;
+          if (fractional) { setKids(outEl, [mk('p', { class: 'nf' }, [tx('card.calcWhole', { unit: U })])]); return; }
           if (T && T.spend && item.units != null && units === item.units) C = T;
-          else if (units > 0 && canCalc) C = Ut.trueCostFor(GM.bundles, units, GM.balance || 0);
+          else if (units > 0 && canCalc) C = Ut.trueCostFor(GM.bundles, units, GM.balance || 0, { currency: GM.currency });
           setKids(outEl, units > 0 ? linesFor(C, units) : null);
         };
         const kids = [mk('h3', null, [tr('card.trueCost')])];
@@ -2445,9 +2807,10 @@
           const inp = mk('input', { type: 'number', id: 'vt-calc', inputmode: 'numeric', min: '1', step: '1', 'data-act': 'calc',
             value: String(typed != null ? typed : (item.units != null ? item.units : '')) });
           inp.addEventListener('input', function () {
-            const n = Math.round(Number(inp.value));
+            // whole units only: 1.5 is not rounded into 2 (a different quantity), it is asked again
+            const raw = Number(inp.value), n = Number.isInteger(raw) && raw > 0 ? raw : 0;
             st.calc = { key: calcKey, units: n > 0 ? n : null };
-            show(n > 0 ? n : 0);
+            show(n, inp.value !== '' && raw > 0 && !Number.isInteger(raw));
           });
           // The page must not see the keys typed here (a game may use them as shortcuts).
           ['keydown', 'keyup', 'keypress'].forEach(function (t) { inp.addEventListener(t, function (e) { e.stopPropagation(); }); });
@@ -2519,11 +2882,11 @@
     }
     function renderSrList() {
       // without the card (marks only, or the host hides the sheet): keep a text equivalent of every mark for screen readers
-      if (hasCard() || !st.report || !st.report.findings.length) { setKids(srList, null); return; }
+      if (hasCard() || st.mode === 'none' || !st.report || !st.report.findings.length) { setKids(srList, null); return; }
       const cs = commitState();
       setKids(srList, [
         mk('h2', null, ['Veto: ' + tr('card.tricks')]),
-        cs ? mk('p', null, [cs === 'passed' ? tr('commit.passed') : armedText()]) : null,
+        cs ? mk('p', null, [cs === 'passed' ? tx('commit.passed2') : armedText()]) : null,
         mk('ol', null, listDefs().map(function (d) {
           return mk('li', null, [pk(d.f.title) + '. ' + pk(d.f.explain) + (d.f.ask ? ' ' + tr('card.ask') + ' ' + pk(d.f.ask) : '')]);
         }))
@@ -2571,11 +2934,17 @@
         const cur = T.spend.currency || 'EUR';
         const U = noMarks(unitWord(T.unit || 'units', false));
         const plan = T.plan.map(function (p) { return (p.count > 1 ? p.count + ' × ' : '') + num(p.units); }).join(' + ') + ' ' + U;
-        let s = tr('pause.answerCost', { plan: plan, v: B(money(T.spend.amount, cur)) });
+        let s = T.approx ? tx('pause.answerCostAbout', { plan: plan, v: B(money(T.spend.amount, cur)) }) : tr('pause.answerCost', { plan: plan, v: B(money(T.spend.amount, cur)) });
         // the pack behind the button the reader pressed, if its price is on the button and matches one pack
         const item = T.item || {};
         const pr = P0 && P0.pending && P0.pending.label ? parsePrice(P0.pending.label) : null;
-        const packs = pr && Array.isArray(T.bundles) ? T.bundles.filter(function (b) { return b && typeof b.price === 'number' && Math.abs(b.price - pr.amount) < 0.005; }) : [];
+        let packs = pr && Array.isArray(T.bundles) ? T.bundles.filter(function (b) { return b && typeof b.price === 'number' && (b.currency || 'EUR') === pr.currency && Math.abs(b.price - pr.amount) < 0.005; }) : [];
+        if (packs.length > 1 && P0.pending.el) {
+          // the same price on two packs: the control the reader pressed is, or sits inside, one pack's element
+          const ids = [];
+          for (let q = P0.pending.el, k = 0; q && k < 6; q = q.parentElement, k++) { const v = markAttr(q, 'data-veto-id') || q.id; if (v) ids.push(String(v)); }
+          packs = packs.filter(function (b) { return b.elementId != null && ids.indexOf(String(b.elementId)) >= 0; });
+        }
         const left = packs.length === 1 && typeof item.units === 'number' ? packs[0].units + (Number(T.balance) || 0) - item.units : null;
         if (left != null && left >= 0 && !(Math.abs(packs[0].price - T.spend.amount) < 0.005)) {
           if (left > 0) s += ' ' + tr('pause.answerChosen', { n: B(num(left)), unit: U });
@@ -2590,19 +2959,92 @@
       const months = typeof mt === 'number' && (!C.minTerm.unit || C.minTerm.unit === 'months') ? mt : null;
       if (months && months > 1) {
         // the engine's own minimum total if it gives one, else the monthly price times the minimum term
-        const mtot = (R.minimumCost && R.minimumCost.total) || C.minTotal || C.minimumTotal || (R.trueCost && R.trueCost.minTotal) || null;
+        const mtot = (R.minimumCost && R.minimumCost.total) || C.minTotal || C.minimumTotal || (R.trueCost && R.trueCost.minTotal) || (C.minTerm.prepaid && C.minTerm.billed) || null;
         const mv = mtot && typeof mtot === 'object' ? (typeof mtot.amount === 'number' ? mtot : (mtot.value && typeof mtot.value.amount === 'number' ? mtot.value : null)) : null;
         const p = C.price && C.price.value;
         let total = mv ? { amount: mv.amount, currency: mv.currency || 'EUR' } : null;
-        if (!total && p && typeof p.amount === 'number' && p.period === 'month') total = { amount: Math.round(p.amount * months * 100) / 100, currency: p.currency || 'EUR' };
+        if (!total && !C.minTerm.prepaid && p && typeof p.amount === 'number' && p.period === 'month') total = { amount: Math.round(p.amount * months * 100) / 100, currency: p.currency || 'EUR' };
         if (total) return out(tr('pause.answerMin', { n: B(num(months)), v: B(money(total.amount, total.currency)) }));
       }
       const sa = R.saferAction;
       if (sa && sa.why) { const w = noMarks(sentence(pk(sa.why))); if (w) return out(w); }
       return null;
     }
+    // The moment a pause is about: the tricks and where they sit, the promises that fail, and the price they are about. Two sign-ups
+    // with different fine print or prices are not the same moment.
     function pauseKey(R) {
-      return (R.findings || []).map(function (f) { return f.code + ':' + (f.elementIds || []).join(','); }).sort().join('|') || 'pause';
+      const f = (R.findings || []).map(function (x) { return x.code + ':' + (x.elementIds || []).join(','); });
+      const g = (R.truthGaps || []).map(function (x) { return 'gap:' + (x.kind || '') + ':' + (x.claim && x.claim.ref != null ? x.claim.ref : ''); });
+      return f.concat(g).sort().join('|') + (f.length || g.length ? '|' : '') + 'm' + moneySig();
+    }
+    // ------------------------------------------------------------------ what a pause is bound to (the transaction fingerprint)
+    // Not a secret and never stored: a short hash of the address (path, query and hash route), where the action goes, what the
+    // control says in letters, the amounts on the control and in the report, and the options that are ticked or chosen. If any of
+    // it changes between the press and "Continue", the person is asked again.
+    function hash(str) {
+      let a = 5381, b = 52711;
+      for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = ((a * 33) ^ c) >>> 0; b = ((b * 31) + c) >>> 0; }
+      return a.toString(36) + b.toString(36) + str.length.toString(36);
+    }
+    function curUrl() { try { return docRoot && win.location ? String(win.location.href) : String(st.url || ''); } catch (e) { return String(st.url || ''); } }
+    function amountBits(o) { return o && typeof o.amount === 'number' ? o.amount.toFixed(2) + String(o.currency || '') + String(o.period || '') : ''; }
+    function moneyBits() {
+      const R = st.report, out = [];
+      if (!R) return out;
+      const C = R.commitment || {};
+      if (C.price && C.price.value) out.push('p' + amountBits(C.price.value));
+      if (C.minTerm && C.minTerm.value != null) out.push('t' + (typeof C.minTerm.value === 'object' ? JSON.stringify(C.minTerm.value) : C.minTerm.value) + String(C.minTerm.unit || ''));
+      const T = R.trueCost;
+      if (T && T.spend) out.push('s' + amountBits(T.spend));
+      const M = R.minimumCost;
+      if (M && M.total) out.push('m' + amountBits(M.total));
+      return out;
+    }
+    function moneySig() { return hash(moneyBits().join('|')); }
+    // form properties read from the prototype: a field named "action" or "submit" must not stand in for them
+    function formGet(form, prop) {
+      try {
+        const d = win.HTMLFormElement && Object.getOwnPropertyDescriptor(win.HTMLFormElement.prototype, prop);
+        return d && d.get ? String(d.get.call(form) || '') : '';
+      } catch (e) { return ''; }
+    }
+    function targetBits(ctl, form, submitter) {
+      const out = [ctl.tagName.toUpperCase()];
+      try {
+        if (form) {
+          out.push((submitter && submitter.getAttribute && submitter.hasAttribute('formaction') ? String(submitter.formAction || '') : '') || formGet(form, 'action'));
+          out.push(String((submitter && submitter.hasAttribute && submitter.hasAttribute('formmethod') ? submitter.formMethod : '') || formGet(form, 'method')).toLowerCase());
+        } else if (ctl.tagName.toUpperCase() === 'A') out.push(String(ctl.href || ''));
+      } catch (e) { /* ignore */ }
+      return out;
+    }
+    function choiceBits(scope) {
+      const out = [];
+      let list = [];
+      try { list = scope.querySelectorAll('input[type=checkbox],input[type=radio],input[type=number],input[type=range],select'); } catch (e) { list = []; }
+      for (let i = 0; i < list.length && i < 300; i++) {
+        const el = list[i];
+        if (overlayOf(el)) continue;
+        const tag = el.tagName.toUpperCase();
+        const nm = String(el.getAttribute('name') || el.id || i);
+        if (tag === 'SELECT') {
+          const sel = [];
+          for (let k = 0; k < el.options.length; k++) if (el.options[k].selected) sel.push(el.options[k].value);
+          out.push(nm + '=' + sel.join(','));
+        } else if (el.type === 'checkbox' || el.type === 'radio') out.push(nm + '=' + (el.checked ? String(el.value) : '-'));
+        else out.push(nm + '=' + String(el.value));
+      }
+      return out;
+    }
+    function fingerprint(ctl, form, submitter) {
+      const full = ctl === form ? '' : ctlText(ctl);
+      const pr = parsePrice(full);
+      // the letters of the label only: a ticking clock or a changing count in the label is not a different action
+      const word = full.toLowerCase().replace(/[\d\s.,:;€$£%()\[\]\/\\+\-_*!?'"“”‘’«»]+/g, ' ').trim();
+      // a click on a submit button and the submit it causes are one step: the form is the button's own form either way
+      const f = form || (ctl.form && ctl.form.nodeType === 1 && ctl !== form ? ctl.form : null);
+      const sub = form ? submitter : (f ? ctl : null);
+      return hash([curUrl(), targetBits(ctl, f, sub || (f ? ctl : null)).join('~'), word, pr ? amountBits(pr) : '', moneyBits().join('|'), choiceBits(f || rootEl).join('|')].join('\u241f'));
     }
     function pauseNode() {
       const R = st.report, P0 = st.pause;
@@ -2623,15 +3065,20 @@
           mk('p', { class: 'wait sr' + (P0.ready ? ' ready' : ''), id: 'vt-pz-wait' }, [P0.ready ? tr('pause.ready') : tr('pause.wait', { s: rem })])
         ] : null,
         mk('p', { class: 'lead2', id: 'vt-pz-lead' }, [pauseLead(P0)]),
-        P0.pending && P0.pending.label ? mk('p', { class: 'held' }, [tr('pause.heldWhat', { what: P0.pending.label })]) : null,
+        // the page's own words for the button are quoted, apart from Veto's fixed text (they never become a label of a Veto control)
+        P0.pending && P0.pending.label ? mk('p', { class: 'held' }, [tx('pause.pressed'), ' ', mk('q', { class: 'pg' }, [noMarks(P0.pending.label)])]) : null,
+        P0.pending && P0.pending.replayable === false ? mk('p', { class: 'note2', role: 'status' }, [tx('pause.scriptHeld')]) : null,
+        P0.changed ? mk('p', { class: 'note2', role: 'status' }, [tx('pause.changed')]) : null,
+        P0.busy ? mk('p', { class: 'note2', role: 'status' }, [tx('pause.busy')]) : null,
+        P0.failed ? mk('p', { class: 'note2', role: 'status' }, [tx('pause.replayFailed')]) : null,
         q ? mk('p', { class: 'qq' }, [tr('card.ask') + ' ', mk('i', null, [q])]) : null,
         ans ? mk('p', { class: 'qa' }, ans.nodes) : null,
         mk('div', { class: 'acts' }, [
           mk('button', { type: 'button', class: 'btn', 'data-act': 'back' }, [tr('pause.back')]),
           mk('button', { type: 'button', class: 'btn secondary', 'data-act': 'continue', 'aria-disabled': String(!P0.ready), 'aria-describedby': P0.total > 0 ? 'vt-pz-wait' : null },
-            [P0.pending && P0.pending.label ? tr('pause.continueDo', { what: P0.pending.label }) : tr('pause.continue')])
+            [tr('pause.continue')])
         ]),
-        mk('p', { class: 'choice' }, [tr('pause.choice')]),
+        mk('p', { class: 'choice' }, [tr('pause.choice') + ' ' + tx('pause.notLock')]),
         minor ? helpBlock : null,
         reasons.length ? mk('details', { class: 'why' }, [mk('summary', null, [tr('pause.why')]), mk('ul', null, reasons.map(function (r) { return mk('li', null, [r]); }))]) : null,
         minor ? null : helpBlock,
@@ -2653,12 +3100,38 @@
         if (f) f.focus({ preventScroll: true }); else focusHeading();
       }
     }
+    // The pause is bound to a transaction fingerprint. If what it is about changed while it is open (the price, the options, the
+    // address, what the button does), the wait starts again and the person is told: the old "Continue" does not carry over.
+    function pendingFp(p) { try { return p && p.el && p.el.isConnected ? fingerprint(p.el, p.form, p.submitter) : ''; } catch (e) { return ''; } }
+    function syncPause() {
+      const P0 = st.pause;
+      if (!P0 || !P0.pending) return;
+      const fp = pendingFp(P0.pending);
+      if (fp && fp !== P0.fp) restartPause(P0, fp);
+    }
+    function restartPause(P0, fp) {
+      P0.fp = fp; P0.pending.fp = fp; P0.changed = true; P0.failed = false; P0.busy = false;
+      const secs = pauseSecs();
+      P0.total = secs; P0.end = Date.now() + secs * 1000; P0.ready = secs === 0;
+      st.served[P0.key + '|' + fp] = P0.end;
+      if (P0.iv) { clearInterval(P0.iv); P0.iv = 0; }
+      if (!P0.ready) P0.iv = setInterval(tick, 250);
+      st.lastLive = ''; announce(tx('pause.changed'));
+      refreshPause();
+      emit({ type: 'changed' });
+    }
     function maybePause() {
       const R = st.report;
       const want = pauseWanted();
-      if (!want) { if (st.pause && !st.pause.manual) closePause(null, true); else if (st.pause) refreshPause(); return; }
+      if (!R) { if (st.pause) closePause(null, true); return; }
+      if (!want) {
+        // A pause that holds an action is never dropped without the person's choice: the new words are shown and it stays up.
+        if (st.pause && !st.pause.manual && !st.pause.pending) closePause(null, true);
+        else if (st.pause) { syncPause(); refreshPause(); }
+        return;
+      }
       if (st.pauseOn === 'commit') { // the pause waits for the commit moment; if it is open, keep its countdown
-        if (st.pause) refreshPause();
+        if (st.pause) { syncPause(); refreshPause(); }
         return;
       }
       if (!engineWanted()) return;
@@ -2672,30 +3145,57 @@
       openPause(key);
     }
     function focusHeading() { const h = pz.querySelector('#vt-pz-h'); if (h) h.focus({ preventScroll: true }); }
+    // While the sheet is up everything else on the page is inert: the siblings of the host, also the ones the page inserts LATER (a
+    // MutationObserver), and our own card and marks behind the sheet. Only what Veto itself made inert is undone afterwards: an
+    // element the page already held inert stays as it was, and one the page set or cleared meanwhile keeps the page's last choice.
+    function inertOne(el) {
+      if (!el || el === host || el.nodeType !== 1 || st.inertMap.has(el)) return;
+      if (el.hasAttribute('inert')) return;
+      st.inertMap.set(el, { app: false });
+      el.setAttribute('inert', '');
+      if (st.inertMo) st.inertMo.takeRecords();   // our own write is not the page's
+    }
     function setInert(on) {
       if (on) {
         const parent = host.parentNode;
-        const sibs = parent ? Array.prototype.slice.call(parent.children) : [];
-        sibs.concat([dock, pinsEl]).forEach(function (el) {
-          if (el === host || el.hasAttribute('inert')) return;
-          el.setAttribute('inert', '');
-          st.inerted.push(el);
-        });
+        if (parent) Array.prototype.slice.call(parent.children).forEach(inertOne);
+        [dock, pinsEl].forEach(function (el) { if (!el.hasAttribute('inert')) { el.setAttribute('inert', ''); st.inerted.push(el); } });
+        if (parent && win.MutationObserver && !st.inertMo) {
+          st.inertMo = new win.MutationObserver(scoped(function (recs) {
+            if (!st.pause) return;
+            recs.forEach(function (r) {
+              if (r.type === 'childList' && r.target === parent) { for (let i = 0; i < r.addedNodes.length; i++) inertOne(r.addedNodes[i]); }
+              else if (r.type === 'attributes' && r.target.parentNode === parent) {
+                const m = st.inertMap.get(r.target);
+                if (!m) return;
+                if (r.target.hasAttribute('inert')) m.app = true;
+                else { m.app = false; r.target.setAttribute('inert', ''); }   // a page cannot lift it while the sheet is up
+              }
+            });
+            st.inertMo.takeRecords();
+          }));
+          st.inertMo.observe(parent, { childList: true, attributes: true, attributeFilter: ['inert'], subtree: true });
+        }
       } else {
+        if (st.inertMo) { st.inertMo.disconnect(); st.inertMo = null; }
+        st.inertMap.forEach(function (m, el) { if (!m.app) el.removeAttribute('inert'); });
+        st.inertMap.clear();
         st.inerted.forEach(function (el) { el.removeAttribute('inert'); });
         st.inerted = [];
       }
     }
     function openPause(key, pending, manual) {
       const secs = pauseSecs();
-      // the wait is served once per moment: after 'Take me back', a second press resumes the same countdown
+      // the wait is served once per moment and per step: after 'Take me back', a second press of the SAME step resumes the same
+      // countdown; another step (other price, options, address, button) waits afresh
+      const skey = key + '|' + (pending && pending.fp || '');
       let end = Date.now() + secs * 1000;
-      if (st.served[key] != null) end = Math.min(end, st.served[key]); else st.served[key] = end;
+      if (st.served[skey] != null) end = Math.min(end, st.served[skey]); else st.served[skey] = end;
       const ready = secs === 0 || end <= Date.now();
       let focused = activeDeep(doc);
       if (focused === host && sr !== host) focused = sr.activeElement || focused;   // focus inside our own (maybe closed) root
       const prev = pending && pending.el && pending.el.isConnected ? pending.el : focused;
-      st.pause = { key: key, total: secs, end: end, ready: ready, prev: prev, iv: 0, pending: pending || null, manual: !!manual, gap: gapOnly() };
+      st.pause = { key: key, total: secs, end: end, ready: ready, prev: prev, iv: 0, pending: pending || null, manual: !!manual, gap: gapOnly(), fp: pending ? pending.fp : '', changed: false, failed: false, busy: false };
       setKids(pz, pauseNode());
       pz.hidden = false;
       applyClasses();
@@ -2714,7 +3214,7 @@
       st.lastLive = '';
       announce(!ready ? tr('pause.waitLive', { s: left }) : tr('live.paused') + ' ' + tr('pause.ready'));
       if (!ready) st.pause.iv = setInterval(tick, 250);
-      if (pending) emit({ type: 'held', label: pending.label || '' });
+      if (pending) emit({ type: 'held', label: pending.label || '', replayable: pending.replayable !== false });
       schedule();
     }
     // if the frame cannot show the whole sheet below a sticky site header, scroll the window just enough
@@ -2748,6 +3248,21 @@
       if (c) c.setAttribute('aria-disabled', 'false');
       announce(tr('pause.ready'));
     }
+    // "Continue anyway": check once more that the held step is still the step the person looked at.
+    function confirmContinue() {
+      const P0 = st.pause;
+      if (!P0) return;
+      if (!P0.ready) { const w = pz.querySelector('.wait'); announce(w ? w.textContent : tr('pause.wait', { s: P0.total })); st.lastLive = ''; return; }
+      if (P0.pending) {
+        const v = validatePending(P0.pending);
+        if (v !== 'ok' && v !== 'gone') { restartPause(P0, v); return; }   // it changed: ask again, replay nothing
+      }
+      closePause('continue');
+    }
+    function addPass(P0) {
+      st.passes.push({ fp: P0.fp, url: curUrl(), money: moneySig(), safety: hasSafety() });
+      while (st.passes.length > 20) st.passes.shift();
+    }
     function closePause(type, silent) {
       const P0 = st.pause;
       if (!P0) return;
@@ -2762,18 +3277,30 @@
       applyClasses();
       setInert(false);
       const pending = P0.pending;
-      const letThrough = type === 'continue' && !!pending;
-      // the reader chose: do not pause again on this page unless a new safety risk appears
-      if (letThrough) { st.passed = { safety: hasSafety() }; renderCard(); renderSrList(); }
+      // 'Take me back', Escape and a pause that was only dismissed are a cancellation: nothing is let through, nothing is remembered.
+      let outcome = '';
+      if (type === 'continue' && pending) {
+        if (pending.replayable === false) outcome = 'manual';          // a script started it: Veto will not repeat it
+        else outcome = validatePending(pending) === 'ok' && replay(pending) ? 'replayed' : 'failed';
+        // only a step that went through (or that the person will press again themselves) is passed, and only this step
+        if (outcome === 'replayed' || outcome === 'manual') { addPass(P0); renderCard(); renderSrList(); }
+      }
       if (!silent) {
         const prev = P0.prev;
         if (prev && prev.isConnected && typeof prev.focus === 'function' && prev !== doc.body) { try { prev.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
         else { const tg = dock.querySelector('.tg'); if (tg) tg.focus({ preventScroll: true }); }
       }
-      // then let the held action through, exactly once
-      if (letThrough) { replay(pending); st.lastLive = ''; announce(tr('pause.continued')); }
+      st.lastLive = '';
+      if (outcome === 'replayed') announce(tr('pause.continued'));
+      else if (outcome === 'manual') announce(tx('pause.pressAgain'));
+      if (outcome === 'failed') {
+        // report it, keep protection on, and say so on a sheet the person can read (no pass was recorded)
+        emit({ type: 'replay-failed' });
+        openPause(P0.key, null, true);
+        if (st.pause) { if (st.pause.iv) { clearInterval(st.pause.iv); st.pause.iv = 0; } st.pause.failed = true; st.pause.total = 0; st.pause.ready = true; refreshPause(); announce(tx('pause.replayFailed')); }
+      }
       if (type && typeof opts.onAction === 'function') {
-        try { opts.onAction({ type: type, report: st.report, replayed: !!(type === 'continue' && pending) }); } catch (e) { if (root.console) root.console.error('[veto-sensor] onAction failed', e); }
+        try { opts.onAction({ type: type, report: st.report, replayed: outcome === 'replayed', outcome: outcome }); } catch (e) { if (root.console) root.console.error('[veto-sensor] onAction failed', e); }
       }
     }
 
@@ -2794,20 +3321,41 @@
     }
     function commitIds() {
       const ids = new Set(), R = st.report;
-      if (R) R.findings.forEach(function (f) { if (f.code === 'stacked_pressure' || f.code === 'payment_pressure') (f.elementIds || []).forEach(function (x) { ids.add(String(x)); }); });
+      if (!R) return ids;
+      // the engine keeps the stacked-pressure summary apart from the findings (report.stacked); an older engine listed it as a finding
+      if (R.stacked && Array.isArray(R.stacked.elementIds)) R.stacked.elementIds.forEach(function (x) { ids.add(String(x)); });
+      R.findings.forEach(function (f) { if (f.code === 'stacked_pressure' || f.code === 'payment_pressure') (f.elementIds || []).forEach(function (x) { ids.add(String(x)); }); });
       return ids;
     }
-    function ctlLabel(el) {
+    // The full words of a control: what decides whether it is a commit control (never the shortened display text).
+    function ctlText(el) {
       const tag = el.tagName.toUpperCase();
-      let t = nameOf(el, tag, controlRole(el, tag) || 'button');
+      return nameOf(el, tag, controlRole(el, tag) || 'button');
+    }
+    function ctlLabel(el) {
+      let t = ctlText(el);
       if (t.length > 48) t = t.slice(0, 45).trim() + '…';
       return t;
     }
+    // A control the browser itself would not activate is not a commit control. A page's aria-disabled alone does not make a
+    // working native button inert (a script can still act on it), so it only counts on controls that are not native ones.
+    function nativeAction(el) {
+      const tag = el.tagName.toUpperCase();
+      if (tag === 'BUTTON' || tag === 'SUMMARY') return true;
+      if (tag === 'A') return el.hasAttribute('href');
+      if (tag === 'INPUT') { const ty = (el.getAttribute('type') || '').toLowerCase(); return ty === 'submit' || ty === 'button' || ty === 'image' || ty === 'reset'; }
+      return false;
+    }
+    function operable(el) {
+      if (!el) return false;
+      try { if (el.matches && el.matches(':disabled')) return false; } catch (e) { /* ignore */ }
+      return !(el.getAttribute('aria-disabled') === 'true' && !nativeAction(el));
+    }
     function isCommitCtl(el) {
-      if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+      if (!operable(el)) return false;
       const group = markGroup(el, rootEl).toLowerCase();
       if (NOT_COMMIT_GROUPS.has(group)) return false;
-      const text = ctlLabel(el);
+      const text = ctlText(el);
       const U = root.Veto && root.Veto.util;
       const declines = U && typeof U.isDecline === 'function' ? (U.isDecline(text) || (U.isReject && U.isReject(text))) : DECLINE_FALLBACK.test(text);
       if (declines) return false;
@@ -2820,21 +3368,22 @@
     // A fine-print pause holds only the sign-up for the offer the fine print is about: a control next to the
     // contradicted promise, or one whose own box shows the offer's price (so 'Sans engagement' at another price passes).
     function tiedToGap(el) {
-      if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return false;
+      if (!operable(el)) return false;
       const group = markGroup(el, rootEl).toLowerCase();
       if (group === 'consent' || group === 'nav' || group === 'cancel' || group === 'addon') return false;
-      const text = ctlLabel(el);
+      const text = ctlText(el);
       const U = root.Veto && root.Veto.util;
       if (U && typeof U.isDecline === 'function' ? (U.isDecline(text) || (U.isReject && U.isReject(text))) : DECLINE_FALLBACK.test(text)) return false;
       const R = st.report, C = R && R.commitment;
       const pv = C && C.price && C.price.value;
       const price = pv && typeof pv.amount === 'number' ? pv.amount : null;
+      const priceCur = pv && pv.currency ? pv.currency : 'EUR';
       const claims = bindingGaps().map(function (x) { return x.claim && x.claim.ref != null ? resolve(x.claim.ref) : null; }).filter(Boolean);
       for (let p = el, k = 0; p && k < 6 && p !== rootEl && p !== doc.body && rootEl.contains(p); p = p.parentElement, k++) {
         if (claims.some(function (c) { return p.contains(c); })) return true;
         if (textOf(p).length > 600) break;
         const prices = pagePrices(p);
-        if (prices.length) return price != null && prices.some(function (v) { return Math.abs(v - price) < 0.005; });
+        if (prices.length) return price != null && prices.some(function (v) { return v.currency === priceCur && Math.abs(v.amount - price) < 0.005; });
       }
       return false;
     }
@@ -2842,59 +3391,108 @@
       if (gapOnly()) return tiedToGap(ctl);
       return isCommitCtl(ctl) || (bindingGaps().length > 0 && tiedToGap(ctl));
     }
-    function onActivate(e) {
-      if (st.bypass || st.destroyed || st.pause || commitState() !== 'armed') return;
+    // What this event is, if it is a step Veto holds: { kind, ctl, form, submitter } or null.
+    function classify(e) {
       const path = e.composedPath ? e.composedPath() : [e.target];
-      if (path.indexOf(host) >= 0) return;
+      if (path.indexOf(host) >= 0) return null;
       let kind = 'click', ctl = null, form = null, submitter = null;
       if (e.type === 'submit') {
         kind = 'submit'; form = e.target;
-        if (!form || form.nodeType !== 1 || !rootEl.contains(form)) return;
+        if (!form || form.nodeType !== 1 || !rootEl.contains(form)) return null;
         submitter = e.submitter || null;
         ctl = submitter && rootEl.contains(submitter) ? submitter : form.querySelector('button:not([type]),button[type=submit],input[type=submit],input[type=image]');
         if (!ctl) {
           const g = PAGE_MARKS ? (form.closest('[data-veto-group]') || form.querySelector('[data-veto-group="pay"]')) : null;
-          if (!(g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay')) return;
-          if (gapOnly()) return;
+          if (!(g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay')) return null;
+          if (gapOnly()) return null;
           ctl = form;
-        } else if (!pausesAt(ctl)) return;
+        } else if (!pausesAt(ctl)) return null;
       } else {
         ctl = controlIn(path);
-        if (!ctl) return;
+        if (!ctl) return null;
         if (e.type === 'keydown') {
-          if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+          if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return null;
           const tag = ctl.tagName.toUpperCase();
-          if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'SUMMARY') return; // native controls fire a click
+          if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'SUMMARY') return null; // native controls fire a click
           kind = 'key';
         }
-        if (!pausesAt(ctl)) return;
+        if (!pausesAt(ctl)) return null;
       }
+      return { kind: kind, ctl: ctl, form: form, submitter: submitter };
+    }
+    // Did a person start this? A script-made click or key is isTrusted:false. A submit event is made by the browser either way,
+    // so it counts only inside a real gesture (the transient activation of the last key press or click).
+    function startedByPerson(e) {
+      if (st.trustSynthetic) return true;
+      if (e.isTrusted === false) return false;
+      if (e.type === 'submit') {
+        const ua = win.navigator && win.navigator.userActivation;
+        if (ua && typeof ua.isActive === 'boolean') return ua.isActive;
+      }
+      return true;
+    }
+    function onActivate(e) {
+      if (st.destroyed) return;
+      if (st.bypass) { if (st.probe && e.type === st.probe.type) st.probe.seen = true; return; }   // Veto's own replay
+      if (st.pauseOn !== 'commit' || !(pauseWanted() || st.pause)) return;
+      const c = classify(e);
+      if (!c) return;
+      // A pause is open: one decision at a time. Another step is held back, not queued and not let through.
+      if (st.pause) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (!st.pause.busy) { st.pause.busy = true; refreshPause(); }
+        st.lastLive = ''; announce(tx('pause.busy'));
+        return;
+      }
+      if (!pauseWanted()) return;
+      const person = startedByPerson(e);
+      const fp = fingerprint(c.ctl, c.form, c.submitter);
+      // a step the person already chose to continue, and nothing about it changed: not held again
+      const safe = hasSafety();
+      if (person && st.passes.some(function (p) { return p.fp === fp && (!safe || p.safety); })) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      openPause(pauseKey(st.report), { el: ctl, kind: kind, key: e.key, code: e.code, form: form, submitter: submitter, label: ctl === form ? '' : ctlLabel(ctl) });
+      openPause(pauseKey(st.report), { el: c.ctl, kind: c.kind, key: e.key, code: e.code, form: c.form, submitter: c.submitter,
+        label: c.ctl === c.form ? '' : ctlLabel(c.ctl), fp: fp, replayable: person });
     }
+    // The held step is still there and is still the same step? 'ok', 'gone', or the new fingerprint (it changed).
+    function validatePending(p) {
+      if (!p || !p.el || !p.el.isConnected || !rootEl.contains(p.el)) return 'gone';
+      if (p.kind === 'submit') {
+        if (!p.form || !p.form.isConnected || !rootEl.contains(p.form)) return 'gone';
+        if (p.submitter && (!p.submitter.isConnected || !rootEl.contains(p.submitter) || p.submitter.form !== p.form || !operable(p.submitter))) return 'gone';
+      } else if (!operable(p.el)) return 'gone';
+      const fp = fingerprint(p.el, p.form, p.submitter);
+      return fp === p.fp ? 'ok' : fp;
+    }
+    // Let the held step through, exactly as it was: the same submit with the same submitter, the same key, the same click.
+    // Returns true only if the page received it. If it cannot be reproduced exactly (no submit button to send it with, a form that
+    // refuses it), nothing is sent: a submit is never retried without its submitter.
     function replay(p) {
-      const el = p.el;
-      if (!el || !el.isConnected) return false;
-      st.bypass = true;
+      const probe = { type: p.kind === 'submit' ? 'submit' : p.kind === 'key' ? 'keydown' : 'click', seen: false };
+      st.bypass = true; st.probe = probe;
       try {
         if (p.kind === 'submit' && p.form) {
-          if (typeof p.form.requestSubmit === 'function') {
-            try { p.form.requestSubmit(p.submitter && p.submitter.isConnected ? p.submitter : undefined); } catch (e) { p.form.requestSubmit(); }
-          } else p.form.submit();
+          const FP = win.HTMLFormElement && win.HTMLFormElement.prototype;
+          if (FP && typeof FP.requestSubmit === 'function') FP.requestSubmit.call(p.form, p.submitter || undefined);
+          else if (FP && !p.submitter && typeof FP.submit === 'function') { FP.submit.call(p.form); probe.seen = true; }
+          else return false;
         } else if (p.kind === 'key') {
-          el.dispatchEvent(new win.KeyboardEvent('keydown', { key: p.key, code: p.code, bubbles: true, cancelable: true, composed: true }));
-        } else if (typeof el.click === 'function') el.click();
-        else el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, composed: true }));
-        return true;
+          p.el.dispatchEvent(new win.KeyboardEvent('keydown', { key: p.key, code: p.code, bubbles: true, cancelable: true, composed: true }));
+        } else if (typeof p.el.click === 'function') p.el.click();
+        else p.el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, composed: true }));
+        return probe.seen;
       } catch (e) {
         if (root.console) root.console.error('[veto-sensor] could not replay the held action', e);
         return false;
-      } finally { st.bypass = false; }
+      } finally { st.bypass = false; st.probe = null; }
     }
     listen(win, 'click', onActivate, true);
     listen(win, 'keydown', onActivate, true);
     listen(win, 'submit', onActivate, true);
+    // a route change inside the page (back button, #hash) while a step is held: look again
+    listen(win, 'hashchange', function () { if (st.pause) { syncPause(); } });
+    listen(win, 'popstate', function () { if (st.pause) { syncPause(); } });
 
     // ------------------------------------------------------------------ interaction (one delegated listener)
     function flash(i) {
@@ -2948,10 +3546,7 @@
       else if (act === 'speak') toggleSpeak(b.getAttribute('data-where') === 'pause' ? 'pause' : 'card');
       else if (act === 'askp') askSomeone(b.getAttribute('data-where') === 'pause' ? 'pause' : 'card', b);
       else if (act === 'back') closePause('back');
-      else if (act === 'continue') {
-        if (st.pause && !st.pause.ready) { const w = pz.querySelector('.wait'); announce(w ? w.textContent : tr('pause.wait', { s: st.pause.total })); st.lastLive = ''; return; }
-        closePause('continue');
-      }
+      else if (act === 'continue') confirmContinue();
     });
     listenOwn(wrap, 'keydown', function (e) {
       if (st.pause && e.key === 'Tab') {
@@ -3020,7 +3615,7 @@
     function setOptions(o) {
       if (!o) return;
       if (o.lang != null) st.lang = normLang(o.lang);
-      if (o.mode != null) st.mode = (o.mode === 'markup' || o.mode === 'card') ? o.mode : 'both';
+      if (o.mode != null) st.mode = (o.mode === 'markup' || o.mode === 'card' || o.mode === 'none') ? o.mode : 'both';   // 'none': no marks and no card, the pause stays armed
       if (o.minor != null) st.minor = !!o.minor;
       if (o.skipPause != null) st.skipPause = !!o.skipPause;
       if (o.calm != null) opts.calm = !!o.calm;
@@ -3043,6 +3638,8 @@
     }
     function render() {
       if (st.destroyed) return;
+      quoteCache.clear();   // the report or the page changed: no old answer survives a render
+      UGC = new WeakMap();
       ensureAttached();
       pinHost();
       syncEnv();
@@ -3058,7 +3655,7 @@
       renderSrList();
       observeAnchors();
       maybePause();
-      if (!st.pause) announce(summaryLiveFull());
+      if (!st.pause && st.mode !== 'none') announce(summaryLiveFull());
       schedule();
     }
 
@@ -3074,12 +3671,12 @@
         if (st.destroyed) return;
         if (o) setOptions(o);
         st.report = normReport(next);
-        if (!st.report) { st.dismissedKey = null; st.passed = null; st.served = {}; }
+        if (!st.report) { st.dismissedKey = null; st.passes = []; st.served = {}; }
         render();
       }),
       relayout: schedule,
       /** { attached, reattached, gaveUp }: whether the host is in the document, and how often Veto put it back after the page removed it */
-      hostState: function () { return { attached: host.isConnected, reattached: st.reattached, gaveUp: st.gaveUp }; },
+      hostState: function () { return { attached: hostPlaced(), reattached: st.reattached, gaveUp: st.gaveUp }; },
       /** Open the pause sheet now (for demos): uses the report's own wait; no action is held. */
       pauseNow: scoped(function () {
         if (st.destroyed || !st.report) return false;
@@ -3092,7 +3689,8 @@
       pauseState: function () {
         const c = commitState();
         return { pauseOn: st.pauseOn, armed: c === 'armed', passed: c === 'passed', open: !!st.pause,
-          ready: !!(st.pause && st.pause.ready), held: st.pause && st.pause.pending ? (st.pause.pending.label || 'form') : '' };
+          ready: !!(st.pause && st.pause.ready), held: st.pause && st.pause.pending ? (st.pause.pending.label || 'form') : '',
+          replayable: !!(st.pause && st.pause.pending && st.pause.pending.replayable !== false), failed: !!(st.pause && st.pause.failed) };
       },
       destroy: function () {
         if (st.destroyed) return;
@@ -3119,6 +3717,7 @@
       snapshot: snapshot,
       examples: examples,
       owned: owned,
+      elementOf: elementOf,
       claim: claim,
       mount: mount,
       watch: watch,

@@ -10,10 +10,11 @@ pressure tricks, pre-ticked extras, hidden fees and promises the fine print brea
 
 It does not read form fields you type into (it only notes that a card-number field exists, to recognise a
 payment page), cookies, passwords, your history, other tabs, or anything outside the page you are looking at.
-It does not run in sub-frames, so embedded payment forms from card processors are never read.
+It also runs inside embedded frames of a page (an embedded payment form, for example) and reads them the same way: the words
+and controls on show, never what is typed into them, and each frame is checked on its own, on your device.
 
-When you open the popup, it asks the page for the text you have selected, if any, to fill the "Check a message"
-box. That text stays in the popup, is checked there, and is gone when the popup closes. With the feedback log on
+The popup reads the text you have selected on the page only when you press its "Use the text I selected on the page" button (opening the
+popup reads nothing), to fill the "Check a message" box. That text stays in the popup, is checked there, and is gone when the popup closes. With the feedback log on
 (see below) the popup also has a "Veto missed a trick" button that asks the page for the selection the same way.
 Text inside a form field is never read for it.
 

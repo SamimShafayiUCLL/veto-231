@@ -408,14 +408,43 @@
     b: R('(?:notice\\sof|préavis\\sde|minstens|ten minste|frist\\svon|ankündigung\\svon|mindestens|spätestens)\\s$'),
     a: R('^(?:(?:' + AP + 's?)?\\s(?:written\\s|prior\\s|advance\\s)?notice|\\s(?:op voorhand|vooraf|vooraleer|voordat|vorher|vorab|im voraus|zuvor|vorankündigung|ankündigung|frist))')
   };
-  const AMT = "(\\d{1,3}(?:[.'’]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,4}(?:[.,]\\d{1,2})?)(?:[.,][-–])?";
-  const RE_MONEY = new RegExp('(?:€|EUR|CHF)\\s?' + AMT + '(?![\\d])|' + AMT + '\\s?(?:€|EUR|CHF|euros?|franken)(?![' + LAT + '])', 'gi');
+  // Money comes from the engine's one parser (Veto.util.findPrices); the stand-in below follows the same grammar for when the core is
+  // not loaded: every EU currency + USD/GBP/CHF/CAD, space/dot/comma/apostrophe grouping, either decimal separator, whole numerals only.
+  const NUM_S = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-\\u2013])?)(?!\\d)';
+  const CUR_S = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|franken|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|ISK)';
+  const RE_MONEY = new RegExp('(?:' + CUR_S + '\\s?[\\-\\u2212]?' + NUM_S + '|' + NUM_S + '\\s?' + CUR_S + '(?![a-z]))', 'gi');
+  const CUR_MAP = { '€': 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', sfr: 'CHF', franken: 'CHF', 'zł': 'PLN', 'kč': 'CZK', lei: 'RON' };
   function amountOf(raw) {
-    raw = String(raw).replace(/['’\s]/g, '');
-    if (/^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(raw)) raw = raw.replace(/\./g, '');
-    return Number(raw.replace(',', '.'));
+    const s = String(raw).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
+    const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
+    if (d && c) { const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','; return Number(s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.')); }
+    if (d || c) {
+      const parts = s.split(d ? '.' : ',');
+      if (parts.length > 2 || (parts[1].length === 3 && parts[0].length <= 3 && parts[0] !== '0')) return Number(parts.join(''));
+      return Number(parts[0] + '.' + parts[1]);
+    }
+    return Number(s);
   }
-  const RE_PER = /^[^.!?€\d]{0,40}?(?:\/\s?|\bper\s|\ba\s|\ban\s|\bpar\s|\bchaque\s|\bevery\s|\beach\s|\belke\s|\bp\.\s?|\bpro\s|\bje\s|\bim\s|\bjed(?:en|es|e)\s)(month|maand|mois|monat|year|jaar|an|année|jahr|week|woche|semaine)(?![A-Za-zÀ-ÖØ-öø-ÿœŒ])|^[^.!?€\d]{0,40}?\b(monthly|maandelijks|mensuel[a-zà-ÿ]*|yearly|annually|annuel[a-zà-ÿ]*|jaarlijks|monatlich|jährlich|wöchentlich)(?![A-Za-zÀ-ÖØ-öø-ÿœŒ])/i;
+  /** Every money amount in a clause: [{ amount, currency, index, end }] (credits are negative). */
+  function moneyIn(s) {
+    s = String(s);
+    if (core && core.util && typeof core.util.findPrices === 'function') {
+      return core.util.findPrices(s).map(function (p) { return { amount: p.amount, currency: p.currency, index: p.index, end: p.index + p.quote.length }; });
+    }
+    const re = new RegExp(RE_MONEY.source, 'gi'), out = [];
+    let m, k = 0;
+    while ((m = re.exec(s)) && k++ < 200) {
+      const nm = new RegExp(NUM_S).exec(m[0]);
+      if (!nm) continue;
+      let amount = amountOf(nm[0]);
+      if (!isFinite(amount)) continue;
+      const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
+      if ((/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index))) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) amount = -Math.abs(amount);
+      out.push({ amount: amount, currency: CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR'), index: m.index, end: m.index + m[0].length });
+    }
+    return out;
+  }
+  const RE_PER = /^[^.!?€$£\d]{0,40}?(?:\/\s?|\bper\s|\ba\s|\ban\s|\bpar\s|\bchaque\s|\bevery\s|\beach\s|\belke\s|\bp\.\s?|\bpro\s|\bje\s|\bim\s|\bjed(?:en|es|e)\s)(month|maand|mois|monat|year|jaar|an|année|jahr|week|woche|semaine)(?![A-Za-zÀ-ÖØ-öø-ÿœŒ])|^[^.!?€$£\d]{0,40}?\b(monthly|maandelijks|mensuel[a-zà-ÿ]*|yearly|annually|annuel[a-zà-ÿ]*|jaarlijks|monatlich|jährlich|wöchentlich)(?![A-Za-zÀ-ÖØ-öø-ÿœŒ])/i;
 
   function periodName(w) {
     w = w.toLowerCase();
@@ -438,17 +467,15 @@
       const durs = durations(s);
       // price with a period
       if (!facts.price) {
-        RE_MONEY.lastIndex = 0;
-        let m;
-        while ((m = RE_MONEY.exec(s))) {
-          const raw = m[1] || m[2];
-          const amount = amountOf(raw);
+        const prices = moneyIn(s);
+        for (let k = 0; k < prices.length; k++) {
+          const pr = prices[k], amount = pr.amount;
           if (!(amount > 0)) continue;
-          const after = s.slice(m.index + m[0].length);
+          const after = s.slice(pr.end);
           const pm = RE_PER.exec(after);
           if (!pm) continue;
           const period = periodName(pm[1] || pm[2]);
-          facts.price = { value: { amount: amount, currency: /CHF|franken/i.test(m[0]) ? 'CHF' : 'EUR', period: period, perMonth: Math.round((period === 'year' ? amount / 12 : period === 'week' ? amount * 52 / 12 : amount) * 100) / 100 }, quote: s };
+          facts.price = { value: { amount: amount, currency: pr.currency, period: period, perMonth: Math.round((period === 'year' ? amount / 12 : period === 'week' ? amount * 52 / 12 : amount) * 100) / 100 }, quote: s };
           break;
         }
       }
@@ -576,7 +603,7 @@
       if (!FMT[k]) FMT[k] = new Intl.NumberFormat(LOCALE[l], { style: 'currency', currency: v.currency || 'EUR' });
       return FMT[k].format(v.amount);
     }
-    catch (e) { return '€' + v.amount.toFixed(2); }
+    catch (e) { return (v.currency && v.currency !== 'EUR' ? v.currency + ' ' : '€') + v.amount.toFixed(2); }
   }
 
   function valueText(field, fact, l) {
@@ -627,7 +654,11 @@
   }
   function sameValue(field, a, b) {
     if (!a || !b) return !a && !b;
-    if (field === 'cancelChannel') return burden(field, a) === burden(field, b);   // one more way to cancel is no extra burden
+    // the channels themselves are compared (a swap of equally heavy ways is still a change); how much it weighs is burden()'s job
+    if (field === 'cancelChannel') {
+      const set = function (f) { return (f.all || [f.value]).slice().sort().join('|'); };
+      return set(a) === set(b) && burden(field, a) === burden(field, b);
+    }
     return JSON.stringify(a.value) === JSON.stringify(b.value);
   }
 
@@ -637,8 +668,11 @@
       const a = oldF[field], b = newF[field];
       if (sameValue(field, a, b)) return;
       const ba = burden(field, a), bb = burden(field, b);
+      // €9 and CHF 9 are not the same number: a price in another currency cannot be called better or worse without a rate
+      const otherCurrency = field === 'price' && a && b && (a.value.currency || 'EUR') !== (b.value.currency || 'EUR');
       let direction;
-      if (ba != null && bb != null) direction = bb > ba ? 'worse' : bb < ba ? 'better' : 'changed';
+      if (otherCurrency) direction = 'unclear';
+      else if (ba != null && bb != null) direction = bb > ba ? 'worse' : bb < ba ? 'better' : 'changed';
       else if (ba == null) direction = field === 'price' ? 'changed' : bb > 0 ? 'worse' : 'better';
       else direction = 'unclear';
       const fromText = each(function (l) { return valueText(field, a, l); });
@@ -649,6 +683,9 @@
         to: b ? b.value : null,
         worse: direction === 'worse',
         direction: direction,
+        incomparable: otherCurrency || undefined,
+        fromAll: field === 'cancelChannel' && a ? (a.all || [a.value]) : undefined,
+        toAll: field === 'cancelChannel' && b ? (b.all || [b.value]) : undefined,
         quotes: { old: a ? a.quote : null, new: b ? b.quote : null },
         label: LABEL[field],
         fromText: fromText,

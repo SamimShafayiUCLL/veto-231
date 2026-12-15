@@ -153,8 +153,8 @@ alone). The held-out misses are listed in `#lab`.
 | Agent guard + MCP server | Built; scripted agent in `#agent`, MCP server passes its protocol test (11 of 11) | The arena's agent is a scripted policy, labelled as a simulation. |
 | Real-model agent pilot | Built and run: 1,890 real runs of 4 open models, in `Veto.pilot` | Small open models only, on our own 9 fictional pages; not a statement about commercial agents. |
 | Scanner, label, terms watch | Built; CLI, Commitment Label with verify, terms diff | Static HTML only; not legal advice. The terms history is fictional. |
-| Browser extension | Prototype; verify passes; run in desktop Chrome and in Firefox on an Android phone (temporary install) | Not published on any add-on store; Edge and Safari not tested. About 600 KB of JS per page. Top frame only. |
-| Tiny model | Held-out accuracy 0.819, macro-F1 0.815 (387 phrases) | Small corpus written by us; a hit is a hint, not a verdict. |
+| Browser extension | Prototype; verify passes; run in desktop Chrome and in Firefox on an Android phone (temporary install) | Not published on any add-on store; Edge and Safari not tested. About 600 KB of JS per page. Runs in every frame; the toolbar popup shows the top frame. |
+| Tiny model | Internal held-out accuracy 0.819, macro-F1 0.815 (387 of our own phrases); on 88 real-page lines macro-F1 0.626 | Small corpus written by us and revised after error analysis; a hit is a hint, not a verdict. |
 | Audit | Real data, 58 sites, 51 scored, sector totals only | A snapshot in time (6 December 2026). |
 | Roadmap | Shown in `#how` as Built now / Prototype / Research per pillar | Nothing on the roadmap is presented as built. No partner or advisor is confirmed yet. |
 

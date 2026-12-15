@@ -143,21 +143,35 @@
   function hostNow() { return (st.summary && st.summary.host) || st.host || ''; }
   function onNotTrick(f) {
     var logged = st.settings.feedbackLog && X.feedback;   // opt-in log; the log checks the setting again itself
-    var wrote = Promise.resolve();
+    var wrote = Promise.resolve('off');
     if (logged) {
       // wait for the write before anything else: the popup can close the moment the person clicks
-      wrote = Promise.resolve(X.feedback.add({ type: 'false_alarm', host: hostNow(), code: f.code, pattern: f.pattern, quote: f.quote,
-        severity: f.severity, stake: f.stake, lang: (st.summary && st.summary.report && st.summary.report.lang) || L() })).catch(function () { return false; });
+      wrote = Promise.resolve(X.feedback.addEx({ type: 'false_alarm', host: hostNow(), code: f.code, pattern: f.pattern, quote: f.quote,
+        severity: f.severity, stake: f.stake, lang: (st.summary && st.summary.report && st.summary.report.lang) || L() })).catch(function () { return 'error'; });
     }
-    return wrote.then(function () { return change(S.withNotTrick(st.settings, hostNow(), f.code, true)); }).then(function () { say(t('notTrickDone') + (logged ? ' ' + t('fbNoted') : '')); });
+    return wrote.then(function (res) {
+      // say "noted" only when the note really is in the log (a note that was already there counts); a failed write is told as failed
+      var noted = res === 'saved' || res === 'duplicate';
+      return change(S.withNotTrick(st.settings, hostNow(), f.code, true), true).then(function (ok) {
+        if (ok === false) return;   // change() already said the settings were not saved
+        say(t('notTrickDone') + (logged ? ' ' + (noted ? t('fbNoted') : t('fbNoteFail')) : ''));
+      });
+    });
   }
   function onUnhide() { change(S.withoutHostNotTricks(st.settings, hostNow())); }
   // Details for the Veto team, copied only when the person asks; they choose whether and where to send them.
   function onCopy(f, btn) {
     var r = st.summary && st.summary.report;
-    var text = ['Veto report: possible false alarm', 'Site: ' + hostNow(), 'Finding: ' + f.code + ' (' + f.pattern + ')',
-      'Quote: ' + (f.quote || '-'), 'Engine: ' + ((r && r.engine) || '?') + ', extension ' + api.runtime.getManifest().version].join('\n');
-    Promise.resolve(navigator.clipboard && navigator.clipboard.writeText(text)).then(function () {
+    // The same privacy scrub as the feedback log: the site is reduced to its domain and the quote is cleaned, so what is copied
+    // never holds more than what the opt-in log would keep.
+    var F = X.feedback;
+    var site = F ? (F.plainHost(hostNow()) || '-') : '-';
+    var quote = F ? F.scrub(f.quote || '', 300) : '';
+    var text = ['Veto report: possible false alarm', 'Site: ' + site, 'Finding: ' + String(f.code || '').replace(/[^a-z_]/g, '') + ' (' + String(f.pattern || '').replace(/[^A-Za-z0-9]/g, '') + ')',
+      'Quote: ' + (quote || '-'), 'Engine: ' + String((r && r.engine) || '?').replace(/[^\w. -]/g, '') + ', extension ' + api.runtime.getManifest().version].join('\n');
+    var cb = navigator.clipboard;
+    if (!F || !cb || typeof cb.writeText !== 'function') { say(t('copyNone')); return; }   // never report a copy that cannot happen
+    Promise.resolve().then(function () { return cb.writeText(text); }).then(function () {
       if (btn) btn.textContent = t('copied');
       say(t('copied'));
     }, function () { say(t('copyFailed')); });
@@ -277,8 +291,8 @@
   function onMissSave() {
     var m = st.miss;
     if (!m || !m.text) return;
-    X.feedback.add({ type: 'missed', host: hostNow(), quote: m.text, kind: m.kind || '', found: m.found, lang: m.lang || L() }).then(function (ok) {
-      if (ok) { m.done = true; render(t('fbMissDone')); }
+    X.feedback.addEx({ type: 'missed', host: hostNow(), quote: m.text, kind: m.kind || '', found: m.found, lang: m.lang || L() }).then(function (res) {
+      if (res === 'saved' || res === 'duplicate') { m.done = true; render(t('fbMissDone')); }
       else say(t('fbMissFail'));
     });
   }
@@ -287,10 +301,12 @@
   function checker() { var V = globalThis.Veto; return V && typeof V.checkMessage === 'function' ? V.checkMessage : null; }
   function msgBlock() {
     if (!checker()) return null;
+    var useSel = h('button', { type: 'button', class: 'btn secondary small', 'data-k': 'msg-sel', on: { click: onUseSelection } }, t('msgUseSel'));
     var ta = h('textarea', { id: 'msg-in', 'data-k': 'msg-in', rows: 4, maxlength: 5000, spellcheck: 'false', value: st.msgText,
-      'aria-describedby': 'msg-priv', on: { input: function () { st.msgText = ta.value; } } });
+      'aria-describedby': 'msg-priv', on: { input: function () { st.msgText = ta.value; clearMsgResult(); } } });
     return h('section', { class: 'p-sec msg' }, h('h2', { text: t('msgHead') }),
       h('label', { for: 'msg-in', class: 'small', text: t('msgLabel') }), ta,
+      h('div', { class: 'row' }, useSel),
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small', 'data-k': 'msg-go', on: { click: onMsg } }, t('msgCheck'))),
       h('p', { class: 'small', id: 'msg-priv', text: t('msgPrivacy') }),
       st.msgRes ? msgResult(st.msgRes) : null);
@@ -317,6 +333,29 @@
       r.verdict !== 'safe' && (r.help || []).length ? h('ul', { class: 'help mt' }, r.help.map(function (x) {
         return h('li', null, h('b', { text: x.name || '' }), x.contact ? ': ' + x.contact : '');
       })) : null);
+  }
+  // The verdict belongs to the text it was made for: editing the text takes it away until the person checks again.
+  function clearMsgResult() {
+    if (!st.msgRes) return;
+    st.msgRes = null;
+    var out = app.querySelector('.msg-out');
+    if (out && out.parentNode) out.parentNode.removeChild(out);
+  }
+  // Run the message check with the current settings (used on the button and again when a setting changes).
+  function recheckMsg() {
+    var text = String(st.msgText || '').trim();
+    var run = checker();
+    if (!run || !text || !st.msgRes) return;
+    var ctry = st.settings && st.settings.country && st.settings.country !== 'auto' ? st.settings.country : undefined;
+    try { st.msgRes = run(text, { minor: !!(st.settings && st.settings.minor), country: ctry, lang: L() }); } catch (e) { st.msgRes = null; }
+  }
+  // The only place the page's selected text is read: a press on this button (explicit: true). Never from a field (the content script checks).
+  function onUseSelection() {
+    if (!st.tab || st.tab.id == null) return;
+    Promise.resolve(api.tabs.sendMessage(st.tab.id, { type: 'veto:selection', explicit: true })).then(function (r) {
+      if (r && r.v === 1 && typeof r.text === 'string' && r.text) { st.msgText = r.text; st.msgRes = null; }
+      render();
+    }, function () { render(); });
   }
   function onMsg() {
     var text = String(st.msgText || '').trim();
@@ -366,6 +405,18 @@
     app.appendChild(head());
     var sum = st.summary;
     var spoken = '';
+    // The page keeps removing Veto's own note: say so first (there is no toolbar badge, Veto has no background script)
+    if (sum && sum.protection === 'lost') {
+      app.appendChild(h('section', { class: 'p-sec', role: 'alert', 'data-k': 'protection-lost' },
+        h('h1', { text: t('protectionLostHead') }), h('p', { class: 'small', text: t('protectionLost') })));
+    }
+    // Reduced protection (a heavy page not watched, a limit hit, a card that could not be drawn): said before anything else, never hidden
+    if (sum && Array.isArray(sum.degraded) && sum.degraded.length) {
+      app.appendChild(h('section', { class: 'p-sec', role: 'alert', 'data-k': 'degraded' },
+        h('h1', { text: t('degradedHead') }),
+        sum.degraded.map(function (d) { return d === 'slow' ? h('p', { class: 'small', text: t('degradedSlow') }) : d === 'partial' ? h('p', { class: 'small', text: t('degradedPartial') }) : d === 'render' ? h('p', { class: 'small', text: t('degradedRender') }) : null; })));
+    }
+    if (sum && sum.limitHit) app.appendChild(h('p', { class: 'small', role: 'alert', 'data-k': 'list-full', text: t('listFull') }));
     if (!sum) {
       var lines = [(!st.url || isWeb(st.url)) ? t('unreachableReload') : t('unreachableBrowser')];
       app.appendChild(stateBlock(t('unreachableHead'), lines));
@@ -394,6 +445,7 @@
     }
     var mb = msgBlock();
     if (mb) app.appendChild(mb);
+    if (st.settings && st.settings.loadError) app.appendChild(h('p', { class: 'small', role: 'alert', 'data-k': 'read-fail', text: t('settingsReadFail') }));
     if (!sum || sum.state !== 'off') app.appendChild(settingsBlock());
     app.appendChild(foot());
     if (focusKey) {
@@ -404,17 +456,18 @@
   }
 
   // ---------- actions ----------
-  function change(patch) {
-    if (st.busy) return Promise.resolve();
-    st.busy = true;
+  // Resolves true when saved, false when not (and says so). save() is serialized and reads the stored settings itself, so quick
+  // clicks never overwrite each other. quietOK = the caller announces the result itself.
+  function change(patch, quietOK) {
     return S.save(patch).then(function (next) {
       st.settings = next;
+      recheckMsg();   // a message verdict made under the old settings (minor, language, country) is made again under the new ones
       return ask('veto:rerun');
     }).then(function (sum) {
       if (sum) st.summary = sum;
-      st.busy = false;
-      render(t('saved'));
-    }, function () { st.busy = false; render(); });
+      render(quietOK ? false : t('saved'));
+      return true;
+    }, function (err) { render(t(err && err.code === 'limit' ? 'listFull' : 'saveFailed')); return false; });
   }
 
   function onRecheck() {
@@ -440,10 +493,7 @@
     return ask('veto:get');
   }).then(function (sum) {
     st.summary = sum;
-    return ask('veto:selection');
-  }).then(function (sel) {
-    if (sel && typeof sel.text === 'string' && sel.text) st.msgText = sel.text;
-    render(true);
+    render(true);   // the page's selection is NOT read here: opening the popup reads nothing from the page (see useSelection)
   }).catch(function () {
     st.summary = null;
     render(true);

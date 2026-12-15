@@ -40,12 +40,21 @@
     return !!(re && re.test(norm(text)));
   }
 
+  // What the address says about the SCREEN: the path, a single-page route in the hash ("#/checkout/pay", "#!/cart"), and the value of the
+  // few query keys that name a screen (?page=checkout, ?route=checkout/cart, ?step=payment). Any other query text is not evidence: a
+  // tracking or referrer parameter ("utm_campaign=cart-abandon", "ref=checkout") says where the visitor came from, not what this page is.
+  var ROUTE_KEYS = /^(?:page|route|view|step|action|do|task|controller|module|section|screen|stage|tab|p)$/;
+  function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return s; } }
   function urlPart(url) {
     try {
       var u = new URL(url);
-      return decodeURIComponent((u.pathname + u.search).toLowerCase());
+      var s = u.pathname;
+      var h = u.hash.replace(/^#!?/, '');
+      if (h.charAt(0) === '/') s += '/' + h.split('?')[0];
+      u.searchParams.forEach(function (v, k) { if (ROUTE_KEYS.test(String(k).toLowerCase())) s += '/' + v; });
+      return safeDecode(s).toLowerCase();
     } catch (e) {
-      return String(url || '').toLowerCase();
+      return String(url || '').split(/[?#]/)[0].toLowerCase();
     }
   }
 
@@ -70,6 +79,7 @@
 
     var hasCard = !!opts.paymentField;
     var hasPrice = false;
+    var topProm = { pay: 0, cancel: 0, signup: 0 };   // the most prominent matching control per kind: the strongest match counts, not the first
     for (var i = 0; i < els.length; i++) {
       var el = els[i] || {};
       if (el.role === 'price' || el.price) hasPrice = true;
@@ -83,14 +93,16 @@
         if (k === 'signup' && el.role === 'link' && (el.prominence || 0) < 0.25) continue;
         if (matchButton(el.text, k)) {
           if (ids[k].length === 0) {
-            score[k] += 2 + ((el.prominence || 0) >= 0.66 ? 1 : 0);
+            score[k] += 2;
             why[k].push('button');
           }
+          if ((el.prominence || 0) > topProm[k]) topProm[k] = el.prominence || 0;
           if (el.id != null) ids[k].push(el.id);
           break;
         }
       }
     }
+    kinds.forEach(function (k) { if (ids[k].length && topProm[k] >= 0.66) { score[k] += 1; why[k].push('prominent'); } });
     if (hasCard) { score.pay += 3; why.pay.push('card-field'); }
     if (hasPrice) { score.pay += 1; score.signup += 1; why.pay.push('price'); why.signup.push('price'); }
 

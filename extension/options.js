@@ -49,7 +49,7 @@
       var langChanged = next.lang !== st.settings.lang;
       st.settings = next;
       return readStored().then(function () { render(); say(t('saved')); if (langChanged) document.title = t('optTitle'); });
-    });
+    }, function () { render(); say(t('saveFailed')); });   // not saved: show what is really stored, and say so
   }
 
   // ---------- pieces (calm v2: sections under thin rules, checkboxes, words instead of badges) ----------
@@ -159,7 +159,9 @@
   }
   function onFbDelete() {
     st.fbAsk = false;
-    X.feedback.clear().then(readStored).then(function () { render(); say(t('fbDeleted')); });
+    X.feedback.clear().then(function (ok) {
+      return readStored().then(function () { render(); say(ok ? t('fbDeleted') : t('fbDeleteFail')); });
+    });
   }
 
   function sitesCard() {
@@ -218,12 +220,12 @@
       return;
     }
     st.eraseArmed = 0;
-    Promise.resolve(api.storage.local.remove(S.KEY)).then(function () {   // the feedback log is deleted on its own, in its own section
+    S.withLock('settings', function () { return Promise.resolve(api.storage.local.remove(S.KEY)); }).then(function () {   // the feedback log is deleted on its own, in its own section
       return S.load();
     }).then(function (s) {
       st.settings = s;
       return readStored();
-    }).then(function () { render(); say(t('erased')); });
+    }).then(function () { render(); say(t('erased')); }, function () { render(); say(t('saveFailed')); });
   }
 
   function engineCard() {
@@ -247,7 +249,7 @@
   function runEngine() {
     try {
       var t0 = performance.now();
-      var snap = V.htmlToSnapshot(SAMPLE, { url: SAMPLE_URL, title: SAMPLE_TITLE });
+      var snap = V.htmlToSnapshot(SAMPLE, { trusted: true, url: SAMPLE_URL, title: SAMPLE_TITLE });
       var report = V.analyze(snap, { useTiny: true, context: { minor: st.settings.minor, agent: false } });
       var ms = performance.now() - t0;
       var vq = typeof V.verifyQuotes === 'function' ? V.verifyQuotes(report, snap) : { ok: report.quotesVerified === true };
@@ -283,6 +285,7 @@
     document.title = t('optTitle');
     X.clear(app);
     app.appendChild(header());
+    if (st.settings && st.settings.loadError) app.appendChild(h('p', { class: 'small', role: 'alert', 'data-k': 'read-fail', text: t('settingsReadFail') }));
     app.appendChild(settingsCard());
     app.appendChild(feedbackCard());
     app.appendChild(sitesCard());

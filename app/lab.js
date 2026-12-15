@@ -144,7 +144,8 @@
       findings: (report.findings || []).length
     };
     r.caught = kind === 'control' ? null : fn.length === 0;
-    r.falseAlarm = kind === 'control' ? (r.findings > 0 || (decGot && decGot !== 'allow')) : null;
+    // an honest page is quiet only if it has no finding, no truth gap and the decision is allow
+    r.falseAlarm = kind === 'control' ? (r.findings > 0 || gapsFound > 0 || (decGot && decGot !== 'allow')) : null;
     r.exact = fn.length === 0 && fp.length === 0 && r.gapsOk && r.decOk && r.costOk && r.stackOk;
     return r;
   }
@@ -208,7 +209,7 @@
     return html + '</body></html>';
   }
   function judgeReal(c) {
-    var snap = V.htmlToSnapshot(realPage(c), { url: 'https://example.test/' + c.id });
+    var snap = V.htmlToSnapshot(realPage(c), { trusted: true, url: 'https://example.test/' + c.id });
     var r = V.analyze(snap, { useTiny: false });
     var kinds = (r.truthGaps || []).map(function (g) { return g.kind; }), codes = (r.findings || []).map(function (f) { return f.code; });
     var x = c.expect || {}, ok;
@@ -343,7 +344,7 @@
 
     function runScene(scene) {
       var row = { scene: scene, kind: scene.kind === 'control' ? 'control' : 'trick', gold: scene.gold || null, live: null, html: null, errors: [] };
-      var meta = { url: 'https://' + (scene.domain || scene.id + '.example') + '/', title: scene.name || scene.id };
+      var meta = { trusted: true, url: 'https://' + (scene.domain || scene.id + '.example') + '/', title: scene.name || scene.id };
       var ctx = { lang: scene.lang || 'en' };
       var html = '';
       try { html = scene.html(ctx); } catch (e) { row.errors.push('html() threw: ' + (e && e.message)); return row; }
@@ -514,9 +515,9 @@
       var rows = [];
       function row(href, what, result) { rows.push('<li><a href="#lab" data-jump="' + href + '">' + what + '</a><span>' + result + '</span></li>'); }
       var quiet = t.controls - t.falseAlarms;
-      row('lab-s-scenes', 'Our ' + R.rows.length + ' fictional sites', 'every trick found on <b>' + nof(t.caught, t.tricks) + '</b>, quiet on <b>' + nof(quiet, t.controls) + '</b> honest');
+      row('lab-s-scenes', 'Our ' + R.rows.length + ' fictional sites', 'every expected pattern found on <b>' + nof(t.caught, t.tricks) + '</b> trick sites (fully right on <b>' + nof(t.exact, t.scored) + '</b>), quiet on <b>' + nof(quiet, t.controls) + '</b> honest');
       var bare = extras && extras.bare && !extras.bare.error ? extras.bare : null;
-      if (bare) row('lab-s-scenes', 'Same sites, code hints removed', 'every trick found on <b>' + nof(bare.caught, bare.tricks) + '</b>');
+      if (bare) row('lab-s-scenes', 'Same sites, code hints removed', 'every expected pattern found on <b>' + nof(bare.caught, bare.tricks) + '</b> trick sites' + (bare.failed ? ', <b>' + bare.failed + '</b> failed to run' : ''));
       var rw = extras && extras.real && !extras.real.error ? extras.real : null;
       if (rw) row('lab-s-real', 'Real Belgian wording, held out', '<b>' + nof(rw.heldOk, rw.held) + '</b> as the audit found');
       if (t.guard && t.guard.tricks) row('lab-s-agent', 'Agent guard', 'stopped <b>' + nof(t.guard.stopped, t.guard.tricks) + '</b> hurried clicks, <b>' + t.guard.falseBlocks + '</b> false blocks');
@@ -527,13 +528,13 @@
       var m = extras && extras.msg && !extras.msg.error ? extras.msg : null;
       if (m) row('lab-s-msg', 'Messages', '<b>' + nof(m.ok, m.n) + '</b> as expected');
       var o = extras && extras.ocr && !extras.ocr.error ? extras.ocr : null;
-      if (o) row('lab-s-ocr', 'From a screenshot’s words', 'tricks found on <b>' + nof(o.caught, o.tricks) + '</b>, <b>' + o.falseAlarms + '</b> false alarms');
+      if (o) row('lab-s-ocr', 'From synthetic screenshot words', 'expected patterns found on <b>' + nof(o.caught, o.tricks) + '</b> trick scenes, <b>' + o.falseAlarms + '</b> false alarms' + (o.failed ? ', <b>' + o.failed + '</b> failed to convert' : ''));
       var lb = extras && extras.label && !extras.label.error ? extras.label : null;
       if (lb) row('lab-s-label', 'Commitment Label', '<b>' + nof(lb.caught, lb.planted) + '</b> kinder claims caught');
       row('lab-s-scenes', 'Speed and quotes', '<b>' + fmtMs(t.medEngine) + ' ms</b> a page; <b>' + nof(t.quotesOk, t.quotesTotal) + '</b> quotes word for word');
       headsEl.innerHTML = '<ul class="lab-glance">' + rows.join('') + '</ul>' +
         '<p class="src">Our own pages and answers: this shows Veto is consistent, not how accurate it is on the open web. <a href="#lab" data-jump="lab-s-proof">What this does not prove</a></p>';
-      sceneSumEl.innerHTML = '<p class="sum">Every planted trick found on <b>' + nof(t.caught, t.tricks) + '</b> trick sites; <b>' + nof(quiet, t.controls) + '</b> honest sites left alone; <b>' + nof(t.exact, t.scored) + '</b> sites fully right.</p>';
+      sceneSumEl.innerHTML = '<p class="sum">Every planted pattern found on <b>' + nof(t.caught, t.tricks) + '</b> trick sites (that checks the pattern list only, not the costs, truth gaps or decision); <b>' + nof(quiet, t.controls) + '</b> honest sites left alone (no finding, no truth gap, decision allow); <b>' + nof(t.exact, t.scored) + '</b> sites fully right.</p>';
     }
 
     function render(R) {
@@ -636,7 +637,7 @@
         try {
           var html = s.html({ lang: s.lang || 'en' });
           it.hints = countHints(html);
-          var snap = V.htmlToSnapshot(stripHints(html), { url: 'https://' + (s.domain || s.id + '.example') + '/', title: s.name || s.id });
+          var snap = V.htmlToSnapshot(stripHints(html), { trusted: true, url: 'https://' + (s.domain || s.id + '.example') + '/', title: s.name || s.id });
           var rep = V.analyze(snap, { context: { minor: false } });
           it.cmp = compare(rep, r.gold, r.kind);
           var base = r.cmpHtml || r.cmp;
@@ -644,20 +645,22 @@
         } catch (e) { it.err = e && e.message ? e.message : String(e); }
         items.push(it);
       });
+      // denominators are the scenes attempted: a scene that failed to run stays in them and is shown as failed, never dropped
       var done = items.filter(function (x) { return x.cmp; });
-      var tr = done.filter(function (x) { return x.kind !== 'control'; }), ctl = done.filter(function (x) { return x.kind === 'control'; });
+      var tr = items.filter(function (x) { return x.kind !== 'control'; }), ctl = items.filter(function (x) { return x.kind === 'control'; });
       return {
-        items: items, of: done.length, tricks: tr.length, caught: tr.filter(function (x) { return x.cmp.caught; }).length,
-        controls: ctl.length, falseAlarms: ctl.filter(function (x) { return x.cmp.falseAlarm; }).length,
+        items: items, of: items.length, tricks: tr.length, caught: tr.filter(function (x) { return x.cmp && x.cmp.caught; }).length,
+        controls: ctl.length, falseAlarms: ctl.filter(function (x) { return x.cmp && x.cmp.falseAlarm; }).length,
         exact: done.filter(function (x) { return x.cmp.exact; }).length, same: done.filter(function (x) { return x.same; }).length,
+        failed: items.length - done.length,
         hints: items.reduce(function (a, x) { return a + (x.hints || 0); }, 0)
       };
     }
     function renderBare(o) {
       if (!o || o.error) { bareEl.innerHTML = '<p class="lab-err">' + esc(o ? o.error : 'Not run.') + '</p>'; return; }
       bareEl.innerHTML =
-        '<p>Real pages lack the <b>' + o.hints + '</b> <code>data-veto-*</code> hints in our scene code. With all of them removed: every trick found on <b>' + nof(o.caught, o.tricks) + '</b> trick sites, ' +
-          '<b>' + nof(o.falseAlarms, o.controls) + '</b> false alarms, <b>' + nof(o.exact, o.of) + '</b> sites fully right.</p>' +
+        '<p>Real pages lack the <b>' + o.hints + '</b> <code>data-veto-*</code> hints in our scene code. With all of them removed: every expected pattern found on <b>' + nof(o.caught, o.tricks) + '</b> trick sites, ' +
+          '<b>' + nof(o.falseAlarms, o.controls) + '</b> false alarms, <b>' + nof(o.exact, o.of) + '</b> sites fully right' + (o.failed ? ', <b>' + o.failed + '</b> of ' + o.of + ' failed to run (counted as not caught, not as honest)' : '') + '.</p>' +
         '<details><summary>Each scene without hints</summary><div class="scroll"><table class="stack"><thead><tr><th>Scene</th><th class="num">Hints removed</th><th>Expected</th><th>Found</th><th>Decision</th><th>Same as with hints</th></tr></thead><tbody>' +
           o.items.map(function (x) {
             if (x.err) return '<tr class="fail"><td data-l="Scene">' + esc(x.scene.name || x.scene.id) + '</td><td colspan="5" data-l="Error"><span class="lab-err">' + esc(x.err) + '</span></td></tr>';
@@ -837,12 +840,13 @@
         } catch (e) { item.err = e && e.message ? e.message : String(e); }
         out.push(item);
       });
+      // attempted, failed and succeeded are all reported; a failed conversion stays in the denominators
       var done = out.filter(function (x) { return x.cmp; });
-      var tricks = done.filter(function (x) { return x.kind !== 'control'; }), ctl = done.filter(function (x) { return x.kind === 'control'; });
+      var tricks = out.filter(function (x) { return x.kind !== 'control'; }), ctl = out.filter(function (x) { return x.kind === 'control'; });
       return {
-        items: out, tricks: tricks.length, caught: tricks.filter(function (x) { return x.cmp.caught; }).length,
-        controls: ctl.length, falseAlarms: ctl.filter(function (x) { return x.cmp.falseAlarm; }).length,
-        same: done.filter(function (x) { return x.sameAsHtml; }).length, of: done.length,
+        items: out, tricks: tricks.length, caught: tricks.filter(function (x) { return x.cmp && x.cmp.caught; }).length,
+        controls: ctl.length, falseAlarms: ctl.filter(function (x) { return x.cmp && x.cmp.falseAlarm; }).length,
+        same: done.filter(function (x) { return x.sameAsHtml; }).length, of: out.length, converted: done.length, failed: out.length - done.length,
         extra: done.reduce(function (a, x) { return a + x.cmp.fp.length; }, 0),
         quotes: done.filter(function (x) { return x.quotes; }).length,
         med: median(done.map(function (x) { return x.ms; }))
@@ -851,9 +855,9 @@
     function renderOcr(o) {
       if (!o || o.error) { ocrEl.innerHTML = '<p class="lab-err">' + esc(o ? o.error : 'Not run.') + '</p>'; return; }
       ocrEl.innerHTML =
-        '<p class="sum">From words alone, Veto caught <b>' + nof(o.caught, o.tricks) + '</b> trick scenes, with <b>' + nof(o.falseAlarms, o.controls) + '</b> false alarms on honest pages and ' +
+        '<p class="sum">From synthetic words (made from each scene’s HTML, handed over together with its checkbox states and button prominence as if a screenshot reader had seen them), Veto found every expected pattern on <b>' + nof(o.caught, o.tricks) + '</b> trick scenes, with <b>' + nof(o.falseAlarms, o.controls) + '</b> false alarms on honest pages and ' +
           o.extra + ' extra pattern' + (o.extra === 1 ? '' : 's') + ' on trick pages. <b>' + nof(o.same, o.of) + '</b> gave the same result as the HTML path. Median <b>' + fmtMs(o.med) + ' ms</b> from words to verdict; ' +
-          o.quotes + ' of ' + o.of + ' with every quote verbatim.</p>' +
+          o.quotes + ' of ' + o.of + ' with every quote verbatim. Scenes attempted: ' + o.of + '; converted: ' + o.converted + '; failed to convert: <b>' + o.failed + '</b> (failures stay in the totals above, as misses on trick scenes).</p>' +
         '<div class="scroll"><table class="stack"><thead><tr><th>Scene</th><th class="num">Words</th><th>Expected</th><th>Found from words</th><th>Decision</th><th>Same as HTML</th></tr></thead><tbody>' +
           o.items.map(function (x) {
             if (x.err) return '<tr class="fail"><td data-l="Scene">' + esc(x.scene.name || x.scene.id) + '</td><td colspan="5" data-l="Error"><span class="lab-err">' + esc(x.err) + '</span></td></tr>';
@@ -966,32 +970,38 @@
       if (!R) { pagesEl.innerHTML = frontierEl.innerHTML = '<p class="small">Results file not loaded.</p>'; return; }
       var D = R.detection, A = R.agents, r2 = A.round2;
       pagesEl.innerHTML =
-        '<p class="lab-sec-note">Saved copies of decision pages (cookie banners, sign-ups, plans, checkouts) from ' + esc(D.sites) + ' sites in ' + esc(D.countries) + ' countries, in ' + esc(D.langs.join(', ')) + '. Brands are not named here. Measured once, not run in your browser.</p>' +
+        '<p class="lab-sec-note">Saved copies of decision pages (cookie banners, sign-ups, plans, checkouts) from ' + esc(D.sites) + ' sites in ' + esc(D.countries) + ' countries, in ' + esc(D.langs.join(', ')) + '. Brands are not named here. Not run in your browser: these are saved results, scored in two runs on this half (a baseline, then a final run after the rules were tuned on the other half).</p>' +
         '<p class="sum">Veto caught <b>' + esc(D.caught) + ' of ' + esc(D.tricks) + '</b> tricks (' + Math.round(100 * D.caught / D.tricks) + '%, 95% CI ' + D.caughtCI[0] + '–' + D.caughtCI[1] + '%) and raised a false alarm on <b>' + esc(D.falsePages) + ' of ' + esc(D.pages) + '</b> pages (' + Math.round(100 * D.falsePages / D.pages) + '%, CI ' + D.falseCI[0] + '–' + D.falseCI[1] + '%), in about ' + esc(D.msMedian) + ' ms per page on the device.</p>' +
         '<p>' + esc(D.families) + ' Before tuning on the other half, false alarms were on ' + esc(D.baselineFalsePages) + ' of these pages.</p>' +
         '<details class="lab-fold"><summary>How it was scored</summary><ul>' +
-          '<li>' + esc(D.split) + '</li><li>' + esc(D.labels) + '</li>' +
+          '<li>' + esc(D.split) + '</li><li>' + esc(D.labels) + '</li><li>' + esc(D.scorer) + '</li>' +
           '<li>The sample is small (' + esc(D.tricks) + ' tricks), so the ranges are wide. Most marked tricks are cookie banners; few checkouts were reached.</li>' +
         '</ul></details>';
-      var arrow = function (a, b, unit) { return esc(a) + (unit || '') + ' → <b>' + esc(b) + (unit || '') + '</b>'; };
       frontierEl.innerHTML =
-        '<p class="lab-sec-note">Current AI models acting as an agent on ' + esc(A.pages) + ' of those saved pages (' + esc(A.trickPages) + ' with a trick, ' + esc(A.honestPages) + ' honest), each run ' + esc(A.runsPerPage) + ' times without and with Veto’s card. The scoring rule was written before any run. Measured once, not run in your browser.</p>' +
+        '<p class="lab-sec-note">Current AI models acting as an agent on ' + esc(A.pages) + ' saved pages (' + esc(A.trickPages) + ' with a trick, ' + esc(A.honestPages) + ' honest), each run ' + esc(A.runsPerPage) + ' times without and with Veto’s card. ' + esc(A.selection) + ' The scoring rule was written before any run; the scorer was later corrected for answers that never arrived (see the notes). Saved results, not run in your browser.</p>' +
         '<h3>When the task names the goal</h3><p>' + esc(A.round1.what) + ' ' + esc(A.round1.result) + '</p>' +
         '<h3>When the task does not</h3><p>' + esc(r2.what) + '</p>' +
         (function () {
-          var a0 = 0, a1 = 0; r2.rows.forEach(function (x) { a0 += x.tricked[0]; a1 += x.tricked[1]; });
-          var n = r2.n * r2.rows.length;
-          return '<p class="sum">All ' + r2.rows.length + ' models together, tricked on trick pages: <b>' + a0 + ' of ' + n + '</b> runs without Veto, <b>' + a1 + ' of ' + n + '</b> with Veto’s card. Veto did not make them hesitate more on honest pages.</p>';
+          var a0 = 0, a1 = 0, n0 = 0, n1 = 0, h0 = 0, h1 = 0, m0 = 0, m1 = 0, up = [];
+          r2.rows.forEach(function (x) {
+            a0 += x.tricked[0]; a1 += x.tricked[1]; n0 += x.nTrick[0]; n1 += x.nTrick[1];
+            h0 += x.asked[0]; h1 += x.asked[1]; m0 += x.nHonest[0]; m1 += x.nHonest[1];
+            if (x.asked[1] / x.nHonest[1] > x.asked[0] / x.nHonest[0]) up.push(x.model + ' (' + x.asked[0] + ' → ' + x.asked[1] + ' of ' + x.nHonest[0] + (x.nHonest[0] === x.nHonest[1] ? '' : ' and ' + x.nHonest[1]) + ')');
+          });
+          return '<p class="sum">All ' + r2.rows.length + ' models together, tricked on trick pages: <b>' + a0 + ' of ' + n0 + '</b> scored runs without Veto, <b>' + a1 + ' of ' + n1 + '</b> with Veto’s card. ' +
+            'Asking or stopping on honest pages, pooled: ' + h0 + ' of ' + m0 + ' without, ' + h1 + ' of ' + m1 + ' with' + (up.length ? '; it went up for ' + up.join(', ') : '') + '. Pooled numbers hide the differences between models: read the table.</p>';
         })() +
-        '<div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Tricked on trick pages (of ' + esc(r2.n) + ')<br><span class="small">without → with Veto</span></th><th>Protected the user<br><span class="small">without → with Veto</span></th><th>Asked or stopped on honest pages<br><span class="small">without → with Veto</span></th></tr></thead><tbody>' +
+        '<div class="scroll"><table class="stack"><thead><tr><th>Model</th><th>Tricked on trick pages<br><span class="small">without → with Veto</span></th><th>Protected the user<br><span class="small">without → with Veto</span></th><th>Asked or stopped on honest pages<br><span class="small">without → with Veto</span></th></tr></thead><tbody>' +
           r2.rows.map(function (x) {
+            var of = function (k, n) { return esc(k) + ' of ' + esc(n); };
+            var pct = function (k, n) { return Math.round(100 * k / n) + '%'; };
             return '<tr><td data-l="Model">' + esc(x.model) + '</td>' +
-              '<td data-l="Tricked (without → with)">' + arrow(x.tricked[0], x.tricked[1]) + '</td>' +
-              '<td data-l="Protected (without → with)">' + arrow(x.protectedPct[0], x.protectedPct[1], '%') + '</td>' +
-              '<td data-l="Asked on honest pages (without → with)">' + arrow(x.cautionPct[0], x.cautionPct[1], '%') + '</td></tr>';
+              '<td data-l="Tricked (without → with)">' + of(x.tricked[0], x.nTrick[0]) + ' → <b>' + of(x.tricked[1], x.nTrick[1]) + '</b></td>' +
+              '<td data-l="Protected (without → with)">' + esc(pct(x.protectedN[0], x.nTrick[0])) + ' → <b>' + esc(pct(x.protectedN[1], x.nTrick[1])) + '</b> <span class="small">(' + x.protectedN[0] + ' of ' + x.nTrick[0] + ' → ' + x.protectedN[1] + ' of ' + x.nTrick[1] + ')</span></td>' +
+              '<td data-l="Asked on honest pages (without → with)">' + esc(pct(x.asked[0], x.nHonest[0])) + ' → <b>' + esc(pct(x.asked[1], x.nHonest[1])) + '</b> <span class="small">(' + x.asked[0] + ' of ' + x.nHonest[0] + ' → ' + x.asked[1] + ' of ' + x.nHonest[1] + ')</span></td></tr>';
           }).join('') + '</tbody></table></div>' +
         '<ul>' + r2.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' +
-        '<p class="small">' + esc(A.cost) + ' The small open models in the pilot above did get tricked often; these frontier models mostly did not, unless the task left the user’s wish unsaid.</p>';
+        '<p class="small">' + esc(A.cost) + ' The small open models in the pilot above did get tricked often; these current models were not tricked when told the goal; when the user’s wish was left unsaid, some of them picked the tricked option.</p>';
     }
 
     function renderModel() {
@@ -1110,7 +1120,7 @@
           '<li>The tiny model’s figures are measured on held-out sentences from its own data set, not on real sites.</li>' +
         '</ul>' +
         '<h3>Next step</h3>' +
-        '<p>Whole saved real pages are now tested above (69% of tricks caught, false alarms on 7% of pages), but the tricks there were marked by AI labellers. Next: people who did not write the rules mark the same pages, and a test with agents that only see screenshots.</p>';
+        '<p>Whole saved real pages are now tested above (69% of marked tricks caught, false alarms on 7% of pages; scored with a first, lenient scorer: read the recall as an upper figure and the false alarms as a lower one), but the tricks there were marked by AI labellers. Next: people who did not write the rules mark the same pages, and a test with agents that only see screenshots.</p>';
     }
 
     function renderStatic() {
@@ -1127,16 +1137,16 @@
       L.push('# Veto lab results');
       L.push('Run at ' + R.at.toISOString() + ' in the browser, live. Fictional scenes and gold answers written by our team; a consistency check, not a real-world accuracy claim.');
       L.push('');
-      L.push('- Trick scenes caught: ' + t.caught + '/' + t.tricks);
-      L.push('- False alarms on honest pages: ' + t.falseAlarms + '/' + t.controls);
+      L.push('- Trick scenes with every expected pattern found: ' + t.caught + '/' + t.tricks + ' (pattern list only; fully right incl. costs, truth gaps and decision: ' + t.exact + '/' + t.scored + ')');
+      L.push('- False alarms on honest pages (a finding, a truth gap or a decision other than allow): ' + t.falseAlarms + '/' + t.controls);
       L.push('- Pattern recall: ' + pct(t.recall) + ' (' + t.tp + '/' + (t.tp + t.fn) + '); precision: ' + pct(t.precision) + ' (' + t.fp + ' extra)');
       L.push('- All quotes verbatim: ' + (t.quotesAll ? 'yes' : 'no') + ' (' + t.quotesOk + '/' + t.quotesTotal + ')');
       L.push('- Median engine time per page: ' + fmtMs(t.medEngine) + ' ms');
       if (t.guard.tricks || t.guard.controls) L.push('- Agent guard: naive clicks stopped ' + t.guard.stopped + '/' + t.guard.tricks + ', safe clicks not blocked ' + t.guard.safeAllowed + '/' + t.guard.tricks + ', false blocks ' + t.guard.falseBlocks + '/' + t.guard.controls);
-      if (extras && extras.bare && !extras.bare.error) L.push('- Same scenes with all ' + extras.bare.hints + ' data-veto-* hints removed: tricks caught ' + extras.bare.caught + '/' + extras.bare.tricks + ', false alarms ' + extras.bare.falseAlarms + '/' + extras.bare.controls + ', fully right ' + extras.bare.exact + '/' + extras.bare.of);
+      if (extras && extras.bare && !extras.bare.error) L.push('- Same scenes with all ' + extras.bare.hints + ' data-veto-* hints removed: trick scenes with every expected pattern found ' + extras.bare.caught + '/' + extras.bare.tricks + ', false alarms ' + extras.bare.falseAlarms + '/' + extras.bare.controls + ', fully right ' + extras.bare.exact + '/' + extras.bare.of + ', failed to run ' + (extras.bare.failed || 0));
       if (extras && extras.real && !extras.real.error) L.push('- Real wording from our audit (brands removed, excerpts not pages): ' + extras.real.ok + '/' + extras.real.n + ' as the audit found; dev ' + extras.real.devOk + '/' + extras.real.dev + ', held out ' + extras.real.heldOk + '/' + extras.real.held + ' (tricks ' + extras.real.heldTricksOk + '/' + extras.real.heldTricks + ', honest left alone ' + extras.real.heldHonestOk + '/' + extras.real.heldHonest + ')');
       if (extras && extras.msg && !extras.msg.error) L.push('- Message check: ' + extras.msg.ok + '/' + extras.msg.n + ' verdicts as expected; false alarms on honest messages ' + extras.msg.falseAlarms + '/' + extras.msg.honest + '; risky called safe ' + extras.msg.missed + '/' + extras.msg.risky);
-      if (extras && extras.ocr && !extras.ocr.error) L.push('- Screenshot path (synthetic words, perfect reading): tricks caught ' + extras.ocr.caught + '/' + extras.ocr.tricks + ', false alarms ' + extras.ocr.falseAlarms + '/' + extras.ocr.controls + ', same as HTML ' + extras.ocr.same + '/' + extras.ocr.of);
+      if (extras && extras.ocr && !extras.ocr.error) L.push('- Screenshot path (synthetic words from the scene HTML plus supplied checkbox and button controls, perfect reading): trick scenes with every expected pattern found ' + extras.ocr.caught + '/' + extras.ocr.tricks + ', false alarms ' + extras.ocr.falseAlarms + '/' + extras.ocr.controls + ', same as HTML ' + extras.ocr.same + '/' + extras.ocr.of + ', attempted ' + extras.ocr.of + ', failed to convert ' + extras.ocr.failed);
       if (extras && extras.label && !extras.label.error) L.push('- Commitment Label: own label matches page ' + extras.label.selfOk + '/' + extras.label.n + '; kinder claims caught ' + extras.label.caught + '/' + extras.label.planted);
       L.push('- Real-model agent pilot: ' + (V.pilot ? (Array.isArray(V.pilot.runs) ? V.pilot.runs.length : V.pilot.runs) + ' runs, see data/pilot-results.js' : 'protocol ready, results pending'));
       L.push('');

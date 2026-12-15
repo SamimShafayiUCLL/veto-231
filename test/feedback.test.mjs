@@ -310,7 +310,7 @@ test('REPORT ONLY: pass rates on the feedback cases (fake round trip, and the re
   } else console.log('data/feedback-cases.json does not exist yet: run tools/merge-feedback.mjs on the exported files first.');
 });
 
-test('registrable domain: last two labels, three for co.uk-style names, IP addresses and one-label hosts untouched', () => {
+test('registrable domain: last two labels, three for co.uk-style names, IP addresses and machine names never kept', () => {
   const r = PURE.feedback.registrable;
   assert.equal(r('shop.example'), 'shop.example');
   assert.equal(r('intranet.firm.example'), 'firm.example');
@@ -319,8 +319,10 @@ test('registrable domain: last two labels, three for co.uk-style names, IP addre
   assert.equal(r('shop.com.au'), 'shop.com.au');
   assert.equal(r('www.uni.ac.at'), 'uni.ac.at');
   assert.equal(r('localhost'), 'localhost');
-  assert.equal(r('192.168.1.20'), '192.168.1.20');
-  assert.equal(r('[::1]'), '[::1]');
+  assert.equal(r('192.168.1.20'), '[ip]', 'an IP address says where a person is: never kept');
+  assert.equal(r('[::1]'), '[ip]');
+  assert.equal(r('printer.local'), '[local]');
+  assert.equal(r('nas'), '[local]');
 });
 
 test('export: hosts in the file are the registrable domain, also for entries an older version saved with a subdomain', () => {

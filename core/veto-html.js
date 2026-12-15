@@ -15,6 +15,12 @@
  *   - example regions (a quote, a figure, a code block, data-veto-example ...): their text goes to snapshot.examples and their
  *     controls carry `example`, unless the region asks for money or data; { examples: false } reads everything as page
  *
+ * Imported HTML is not trusted to describe itself. The authoring attributes (data-veto-prominence, -role, -id, -group, -layer,
+ * -example, -terms, and data-veto-price / data-price) and the page's own `id` values only count with { trusted: true }, which is for
+ * the test fixtures and the showcase scenes (pages we wrote). A page that was pasted, scanned or fetched is read from what a visitor
+ * sees: its words, its semantic tags and ARIA roles, its classes. snapshot.url is the address the caller says the page came from;
+ * the page's own canonical / og:url is reported apart (snapshot.declaredUrl) and never used as the analysed origin.
+ *
  * Text that is not visible yet (layer >= 2) is not part of snapshot.text; it is kept as role:'text' elements with
  * their layer, so the engine can tell "the fee exists" from "the fee is shown now".
  */
@@ -22,7 +28,7 @@
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.Veto = root.Veto || {}; Object.assign(root.Veto, api); }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
   const VOID = set('area base br col embed hr img input link meta param source track wbr');
@@ -55,6 +61,8 @@
   const RE_EX_CLASS = /(?:^|[\s_-])(?:mock-?up|screenshot|illustration|example|sample|demo)(?=$|[\s_-])/i;
   const RE_ASK_FIELD = /(?:^|[^a-z])(?:card[\s_-]?(?:number|no|num|holder)|cc[\s_-]?(?:number|num|csc|exp|name)|(?:credit|debit|bank)[\s_-]?(?:card|code|pin)|cvc|cvv|csc|iban|bic|pass(?:word|wort|code|phrase)|wachtwoord|mot de passe|passwort|kennwort|pin(?:code)?|code pin|geheimzahl|one[\s_-]?time|otp|(?:security|verification|sms|bank) code|kaart(?:nummer|nr)?|bankkaart|carte|numéro de carte|kartennummer|kreditkarte|secret|seed|recovery|herstelzin)(?![a-z])/i;
   const RE_PAY_BTN = /(?:^|[^a-z])(?:pay|buy|purchase|order|checkout|check out|subscribe|donate|confirm|log ?in|sign ?in|betaal|betalen|bestel|bestellen|koop|kopen|afrekenen|bevestig|abonneer|inloggen|aanmelden|payer|acheter|achat|commander|valider|confirmer|s.abonner|connexion|se connecter|bezahlen|kaufen|zahlungspflichtig|abonnieren|bestätigen|anmelden|einloggen)/i;
+  const CONTROL_TAG = set('a button label select summary textarea');
+  const MAX_DEPTH = 200;   // nesting deeper than this is flattened, so every recursive walk below is bounded
   const NOT_TEXT_INPUT = set('hidden checkbox radio submit button reset image range color file');
 
   const ENT = {
@@ -115,8 +123,9 @@
   }
 
   function parse(html) {
-    const rootNode = { tag: '#root', attrs: Object.create(null), children: [], parent: null };
+    const rootNode = { tag: '#root', attrs: Object.create(null), children: [], parent: null, depth: 0 };
     let cur = rootNode;
+    let flattened = false;
     let i = 0;
     const n = html.length;
     const addText = function (t) { if (t) cur.children.push({ text: t, parent: cur }); };
@@ -149,20 +158,23 @@
       // implied end tags
       if (CLOSES[tag]) { while (cur.parent && CLOSES[tag][cur.tag]) cur = cur.parent; }
       if (P_CLOSERS[tag] && cur.tag === 'p') cur = cur.parent;
-      const node = { tag: tag, attrs: attrs, children: [], parent: cur };
+      // Past MAX_DEPTH a tag is transparent (its words stay, as plain text of the parent); controls get 8 more levels so a button down there still counts.
+      if (!VOID[tag] && !RAW[tag] && !selfClosing && cur.depth + 1 > MAX_DEPTH + (CONTROL_TAG[tag] ? 8 : 0)) { flattened = true; i = e + 1; continue; }
+      const node = { tag: tag, attrs: attrs, children: [], parent: cur, depth: cur.depth + 1 };
       cur.children.push(node);
       i = e + 1;
       if (RAW[tag]) {
-        const close = new RegExp('</' + tag + '\\s*>', 'i');
-        const rest = html.slice(i);
-        const cm = close.exec(rest);
-        const body = cm ? rest.slice(0, cm.index) : rest;
+        const close = new RegExp('</' + tag + '\\s*>', 'ig');
+        close.lastIndex = i;
+        const cm = close.exec(html);
+        const body = cm ? html.slice(i, cm.index) : html.slice(i);
         if (tag === 'textarea' || tag === 'title') node.children.push({ text: body, parent: node });
-        i = cm ? i + cm.index + cm[0].length : n;
+        i = cm ? cm.index + cm[0].length : n;
         continue;
       }
       if (!VOID[tag] && !selfClosing) cur = node;
     }
+    rootNode.flattened = flattened;
     return rootNode;
   }
 
@@ -171,11 +183,48 @@
       An aria-hidden panel or drawer is a hidden layer instead (see isHidden). */
   function decorative(node) {
     const a = node.attrs;
-    return a['aria-hidden'] === 'true' && !/(?:^|\s)(?:modal|drawer|panel|sheet|popup|collapse)/i.test(a.class || '');
+    if (a['aria-hidden'] !== 'true' || /(?:^|\s)(?:modal|drawer|panel|sheet|popup|collapse)/i.test(a.class || '')) return false;
+    return !visuallyMeaningful(node);
+  }
+  /** aria-hidden only hides from a screen reader; the eye still sees it. A price, a total or a sentence under aria-hidden (the usual way to
+      show "€9,99" while a screen-reader copy says "9 euros 99") is page content. An avatar initial or an icon glyph is not. */
+  function visuallyMeaningful(node) {
+    let letters = 0, money = false, digit = false, seen = 0;
+    const stack = [node];
+    while (stack.length && seen < 400) {
+      const nd = stack.pop();
+      seen++;
+      if (nd.text !== undefined) {
+        const t = nd.text.length > 200 ? nd.text.slice(0, 200) : nd.text;
+        const m = t.match(/[\p{L}\p{N}]/gu);
+        if (m) letters += m.length;
+        if (/\d/.test(t)) digit = true;
+        if (/[€$£%]/.test(t)) money = true;
+      } else if (!SKIP[nd.tag]) {
+        for (let i = nd.children.length - 1; i >= 0; i--) stack.push(nd.children[i]);
+      }
+      if (letters >= 4 || (digit && money)) return true;
+    }
+    return false;
+  }
+  // Disabled as a browser treats it: the boolean attribute on a form control (presence is enough), aria-disabled on anything else,
+  // or a disabled <fieldset> around it (its first <legend> excepted, as in HTML).
+  function isDisabled(node) {
+    const formCtl = /^(?:button|input|select|textarea|option|optgroup|fieldset)$/.test(node.tag);
+    if (formCtl && 'disabled' in node.attrs) return true;
+    if (!formCtl && node.attrs['aria-disabled'] === 'true') return true;
+    if (!formCtl) return false;
+    for (let p = node.parent, prev = node; p; prev = p, p = p.parent) {
+      if (p.tag === 'fieldset' && 'disabled' in (p.attrs || {})) {
+        const legend = (p.children || []).filter(function (c) { return c.tag === 'legend'; })[0];
+        return !(legend && (prev === legend));
+      }
+    }
+    return false;
   }
   function isHidden(node) {
     const a = node.attrs;
-    if ('hidden' in a && a.hidden !== 'false') return true;
+    if ('hidden' in a) return true;   // a boolean attribute: present means hidden, whatever its value ("false" included)
     if (a.style && /display\s*:\s*none|visibility\s*:\s*hidden/i.test(a.style)) return true;
     if (node.tag === 'dialog' && !('open' in a)) return true;
     if (a['aria-hidden'] === 'true' && /(?:^|\s)(?:modal|drawer|panel|sheet|popup|collapse)/i.test(a.class || '')) return true;
@@ -221,23 +270,53 @@
     return null;
   }
 
-  const RE_PRICE = /(?:(?:€|EUR|euros?|\$|USD|£|GBP)[\s ]?(\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)|(\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2})?)[\s ]?(?:€|EUR|euros?|\$|USD|£|GBP)(?![a-z]))/i;
+  // One money parser for the whole engine lives in veto-core.js (Veto.util.parsePrice); this copy is only the stand-in for
+  // when the core is not loaded (same grammar: every EU currency + USD/GBP/CHF/CAD, space/dot/comma/apostrophe grouping,
+  // either decimal separator, signs, a bare dollar read as USD).
+  function coreUtil() {
+    try {
+      if (root && root.Veto && root.Veto.util && typeof root.Veto.util.parsePrice === 'function') return root.Veto.util;
+      if (typeof module === 'object' && module.exports && typeof require === 'function') return require('./veto-core.js').util;
+    } catch (e) { /* the stand-in below */ }
+    return null;
+  }
+  const NUM_S = '(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?(?:,-|[.,][-\\u2013])?)(?!\\d)';
+  const CUR_S = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|ISK)';
+  const RE_PRICE = new RegExp('(?:' + CUR_S + '\\s?[\\-\\u2212]?' + NUM_S + '|' + NUM_S + '\\s?' + CUR_S + '(?![a-z]))', 'i');
+  const CUR_MAP = { '€': 'EUR', 'euro': 'EUR', 'euros': 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', 'sfr': 'CHF', 'zł': 'PLN', 'kč': 'CZK', 'lei': 'RON' };
+  function amountOfNumeral(s) {
+    s = String(s).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
+    const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
+    if (d && c) { const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','; return Number(s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.')); }
+    if (d || c) {
+      const parts = s.split(d ? '.' : ',');
+      if (parts.length > 2 || (parts[1].length === 3 && parts[0].length <= 3 && parts[0] !== '0')) return Number(parts.join(''));
+      return Number(parts[0] + '.' + parts[1]);
+    }
+    return Number(s);
+  }
   function priceIn(text) {
+    text = String(text == null ? '' : text);
+    const u = coreUtil();
+    if (u) { const p = u.parsePrice(text); return p ? { amount: p.amount, currency: p.currency } : undefined; }
     const m = RE_PRICE.exec(text);
     if (!m) return undefined;
-    let s = (m[1] || m[2]).replace(/\s/g, '');
-    const dec = /[.,](\d{1,2})$/.exec(s);
-    const amount = dec ? Number(s.slice(0, dec.index).replace(/[.,]/g, '') + '.' + dec[1]) : Number(s.replace(/[.,]/g, ''));
+    const nm = new RegExp(NUM_S).exec(m[0]);
+    if (!nm) return undefined;
+    let amount = amountOfNumeral(nm[0]);
     if (!isFinite(amount)) return undefined;
-    return { amount: amount, currency: /\$|USD/i.test(m[0]) ? 'USD' : /£|GBP/i.test(m[0]) ? 'GBP' : 'EUR' };
+    const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
+    const currency = CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR');
+    if (/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index)) || (m.index > 0 && /[\-\u2212]/.test(text[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(text[m.index - 2])))) amount = -Math.abs(amount);
+    return { amount: amount, currency: currency };
   }
 
   function classTokens(node) {
     const c = node.attrs.class;
     return c ? c.toLowerCase().split(/[\s_-]+/) : [];
   }
-  function prominenceOf(node, role) {
-    const given = node.attrs['data-veto-prominence'];
+  function prominenceOf(node, role, trusted) {
+    const given = trusted ? node.attrs['data-veto-prominence'] : undefined;
     if (given !== undefined && given !== '' && isFinite(Number(given))) return Math.max(0, Math.min(1, Number(given)));
     const tokens = classTokens(node);
     let hi = false, lo = false, btn = false;
@@ -258,9 +337,9 @@
     return Math.round(p * 100) / 100;
   }
 
-  function roleOf(node) {
+  function roleOf(node, trusted) {
     const a = node.attrs, tag = node.tag;
-    const explicit = (a['data-veto-role'] || '').toLowerCase();
+    const explicit = trusted ? (a['data-veto-role'] || '').toLowerCase() : '';
     if (explicit) return explicit;
     const aria = (a.role || '').toLowerCase();
     if (tag === 'input') {
@@ -281,7 +360,7 @@
     const tokens = classTokens(node);
     if (tokens.indexOf('timer') >= 0 || tokens.indexOf('countdown') >= 0) return 'timer';
     const pricey = tokens.indexOf('price') >= 0 || tokens.indexOf('total') >= 0 || tokens.indexOf('amount') >= 0;
-    if ('data-veto-id' in a) return pricey ? 'price' : 'text';   // anything an author marked is addressable
+    if (trusted && 'data-veto-id' in a) return pricey ? 'price' : 'text';   // anything an author marked is addressable
     if (pricey && !isWrapper(node)) return 'price';
     return null;
   }
@@ -294,6 +373,11 @@
 
   function htmlToSnapshot(html, opts) {
     const o = opts || {};
+    // Authoring attributes are read only from pages we wrote (fixtures, scenes), never from imported HTML (see the header).
+    const trusted = o.trusted === true;
+    const warnings = [];
+    const authAttr = function (a, k) { return trusted ? a[k] : undefined; };
+    const authHas = function (a, k) { return trusted && k in a; };
     const tree = parse(String(html == null ? '' : html));
 
     // one pass to index ids, labels, <title>, lang
@@ -343,14 +427,18 @@
     };
     function pushElement(el, node) {
       const a = node ? node.attrs : {};
-      const out = { id: uniqueId(el.idHint || (node && (a['data-veto-id'] || a.id)) || '', el.role), role: el.role, text: el.text };
+      const out = { id: uniqueId(el.idHint || (trusted && node && (a['data-veto-id'] || a.id)) || '', el.role), role: el.role, text: el.text };
       if (el.checked !== undefined) out.checked = el.checked;
+      if (node && el.role !== 'text' && isDisabled(node)) out.disabled = true;   // a control nobody can press is never offered as the way out
       out.prominence = el.prominence;
       out.layer = el.layer;
       if (curEx) out.example = curEx;
       if (el.group) out.group = el.group;
       const given = node && (a['data-veto-price'] || a['data-price']);
-      let price = given !== undefined && given !== '' && isFinite(Number(String(given).replace(',', '.'))) ? { amount: Number(String(given).replace(',', '.')), currency: 'EUR' } : priceIn(el.text);
+      const declared = given !== undefined && given !== '' && isFinite(Number(String(given).replace(',', '.'))) ? { amount: Number(String(given).replace(',', '.')), currency: 'EUR' } : null;
+      let price = trusted && declared ? declared : priceIn(el.text);
+      // A price the page declares in metadata is never taken for the price shown; when it differs from the words, or there are none, say so.
+      if (!trusted && declared && (!price || Math.abs(price.amount - declared.amount) >= 0.005 || price.currency !== 'EUR')) warnings.push({ code: 'declared_price', id: out.id, declared: declared.amount, shown: price ? price.amount : null, currency: price ? price.currency : null });
       // a box whose own words say it is free or included takes no price from the words around it
       if (!price && el.priceText && !RE_OWN_FREE.test(el.text)) price = priceIn(el.priceText);
       if (price) out.price = price;
@@ -360,7 +448,9 @@
 
     const RE_OWN_FREE = /(?:^|[^a-zà-ÿ])(?:free|gratis|gratuit|gratuite|kostenlos|kostenfrei|inbegrepen|included|inclus|incluse|inklusive|inkl|enthalten|offert|offerte|kosteloos)(?![a-zà-ÿ])/i;
     // how many boxes (checkbox, radio, switch) a part of the page holds
+    const choiceMemo = new Map();
     function choicesIn(nd) {
+      if (choiceMemo.has(nd)) return choiceMemo.get(nd);
       let n = 0;
       (function walk(x) {
         if (x.text !== undefined) return;
@@ -368,6 +458,7 @@
         else if (String(x.attrs.role || '').toLowerCase() === 'switch') n++;
         for (let i = 0; i < x.children.length; i++) walk(x.children[i]);
       })(nd);
+      choiceMemo.set(nd, n);
       return n;
     }
     function labelText(node) {
@@ -396,7 +487,7 @@
       if (nd.text !== undefined) return false;
       const a = nd.attrs, tag = nd.tag;
       if (SKIP[tag] || decorative(nd) || 'inert' in a) return false;   // an inert part cannot be filled in or pressed
-      const off = 'disabled' in a && a.disabled !== 'false';
+      const off = 'disabled' in a;   // boolean attribute: presence is enough
       if (!off && (tag === 'input' || tag === 'textarea')) {
         const t = (a.type || 'text').toLowerCase();
         if (t === 'password' || /^(?:cc-|one-time-code)/i.test(a.autocomplete || '')) return true;
@@ -438,11 +529,11 @@
       }
     })(tree);
     function exampleGroup(nd) {
-      if (o.examples === false || /^false$/i.test(nd.attrs['data-veto-example'] || '')) return null;   // read everything (htmlToSnapshot(html, { examples: false })), or an author switched it off
+      if (o.examples === false || /^false$/i.test(authAttr(nd.attrs, 'data-veto-example') || '')) return null;   // read everything (htmlToSnapshot(html, { examples: false })), or an author switched it off
       let g = exGroups.get(nd);
       if (g) return g;
       const a = nd.attrs;
-      let yes = EX_TAGS[nd.tag] || ('data-veto-example' in a && a['data-veto-example'].toLowerCase() !== 'false') || /^(?:img|figure)$/i.test(a.role || '');
+      let yes = EX_TAGS[nd.tag] || (authHas(a, 'data-veto-example') && a['data-veto-example'].toLowerCase() !== 'false') || /^(?:img|figure)$/i.test(a.role || '');
       if (!yes && !HEADING[nd.tag]) { const lab = labelOf(nd); yes = lab.length > 0 && lab.length <= 90 && RE_EX_LABEL.test(lab); }
       if (!yes) return null;
       g = { id: 0, members: [nd], off: null };
@@ -451,7 +542,7 @@
     }
     function isChecked(node) {
       const a = node.attrs;
-      if (node.tag === 'input') return 'checked' in a && a.checked !== 'false';
+      if (node.tag === 'input') return 'checked' in a;   // boolean attribute: presence is enough
       if (a['aria-checked'] !== undefined) return a['aria-checked'] === 'true';
       if (a['aria-pressed'] !== undefined) return a['aria-pressed'] === 'true';
       if (a['data-state'] !== undefined) return /^(?:checked|on|active)$/i.test(a['data-state']);
@@ -498,17 +589,17 @@
       }
 
       // depth: an explicit data-veto-layer wins; otherwise anything hidden is one click further away
-      const given = a['data-veto-layer'];
+      const given = authAttr(a, 'data-veto-layer');
       if (given !== undefined && Number(given) >= 1) layer = Math.floor(Number(given));
       else if (isHidden(nd)) layer += 1;
       else if (nd.parent && nd.parent.tag === 'details' && !('open' in nd.parent.attrs) && tag !== 'summary') layer += 1;
-      if (a['data-veto-group']) group = a['data-veto-group'].toLowerCase();
+      if (authAttr(a, 'data-veto-group')) group = a['data-veto-group'].toLowerCase();
 
       // fine print
       let termsHere = false;
       if (!inTerms && !curEx) {
         let source = null;
-        if ('data-veto-terms' in a) source = TERM_SOURCES[a['data-veto-terms'].toLowerCase()] ? a['data-veto-terms'].toLowerCase() : 'terms';
+        if (authHas(a, 'data-veto-terms')) source = TERM_SOURCES[a['data-veto-terms'].toLowerCase()] ? a['data-veto-terms'].toLowerCase() : 'terms';
         else if (tag === 'small' || TERMS_CLASS.test(a.class || '')) {
           const t = textOf(nd, true);
           // <small> is fine print when it is marked as a footnote or reads like one; a short caption is not.
@@ -526,7 +617,7 @@
       const loose = !block && !TIGHT[tag];
       if (block || tag === 'br') { if (run && runLayer >= 2) flush(); else run += ' '; } else if (loose) gap = true;
 
-      const role = roleOf(nd);
+      const role = roleOf(nd, trusted);
       let control = inControl;
       if (role) {
         let text = '', checked, priceText = '', idHint = '';
@@ -546,7 +637,7 @@
               if (rowText.length <= 160) priceText = rowText;
             }
           }
-          if (lt.label && !('data-veto-id' in a) && lt.label.attrs['data-veto-id']) idHint = lt.label.attrs['data-veto-id'];
+          if (trusted && lt.label && !('data-veto-id' in a) && lt.label.attrs['data-veto-id']) idHint = lt.label.attrs['data-veto-id'];
         } else if (tag === 'select') {
           const sel = selectedOption(nd);
           const lt = labelText(nd);
@@ -559,10 +650,10 @@
         text = collapse(text);
         if (text.length > 1500) text = text.slice(0, 1500);
         let skip = false;
-        if (tag === 'label') { const target = labelTarget(nd); skip = !!target && !('data-veto-id' in target.attrs); }
+        if (tag === 'label') { const target = labelTarget(nd); skip = !!target && !(trusted && 'data-veto-id' in target.attrs); }
         if (termsHere && layer >= 2 && role === 'text') skip = true;   // deep fine print lives in terms[], not in elements
         if ((text || role === 'input') && !skip) {
-          pushElement({ role: role, text: text, checked: checked, prominence: prominenceOf(nd, role), layer: layer, group: group, priceText: priceText, idHint: idHint }, nd);
+          pushElement({ role: role, text: text, checked: checked, prominence: prominenceOf(nd, role, trusted), layer: layer, group: group, priceText: priceText, idHint: idHint }, nd);
         }
         // Text inside a control (or inside a marked block that is not on screen yet) already travels with that
         // element; do not emit it a second time as loose text.
@@ -586,8 +677,10 @@
     const lang = String(o.lang || docLang || '').slice(0, 2).toLowerCase();
     const examples = [];
     for (let i = 1; i < exTexts.length; i++) if (exTexts[i]) examples.push({ id: i, text: exTexts[i] });
+    // The analysed origin is the one the caller observed (where the page was fetched or opened from). What the page says about itself
+    // (canonical, og:url) is only reported, as declaredUrl, and only when it is a different address.
     const snap = {
-      url: (o.url && /^[a-z]+:\/\//i.test(o.url)) || !docUrl ? (o.url || '') : docUrl,
+      url: o.url || '',
       title: o.title || docTitle || '',
       lang: /^(?:en|nl|fr|de)$/.test(lang) ? lang : undefined,
       text: pageText,
@@ -595,6 +688,9 @@
       terms: terms
     };
     if (examples.length || elements.some(function (e) { return e.example; })) snap.examples = examples;
+    if (docUrl && docUrl !== snap.url) snap.declaredUrl = docUrl;
+    if (tree.flattened) warnings.push({ code: 'nesting_flattened', limit: MAX_DEPTH });
+    if (warnings.length) snap.warnings = warnings.slice(0, 20);
     return snap;
   }
 

@@ -27,8 +27,8 @@
 
   /* Words next to the explanation: a Veto user sees these, so EN / NL / FR. */
   var STR = {
-    checked: ['Checked: every number and quote is in Veto’s report', 'Nagekeken: elk getal en elk citaat staat in het rapport van Veto', 'Vérifié' + ' ' + ': chaque chiffre et chaque citation figurent dans le rapport de Veto', 'Geprüft: Jede Zahl und jedes Zitat steht im Bericht von Veto'],
-    replaced: ['Replaced: the model wrote something that is not in Veto’s report, so you see the rules-only explanation', 'Vervangen: het model schreef iets wat niet in het rapport van Veto staat, dus je ziet de uitleg van de regels', 'Remplacé' + ' ' + ': le modèle a écrit quelque chose qui n’est pas dans le rapport de Veto, voici donc l’explication des règles', 'Ersetzt: Das Modell hat etwas geschrieben, das nicht im Bericht von Veto steht, deshalb siehst du die Erklärung der Regeln'],
+    checked: ['Checked: its amounts, dates, durations, contacts and quotes match Veto’s report, and it does not argue with the verdict. The wording is not checked', 'Nagekeken: bedragen, data, duur, contactgegevens en citaten komen overeen met het rapport van Veto en het spreekt het oordeel niet tegen. De formulering wordt niet gecontroleerd', 'Vérifié' + ' ' + ': montants, dates, durées, contacts et citations correspondent au rapport de Veto, et le texte ne contredit pas le verdict. La formulation n’est pas contrôlée', 'Geprüft: Beträge, Daten, Fristen, Kontakte und Zitate stimmen mit dem Bericht von Veto überein, und der Text widerspricht dem Urteil nicht. Die Formulierung wird nicht geprüft'],
+    replaced: ['Replaced: the model wrote something that is not in Veto’s report or goes against its verdict, so you see the rules-only explanation', 'Vervangen: het model schreef iets wat niet in het rapport van Veto staat of tegen het oordeel ingaat, dus je ziet de uitleg van de regels', 'Remplacé' + ' ' + ': le modèle a écrit quelque chose qui n’est pas dans le rapport de Veto ou contredit son verdict, voici donc l’explication des règles', 'Ersetzt: Das Modell hat etwas geschrieben, das nicht im Bericht von Veto steht oder dem Urteil widerspricht, deshalb siehst du die Erklärung der Regeln'],
     rules: ['Rules-only explanation', 'Uitleg van de regels', 'Explication des règles', 'Erklärung der Regeln'],
     model: ['Explained by a language model on this device', 'Uitgelegd door een taalmodel op dit toestel', 'Expliqué par un modèle de langue sur cet appareil', 'Erklärt von einem Sprachmodell auf diesem Gerät'],
     weak: ['Your device will use the rules-only explanation; that is the same verdict, in simpler words.', 'Je toestel gebruikt de uitleg van de regels; dat is hetzelfde oordeel, in eenvoudiger woorden.', 'Votre appareil utilisera l’explication des règles' + ' ' + ': c’est le même verdict, en mots plus simples.', 'Dein Gerät nutzt die Erklärung der Regeln; das ist dasselbe Urteil, in einfacheren Worten.']
@@ -112,70 +112,121 @@
 
   function analyzeScene(scene, minor) {
     var t0 = (root.performance && performance.now) ? performance.now() : Date.now();
-    var snap = V.htmlToSnapshot(scene.html({ lang: scene.lang }), { url: 'https://' + scene.domain + '/', title: scene.name });
+    var snap = V.htmlToSnapshot(scene.html({ lang: scene.lang }), { trusted: true, url: 'https://' + scene.domain + '/', title: scene.name });
     var report = V.analyze(snap, { context: { minor: !!minor } });
     var t1 = (root.performance && performance.now) ? performance.now() : Date.now();
     return { report: report, ms: t1 - t0 };
   }
 
-  /* Is this something we can explain? (pasted JSON from the Playground) */
-  function looksLikeReport(r) {
-    return !!(r && typeof r === 'object' && Array.isArray(r.findings) && r.decision && typeof r.decision === 'object' && typeof r.decision.action === 'string');
+  /* Pasted JSON from the Playground is data from outside. Veto.explain.sanitizeReport checks it against the full
+     schema (types, lengths, number ranges, depth and size) and returns a clean copy; only that copy is rendered,
+     put in the prompt and checked against. -> { ok, report } | { ok: false, error } */
+  function checkReport(obj) {
+    if (V.explain && typeof V.explain.sanitizeReport === 'function') return V.explain.sanitizeReport(obj);
+    return { ok: false, error: 'The explain module did not load.' };
   }
+  function looksLikeReport(r) { return checkReport(r).ok; }
+
+  /* ---------------- DOM builders: report data only ever becomes text nodes ---------------- */
+  function h(tag, props, kids) {
+    var d = root.document, n = d.createElement(tag);
+    if (props) Object.keys(props).forEach(function (k) {
+      if (props[k] == null) return;
+      if (k === 'text') n.textContent = String(props[k]);
+      else if (k === 'class') n.className = props[k];
+      else if (k === 'style') n.style.cssText = String(props[k]);
+      else n.setAttribute(k, String(props[k]));
+    });
+    (kids || []).forEach(function (c) { if (c != null && c !== '') n.appendChild(typeof c === 'object' ? c : d.createTextNode(String(c))); });
+    return n;
+  }
+  function frag(kids) {
+    var d = root.document, f = d.createDocumentFragment();
+    (kids || []).forEach(function (c) { if (c != null && c !== '') f.appendChild(typeof c === 'object' ? c : d.createTextNode(String(c))); });
+    return f;
+  }
+  function fill(el, kids) { el.textContent = ''; el.appendChild(frag(kids)); return el; }
+  function num(v) { return typeof v === 'number' && isFinite(v) ? String(v) : ''; }
 
   function shortestQuote(f) {
-    var ev = (f.evidence || []).filter(function (e) { return e && e.quote; });
+    var ev = (f.evidence || []).filter(function (e) { return e && typeof e.quote === 'string' && e.quote; });
     ev.sort(function (a, b) { return a.quote.length - b.quote.length; });
     return ev[0] || null;
   }
 
-  function reportHTML(report, lang) {
+  function reportNode(report, lang) {
     var d = report.decision || { action: 'allow' };
     var D = DECISION[d.action] || DECISION.flag;
-    var fs = report.findings || [];
-    var h = '<p class="ai-verdict"><span class="verdict ' + D.cls + '">' + esc(D.word) + '</span>' +
-      (d.pauseSeconds ? ' <span class="small">(' + d.pauseSeconds + ' s)</span>' : '') + '</p>';
-    if (!fs.length) h += '<p class="small">No findings. ' + ((report.truthGaps || []).length ? '' : 'No gap between promise and small print.') + '</p>';
+    var fs = Array.isArray(report.findings) ? report.findings : [];
+    var gaps = Array.isArray(report.truthGaps) ? report.truthGaps : [];
+    var kids = [h('p', { class: 'ai-verdict' }, [h('span', { class: 'verdict ' + D.cls, text: D.word }), d.pauseSeconds ? ' ' : null, d.pauseSeconds ? h('span', { class: 'small', text: '(' + num(d.pauseSeconds) + ' s)' }) : null])];
+    if (!fs.length) kids.push(h('p', { class: 'small', text: 'No findings. ' + (gaps.length ? '' : 'No gap between promise and small print.') }));
     else {
-      h += '<ol class="found ai-flist">' + fs.map(function (f) {
+      kids.push(h('ol', { class: 'found ai-flist' }, fs.map(function (f) {
         var e = shortestQuote(f);
         var qt = e ? (e.quote.length > 120 ? e.quote.slice(0, 117) + '…' : e.quote) : '';
-        return '<li><b>' + esc(pick(f.title, lang)) + '</b> <span class="meta">' + esc(f.pattern || '') + ', severity ' + esc(f.severity) + '</span>' +
-          (qt ? '<span class="q">' + esc(qt) + '</span>' + (e.source === 'terms' ? '<span class="meta">in the small print</span>' : '') : '') + '</li>';
-      }).join('') + '</ol>';
+        return h('li', null, [
+          h('b', { text: pick(f.title, lang) }), ' ',
+          h('span', { class: 'meta', text: (f.pattern || '') + ', severity ' + num(f.severity) }),
+          qt ? h('span', { class: 'q', text: qt }) : null,
+          qt && e.source === 'terms' ? h('span', { class: 'meta', text: 'in the small print' }) : null
+        ]);
+      })));
     }
-    var gaps = report.truthGaps || [];
-    if (gaps.length) h += '<p class="small" style="margin:10px 0 0">' + gaps.length + ' gap' + (gaps.length === 1 ? '' : 's') + ' between the promise and the small print.</p>';
+    if (gaps.length) kids.push(h('p', { class: 'small', style: 'margin:10px 0 0', text: gaps.length + ' gap' + (gaps.length === 1 ? '' : 's') + ' between the promise and the small print.' }));
     var tc = report.trueCost;
-    if (tc && tc.spend) h += '<p class="small" style="margin:6px 0 0">True cost: ' + esc(money(tc.spend, lang)) + (tc.leftoverUnits ? ', ' + esc(tc.leftoverUnits) + ' ' + esc(tc.unit || '') + ' left over' : '') + '.</p>';
-    return h;
+    if (tc && tc.spend) kids.push(h('p', { class: 'small', style: 'margin:6px 0 0', text: 'True cost: ' + money(tc.spend, lang) + (tc.leftoverUnits ? ', ' + num(tc.leftoverUnits) + ' ' + String(tc.unit || '') + ' left over' : '') + '.' }));
+    return frag(kids);
   }
 
   /* The text with every checked token marked: red = not in the report, green underline = found. */
-  function highlightHTML(text, result) {
+  function highlightNode(text, result) {
     var items = (result && result.items || []).slice().sort(function (a, b) { return a.index - b.index; });
-    var out = '', pos = 0;
+    var kids = [], pos = 0;
     items.forEach(function (it) {
       var len = it.length || String(it.text).length;
       if (it.index < pos) return;
-      out += esc(text.slice(pos, it.index));
+      kids.push(text.slice(pos, it.index));
       var seg = text.slice(it.index, it.index + len);
-      out += it.ok
-        ? '<span class="ai-hl-ok">' + esc(seg) + '<span class="sr"> (found in the report)</span></span>'
-        : '<mark class="ai-hl-bad">' + esc(seg) + '<span class="sr"> (not in the report)</span></mark>';
+      kids.push(it.ok
+        ? h('span', { class: 'ai-hl-ok' }, [seg, h('span', { class: 'sr', text: ' (found in the report)' })])
+        : h('mark', { class: 'ai-hl-bad' }, [seg, h('span', { class: 'sr', text: ' (not in the report)' })]));
       pos = it.index + len;
     });
-    return out + esc(text.slice(pos));
+    kids.push(text.slice(pos));
+    return frag(kids);
   }
 
-  function tokenListHTML(result) {
+  function tokenListNode(result) {
     var items = (result && result.items) || [];
-    if (!items.length) return '<p class="small" style="margin:10px 0 0">No numbers, durations, contacts or quotes in this text, so there is nothing to compare.</p>';
-    return '<ul class="ai-tok" aria-label="Checked items">' + items.map(function (it) {
+    if (!items.length) return h('p', { class: 'small', style: 'margin:10px 0 0', text: 'No amounts, dates, durations, contacts or quotes in this text, so there is nothing to compare.' });
+    return h('ul', { class: 'ai-tok', 'aria-label': 'Checked items' }, items.map(function (it) {
       var label = it.kind === 'quote' ? '“' + it.text + '”' : it.text;
-      return '<li class="' + (it.ok ? 'yes' : 'no') + '"><b>' + esc(label) + '</b> <span class="st">' + (it.ok ? 'in the report' : 'not in the report') + '</span></li>';
-    }).join('') + '</ul>';
+      return h('li', { class: it.ok ? 'yes' : 'no' }, [h('b', { text: label }), ' ', h('span', { class: 'st', text: it.ok ? 'in the report' : 'not in the report' })]);
+    }));
   }
+
+  /* Why a text was replaced, as one paragraph. Facts that are not in the report and words that go against Veto's
+     verdict ("pay now" on a flagged page, "this is fine") are listed apart. */
+  function whyPara(res, text, lang, cls) {
+    var kids = [];
+    var facts = (res.items || []).filter(function (i) { return !i.ok; }).map(function (i) { return i.kind === 'quote' ? '“' + i.text + '”' : i.text; });
+    var conflicts = (res.reassuring || []).map(function (r) { return r.text; });
+    function list(arr) { var k = []; arr.forEach(function (u, i) { if (i) k.push(', '); k.push(h('span', { class: 'bad', text: u })); }); return k; }
+    if (res.empty) kids.push('The model returned nothing.');
+    else if (res.tooLong) kids.push('The model did not keep it short: ' + res.sentences + ' sentences, ' + String(text).trim().length + ' characters (asked for 3 to 5 short sentences).');
+    else if (res.wrongLang) kids.push('The model answered in ' + (LANG_NAME[res.wrongLang] || res.wrongLang) + ' instead of ' + LANG_NAME[lang] + '.');
+    else {
+      if (facts.length) kids.push('Not in the report: ');
+      if (facts.length) kids.push.apply(kids, list(facts)), kids.push('. ');
+      if (conflicts.length) kids.push('Against Veto’s verdict (it did not clear this page): ');
+      if (conflicts.length) kids.push.apply(kids, list(conflicts)), kids.push('.');
+    }
+    return h('p', { class: cls || 'small', style: 'margin:0' }, kids);
+  }
+  function chip(cls, lang, text) { return h('span', { class: 'ai-chip ' + cls }, [h('span', { lang: lang, text: text })]); }
+  function counted(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function checkedNote(res) { return 'Compared ' + counted(res.counts.numbers, 'number, date or amount', 'numbers, dates and amounts') + ', ' + counted(res.counts.quotes, 'quote', 'quotes') + ' and ' + counted(res.counts.contacts, 'contact', 'contacts') + '.'; }
 
   /* The rules-only text. core/veto-explain.js joins a trick's title and its explanation with a colon; when the
      explanation opens with its own lead-in and colon ("Hard to cancel: Stopping is made hard: a minimum time…"),
@@ -276,7 +327,8 @@
 
   var kit = {
     STR: STR, s: s, esc: esc, pick: pick, icon: icon, injectStyle: injectStyle, analyzeScene: analyzeScene,
-    looksLikeReport: looksLikeReport, reportHTML: reportHTML, highlightHTML: highlightHTML, tokenListHTML: tokenListHTML,
+    looksLikeReport: looksLikeReport, checkReport: checkReport, reportNode: reportNode, highlightNode: highlightNode, tokenListNode: tokenListNode,
+    h: h, frag: frag, fill: fill, whyPara: whyPara, chip: chip, checkedNote: checkedNote,
     builtinApi: builtinApi, builtinStatus: builtinStatus, builtinRun: builtinRun, builtinStateText: builtinStateText, template: template,
     LANGS: LANGS, LANG_NAME: LANG_NAME
   };
@@ -299,21 +351,19 @@
       lang: LANGS.indexOf(settings.lang) >= 0 ? settings.lang : 'en',
       minor: !!settings.minor
     };
-    var alive = true, ctrl = null, report = null, prompt = null, bstat = { state: 'checking' }, statusSeq = 0;
+    var alive = true, ctrl = null, report = null, prompt = null, bstat = { state: 'checking' }, statusSeq = 0, epoch = 0;
 
     el.innerHTML =
       '<div class="wrap">' +
       '<div class="page-head">' +
         '<h1>A small language model explains what Veto’s rules found</h1>' +
-        '<p class="lede">The rules make the decision. The model gets only their report, and every number and quote it writes is checked against that report before you see it.</p>' +
+        '<p class="lede">The rules make the decision. The model gets only their report. Before you see its text, the amounts, dates, durations, contacts and quotes in it are compared with that report, and advice that goes against the verdict is rejected.</p>' +
       '</div>' +
       '<section class="sec" aria-labelledby="ai-live-h" style="padding-top:20px">' +
         '<h2 id="ai-live-h" class="sr">Live, on a fictional site</h2>' +
         (ready ? '' : '<p class="callout" role="status">The engine or core/veto-explain.js did not load, so this demo cannot run.</p>') +
         '<div class="ai-ctl" data-veto-ignore role="group" aria-label="Explainer controls">' +
-          '<label class="field"><span>Fictional site</span><select data-ctl="scene" name="ai-scene">' +
-            scenes.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.name) + ' (' + esc(x.domain) + ')' + (x.kind === 'control' ? ', no tricks (for comparison)' : '') + '</option>'; }).join('') +
-          '</select></label>' +
+          '<label class="field"><span>Fictional site</span><select data-ctl="scene" name="ai-scene"></select></label>' +
           '<div class="f"><span class="lbl" id="ai-lbl-lang">Explain in</span><div class="choice" role="group" aria-labelledby="ai-lbl-lang" data-ctl="lang">' +
             LANGS.map(function (l) { return '<button type="button" data-v="' + l + '" lang="' + l + '">' + LANG_NATIVE[l] + '</button>'; }).join('') +
           '</div></div>' +
@@ -349,7 +399,7 @@
         '<div class="side">' +
           '<div>' +
             '<h2 id="ai-try-h">Try to slip a made-up number past the check</h2>' +
-            '<p>Add a price, a duration or a quote that is not on the page: the check catches it, as it does for every model answer.</p>' +
+            '<p>Add a price, a date, a duration or a quote that is not on the page, or tell the reader to pay now: the check catches it, as it does for every model answer.</p>' +
             '<label for="ai-try-text" class="lbl">Explanation to check</label>' +
             '<textarea id="ai-try-text" spellcheck="false"></textarea>' +
             '<div class="row"><button type="button" class="btn" data-act="check">Check this text</button>' +
@@ -362,7 +412,7 @@
       '<section class="sec" aria-labelledby="ai-lim-h">' +
         '<h2 id="ai-lim-h">What the check cannot do</h2>' +
         '<ul class="ai-limits">' +
-          '<li>It checks numbers, durations, phone numbers, addresses and quotes, not every word. So the verdict, marks and pause always come from the rules.</li>' +
+          '<li>It compares amounts (with currency and period), dates, durations, phone numbers, addresses and quotes with the report, and rejects reassurance or advice that goes against the verdict. It cannot tell whether a sentence is true, complete or well put, so the verdict, marks and pause always come from the rules.</li>' +
           '<li>Small models write weaker Dutch and French; an answer in the wrong language is replaced by the rules-only text.</li>' +
           '<li>Chrome’s built-in model is used only when the browser says it is ready, never downloaded by this page.</li>' +
         '</ul>' +
@@ -371,6 +421,7 @@
       '</div>';
 
     var $ = function (sel) { return el.querySelector(sel); };
+    scenes.forEach(function (x) { $('[data-ctl=scene]').appendChild(h('option', { value: x.id, text: x.name + ' (' + x.domain + ')' + (x.kind === 'control' ? ', no tricks (for comparison)' : '') })); });
     var repEl = $('.ai-rep'), jsonEl = $('.ai-json'), sysEl = $('.ai-sys'), userEl = $('.ai-user'), sizeEl = $('.ai-psize'),
       ranEl = $('.ai-ran'), textEl = $('.ai-text'), whyEl = $('.ai-why'), bBtn = $('[data-act=builtin]'), stopBtn = $('[data-act=stop]'),
       bSt = $('.p-builtin .st'), tryEl = $('#ai-try-text'), tryOut = $('.ai-try-out'), dlLink = $('.ai-dl-link'), voiceRow = $('.ai-voice');
@@ -390,13 +441,13 @@
       } catch (e) { /* sandboxed: fine */ }
     }
 
-    function stop() { if (ctrl) { try { ctrl.abort(); } catch (e) { /* done */ } ctrl = null; } stopBtn.hidden = true; textEl.removeAttribute('aria-busy'); if (V.voice && V.voice.stop) try { V.voice.stop(); } catch (e) { /* no voice */ } }
+    function stop() { epoch++; if (ctrl) { try { ctrl.abort(); } catch (e) { /* done */ } ctrl = null; } stopBtn.hidden = true; textEl.removeAttribute('aria-busy'); if (V.voice && V.voice.stop) try { V.voice.stop(); } catch (e) { /* no voice */ } }
 
     function showTemplate(note) {
       var t = template(report, state.lang, { minor: state.minor });
       textEl.setAttribute('lang', state.lang);
       textEl.textContent = t;
-      ranEl.innerHTML = '<span class="ai-chip mark"><span lang="' + state.lang + '">' + esc(s('rules', state.lang)) + '</span></span>' + (note ? '<span class="small">' + esc(note) + '</span>' : '');
+      fill(ranEl, [chip('mark', state.lang, s('rules', state.lang)), note ? h('span', { class: 'small', text: note }) : null]);
       return t;
     }
 
@@ -407,17 +458,17 @@
       var r = analyzeScene(scene(), state.minor);
       report = r.report;
       prompt = V.explain.buildPrompt(report, { lang: state.lang, minor: state.minor });
-      repEl.innerHTML = reportHTML(report, state.lang) + '<p class="small" style="margin:10px 0 0">Analysed on this device in ' + (r.ms < 10 ? r.ms.toFixed(1) : Math.round(r.ms)) + ' ms.</p>';
+      fill(repEl, [reportNode(report, state.lang), h('p', { class: 'small', style: 'margin:10px 0 0', text: 'Analysed on this device in ' + (r.ms < 10 ? r.ms.toFixed(1) : Math.round(r.ms)) + ' ms.' })]);
       jsonEl.textContent = JSON.stringify(report, null, 2);
       sysEl.textContent = prompt.system;
       userEl.textContent = prompt.user;
       userEl.setAttribute('lang', state.lang);
       sizeEl.textContent = (prompt.system.length + prompt.user.length).toLocaleString('en-IE') + ' characters in total.';
-      whyEl.innerHTML = '';
+      whyEl.textContent = '';
       showTemplate('');
       tryEl.value = template(report, state.lang, { minor: state.minor });
       tryEl.setAttribute('lang', state.lang);
-      tryOut.innerHTML = '';
+      tryOut.textContent = '';
       voiceRow.hidden = !(V.voice && typeof V.voice.available === 'function' && V.voice.available(state.lang));
       updateBuiltin();
     }
@@ -439,46 +490,45 @@
     function runBuiltin() {
       if (bstat.state !== 'available' || !prompt) return;
       stop();
+      // everything the answer is checked against is fixed now; a later change of page, language or reader cancels this run
+      var my = epoch, snap = { report: report, lang: state.lang };
       ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-      var my = ctrl;
+      var mine = ctrl;
       stopBtn.hidden = false;
-      whyEl.innerHTML = '';
+      whyEl.textContent = '';
       textEl.textContent = '';
       textEl.setAttribute('aria-busy', 'true');
-      textEl.setAttribute('lang', state.lang);
-      ranEl.innerHTML = '<span class="ai-chip">Chrome’s built-in model is writing…</span>';
+      textEl.setAttribute('lang', snap.lang);
+      fill(ranEl, [h('span', { class: 'ai-chip', text: 'Chrome’s built-in model is writing. You see its text only after it has been checked…' })]);
       var t0 = Date.now();
-      var timer = setTimeout(function () { if (my && ctrl === my) my.abort(); }, 90000);
-      builtinRun(prompt, state.lang, function (t) { if (alive && ctrl === my) textEl.textContent = t; }, my ? my.signal : undefined).then(function (text) {
+      var timer = setTimeout(function () { if (mine && my === epoch) mine.abort(); }, 90000);
+      // the answer is buffered: nothing the model streams is shown before the check has passed it
+      builtinRun(prompt, snap.lang, function () { /* buffered */ }, mine ? mine.signal : undefined).then(function (text) {
         clearTimeout(timer);
-        if (!alive || ctrl !== my) return;
+        if (!alive || my !== epoch) return;
         ctrl = null; stopBtn.hidden = true; textEl.removeAttribute('aria-busy');
-        finish(String(text || '').trim(), 'Chrome’s built-in model', Date.now() - t0);
+        finish(String(text || '').trim(), 'Chrome’s built-in model', Date.now() - t0, snap);
       }, function (err) {
         clearTimeout(timer);
-        if (!alive) return;
+        if (!alive || my !== epoch) return;
         var aborted = err && err.name === 'AbortError';
         ctrl = null; stopBtn.hidden = true; textEl.removeAttribute('aria-busy');
         showTemplate(aborted ? 'Stopped. Showing the rules-only explanation.' : 'Chrome’s model failed (' + (err && err.message ? err.message : 'unknown error') + '). Showing the rules-only explanation.');
       });
     }
 
-    function finish(text, engineName, ms) {
-      var res = V.explain.check(text, report, { lang: state.lang });
+    function finish(text, engineName, ms, snap) {
+      var res = V.explain.check(text, snap.report, { lang: snap.lang });
       if (res.ok) {
+        textEl.setAttribute('lang', snap.lang);
         textEl.textContent = text;
-        ranEl.innerHTML = '<span class="ai-chip ok"><span lang="' + state.lang + '">' + esc(s('checked', state.lang)) + '</span></span>' +
-          '<span class="small">' + esc(engineName) + ', ' + Math.round(ms / 100) / 10 + ' s. Checked ' + res.counts.numbers + ' number' + (res.counts.numbers === 1 ? '' : 's') + ', ' + res.counts.quotes + ' quote' + (res.counts.quotes === 1 ? '' : 's') + ', ' + res.counts.contacts + ' contact' + (res.counts.contacts === 1 ? '' : 's') + '.</span>';
-        whyEl.innerHTML = '';
+        fill(ranEl, [chip('ok', snap.lang, s('checked', snap.lang)), h('span', { class: 'small', text: engineName + ', ' + Math.round(ms / 100) / 10 + ' s. ' + checkedNote(res) })]);
+        whyEl.textContent = '';
       } else {
         showTemplate('');
-        ranEl.innerHTML = '<span class="ai-chip red"><span lang="' + state.lang + '">' + esc(s('replaced', state.lang)) + '</span></span>';
-        var why = res.empty ? 'The model returned nothing.' :
-          res.tooLong ? 'The model did not keep it short: ' + res.sentences + ' sentences, ' + text.trim().length + ' characters (asked for 3 to 5 short sentences).' :
-          res.wrongLang ? 'The model answered in ' + (LANG_NAME[res.wrongLang] || res.wrongLang) + ' instead of ' + LANG_NAME[state.lang] + '.' :
-          'Not in the report: ' + res.unsupported.map(function (u) { return '<span class="bad">' + esc(u) + '</span>'; }).join(', ') + '.';
-        whyEl.innerHTML = '<p class="small" style="margin:0">' + why + '</p>' +
-          '<details class="ai-model"><summary>What ' + esc(engineName) + ' wrote (not shown to the user)</summary><p class="ai-text" lang="' + state.lang + '">' + highlightHTML(text, res) + '</p></details>';
+        fill(ranEl, [chip('red', snap.lang, s('replaced', snap.lang))]);
+        fill(whyEl, [whyPara(res, text, snap.lang, 'small'),
+          h('details', { class: 'ai-model' }, [h('summary', { text: 'What ' + engineName + ' wrote (not shown to the user)' }), h('p', { class: 'ai-text', lang: snap.lang }, [highlightNode(text, res)])])]);
       }
     }
 
@@ -486,12 +536,19 @@
       if (!report) return;
       var t = tryEl.value;
       var res = V.explain.check(t, report, { lang: state.lang });
-      var head = res.empty ? '<p class="ai-chip red">Empty text</p>' :
-        res.ok ? '<p class="ai-chip ok">Passes: this text could be shown</p>' :
-        '<p class="ai-chip red">Fails: the rules-only explanation would be shown instead</p>';
-      var lang = res.wrongLang ? '<p class="small" style="margin:8px 0 0">The text reads as ' + (LANG_NAME[res.wrongLang] || res.wrongLang) + ', not ' + LANG_NAME[state.lang] + '.</p>' : '';
-      var reassure = res.reassuring && res.reassuring.length ? '<p class="small" style="margin:8px 0 0">This text reassures (' + res.reassuring.map(function (r) { return '<span class="bad">' + esc(r.text) + '</span>'; }).join(', ') + ') although Veto flagged this page, so it would not be shown.</p>' : '';
-      tryOut.innerHTML = '<div style="margin-top:14px">' + head + lang + reassure + tokenListHTML(res) + (res.items.length ? '<p class="ai-text" style="font-size:16px" lang="' + state.lang + '">' + highlightHTML(t, res) + '</p>' : '') + '</div>';
+      var head = res.empty ? h('p', { class: 'ai-chip red', text: 'Empty text' }) :
+        res.ok ? h('p', { class: 'ai-chip ok', text: 'Passes: this text could be shown' }) :
+        h('p', { class: 'ai-chip red', text: 'Fails: the rules-only explanation would be shown instead' });
+      var kids = [head];
+      if (res.wrongLang) kids.push(h('p', { class: 'small', style: 'margin:8px 0 0', text: 'The text reads as ' + (LANG_NAME[res.wrongLang] || res.wrongLang) + ', not ' + LANG_NAME[state.lang] + '.' }));
+      if (res.reassuring && res.reassuring.length) {
+        var sp = [];
+        res.reassuring.forEach(function (r, i) { if (i) sp.push(', '); sp.push(h('span', { class: 'bad', text: r.text })); });
+        kids.push(h('p', { class: 'small', style: 'margin:8px 0 0' }, ['This text reassures or advises ('].concat(sp, [') although Veto did not clear this page, so it would not be shown.'])));
+      }
+      kids.push(tokenListNode(res));
+      if (res.items.length) kids.push(h('p', { class: 'ai-text', style: 'font-size:16px', lang: state.lang }, [highlightNode(t, res)]));
+      fill(tryOut, [h('div', { style: 'margin-top:14px' }, kids)]);
     }
 
     function copyPrompt() {
@@ -513,11 +570,11 @@
       var act = b.getAttribute('data-act');
       if (b.parentNode && b.parentNode.getAttribute('data-ctl') === 'lang') { state.lang = b.getAttribute('data-v'); refresh(); return; }
       if (act === 'builtin') runBuiltin();
-      else if (act === 'tpl') { stop(); whyEl.innerHTML = ''; showTemplate(''); }
-      else if (act === 'stop') stop();
+      else if (act === 'tpl') { stop(); whyEl.textContent = ''; showTemplate(''); }
+      else if (act === 'stop') { var was = !!ctrl; stop(); if (was) { whyEl.textContent = ''; showTemplate('Stopped. Showing the rules-only explanation.'); } }
       else if (act === 'check') runCheck();
       else if (act === 'madeup') { tryEl.value = tryEl.value.replace(/\s+$/, '') + madeUp(state.lang); runCheck(); }
-      else if (act === 'reset') { tryEl.value = template(report, state.lang, { minor: state.minor }); tryOut.innerHTML = ''; }
+      else if (act === 'reset') { tryEl.value = template(report, state.lang, { minor: state.minor }); tryOut.textContent = ''; }
       else if (act === 'copy') copyPrompt();
       else if (act === 'speak' && V.voice) { try { V.voice.speak(textEl.textContent, state.lang); } catch (er) { /* no voice */ } }
     }

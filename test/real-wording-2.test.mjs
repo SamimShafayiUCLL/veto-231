@@ -23,7 +23,7 @@ function pageOf(c) {
   return html + '</body></html>';
 }
 function judge(c) {
-  const snap = htmlToSnapshot(pageOf(c), { url: 'https://example.test/' + c.id });
+  const snap = htmlToSnapshot(pageOf(c), { trusted: true, url: 'https://example.test/' + c.id });
   const r = core.analyze(snap, { useTiny: false });
   const kinds = r.truthGaps.map((g) => g.kind), codes = r.findings.map((f) => f.code);
   let ok;

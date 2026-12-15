@@ -359,7 +359,7 @@
       var s = findScene(id);
       if (!s || typeof V.htmlToSnapshot !== 'function' || typeof V.analyze !== 'function') return null;
       try {
-        var snap = V.htmlToSnapshot(s.html({ lang: s.lang || 'en' }), { url: sceneUrl(s), title: s.name });
+        var snap = V.htmlToSnapshot(s.html({ lang: s.lang || 'en' }), { trusted: true, url: sceneUrl(s), title: s.name });
         return { scene: s, snap: snap, report: V.analyze(snap, { useTiny: true, context: { minor: !!minor } }) };
       } catch (e) { if (root.console) console.error('[pitch] analyze failed for', id, e); return null; }
     }
@@ -470,7 +470,7 @@
     var ctx = { lang: scene.lang || 'en' };
     var html = '';
     try { html = scene.html(ctx); } catch (e) { html = '<p class="pt-miss">This fictional site failed to render.</p>'; }
-    box.innerHTML = '<style>' + (scene.css || '') + '</style><div class="site pt-site">' + html + '</div>';
+    box.innerHTML = '<style>' + (scene.css || '') + '</style><div class="site pt-site" lang="' + String(ctx.lang).replace(/[^A-Za-z-]/g, '') + '">' + html + '</div>';
     var site = box.querySelector('.pt-site');
     var cleanup = null, marks = null;
     if (typeof scene.bind === 'function') {
@@ -487,7 +487,7 @@
         try {
           var snap = (V.sensor && typeof V.sensor.snapshot === 'function')
             ? V.sensor.snapshot(site, { url: sceneUrl(scene), title: scene.name })
-            : V.htmlToSnapshot(html, { url: sceneUrl(scene), title: scene.name });
+            : V.htmlToSnapshot(html, { trusted: true, url: sceneUrl(scene), title: scene.name });
           return V.analyze(snap, { useTiny: true, context: { minor: !!minor } });
         } catch (e) { if (root.console) console.error('[pitch] live analyze failed', e); return null; }
       },
@@ -841,7 +841,7 @@
               '<li><p>The engine did not ask for a pause on this page (decision: ' + esc(d.action) + ').</p></li>') +
             (ask ? '<li><p><b>One question.</b> <span lang="' + esc(c.lang) + '">' + esc(ask) + '</span></p></li>' : '') +
             (help ? '<li><p><b>Real help, written out.</b><span class="pt-help">' + help + '</span></p></li>' : '') +
-            '<li><p><b>You decide.</b> After the countdown, \u201ccontinue anyway\u201d works. An agent gets no pause: it is stopped and told why.</p></li>';
+            '<li><p><b>You decide.</b> After the countdown, \u201ccontinue anyway\u201d works; if the price or your choices change meanwhile, Veto asks again. It is a strong prompt, not a lock. An agent gets no pause: it is stopped and told why.</p></li>';
         } else {
           rules.innerHTML = '<li><p>The engine did not load, so the pause cannot be shown here.</p></li>';
         }
@@ -874,7 +874,7 @@
           'An older man is waiting for a parcel. A text says it could not be delivered: pay \u20ac1.99 within 30 minutes or it goes back. The link opens this page, which looks official and starts a countdown.',
           '> Press \u2192 once: Veto marks the page. Press it again (or tap the pay button on the phone): the pause opens. Let the countdown run for a few seconds.',
           'When pressure stacks up at the moment of paying, Veto adds a pause: ' + secs + ' seconds here, because the page shows the signs of a scam; 30 when only money is at stake. The pause shows one question, and real help written out: Safeonweb, where you forward the message, and with \u201cI am under 16\u201d on, ' + youth + '.',
-          'After the countdown, \u201ccontinue anyway\u201d works. Veto never blocks a person; it gives back the time the page tried to take. An agent gets no pause. It is stopped, and told why.',
+          'After the countdown, \u201ccontinue anyway\u201d works, and Veto asks again if the price or your choices change meanwhile. Veto never blocks a person; it gives back the time the page tried to take. The pause is a strong prompt, not a lock: a browser extension cannot stop everything a page does on its own. An agent gets no pause. It is stopped, and told why.',
           'This is where our youth work sits. With \u201cI am under 16\u201d on, the pause is ' + MINOR_PAUSE + ' seconds, short enough that a teenager does not give up on it, French switches to \u201ctu\u201d, and the help lines are the youth ones. Learn mode lets teenagers find the tricks themselves before Veto shows them.'
         ] }];
       }
@@ -928,7 +928,7 @@
           'Four sensors today. The web page and the browser extension, which read the live page. The agent guard, as a JavaScript API and an MCP server any agent can call before it clicks. Message check, for texts and DMs. And screenshot check, for apps a browser cannot see into, with text recognition on the device.',
           'Two brains. Rules that quote their evidence: if a quote is not on the page, the finding is dropped. And a tiny model' + (tiny ? ', ' + num(tiny.params) + ' parameters,' : '') + ' that we trained ourselves. It only adds hints; it never decides alone.',
           '> Point at the last row: the request counter is live.',
-          'All of it runs on the device. This page sets a content security policy that forbids network requests, so the browser itself enforces that nothing is sent. The counter counts requests to other hosts since the page opened. One page takes a few milliseconds to read' + (F.sf && typeof F.sf.ms === 'number' ? ': ' + (F.sf.ms < 1 ? F.sf.ms.toFixed(2) : F.sf.ms.toFixed(1)) + ' ms just now, on this laptop.' : '.')
+          'All of it runs on the device. This page sets a content security policy that allows connections to this site only (connect-src \'self\'), so the browser itself blocks requests to any other host; the web extension goes further and forbids all connections. The counter counts requests to other hosts since the page opened. One page takes a few milliseconds to read' + (F.sf && typeof F.sf.ms === 'number' ? ': ' + (F.sf.ms < 1 ? F.sf.ms.toFixed(2) : F.sf.ms.toFixed(1)) + ' ms just now, on this laptop.' : '.')
         ] }];
       }
     },
@@ -1050,6 +1050,7 @@
             '<button type="button" class="link" id="pt-notes-btn" aria-pressed="false" aria-controls="pt-notes" aria-keyshortcuts="N" title="Speaker notes (N)"><span class="tx">Notes</span></button>' +
             '<button type="button" class="link" id="pt-video-btn" aria-haspopup="dialog" aria-keyshortcuts="V" title="Video script (V)"><span class="tx">Video script</span></button>' +
             '<button type="button" class="link" id="pt-fs-btn" aria-keyshortcuts="F" title="Full screen (F)"><span class="tx">Full screen</span></button>' +
+            '<button type="button" class="link" id="pt-keys-btn" aria-pressed="true" title="Letter and number shortcuts (N, V, F, 1-9) on or off. Arrow keys and Esc always work."><span class="tx">Letter keys: on</span></button>' +
           '</div>' +
           '<button type="button" class="link" id="pt-exit" aria-keyshortcuts="Escape" title="Exit (Esc)"><span class="tx">Exit</span></button>' +
         '</header>' +
@@ -1336,6 +1337,8 @@
       var t = (e.composedPath && e.composedPath()[0]) || e.target;
       var tag = t && t.tagName ? t.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || (t && t.isContentEditable)) return;
+      // The scrolling demo and the other regions that scroll keep their own keys (Page Up/Down, Home, End, arrows, Space, letters).
+      if (t && t.closest && t.closest('.pt-screen,.pt-notes,[contenteditable],[role=textbox],[role=listbox],[role=menu],[role=tablist],[role=slider],[role=spinbutton]')) return;
       var interactive = tag === 'button' || tag === 'a' || tag === 'summary' || !!(t && t.getAttribute && /^(button|link|switch|checkbox|tab)$/.test(t.getAttribute('role') || ''));
       var k = e.key;
       if (k === 'ArrowRight' || k === 'PageDown' || (k === ' ' && !e.shiftKey && !interactive)) { e.preventDefault(); next(); }
@@ -1343,11 +1346,19 @@
       else if (k === 'Home') { e.preventDefault(); goTo(0, 0); }
       else if (k === 'End') { e.preventDefault(); goTo(N - 1, 'last'); }
       else if (k === 'Escape') { e.preventDefault(); exit(); }
+      else if (!letterKeys) return;   // single-character shortcuts can be switched off (WCAG 2.1.4)
       else if (k === 'n' || k === 'N') { e.preventDefault(); toggleNotes(); }
       else if (k === 'v' || k === 'V') { e.preventDefault(); openVideo(); }
       else if (k === 'f' || k === 'F') { e.preventDefault(); toggleFull(); }
       else if (/^[1-9]$/.test(k) && +k <= N) { e.preventDefault(); goTo(+k - 1, 0); }
     }
+    var letterKeys = true;
+    var keysBtn = host.querySelector('#pt-keys-btn');
+    if (keysBtn) keysBtn.addEventListener('click', function () {
+      letterKeys = !letterKeys;
+      keysBtn.setAttribute('aria-pressed', letterKeys ? 'true' : 'false');
+      var tx = keysBtn.querySelector('.tx'); if (tx) tx.textContent = letterKeys ? 'Letter keys: on' : 'Letter keys: off';
+    });
     doc.addEventListener('keydown', onKey);
 
     var sw = null;

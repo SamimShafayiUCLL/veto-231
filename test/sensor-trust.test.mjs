@@ -407,7 +407,7 @@ test('extension content script: page marks only at home, sweep removes only Veto
   });
   await t.test('a one-off digits change is a page change; a ticking clock is not', () => {
     assert.equal(res.price.first, true, 'EUR 10 -> EUR 90 re-checks');
-    assert.equal(res.price.secondQuick, false, 'another digits-only change on the same node within 5 s is noise');
+    assert.equal(res.price.secondQuick, true, 'a price that keeps changing is never noise: only a positively identified timer is (see test/sensor-reading.test.mjs)');
     assert.equal(res.price.afterQuiet, true, 'a change after a quiet spell re-checks again');
     assert.deepEqual(res.clock, [true, ...Array(11).fill(false)], 'first tick looked at, the rest ignored (even past 5 s of ticking)');
     assert.deepEqual(res.swaps, [true, ...Array(5).fill(false)], 'a clock that replaces its text node is noise through its parent element');

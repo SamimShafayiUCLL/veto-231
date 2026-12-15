@@ -24,15 +24,20 @@
     return s.replace(re, function (m) { return minDigits && digits(m) < minDigits ? m : tag; });
   }
   // A web address becomes its host: no path, no query, no fragment, no user name or password, no port.
+  var IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
   function hostOnly(url) {
-    var m = String(url).match(/^(?:[a-z][a-z0-9+.-]*:\/\/)?(?:[^\/?#@]*@)?(\[[0-9a-f:.]+\]|[^\/?#:]+)/i);
-    return m ? m[1].toLowerCase().replace(/^www\./, '') : '';
+    var m = String(url).match(/^(?:[a-z][a-z0-9+.-]*:)?(?:\/\/)?(?:[^\/?#@]*@)?(\[[0-9a-f:.]+\]|[^\/?#:]+)/i);
+    if (!m) return '';
+    var h = m[1].toLowerCase().replace(/^www\./, '');
+    return h.charAt(0) === '[' || IPV4.test(h) ? '[ip]' : h;   // an address of a machine is never kept
   }
 
   /* Text -> text with the personal parts blanked, whitespace collapsed, cut at max characters.
      Blanked: e-mail addresses, web addresses (host kept), IBANs, card-like numbers, phone numbers, any run of 6 or more
      digits, national ID numbers (Belgian, Swiss AHV, German Steuer-ID), and long mixed letter-and-digit codes (order
-     numbers, tokens). Safe to run twice. */
+     numbers, tokens), IP addresses, and codes named by the words around them ("code: 4821", "your PIN is 7391",
+     "verificatiecode 12 34 56", "OTP A1B2C3"). A web address loses its path, query and fragment also when it has no
+     scheme ("shop.example?token=abc"). Safe to run twice. */
   function scrub(text, max) {
     var s = String(text == null ? '' : text)
       .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠﻿]/g, ' ')
@@ -42,8 +47,13 @@
       var host = hostOnly(m.slice(0, m.length - tail.length));
       return (host || '[link]') + tail;
     });
-    s = s.replace(/\b((?:[a-z0-9\-]+\.)+[a-z]{2,})(?::\d{1,5})?\/[^\s<>"'`]*/gi, function (m, host) { return host.toLowerCase().replace(/^www\./, ''); });
+    s = s.replace(/(?<![\w@.\-])((?:[a-z0-9\-]+\.)+[a-z]{2,})(?::\d{1,5})?(?:\/[^\s<>"'`]*|[?#][^\s<>"'`]+)/gi, function (m, host) { return host.toLowerCase().replace(/^www\./, ''); });
     s = s.replace(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/gi, '[email]');
+    // IP addresses (v4, and v6 with at least five groups or a "::" gap, so a time like 10:30:15 stays), with any port or path
+    s = s.replace(/(?<![\w.:])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\w]|\.\d)(?::\d{1,5})?(?:[\/?#][^\s<>"'`]*)?/g, '[ip]');
+    s = s.replace(/\[?(?<![\w:])(?:(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5}|::(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:)(?![\w:])\]?(?::\d{1,5})?(?:[\/?#][^\s<>"'`]*)?/gi, '[ip]');
+    // a code named by the word before it: 4 to 12 characters, digits in it (short verification codes, PINs, one-time passwords)
+    s = s.replace(/((?<![\p{L}])(?:[\p{L}-]*(?:code|token)|pin|pincode|otp|tan|cvv|cvc|passcode|passwort|kennwort|wachtwoord|password|mot de passe|mdp)(?![\p{L}])(?:\s+(?:de|du|des|van|voor|für|zur)\s+\p{L}{3,20})?(?:\s+(?:is|est|ist|zijn|are|lautet|luidt|=))?\s*[:=\-\u2013\u2014]?\s*)(\d(?:[ \-]?\d){3,9}|(?=[A-Za-z0-9\-]*\d)[A-Za-z0-9\-]{4,12})(?![\w])/giu, function (m, lead) { return lead + '[code]'; });
     s = blank(s, /\b[a-z]{2}\d{2}(?:[ \-]?[a-z0-9]{3,4}){3,8}\b/gi, '[iban]', 8);
     s = blank(s, /\b\d{4}[ \-]\d{6}[ \-]\d{5}\b|\b\d{4}(?:[ \-]\d{4}){2,3}(?:[ \-]\d{1,4})?\b|\b\d{13,19}\b/g, '[number]');
     // national ID numbers with their separators: Belgian national number 85.07.30-033.28, Swiss AHV 756.1234.5678.97,
@@ -66,13 +76,22 @@
     d = d || new Date();
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());   // the day only, no time
   }
-  // The registrable domain by a simple rule: the last two labels, three for names like shop.co.uk. A subdomain
-  // ("klas5b.school.example", "intranet.firm.example") can name a school or an employer, so it never leaves this file.
-  var SECOND_LEVEL = ['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gv', 'ltd', 'plc', 'sch', 'nhs', 'mil'];
+  // The registrable domain by a simple rule: the last two labels, three when the second-to-last is a generic second level of a
+  // country domain (shop.co.uk, school.ac.at, site.com.au, mairie.gouv.fr). A subdomain ("klas5b.school.example",
+  // "intranet.firm.example") can name a school or an employer, so it never leaves this file. There is no public-suffix list in
+  // an extension of this size: a name under a shared-hosting suffix ("tenant.platform.example") is reduced to the platform, which
+  // hides the tenant (it never keeps more than that).
+  // An IP address or a machine name on a local network says where a person is: they become "[ip]" / "[local]".
+  var SECOND_LEVEL = ['co', 'com', 'org', 'net', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gv', 'ltd', 'plc', 'sch', 'nhs', 'mil', 'gouv', 'gob', 'asso', 'nom', 'priv', 'ind', 'biz', 'info', 'mod', 'police', 'ngo', 'id', 'web', 'me'];
+  var LOCAL_TLD = /\.(?:local|lan|home|internal|intranet|corp|private|localdomain|home\.arpa)$/;
   function registrable(host) {
     var h = String(host || '').toLowerCase().replace(/\.$/, '');
-    if (!h || h.charAt(0) === '[' || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(h)) return h;   // an IP address has no subdomain
+    if (!h) return '';
+    if (h === '[ip]' || h === '[local]') return h;
+    if (h.charAt(0) === '[' || IPV4.test(h) || /^(?:0x[0-9a-f]+|\d+)$/.test(h)) return '[ip]';
+    if (LOCAL_TLD.test(h)) return '[local]';
     var p = h.split('.').filter(Boolean), n = p.length;
+    if (n === 1) return h === 'localhost' ? h : '[local]';
     if (n <= 2) return p.join('.');
     if (p[n - 1].length === 2 && SECOND_LEVEL.indexOf(p[n - 2]) >= 0) return p.slice(-3).join('.');
     return p.slice(-2).join('.');
@@ -125,42 +144,58 @@
   }
 
   // ---------- storage: key "feedback" in the extension's local storage ----------
+  // One writer: every change (add, clear) runs through X.settings.withLock('feedback', ...), a single queue per page and a Web
+  // Lock across the extension's pages, and each one reads the stored list again just before it writes.
   function store() { var a = X.settings.api(); return a && a.storage && a.storage.local; }
+  function listOf(got) {
+    var list = got && got[KEY];
+    return Array.isArray(list) ? list.filter(function (x) { return x && typeof x === 'object'; }) : [];
+  }
   function load() {
     var st = store();
     if (!st) return Promise.resolve([]);
-    return Promise.resolve(st.get(KEY)).then(function (got) {
-      var list = got && got[KEY];
-      return Array.isArray(list) ? list.filter(function (x) { return x && typeof x === 'object'; }) : [];
-    }, function () { return []; });
+    return Promise.resolve(st.get(KEY)).then(listOf, function () { return []; });
   }
-  var chain = Promise.resolve();   // writes from one page run one after the other
+  function readStrict() {   // a failed read must stop a write, not look like an empty log
+    var st = store();
+    if (!st) return Promise.reject(new Error('storage unavailable'));
+    return Promise.resolve(st.get(KEY)).then(listOf);
+  }
+  var epoch = 0;   // Delete all bumps it: an add queued before the delete is dropped, so it can not bring a deleted note back
+  function lock(fn) { return X.settings.withLock('feedback', fn); }
 
   /* Save one entry, but only when the person has switched the log on (read live from the settings).
-     Resolves true when an entry was written. */
-  function add(entry, opts) {
-    var job = chain.then(function () {
+     Resolves 'saved', 'duplicate' (already in the log), 'off' (log switched off), 'invalid' (nothing usable) or 'error'. */
+  function addEx(entry, opts) {
+    var mine = epoch;
+    return lock(function () {
+      if (mine !== epoch) return 'invalid';
       return X.settings.load().then(function (s) {
-        if (!s.feedbackLog) return false;
+        if (s.loadError || !s.feedbackLog) return s.loadError ? 'error' : 'off';
         var c = clean(entry, opts);
-        if (!c) return false;
-        return load().then(function (list) {
-          if (list.some(function (x) { return sameEntry(x, c); })) return false;
+        if (!c) return 'invalid';
+        return readStrict().then(function (list) {
+          if (mine !== epoch) return 'invalid';
+          if (list.some(function (x) { return sameEntry(x, c); })) return 'duplicate';
           list.push(c);
           if (list.length > MAX_ENTRIES) list = list.slice(list.length - MAX_ENTRIES);   // oldest first out
           var o = {}; o[KEY] = list;
-          return Promise.resolve(store().set(o)).then(function () { return true; });
+          return Promise.resolve(store().set(o)).then(function () { return 'saved'; });
         });
       });
-    }).catch(function () { return false; });
-    chain = job;
-    return job;
+    }).catch(function () { return 'error'; });
   }
+  // Resolves true only when an entry was written.
+  function add(entry, opts) { return addEx(entry, opts).then(function (r) { return r === 'saved'; }); }
 
+  // Delete every note. Resolves true when they are gone, false when storage refused.
   function clear() {
+    epoch++;
     var st = store();
-    if (!st) return Promise.resolve();
-    return Promise.resolve(st.remove ? st.remove(KEY) : st.set({ feedback: [] }));
+    if (!st) return Promise.resolve(true);
+    return lock(function () {
+      return Promise.resolve(st.remove ? st.remove(KEY) : st.set({ feedback: [] })).then(function () { return true; });
+    }).catch(function () { return false; });
   }
 
   // The file the person exports and hands over.
@@ -169,7 +204,9 @@
     // hosts are reduced here too: entries saved by an older version may still carry a subdomain
     var list = (Array.isArray(entries) ? entries : []).map(function (e) {
       if (!e || typeof e !== 'object' || typeof e.host !== 'string') return e;
-      var o = {}; Object.keys(e).forEach(function (k) { o[k] = e[k]; }); o.host = registrable(e.host); return o;
+      var o = {}; Object.keys(e).forEach(function (k) { o[k] = e[k]; }); o.host = registrable(e.host);
+      if (typeof o.quote === 'string') o.quote = scrub(o.quote, QUOTE_MAX[o.type] || 500);   // older entries get today's scrub too
+      return o;
     });
     return { schema: SCHEMA, extVersion: opts.version != null ? opts.version : version(), exported: opts.date || today(), entries: list };
   }
@@ -177,6 +214,6 @@
 
   X.feedback = {
     KEY: KEY, MAX_ENTRIES: MAX_ENTRIES, KINDS: KINDS, SCHEMA: SCHEMA,
-    scrub: scrub, registrable: registrable, clean: clean, today: today, load: load, add: add, clear: clear, exportDoc: exportDoc, exportName: exportName
+    scrub: scrub, registrable: registrable, plainHost: plainHost, clean: clean, today: today, load: load, add: add, addEx: addEx, clear: clear, exportDoc: exportDoc, exportName: exportName
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

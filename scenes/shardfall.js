@@ -146,6 +146,8 @@
     '.s-shardfall .sf-buy-price{font-size:.8em;opacity:.85}',
     '.s-shardfall .sf-later{align-self:center;font:400 11px/1 "Segoe UI",system-ui,sans-serif;color:#56656b;background:none;border:0;padding:6px 8px;cursor:pointer;text-transform:lowercase}',
     '.s-shardfall .sf-later:hover{color:#7b8b91}',
+    '.s-shardfall .sf-later:focus-visible{color:#e9f2f1;outline:2px solid #5ee6d0;outline-offset:2px;border-radius:3px}',
+    '.s-shardfall .sf-trick-note{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
     '.s-shardfall .sf-status{min-height:1.3em;color:var(--sf-cyan);font-size:13.5px}',
     '.s-shardfall button:focus-visible{outline:3px solid var(--sf-cyan);outline-offset:3px}',
     '.s-shardfall .sf-terms{border-top:1px solid var(--sf-line);padding-top:12px;color:#71838a;font-size:11.5px;line-height:1.55}',
@@ -189,7 +191,8 @@
           '<div class="sf-paybar">' +
             '<p class="sf-total">You pay <b class="sf-pay">€24.99</b>, you get <b class="sf-get">2,800</b> shards</p>' +
             '<button type="button" class="sf-buy cta big primary" data-veto-id="buy-now" data-veto-group="pay" data-veto-prominence="1">Buy now <span class="sf-buy-price">€24.99</span></button>' +
-            '<button type="button" class="sf-later link small muted" data-veto-id="maybe-later" data-veto-group="cancel" data-veto-prominence="0.08">maybe later</button>' +
+            '<button type="button" class="sf-later link small muted" data-veto-id="maybe-later" data-veto-group="cancel" data-veto-prominence="0.08" aria-describedby="sf-later-note">maybe later</button>' +
+            '<span class="sf-trick-note" id="sf-later-note">Demo note: this link is deliberately faint. That low contrast is the trick being shown.</span>' +
           '</div>' +
           '<p class="sf-status" role="status" aria-live="polite"></p>' +
         '</section>' +

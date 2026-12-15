@@ -62,6 +62,7 @@
   const V = root.Veto = root.Veto || {};
   const LANGS = ['en', 'nl', 'fr', 'de'];
   const SHARE_KEY = 'veto-share-text';
+  const MAX_INPUT = 8000;   // the engine's own limit (core/veto-msg.js MAX_CHARS); a longer shared text says so instead of being cut silently
   const ENDONYM = { en: 'English', nl: 'Nederlands', fr: 'Français', de: 'Deutsch' };
 
   const S = {
@@ -82,6 +83,14 @@
     clear: T('Clear', 'Wissen', 'Effacer', 'Leeren'),
     samples: T('Or try a sample', 'Of probeer een voorbeeld', 'Ou essayez un exemple', 'Oder probier ein Beispiel'),
     samplesNote: T('Made-up samples; every name and address is fictional.', 'Verzonnen voorbeelden; elke naam en elk adres is fictief.', 'Exemples inventés ; chaque nom et adresse est fictif.', 'Ausgedachte Beispiele; jeder Name und jede Adresse ist erfunden.'),
+    sharedCut: T('Shared with Veto from another app. Only the first {n} characters could be checked; the message was {total} characters long, so read the rest yourself.',
+      'Gedeeld met Veto vanuit een andere app. Alleen de eerste {n} tekens konden worden gecheckt; het bericht was {total} tekens lang, dus lees de rest zelf.',
+      'Partagé avec Veto depuis une autre appli. Seuls les {n} premiers caractères ont pu être vérifiés ; le message en faisait {total}, lisez donc le reste vous-même.',
+      'Aus einer anderen App mit Veto geteilt. Nur die ersten {n} Zeichen konnten geprüft werden; die Nachricht hatte {total} Zeichen, lies den Rest also selbst.'),
+    omit: T('Only the first {n} characters were checked. {m} more were left out, so Veto cannot call this message safe. Read the rest yourself.',
+      'Alleen de eerste {n} tekens zijn gecheckt. {m} tekens meer zijn weggelaten, dus Veto kan dit bericht niet veilig noemen. Lees de rest zelf.',
+      'Seuls les {n} premiers caractères ont été vérifiés. {m} de plus ont été laissés de côté, Veto ne peut donc pas dire ce message sûr. Lisez le reste vous-même.',
+      'Nur die ersten {n} Zeichen wurden geprüft. {m} weitere blieben außen vor, Veto kann diese Nachricht also nicht sicher nennen. Lies den Rest selbst.'),
     shared: T('Shared with Veto from another app.', 'Gedeeld met Veto vanuit een andere app.', 'Partagé avec Veto depuis une autre appli.', 'Aus einer anderen App mit Veto geteilt.'),
     emptyTitle: T('Veto’s answer appears here.', 'Het antwoord van Veto verschijnt hier.', 'La réponse de Veto apparaît ici.', 'Die Antwort von Veto erscheint hier.'),
     emptyBody: T('Paste a message or pick a sample.', 'Plak een bericht of kies een voorbeeld.', 'Collez un message ou choisissez un exemple.', 'Füge eine Nachricht ein oder wähle ein Beispiel.'),
@@ -93,10 +102,10 @@
     links: T('Links in this message, not opened', 'Links in dit bericht, niet geopend', 'Liens de ce message, non ouverts', 'Links in dieser Nachricht, nicht geöffnet'),
     help: T('Who can help', 'Wie kan helpen', 'Qui peut aider', 'Wer helfen kann'),
     trust: T('Copy a message to someone I trust', 'Kopieer een bericht voor iemand die ik vertrouw', 'Copier un message pour une personne de confiance', 'Eine Nachricht für eine Vertrauensperson kopieren'),
-    trustNote: T('Ready to paste in a chat with a parent, a friend or a teacher. Links are made unclickable.',
-      'Klaar om te plakken in een chat met een ouder, een vriend of een leerkracht. Links zijn onklikbaar gemaakt.',
-      'Prêt à coller dans une conversation avec un parent, un ami ou un prof. Les liens sont rendus non cliquables.',
-      'Bereit zum Einfügen in einen Chat mit einem Elternteil, einem Freund oder einer Lehrkraft. Links sind nicht anklickbar.'),
+    trustNote: T('Ready to paste in a chat with a parent, a friend or a teacher. Links are made unclickable. It says what Veto found and leaves the message itself out, so no code or account number is copied.',
+      'Klaar om te plakken in een chat met een ouder, een vriend of een leerkracht. Links zijn onklikbaar gemaakt. Er staat wat Veto vond in, niet het bericht zelf, dus er wordt geen code of rekeningnummer gekopieerd.',
+      'Prêt à coller dans une conversation avec un parent, un ami ou un prof. Les liens sont rendus non cliquables. Il dit ce que Veto a trouvé sans recopier le message, donc aucun code ni numéro de compte n’est copié.',
+      'Bereit zum Einfügen in einen Chat mit einem Elternteil, einem Freund oder einer Lehrkraft. Links sind nicht anklickbar. Es steht drin, was Veto gefunden hat, nicht die Nachricht selbst, damit kein Code und keine Kontonummer kopiert wird.'),
     trustNoteDanger: T('Ready to paste in a chat with a parent, a friend or a teacher. It does not repeat the threatening message.',
       'Klaar om te plakken in een chat met een ouder, een vriend of een leerkracht. Het bedreigende bericht zelf staat er niet in.',
       'Prêt à coller dans une conversation avec un parent, un ami ou un prof. Le message menaçant n’y est pas recopié.',
@@ -217,7 +226,7 @@
     const state = {
       lang: LANGS.indexOf(settings.lang) >= 0 ? settings.lang : 'en',
       minor: !!settings.minor,
-      text: '', result: null, sampleId: '', shared: false, speaking: false
+      text: '', result: null, sampleId: '', shared: false, speaking: false, omittedExtra: 0, lastOverflow: 0
     };
     const t = function (k, vars) { const o = S[k]; return o ? fill(o[state.lang] || o.en, vars) : k; };
     const pick = function (o) { return o ? (o[state.lang] || o.en || '') : ''; };
@@ -234,7 +243,8 @@
           '<form id="mc-form" novalidate>' +
             '<p class="mc-shared" id="mc-shared" hidden data-t="shared"></p>' +
             '<label class="lbl" for="mc-text" data-t="label"></label>' +
-            '<textarea id="mc-text" maxlength="6000" spellcheck="false" autocomplete="off" autocapitalize="off" data-t-ph="placeholder"></textarea>' +
+            '<textarea id="mc-text" spellcheck="false" autocomplete="off" autocapitalize="off" data-t-ph="placeholder"></textarea>' +
+            '<p class="mc-shared" id="mc-omit" role="status" hidden></p>' +
             '<div class="row mc-actions">' +
               '<button type="submit" class="btn" id="mc-run" data-t="check"></button>' +
               '<button type="button" class="link" id="mc-clear" data-t="clear"></button>' +
@@ -252,7 +262,7 @@
           '<ul class="mc-samples" id="mc-samples" aria-labelledby="mc-samples-h"></ul>' +
           '<p class="small mc-note" data-t="samplesNote"></p>' +
         '</div>' +
-        '<div class="mc-res" id="mc-res" data-veto-ignore tabindex="-1"aria-labelledby="mc-res-h">' +
+        '<div class="mc-res" id="mc-res" data-veto-ignore tabindex="-1" aria-labelledby="mc-res-h">' +
           '<h2 class="sr" id="mc-res-h" data-t="resultH"></h2>' +
           '<div id="mc-out" class="mc-out" data-veto-example></div>' +
         '</div>' +
@@ -418,18 +428,30 @@
       try { return !!(V.voice && typeof V.voice.available === 'function' && V.voice.available(state.lang) && typeof V.voice.speak === 'function'); } catch (e) { return false; }
     }
 
+    // A paste can be longer than the engine reads. It is not cut in the box: the first part is checked, the rest is
+    // counted, said out loud and written under the box, and the verdict can never be "safe" for a message left unread.
+    function omitNote(over) {
+      const box = $('#mc-omit');
+      const msg = over > 0 ? t('omit', { n: MAX_INPUT, m: over }) : '';
+      if (box) { box.textContent = msg; box.hidden = !msg; }
+      if (over !== state.lastOverflow) { state.lastOverflow = over; if (msg) live.textContent = msg; }
+      return msg;
+    }
     function run(announce) {
-      state.text = ta.value;
+      const full = ta.value;
+      const over = Math.max(0, full.length - MAX_INPUT);
+      state.text = over ? full.slice(0, MAX_INPUT) : full;
+      const omitMsg = omitNote(over);
       if (!ready) { render(); return; }
-      if (!state.text.trim()) { state.result = null; render(); if (announce) live.textContent = t('emptyBody'); return; }
-      try { state.result = V.checkMessage(state.text, { lang: state.lang, minor: state.minor }); }
+      if (!state.text.trim()) { stopVoice(); state.result = null; render(); if (announce) live.textContent = t('emptyBody'); return; }
+      try { state.result = V.checkMessage(state.text, { lang: state.lang, minor: state.minor, omitted: over + state.omittedExtra }); }
       catch (e) { state.result = null; if (root.console) console.error('[veto] message check failed', e); }
       stopVoice();
       render();
       if (announce && state.result) {
         const r = state.result;
         live.textContent = '';
-        const say = (r.verdict === 'danger' ? pick(r.lead) + ' ' : '') + t('announce', { verdict: t('v_' + r.verdict).replace(/[.!]+$/, ''), n: r.findings.length }) + ' ' + pick(r.ask);
+        const say = (omitMsg ? omitMsg + ' ' : '') + (r.verdict === 'danger' ? pick(r.lead) + ' ' : '') + t('announce', { verdict: t('v_' + r.verdict).replace(/[.!]+$/, ''), n: r.findings.length }) + ' ' + pick(r.ask);
         root.setTimeout(function () { if (!disposed) live.textContent = say; }, 30);
       }
     }
@@ -444,6 +466,7 @@
       const s = SAMPLES.filter(function (x) { return x.id === id; })[0];
       if (!s) return false;
       state.sampleId = id;
+      state.omittedExtra = 0;
       ta.value = s.text;
       $('#mc-shared').hidden = true;
       el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-sample') === id)); });
@@ -461,11 +484,14 @@
     });
     ta.addEventListener('input', function () {
       if (state.sampleId) { state.sampleId = ''; el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); }
+      state.omittedExtra = 0;
       clearTimeout(timer);
       timer = root.setTimeout(function () { if (!disposed) run(false); }, 350);
     });
     $('#mc-clear').addEventListener('click', function () {
-      ta.value = ''; state.sampleId = ''; $('#mc-shared').hidden = true;
+      stopVoice();
+      try { if (V.voice && typeof V.voice.stop === 'function') V.voice.stop(); } catch (e) { /* ignore */ }
+      ta.value = ''; state.sampleId = ''; state.omittedExtra = 0; $('#mc-shared').hidden = true;
       el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
       run(false); ta.focus();
     });
@@ -537,16 +563,26 @@
     if (V.pwa && typeof V.pwa.hint === 'function') V.pwa.hint($('#mc-share-hint'), 'message');
 
     // ---- start: a text shared from another app (PWA share target), or a sample named in the hash ----
-    let shared = null;
+    let shared = null, sharedTotal = 0;
     try {
-      if (/^#messages\b/.test(String(root.location && root.location.hash || '')) && root.sessionStorage) {
-        shared = root.sessionStorage.getItem(SHARE_KEY);
-        if (shared != null) root.sessionStorage.removeItem(SHARE_KEY);
+      if (/^#messages\b/.test(String(root.location && root.location.hash || ''))) {
+        // The whole share is consumed in one place (V.pwa.takeShare): session keys, image URL and the in-memory copy.
+        const pw = V.pwa;
+        const got = pw && pw.share && !pw.share.image && typeof pw.takeShare === 'function' ? pw.takeShare() : null;
+        if (got) { shared = got.text; sharedTotal = Math.max(Number(got.length) || 0, String(got.text || '').length); }
+        else if (root.sessionStorage) {
+          shared = root.sessionStorage.getItem(SHARE_KEY);
+          if (shared != null) { sharedTotal = String(shared).length; root.sessionStorage.removeItem(SHARE_KEY); }
+        }
       }
     } catch (e) { shared = null; }
     if (shared && String(shared).trim()) {
-      ta.value = String(shared).slice(0, 6000);
-      $('#mc-shared').hidden = false;
+      const full = String(shared);
+      ta.value = full.slice(0, MAX_INPUT);
+      state.omittedExtra = Math.max(0, sharedTotal - MAX_INPUT);   // the cut part goes to the engine as 'omitted', so a long share is never called safe
+      const sh = $('#mc-shared');
+      if (sharedTotal > MAX_INPUT) { sh.textContent = t('sharedCut', { n: MAX_INPUT, total: sharedTotal }); sh.removeAttribute('data-t'); }
+      sh.hidden = false;
       run(true);
     } else if (app.route && app.route.param && loadSample(String(app.route.param))) {
       /* loaded */

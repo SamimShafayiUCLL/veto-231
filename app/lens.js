@@ -66,6 +66,10 @@
     leftover: ['left over', 'over', 'restants', 'übrig'],
     tcHead: ['{units} {unit} = at least {money} in real money', '{units} {unit} = minstens {money} echt geld', '{units} {unit} = au moins {money} en vrai argent', '{units} {unit} = mindestens {money} echtes Geld'],
     tcPlan: ['Cheapest way to get them: {plan}.', 'Goedkoopste manier om ze te krijgen: {plan}.', 'La façon la moins chère de les obtenir : {plan}.', 'So bekommst du sie am günstigsten: {plan}.'],
+    tcHeadAbout: ['{units} {unit} = about {money} in real money (not every mix of packs was checked)', '{units} {unit} = ongeveer {money} echt geld (niet elke combinatie van pakketten is nagekeken)', '{units} {unit} = environ {money} en vrai argent (toutes les combinaisons de packs n’ont pas été vérifiées)', '{units} {unit} = etwa {money} echtes Geld (nicht jede Kombination von Paketen wurde geprüft)'],
+    tcPlanAbout: ['A way to get them: {plan}. A cheaper mix may exist.', 'Een manier om ze te krijgen: {plan}. Een goedkopere combinatie kan bestaan.', 'Une façon de les obtenir : {plan}. Une combinaison moins chère peut exister.', 'Ein Weg dorthin: {plan}. Eine günstigere Kombination kann es geben.'],
+    tcCovered: ['Your balance already covers {units} {unit}: nothing to buy.', 'Je saldo dekt {units} {unit} al: je hoeft niets te kopen.', 'Votre solde couvre déjà {units} {unit} : rien à acheter.', 'Dein Guthaben deckt {units} {unit} bereits: Du musst nichts kaufen.'],
+    tcWhole: ['Type a whole number of {unit}.', 'Typ een geheel aantal {unit}.', 'Tapez un nombre entier de {unit}.', 'Gib eine ganze Zahl von {unit} ein.'],
     tcLeft: ['{n} {unit} are left over (worth {money}): the bundles never match the price.', '{n} {unit} blijven over (waarde {money}): de pakketten passen nooit precies bij de prijs.', 'Il reste {n} {unit} (valeur {money}) : les packs ne correspondent jamais au prix.', '{n} {unit} bleiben übrig (Wert {money}): Die Pakete passen nie genau zum Preis.'],
     tcPicked: ['The pack picked for you costs {money} more than that.', 'Het pakket dat voor jou gekozen is, kost {money} meer.', 'Le pack choisi pour vous coûte {money} de plus.', 'Das für dich ausgewählte Paket kostet {money} mehr.'],
     sev: ['', 'low', 'medium', 'high'],
@@ -626,11 +630,17 @@
 
     /* ----- worker ----- */
     var progressCb = null;
-    function getWorker(langs) {
+    // job = the token of the scan that asked: a worker that finishes starting after a newer scan or Clear began is thrown away,
+    // so it can never replace the newer worker or keep running after the view moved on.
+    function getWorker(langs, job) {
+      var stale = function () { return !alive || (job != null && job !== state.token); };
       if (state.worker && state.workerLangs === langs) return Promise.resolve(state.worker);
       if (state.worker) {
         var w = state.worker;
-        return w.reinitialize(langs).then(function () { state.workerLangs = langs; return w; });
+        return w.reinitialize(langs).then(function () {
+          if (stale() || state.worker !== w) throw new Error('stopped');
+          state.workerLangs = langs; return w;
+        });
       }
       return loadTesseract().then(function (Tesseract) {
         return Tesseract.createWorker(langs, 1, {
@@ -643,7 +653,7 @@
           logger: function (m) { if (progressCb) progressCb(m); }
         });
       }).then(function (w) {
-        if (!alive) { try { w.terminate(); } catch (e) { /* gone */ } throw new Error('stopped'); }
+        if (stale() || state.worker) { try { w.terminate(); } catch (e) { /* gone */ } throw new Error('stopped'); }
         state.worker = w; state.workerLangs = langs;
         return w;
       });
@@ -706,7 +716,7 @@
           if (k) showProgress(k, m.progress);
         };
         t0 = performance.now();
-        return getWorker(langs).then(function (w) {
+        return getWorker(langs, token).then(function (w) {
           t.load = performance.now() - t0;
           if (!stillMine()) return null;
           var t1;
@@ -857,10 +867,12 @@
        A box under it recalculates for any amount the person types (Veto.util.trueCostFor, same engine). */
     function tcLines(tc, unit) {
       if (!tc) return '<p>' + esc(vt('card.calcNone', lang, 'Veto cannot reach that amount with the packs on this image.')) + '</p>';
-      var h = '<p class="big">' + esc(tr('tcHead', lang, { units: fmtNum(tc.units), unit: unit, money: fmtMoney(tc.spend, lang) })) + '</p>';
+      // a balance that already covers the item, and a plan that is "about" the cheapest (the engine could not check every mix), are said as such
+      if (tc.covered) return '<p class="big">' + esc(tr('tcCovered', lang, { units: fmtNum(tc.units), unit: unit })) + '</p>';
+      var h = '<p class="big">' + esc(tr(tc.approx ? 'tcHeadAbout' : 'tcHead', lang, { units: fmtNum(tc.units), unit: unit, money: fmtMoney(tc.spend, lang) })) + '</p>';
       if (tc.plan && tc.plan.length) {
         var plan = tc.plan.map(function (p) { return (p.count > 1 ? p.count + ' × ' : '') + fmtNum(p.units) + ' ' + unit; }).join(' + ');
-        h += '<p>' + esc(tr('tcPlan', lang, { plan: plan + ' = ' + fmtMoney(tc.spend, lang) })) + '</p>';
+        h += '<p>' + esc(tr(tc.approx ? 'tcPlanAbout' : 'tcPlan', lang, { plan: plan + ' = ' + fmtMoney(tc.spend, lang) })) + '</p>';
       }
       if (tc.leftoverUnits > 0 && tc.leftoverValue) h += '<p>' + esc(tr('tcLeft', lang, { n: fmtNum(tc.leftoverUnits), unit: unit, money: fmtMoney(tc.leftoverValue, lang) })) + '</p>';
       if (tc.picked && tc.picked.covers && !tc.picked.cheapest && tc.picked.overpay && tc.picked.overpay.amount > 0) h += '<p>' + esc(tr('tcPicked', lang, { money: fmtMoney(tc.picked.overpay, lang) })) + '</p>';
@@ -868,9 +880,10 @@
     }
     function calcFor(r, units) {
       var tc = r.trueCost, gm = r.gameMoney, U = V.util;
-      if (tc && tc.item && tc.item.units === units) return { units: units, plan: tc.plan, spend: tc.spend, leftoverUnits: tc.leftoverUnits, leftoverValue: tc.leftoverValue, picked: tc.picked };
+      // the engine's own result, whole (approx, covered, picked ... all stay); another amount is worked out in the currency the report chose
+      if (tc && tc.item && tc.item.units === units) return Object.assign({ units: units }, tc);
       if (!gm || !U || typeof U.trueCostFor !== 'function') return null;
-      return U.trueCostFor(gm.bundles, units, gm.balance || 0);
+      return U.trueCostFor(gm.bundles, units, gm.balance || 0, { currency: gm.currency });
     }
     function trueCostHTML(r) {
       var tc = r.trueCost, gm = r.gameMoney;
@@ -891,8 +904,9 @@
       if (!inp || !out) return;
       var unit = (r.trueCost && r.trueCost.unit) || (r.gameMoney && r.gameMoney.unit) || '';
       inp.addEventListener('input', function () {
-        var n = Math.round(Number(inp.value));
-        out.innerHTML = n > 0 ? tcLines(calcFor(r, n), unit) : '';
+        // whole units only: 1.5 is asked again, not rounded into another amount
+        var raw = Number(inp.value), n = Math.floor(raw) === raw && raw > 0 ? raw : 0;
+        out.innerHTML = n > 0 ? tcLines(calcFor(r, n), unit) : (inp.value !== '' && raw > 0 ? '<p>' + esc(tr('tcWhole', lang, { unit: unit })) + '</p>' : '');
       });
     }
     function quoteHTML(q, terms) {
@@ -1036,6 +1050,7 @@
       var b = e.target.closest && e.target.closest('[data-act=clear]');
       if (!b) return;
       state.token++; state.running = false;
+      killWorker();   // Clear stops any recognition still running and frees the worker
       revoke();
       state.img = null; state.snapshot = null; state.report = null; state.marks = []; state.sampleId = null;
       stageEl.innerHTML = ''; captEl.hidden = true;

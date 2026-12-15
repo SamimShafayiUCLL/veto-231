@@ -101,6 +101,11 @@
       fr: 'Collez un SMS, un chat ou un e-mail. Le texte sélectionné sur la page est déjà repris.',
       de: 'Füge einen Text, Chat oder eine E-Mail ein. Text, den du auf der Seite markierst, wird für dich eingefügt.'
     },
+    msgUseSel: { en: 'Use the text I selected on the page', nl: 'Gebruik de tekst die ik op de pagina selecteerde', fr: 'Utiliser le texte sélectionné sur la page', de: 'Den auf der Seite markierten Text verwenden' },
+    degradedHead: { en: 'Protection is reduced on this page', nl: 'De bescherming is hier beperkt', fr: 'La protection est réduite sur cette page', de: 'Der Schutz ist auf dieser Seite eingeschränkt' },
+    degradedSlow: { en: 'This page is heavy, so Veto does not watch every change. It looks again now and then, and whenever you press a button.', nl: 'Deze pagina is zwaar, dus Veto volgt niet elke wijziging. Veto kijkt af en toe opnieuw en telkens als je op een knop drukt.', fr: 'Cette page est lourde : Veto ne suit pas chaque changement. Il regarde de nouveau de temps en temps, et à chaque fois que vous appuyez sur un bouton.', de: 'Diese Seite ist schwer, daher beobachtet Veto nicht jede Änderung. Veto schaut ab und zu erneut hin und jedes Mal, wenn du eine Schaltfläche drückst.' },
+    degradedPartial: { en: 'Part of this page was too big to read in full. Veto may have missed something.', nl: 'Een deel van deze pagina was te groot om helemaal te lezen. Veto heeft misschien iets gemist.', fr: 'Une partie de cette page était trop grande pour être lue en entier. Veto a peut-être manqué quelque chose.', de: 'Ein Teil dieser Seite war zu groß, um ihn ganz zu lesen. Veto hat vielleicht etwas übersehen.' },
+    degradedRender: { en: 'Veto found something here but could not mark it on the page, and cannot pause the pay button. Take extra care before you pay or sign.', nl: 'Veto vond hier iets maar kon het niet op de pagina aanduiden en kan de betaalknop niet pauzeren. Wees extra voorzichtig voor je betaalt of tekent.', fr: 'Veto a trouvé quelque chose ici mais n’a pas pu le signaler sur la page, et ne peut pas mettre le bouton de paiement en pause. Redoublez de prudence avant de payer ou de signer.', de: 'Veto hat hier etwas gefunden, konnte es aber nicht auf der Seite markieren und kann die Bezahlschaltfläche nicht pausieren. Sei vor dem Bezahlen oder Unterschreiben besonders vorsichtig.' },
     msgCheck: { en: 'Check with Veto', nl: 'Nakijken met Veto', fr: 'Vérifier avec Veto', de: 'Mit Veto prüfen' },
     msgEmpty: { en: 'Paste or select a message first.', nl: 'Plak of selecteer eerst een bericht.', fr: 'Collez ou sélectionnez d’abord un message.', de: 'Füge zuerst eine Nachricht ein oder markiere eine.' },
     msgPrivacy: {
@@ -181,17 +186,17 @@
     language: { en: 'Language', nl: 'Taal', fr: 'Langue', de: 'Sprache' },
     minor: { en: 'I am under 16', nl: 'Ik ben jonger dan 16', fr: 'J’ai moins de 16 ans', de: 'Ich bin unter 16' },
     minorHint: {
-      en: 'Stricter pauses, and help lines for young people when something looks unsafe.',
-      nl: 'Strengere pauzes, en hulplijnen voor jongeren als iets onveilig lijkt.',
-      fr: 'Des pauses plus strictes, et des lignes d’aide pour les jeunes quand quelque chose semble dangereux.',
-      de: 'Strengere Pausen und Hilfsnummern für junge Menschen, wenn etwas unsicher aussieht.'
+      en: 'Pauses start sooner and last at most 20 seconds, and you see help lines for young people when something looks unsafe.',
+      nl: 'Pauzes starten sneller en duren hooguit 20 seconden, en je ziet hulplijnen voor jongeren als iets onveilig lijkt.',
+      fr: 'Les pauses démarrent plus tôt et durent 20 secondes au plus, et vous voyez des lignes d’aide pour les jeunes quand quelque chose semble dangereux.',
+      de: 'Pausen beginnen früher und dauern höchstens 20 Sekunden, und du siehst Hilfsnummern für junge Menschen, wenn etwas unsicher aussieht.'
     },
     pauseScreen: { en: 'Pause before risky payments', nl: 'Pauze voor riskante betalingen', fr: 'Pause avant un paiement risqué', de: 'Pause vor riskanten Zahlungen' },
     pauseHint: {
-      en: 'A 30 or 60 second pause when several pressure tricks meet at a payment, or when something looks unsafe. You can always continue.',
-      nl: 'Een pauze van 30 of 60 seconden als meerdere druktrucs samenkomen bij een betaling, of als iets onveilig lijkt. Je kunt altijd verder.',
-      fr: 'Une pause de 30 ou 60 secondes quand plusieurs pièges de pression se cumulent au paiement, ou quand quelque chose semble dangereux. Vous pouvez toujours continuer.',
-      de: 'Eine Pause von 30 oder 60 Sekunden, wenn bei einer Zahlung mehrere Drucktricks zusammenkommen oder etwas unsicher aussieht. Du kannst immer weitermachen.'
+      en: 'A 30 or 60 second pause (20 seconds if you are under 16) when several pressure tricks meet at a payment, or when something looks unsafe. It is a strong prompt, not a lock. You can always continue.',
+      nl: 'Een pauze van 30 of 60 seconden (20 seconden als je jonger bent dan 16) als meerdere druktrucs samenkomen bij een betaling, of als iets onveilig lijkt. Het is een sterk signaal, geen slot. Je kunt altijd verder.',
+      fr: 'Une pause de 30 ou 60 secondes (20 secondes si vous avez moins de 16 ans) quand plusieurs pièges de pression se cumulent au paiement, ou quand quelque chose semble dangereux. C’est un signal fort, pas un verrou. Vous pouvez toujours continuer.',
+      de: 'Eine Pause von 30 oder 60 Sekunden (20 Sekunden, wenn du unter 16 bist), wenn bei einer Zahlung mehrere Drucktricks zusammenkommen oder etwas unsicher aussieht. Sie ist ein starker Hinweis, keine Sperre. Du kannst immer weitermachen.'
     },
     modeHead: { en: 'How Veto shows what it finds', nl: 'Hoe Veto toont wat het vindt', fr: 'Comment Veto montre ce qu’il trouve', de: 'Wie Veto zeigt, was es findet' },
     'mode.auto': {
@@ -325,6 +330,14 @@
     fbMissPriv: { en: 'Kept on this device only. Nothing is sent.', nl: 'Alleen op dit toestel bewaard. Er wordt niets verstuurd.', fr: 'Gardé sur cet appareil uniquement. Rien n’est envoyé.', de: 'Nur auf diesem Gerät gespeichert. Es wird nichts gesendet.' },
     fbMissDone: { en: 'Saved on this device. Thank you.', nl: 'Bewaard op dit toestel. Bedankt.', fr: 'Enregistré sur cet appareil. Merci.', de: 'Auf diesem Gerät gespeichert. Danke.' },
     fbMissFail: { en: 'Could not save the note.', nl: 'De notitie bewaren lukte niet.', fr: 'La note n’a pas pu être enregistrée.', de: 'Die Notiz konnte nicht gespeichert werden.' },
+    fbNoteFail: { en: 'The note was not saved to your feedback log.', nl: 'De notitie is niet in je feedbacklog bewaard.', fr: 'La note n’a pas été enregistrée dans votre journal de retours.', de: 'Die Notiz wurde nicht in deinem Feedback-Protokoll gespeichert.' },
+    listFull: { en: 'The list is full (500). Remove an entry in Settings first. Nothing was changed.', nl: 'De lijst is vol (500). Verwijder eerst een item in Instellingen. Er is niets gewijzigd.', fr: 'La liste est pleine (500). Supprimez d’abord une entrée dans les réglages. Rien n’a changé.', de: 'Die Liste ist voll (500). Entferne zuerst einen Eintrag in den Einstellungen. Es wurde nichts geändert.' },
+    protectionLostHead: { en: 'Veto cannot guard this page', nl: 'Veto kan deze pagina niet bewaken', fr: 'Veto ne peut pas surveiller cette page', de: 'Veto kann diese Seite nicht bewachen' },
+    protectionLost: { en: 'The page keeps removing Veto’s note. Veto still reads the page, but a pause may not appear. Take extra care before you pay or sign.', nl: 'De pagina blijft de notitie van Veto verwijderen. Veto leest de pagina nog, maar een pauze verschijnt misschien niet. Wees extra voorzichtig voor je betaalt of tekent.', fr: 'La page retire sans cesse la note de Veto. Veto lit toujours la page, mais une pause peut ne pas apparaître. Redoublez de prudence avant de payer ou de signer.', de: 'Die Seite entfernt die Notiz von Veto immer wieder. Veto liest die Seite weiter, aber eine Pause erscheint vielleicht nicht. Sei vor dem Bezahlen oder Unterschreiben besonders vorsichtig.' },
+    saveFailed: { en: 'Could not save your settings. Nothing was changed.', nl: 'Je instellingen opslaan lukte niet. Er is niets gewijzigd.', fr: 'Vos réglages n’ont pas pu être enregistrés. Rien n’a changé.', de: 'Deine Einstellungen konnten nicht gespeichert werden. Es wurde nichts geändert.' },
+    settingsReadFail: { en: 'Veto could not read your saved settings, so it is using safe ones (children’s protections on) and will not overwrite what you saved. Reopen this page to try again.', nl: 'Veto kon je opgeslagen instellingen niet lezen en gebruikt veilige (bescherming voor kinderen aan). Wat je bewaarde wordt niet overschreven. Open deze pagina opnieuw om het nog eens te proberen.', fr: 'Veto n’a pas pu lire vos réglages enregistrés et utilise des réglages prudents (protections pour les enfants activées). Rien n’est écrasé. Rouvrez cette page pour réessayer.', de: 'Veto konnte deine gespeicherten Einstellungen nicht lesen und nutzt sichere (Schutz für Kinder an). Gespeichertes wird nicht überschrieben. Öffne diese Seite erneut, um es noch einmal zu versuchen.' },
+    copyNone: { en: 'Copying is not available here.', nl: 'Kopiëren is hier niet beschikbaar.', fr: 'La copie n’est pas disponible ici.', de: 'Kopieren ist hier nicht verfügbar.' },
+    fbDeleteFail: { en: 'Could not delete the notes.', nl: 'De notities verwijderen lukte niet.', fr: 'Les notes n’ont pas pu être supprimées.', de: 'Die Notizen konnten nicht gelöscht werden.' },
 
     // ---- options page
     optTitle: { en: 'Veto settings', nl: 'Veto-instellingen', fr: 'Réglages de Veto', de: 'Veto-Einstellungen' },

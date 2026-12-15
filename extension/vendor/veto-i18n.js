@@ -562,12 +562,16 @@
     const L = norm(lang);
     const cur = /^[A-Z]{3}$/.test(String(currency || '')) ? currency : 'EUR';
     const small = Math.abs(a) > 0 && Math.abs(a) < 0.1;
+    // minor units come from the currency itself (EUR 2, JPY 0, KWD 3), not a fixed 2
+    let d = 2;
+    try { d = new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().minimumFractionDigits; } catch (e) { d = 2; }
+    if (!(d >= 0 && d <= 20)) d = 2;
     const f = fmt('m' + L + cur + (small ? 's' : ''), function () {
-      return new Intl.NumberFormat(LOCALES[L], { style: 'currency', currency: cur, minimumFractionDigits: 2, maximumFractionDigits: small ? 4 : 2 });
+      return new Intl.NumberFormat(LOCALES[L], { style: 'currency', currency: cur, minimumFractionDigits: d, maximumFractionDigits: small ? Math.max(4, d) : d });
     });
     if (f) return f.format(a);
     const sym = cur === 'EUR' ? '€' : cur + ' ';
-    return sym + a.toFixed(small ? 4 : 2);
+    return sym + a.toFixed(small ? Math.max(4, d) : d);
   }
 
   /** num(1800, 'fr') -> '1 800' */

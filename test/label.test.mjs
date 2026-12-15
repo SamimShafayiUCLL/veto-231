@@ -25,7 +25,7 @@ function scene(id) {
   const sc = scenes.find((s) => s.id === id);
   assert.ok(sc, 'scene ' + id);
   const html = sc.html({ lang: sc.lang || 'en' });
-  const snap = Veto.htmlToSnapshot(html, { url: 'https://' + sc.domain + '/', title: sc.name });
+  const snap = Veto.htmlToSnapshot(html, { trusted: true, url: 'https://' + sc.domain + '/', title: sc.name });
   const report = Veto.analyze(snap, { useTiny: false });
   return { sc, html, snap, report };
 }
@@ -252,4 +252,136 @@ test('price line of a commitment says the minimum total, in EN, NL and FR', () =
   assert.equal(L.display('price', p, 'en'), '€9.99 per month, at least €119.88 (12 × €9.99)');
   assert.ok(L.display('price', p, 'nl').includes('minstens € 119,88 (12 × € 9,99)'), L.display('price', p, 'nl'));
   assert.ok(L.display('price', p, 'fr').includes('au moins 119,88 € (12 × 9,99 €)'), L.display('price', p, 'fr'));
+});
+
+// ---- Audit fixes (15 Dec, money bucket): values are checked as values, money carries its currency, claims need evidence ----
+const nrLabel = () => label('nightreel');
+const cloneJson = (j) => JSON.parse(JSON.stringify(j));
+const kinds = (v) => v.mismatches.map((m) => m.field + ':' + m.kind);
+
+test('verify: every line value is validated; a string price, a missing field or a bad status does not pass', () => {
+  const { json, snap } = nrLabel();
+  assert.equal(L.verify(json, snap).ok, true);
+  const cases = [
+    ['price', (j) => { j.lines.price.value.amount = '9.99'; }],
+    ['price', (j) => { delete j.lines.price.value.currency; }],
+    ['price', (j) => { j.lines.price.value.currency = 'euro'; }],
+    ['price', (j) => { j.lines.price.value.minimum = { count: 12, total: '119.88', currency: 'EUR' }; }],
+    ['billingPeriod', (j) => { j.lines.billingPeriod.value.every = 'fortnight'; }],
+    ['minimumTerm', (j) => { j.lines.minimumTerm.value = {}; }],
+    ['minimumTerm', (j) => { j.lines.minimumTerm.value.months = -3; }],
+    ['noticePeriod', (j) => { j.lines.noticePeriod.value = { days: '30' }; }],
+    ['earlyCancelFee', (j) => { j.lines.earlyCancelFee.value = { applies: 'no' }; }],
+    ['autoRenew', (j) => { j.lines.autoRenew.value = null; }],
+    ['cancel', (j) => { j.lines.cancel.value.channels = 'phone'; }],
+    ['cancel', (j) => { j.lines.cancel.value.channels = ['carrier pigeon']; }],
+    ['humanContact', (j) => { j.lines.humanContact.value = { channel: 42 }; }],
+    ['earlyCancelFee', (j) => { j.lines.earlyCancelFee.status = 'maybe'; }],
+    ['earlyCancelFee', (j) => { j.lines.earlyCancelFee = 'none'; }]
+  ];
+  for (const [field, mutate] of cases) {
+    const j = cloneJson(json);
+    mutate(j);
+    const v = L.verify(j, snap);
+    assert.equal(v.ok, false, field + ' ' + JSON.stringify(j.lines[field]));
+    assert.ok(v.mismatches.some((m) => m.field === field && m.kind === 'invalid_value'), field + ': ' + kinds(v));
+    for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(v.mismatches[0].text[l], 'text ' + l);
+  }
+  // a line that is not stated may carry no value
+  const j = cloneJson(json);
+  j.lines.virtualCurrency = { status: 'not_applicable', value: null, quote: null, finePrintOnly: false, ok: true, warnings: [] };
+  assert.equal(L.verify(j, snap).ok, true);
+});
+
+test('verify: price currency, amount, period and the minimum total are each compared', () => {
+  const { json, snap } = nrLabel();
+  const by = (mutate) => { const j = cloneJson(json); mutate(j); return kinds(L.verify(j, snap)); };
+  assert.deepEqual(by((j) => { j.lines.price.value.currency = 'USD'; }), ['price:price_currency']);
+  assert.deepEqual(by((j) => { j.lines.price.value.currency = 'CHF'; }), ['price:price_currency']);
+  assert.deepEqual(by((j) => { j.lines.price.value.amount = 7.99; }), ['price:price']);
+  assert.deepEqual(by((j) => { j.lines.price.value.period = 'year'; }), ['price:price_period']);
+  assert.deepEqual(by((j) => { j.lines.price.value.minimum.total = 59.94; j.lines.price.value.minimum.count = 6; }), ['price:price_minimum']);
+  assert.deepEqual(by((j) => { j.lines.price.value.minimum.currency = 'USD'; }), ['price:price_minimum']);
+  assert.deepEqual(by((j) => { delete j.lines.price.value.minimum; }), ['price:price_minimum'], 'a label that leaves out the minimum total understates the commitment');
+  assert.deepEqual(by(() => {}), []);
+});
+
+test('verify: the billing period, the renewal period and the human contact are checked too', () => {
+  const { json, snap } = nrLabel();
+  const by = (mutate) => { const j = cloneJson(json); mutate(j); return kinds(L.verify(j, snap)); };
+  assert.deepEqual(by((j) => { delete j.lines.billingPeriod; }), ['billingPeriod:missing']);
+  assert.deepEqual(by((j) => { j.lines.billingPeriod.value.every = 'year'; }), ['billingPeriod:billing_period']);
+  assert.deepEqual(by((j) => { j.lines.autoRenew.value.periodMonths = 24; }), ['autoRenew:auto_renew_period']);
+  assert.deepEqual(by((j) => { j.lines.humanContact.value = { channel: 'email', address: null }; }), ['humanContact:human_contact']);
+  assert.deepEqual(by((j) => { j.lines.humanContact.value.address = '070 11 11 11'; }), ['humanContact:human_contact']);
+  assert.deepEqual(by((j) => { j.lines.humanContact.value.address = '070 00 00 00'; }), []);
+});
+
+test('verify: a claim the page gives nothing to check is listed apart as unverifiable, not passed as confirmed', () => {
+  const snap = { url: 'https://plain.example.test/', title: '', lang: 'en', text: 'Join the club for €10 per month. Cancel any time.', elements: [{ id: 'b', role: 'button', group: 'cta', text: 'Join', layer: 1 }], terms: [] };
+  const report = Veto.analyze(snap, { useTiny: false });
+  const page = L.fromReport(report, { snapshot: snap, date: DATE }).json;
+  const claim = cloneJson(page);
+  claim.lines.earlyCancelFee = { status: 'stated', value: { applies: false }, quote: null, finePrintOnly: false, ok: true, warnings: [] };
+  claim.lines.noticePeriod = { status: 'stated', value: { days: 0 }, quote: null, finePrintOnly: false, ok: true, warnings: [] };
+  const v = L.verify(claim, snap, { report });
+  assert.equal(v.ok, true, 'nothing on the page contradicts it: ' + kinds(v));
+  assert.equal(v.verified, false, 'but it is not verified either');
+  assert.deepEqual(v.unverifiable.map((u) => u.field).sort(), ['earlyCancelFee', 'noticePeriod']);
+  for (const u of v.unverifiable) for (const l of ['en', 'nl', 'fr', 'de']) assert.ok(u.text[l]);
+  // a label that is its own page's reading has nothing unverifiable
+  const own = L.verify(page, snap, { report });
+  assert.equal(own.verified, true);
+  assert.deepEqual(own.unverifiable, []);
+});
+
+test('label: VAT wording is a tax line, not "everything included"; a plain "everything included" is', () => {
+  const mk = (text) => {
+    const snap = { url: 'https://x.example.test/', title: '', lang: 'en', text, elements: [{ id: 'b', role: 'button', group: 'cta', text: 'Subscribe', layer: 1 }], terms: [] };
+    return L.fromReport(Veto.analyze(snap, { useTiny: false }), { snapshot: snap, date: DATE }).json.lines.price.value;
+  };
+  const vat = mk('Premium €9.99 per month, incl. VAT. Booking and service fees are added at checkout.');
+  assert.equal(vat.includesTax, true);
+  assert.notEqual(vat.includesEverything, true, 'tax-inclusive is not fee-inclusive');
+  const all = mk('Premium €9.99 per month, everything included. Cancel any time.');
+  assert.equal(all.includesEverything, true);
+});
+
+test('label: a billing frequency the label cannot name is unknown, not a one-off purchase', () => {
+  const report = { engine: 't', lang: 'en', findings: [], truthGaps: [], commitment: { price: { value: { amount: 5, currency: 'EUR', period: 'firstYear' }, quote: '€5 for the first year', source: 'page' }, recurring: { value: 'year', quote: '€5 for the first year', source: 'page' }, notFound: [] }, quotesVerified: true };
+  const j = L.fromReport(report, { date: DATE }).json;
+  // "year" is a known period and says so; an unknown one must not become "once"
+  assert.equal(j.lines.billingPeriod.value.every, 'year');
+  const unknown = { engine: 't', lang: 'en', findings: [], truthGaps: [], commitment: { price: { value: { amount: 5, currency: 'EUR', period: 'firstYear' }, quote: '€5 for the first year', source: 'page' }, recurring: { value: 'auto-renew', quote: 'renews', source: 'page' }, notFound: [] }, quotesVerified: true };
+  const u = L.fromReport(unknown, { date: DATE }).json;
+  assert.notEqual(u.lines.billingPeriod.value && u.lines.billingPeriod.value.every, 'once');
+  assert.equal(u.lines.billingPeriod.status, 'not_stated');
+  const plain = { engine: 't', lang: 'en', findings: [], truthGaps: [], commitment: { price: { value: { amount: 25, currency: 'EUR' }, quote: '€25', source: 'page' }, recurring: null, notFound: [] }, quotesVerified: true };
+  assert.equal(L.fromReport(plain, { date: DATE }).json.lines.billingPeriod.value.every, 'once', 'a plain price with no period stays a one-off');
+});
+
+test('label: game money keeps its currency (USD is not printed in euros)', () => {
+  const text = 'Top up gems: 100 gems US$1.99. 500 gems US$7.99. 1,200 gems US$14.99. Crown 600 gems.';
+  const snap = { url: 'https://g.example.test/', title: '', lang: 'en', text, elements: [{ id: 't', role: 'text', text, layer: 1 }], terms: [] };
+  const report = Veto.analyze(snap, { useTiny: false });
+  const j = L.fromReport(report, { snapshot: snap, date: DATE }).json;
+  const vc = j.lines.virtualCurrency;
+  assert.equal(vc.value.currency, 'USD');
+  const en = L.display('virtualCurrency', vc, 'en');
+  assert.match(en, /USD|US\$|\$/);
+  assert.doesNotMatch(en, /€/);
+  const detail = L.render(j, { lang: 'en' });
+  assert.doesNotMatch(detail.replace(/<style>[\s\S]*?<\/style>/, ''), /€/, 'no euro sign on a dollar label');
+  // and a label with the rate in another currency does not match
+  const lie = cloneJson(j);
+  lie.lines.virtualCurrency.value.currency = 'EUR';
+  assert.ok(kinds(L.verify(lie, snap, { report })).includes('virtualCurrency:virtual_currency'));
+});
+
+test('label: a prepaid total is the minimum on the price line', () => {
+  const snap = { url: 'https://p.example.test/', title: '', lang: 'en', text: 'USD 9.99 /month. Billed upfront for 12 months at USD 119.99. Minimum term 12 months.', elements: [], terms: [] };
+  const report = Veto.analyze(snap, { useTiny: false });
+  const j = L.fromReport(report, { snapshot: snap, date: DATE }).json;
+  assert.deepEqual([j.lines.price.value.minimum.total, j.lines.price.value.minimum.currency, j.lines.price.value.minimum.prepaid], [119.99, 'USD', true]);
+  assert.match(L.display('price', j.lines.price, 'en'), /at least USD 119\.99 \(billed up front\)/);
 });

@@ -4,15 +4,18 @@
    2. Footer: an "Install Veto" button when the browser offers installation (beforeinstallprompt), an iOS hint
       (Share, then Add to Home Screen), and "Saved on this device" once the offline copy is complete.
       These texts follow the Veto language setting (EN/NL/FR).
-   3. Share target pickup: the service worker keeps a shared text/image in Cache Storage and opens
-      ./?share=1#messages (text) or ./?share=1#lens (image). On load this file moves them, once, into
+   3. Share target pickup: the service worker keeps a shared text/image in Cache Storage under a private per-share id and
+      opens ./?share=<id>#messages (text) or ./?share=<id>#lens (image). Only an address that carries such an id makes this
+      file touch the share cache; an ordinary launch never reads or deletes anything. It then moves that one share, once, into
         sessionStorage 'veto-share-text'        the shared title + text + url, joined by newlines
         sessionStorage 'veto-share-image'       a blob: URL of the shared image (valid in this page only)
         sessionStorage 'veto-share-image-type'  its MIME type;  'veto-share-image-name' its file name
         sessionStorage 'veto-share-at'          when it was shared (ms since epoch)
       and Veto.pwa.share = { text, image: Blob|null, imageURL, imageName, at, target }; deletes the Cache copy;
       fires window event 'veto:share' (detail = the same object); then shows #messages or #lens.
-      Views read the keys on mount and should call Veto.pwa.takeShare() (or remove the keys) once used.
+      Views read the keys on mount and call Veto.pwa.takeShare() once used: that is the one place a share is consumed
+      (session keys removed, image object URL revoked, Veto.pwa.share cleared). An unclaimed share is dropped after 15 minutes.
+      share.truncated / share.length tell a view that the shared text was longer than the service worker keeps.
    Exposes Veto.pwa = { supported, registration: Promise, share, takeShare(), keys, status() }. */
 (function (root) {
   'use strict';
@@ -27,6 +30,7 @@
   };
   var SHARE_CACHE = 'veto-share';
   var SHARE_MAX_AGE = 15 * 60 * 1000;   // an unclaimed share older than this is dropped, not shown
+  var SHARE_ID = /^[0-9a-f-]{16,64}$/i;
 
   // The app root is the folder above app/ (works for index.html and for icons/pwa-check.html alike).
   var BASE = (function () {
@@ -78,7 +82,18 @@
       message: { en: 'WhatsApp or your texts', nl: 'WhatsApp of je sms’jes', fr: 'WhatsApp ou vos SMS', de: 'WhatsApp oder deinen SMS' },
       screenshot: { en: 'your gallery', nl: 'je galerij', fr: 'votre galerie', de: 'deiner Galerie' }
     },
-    installNow: { en: 'Install now', nl: 'Nu installeren', fr: 'Installer', de: 'Jetzt installieren' }
+    installNow: { en: 'Install now', nl: 'Nu installeren', fr: 'Installer', de: 'Jetzt installieren' },
+    ocrLater: {
+      en: 'Screenshot reading needs one online use first.',
+      nl: 'Screenshots lezen heeft eerst één keer internet nodig.',
+      fr: 'La lecture de captures d’écran demande d’abord une utilisation en ligne.',
+      de: 'Das Lesen von Screenshots braucht zuerst einmal Internet.'
+    },
+    update: {
+      en: 'A new version of Veto is ready.', nl: 'Er is een nieuwe versie van Veto.',
+      fr: 'Une nouvelle version de Veto est prête.', de: 'Eine neue Version von Veto ist bereit.'
+    },
+    updateBtn: { en: 'Update and reload', nl: 'Bijwerken en herladen', fr: 'Mettre à jour et recharger', de: 'Aktualisieren und neu laden' }
   };
 
   /* ---------------- capability checks (never throw) ---------------- */
@@ -122,7 +137,8 @@
   }
 
   var supported = swSupported();
-  var state = { registered: false, offlineReady: false, installable: false, installed: false, error: null };
+  var state = { registered: false, offlineReady: false, ocrReady: false, optionalMissing: 0, updateReady: false, installable: false, installed: false, error: null };
+  var reloading = false, waitingSW = null;
   var deferredPrompt = null;
 
   /* ---------------- registration ---------------- */
@@ -134,6 +150,7 @@
         nav.serviceWorker.register(sw, { scope: BASE.href }).then(function (reg) {
           state.registered = true;
           resolve(reg);
+          watchUpdates(reg);
           checkOffline();
         }, function (err) { state.error = String(err && err.message || err); resolve(null); });
       } catch (err) { state.error = String(err && err.message || err); resolve(null); }
@@ -142,19 +159,52 @@
     if (doc.readyState === 'complete') go(); else root.addEventListener('load', go, { once: true });
   });
 
+  // Shell readiness (index.html and every script and stylesheet it loads are saved) is not feature readiness (screenshot reading
+  // needs its language files, fetched on first use; optional images and fonts may be missing). The service worker reports both.
+  function askStatus(worker) {
+    return new Promise(function (resolve) {
+      if (!worker || typeof root.MessageChannel !== 'function') { resolve(null); return; }
+      var done = false, ch = new root.MessageChannel();
+      var timer = root.setTimeout(function () { if (!done) { done = true; resolve(null); } }, 4000);
+      ch.port1.onmessage = function (e) { if (!done) { done = true; root.clearTimeout(timer); resolve(e.data || null); } };
+      try { worker.postMessage({ type: 'veto:version' }, [ch.port2]); } catch (e) { done = true; root.clearTimeout(timer); resolve(null); }
+    });
+  }
   function checkOffline() {
     if (!supported || !cachesOK()) return;
     try {
-      nav.serviceWorker.ready.then(function () {
-        return root.caches.keys().then(function (names) {
-          var slug = (new URL('./', BASE).pathname.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')) || 'root';   // same slug as sw.js
-          var app = names.filter(function (n) { return n.indexOf('veto-app-' + slug + '-') === 0; });
-          if (!app.length) return false;
-          return root.caches.open(app[app.length - 1]).then(function (c) { return c.match(new URL('index.html', BASE).href); })
-            .then(function (hit) { return !!hit; });
-        });
-      }).then(function (ok) { if (ok) { state.offlineReady = true; paint(); } }, function () {});
+      nav.serviceWorker.ready.then(function (reg) {
+        return askStatus(reg && reg.active);
+      }).then(function (st) {
+        if (!st || st.dev) return;
+        state.ocrReady = !!st.ocr;
+        state.optionalMissing = st.optionalMissing || 0;
+        if (st.shell) { state.offlineReady = true; paint(); }
+      }, function () {});
     } catch (e) { /* ignore */ }
+  }
+
+  /* ---------------- updates: a new version waits until the person accepts it ---------------- */
+  function watchUpdates(reg) {
+    if (!reg || !nav.serviceWorker.controller) return;   // the first install is not an "update"
+    function waiting(w) { if (w) { waitingSW = w; state.updateReady = true; paint(); } }
+    if (reg.waiting) waiting(reg.waiting);
+    reg.addEventListener('updatefound', function () {
+      var w = reg.installing;
+      if (!w) return;
+      w.addEventListener('statechange', function () { if (w.state === 'installed' && nav.serviceWorker.controller) waiting(w); });
+    });
+    nav.serviceWorker.addEventListener('controllerchange', function () {
+      if (reloading || !updateAsked) return;
+      reloading = true;
+      try { root.location.reload(); } catch (e) {}
+    });
+  }
+  var updateAsked = false;
+  function applyUpdate() {
+    if (!waitingSW) return;
+    updateAsked = true;
+    try { waitingSW.postMessage({ type: 'veto:skip-waiting' }); } catch (e) { updateAsked = false; }
   }
 
   /* ---------------- install prompt ---------------- */
@@ -192,7 +242,7 @@
     '.pwa-row p svg{flex:none;width:18px;height:18px;margin-top:2px}',
     '.pwa-row .btn svg{width:20px;height:20px}'
   ].join('\n');
-  var row = null, btn = null, iosP = null, offP = null, doneP = null;
+  var row = null, btn = null, iosP = null, offP = null, doneP = null, updP = null;
 
   function build() {
     if (row) return;
@@ -210,13 +260,16 @@
       '<span class="sr" id="veto-install-why"></span>' +
       '<p id="veto-ios" hidden></p>' +
       '<p id="veto-offline" hidden></p>' +
+      '<p id="veto-update" role="status" hidden></p>' +
       '<p id="veto-installed" role="status" hidden></p>';
     host.appendChild(row);
     btn = row.querySelector('#veto-install');
     iosP = row.querySelector('#veto-ios');
     offP = row.querySelector('#veto-offline');
     doneP = row.querySelector('#veto-installed');
+    updP = row.querySelector('#veto-update');
     btn.addEventListener('click', install);
+    updP.addEventListener('click', function (e) { if (e.target && e.target.id === 'veto-update-btn') applyUpdate(); });
     if (V.app && typeof V.app.onSettings === 'function') {
       V.app.onSettings(function (s, changed) { if (!changed || changed.indexOf('lang') >= 0) paint(); });
     }
@@ -271,11 +324,13 @@
     btn.hidden = !showBtn;
     iosP.innerHTML = icon('info') + '<span>' + t('ios') + '</span>';
     iosP.hidden = !(isIOS() && !inApp && originOK() && topLevel());
-    offP.innerHTML = icon('check') + '<span>' + t('offline') + '</span>';
+    offP.innerHTML = icon('check') + '<span>' + t('offline') + (state.offlineReady && !state.ocrReady ? ' ' + t('ocrLater') : '') + '</span>';
     offP.hidden = !state.offlineReady;
+    updP.innerHTML = icon('info') + '<span>' + t('update') + ' <button type="button" class="link" id="veto-update-btn">' + t('updateBtn') + '</button></span>';
+    updP.hidden = !state.updateReady;
     doneP.textContent = state.installed ? t('installed') : '';
     doneP.hidden = !state.installed || inApp;
-    row.hidden = btn.hidden && iosP.hidden && offP.hidden && doneP.hidden;
+    row.hidden = btn.hidden && iosP.hidden && offP.hidden && doneP.hidden && updP.hidden;
     // The install button vanished under keyboard focus: keep focus in the footer instead of losing it.
     if ((hadFocus || focusAfterInstall) && btn.hidden && !doneP.hidden) {
       doneP.setAttribute('tabindex', '-1');
@@ -284,17 +339,23 @@
   }
 
   /* ---------------- share target pickup ---------------- */
-  var current = null;
+  var current = null, expiry = 0;
 
   function clearKeys() {
     ss(function (s) { for (var k in KEYS) s.removeItem(KEYS[k]); });
   }
+  function release(c) {
+    if (c && c.imageURL) { try { URL.revokeObjectURL(c.imageURL); } catch (e) {} }
+  }
 
+  // The one place a share is consumed: session keys, the image object URL and V.pwa.share all go here.
   function takeShare() {
     var out = current;
     current = null;
+    root.clearTimeout(expiry);
     V.pwa.share = null;
     clearKeys();
+    release(out);
     return out;
   }
 
@@ -308,12 +369,20 @@
     } catch (e) {}
   }
 
+  function shareId() {
+    try {
+      var v = new URL(root.location.href).searchParams.get('share');
+      return v && SHARE_ID.test(v) ? v : (v ? 'bad' : '');
+    } catch (e) { return ''; }
+  }
+
   function pickUpShare() {
-    var flagged = false;
-    try { flagged = new URL(root.location.href).searchParams.get('share') === '1'; } catch (e) {}
-    if (!cachesOK() || !BASE) { if (flagged) cleanURL(''); return Promise.resolve(null); }
-    var textURL = new URL('__veto-share/text', BASE).href;
-    var imageURL = new URL('__veto-share/image', BASE).href;
+    // Validate the request first: an ordinary launch (no ?share=<id>) never opens, reads or deletes the share cache.
+    var id = shareId();
+    if (!id) return Promise.resolve(null);
+    if (id === 'bad' || !cachesOK() || !BASE) { cleanURL(''); return Promise.resolve(null); }
+    var textURL = new URL('__veto-share/' + id + '/text', BASE).href;
+    var imageURL = new URL('__veto-share/' + id + '/image', BASE).href;
     var cache;
     return root.caches.has(SHARE_CACHE).then(function (has) {
       if (!has) return null;
@@ -323,42 +392,45 @@
       });
     }).then(function (hits) {
       if (!hits || (!hits[0] && !hits[1])) return null;
-      // Read both, then delete them: a share is used once and never kept.
+      // Read this share, then delete it: a share is used once and never kept.
       return Promise.all([
         hits[0] ? hits[0].json().catch(function () { return null; }) : null,
         hits[1] ? hits[1].blob().catch(function () { return null; }) : null,
-        hits[1] ? hits[1].headers : null
+        hits[1] ? hits[1].headers : (hits[0] ? hits[0].headers : null)
       ]).then(function (got) {
         return Promise.all([cache.delete(textURL), cache.delete(imageURL)]).then(function () { return got; });
       });
     }).then(function (got) {
-      if (!got) { if (flagged) cleanURL(''); return null; }
+      if (!got) { cleanURL(''); return null; }
       var textObj = got[0], blob = got[1], headers = got[2];
       var at = (textObj && textObj.at) || (headers && Number(headers.get('x-veto-at'))) || 0;
-      // Only a share that just arrived (the service worker opened this page with ?share=1) is shown.
-      if (!flagged || !at || Date.now() - at > SHARE_MAX_AGE) { cleanURL(''); return null; }
+      if (!at || Date.now() - at > SHARE_MAX_AGE) { cleanURL(''); return null; }
       var text = textObj && typeof textObj.text === 'string' ? textObj.text : '';
       var image = blob && blob.size && /^image\//.test(blob.type) ? blob : null;
       if (!text && !image) { cleanURL(''); return null; }
       var name = '';
       try { name = headers ? decodeURIComponent(headers.get('x-veto-name') || '') : ''; } catch (e) {}
+      takeShare();   // a share still waiting from before is released first
       var url = image ? URL.createObjectURL(image) : '';
       var target = image ? 'lens' : 'messages';
-      clearKeys();
       ss(function (s) {
         if (text) s.setItem(KEYS.text, text);
         if (image) { s.setItem(KEYS.image, url); s.setItem(KEYS.imageType, image.type); s.setItem(KEYS.imageName, name); }
         s.setItem(KEYS.at, String(at));
       });
-      current = { text: text, image: image, imageURL: url, imageName: name, at: at, target: target };
+      current = { text: text, image: image, imageURL: url, imageName: name, at: at, target: target,
+        truncated: !!(textObj && textObj.truncated), length: (textObj && Number(textObj.length)) || text.length };
       V.pwa.share = current;
+      // An unclaimed share does not stay in memory or sessionStorage for ever.
+      root.clearTimeout(expiry);
+      expiry = root.setTimeout(function () { takeShare(); }, SHARE_MAX_AGE);
       cleanURL(target);
       try { root.dispatchEvent(new CustomEvent('veto:share', { detail: current })); } catch (e) {}
       // Re-render the target view so it mounts with the share in place.
       if (V.app && typeof V.app.go === 'function') V.app.go(target);
       else if (root.location.hash !== '#' + target) root.location.hash = target;
       return current;
-    }).catch(function () { if (flagged) cleanURL(''); return null; });
+    }).catch(function () { cleanURL(''); return null; });
   }
 
   V.pwa = {
@@ -370,7 +442,7 @@
     hint: hint,
     keys: KEYS,
     status: function () {
-      return { supported: supported, registered: state.registered, offlineReady: state.offlineReady,
+      return { supported: supported, registered: state.registered, offlineReady: state.offlineReady, ocrReady: state.ocrReady, updateReady: state.updateReady,
         installable: state.installable, installed: state.installed, standalone: standalone(), error: state.error };
     }
   };

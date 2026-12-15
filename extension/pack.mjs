@@ -15,13 +15,20 @@ import { createHash } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { crc32, encodePNG, drawIcon } from './build.mjs';
+import { crc32, encodePNG, drawIcon, verifyVendor } from './build.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
 const DIST = join(HERE, 'dist');
 const manifest = JSON.parse(readFileSync(join(HERE, 'manifest.json'), 'utf8'));
 const VERSION = manifest.version;
+
+// Nothing is packed from a stale or edited vendor copy: its hashes must match ../core, and the manifest must match the build.
+const vendorProblems = verifyVendor();
+if (vendorProblems.length) {
+  console.error('PACK REFUSED: the built extension is not in step with the core:\n  ' + vendorProblems.join('\n  ') + '\nRun: node extension/build.mjs');
+  process.exit(1);
+}
 
 // ---------- deterministic zip (deflate, forward-slash names, fixed 1980-01-01 timestamp) ----------
 function zip(entries) {                       // entries: [{ name, data: Buffer }]
@@ -65,15 +72,30 @@ function walk(dir, out = []) {
 const rel = (base, p) => relative(base, p).replace(/\\/g, '/');
 const read = (p) => readFileSync(p);
 
-// ---------- store package: what the extension needs at run time, nothing else ----------
-// Left out on purpose: test/ (developer test pages), build.mjs, verify.mjs, pack.mjs, dist/, README.md (developer notes),
-// vendor/veto-guard.js (agent-only, nothing in the extension loads it), icons/veto-mark.svg (source art, not referenced).
+// ---------- store package: an explicit allowlist of what the extension needs at run time ----------
+// A file is packed only when it matches one of these. Anything else in the folder (developer notes, tests, build scripts, dist/,
+// source art, dotfiles, editor and OS leftovers, the internal lab) is never packed, whatever else ends up in the workspace.
 // lab/ and lib/lab.js are the internal Veto Lab (see lab/build-lab.mjs): never in a store or source package.
 const isLab = (f) => f === 'lib/lab.js' || f.startsWith('lab/');
-const EXCLUDE = (f) => isLab(f) || f.startsWith('test/') || f.startsWith('dist/') || f.startsWith('node_modules/') ||
-  ['build.mjs', 'verify.mjs', 'pack.mjs', 'BUILD.md', 'README.md', 'STORE-CHECKLIST-dev.md', 'vendor/veto-guard.js', 'icons/veto-mark.svg'].includes(f) ||
-  /(^|\/)(\.|Thumbs\.db)/.test(f) || /\.(map|log|tmp)$/.test(f);
-const packageFiles = walk(HERE).map((p) => rel(HERE, p)).filter((f) => !EXCLUDE(f));
+const PACKAGE_ALLOW = [
+  /^(manifest\.json|content\.js|popup\.html|popup\.js|options\.html|options\.js|ui\.css|LICENSE|PRIVACY\.md)$/,
+  /^_locales\/[a-z]{2}(?:_[A-Z]{2})?\/messages\.json$/,
+  /^icons\/icon-\d+\.png$/,
+  /^lib\/[a-z-]+\.js$/,
+  /^vendor\/(?:veto-[a-z0-9-]+\.js|SOURCES\.json)$/
+];
+const PACKAGE_DENY = (f) => isLab(f) || f === 'vendor/veto-guard.js';   // agent-only, nothing in the extension loads it
+const packageFiles = walk(HERE).map((p) => rel(HERE, p)).filter((f) => !PACKAGE_DENY(f) && PACKAGE_ALLOW.some((re) => re.test(f))).sort();
+// every file the manifest points at must be in the package
+{
+  const refs = new Set(['manifest.json']);
+  const add = (v) => { if (typeof v === 'string' && v && !/^(https?:|__MSG)/.test(v)) refs.add(v.replace(/^\.?\//, '')); };
+  (manifest.content_scripts || []).forEach((c) => (c.js || []).concat(c.css || []).forEach(add));
+  add(manifest.action && manifest.action.default_popup); add(manifest.options_ui && manifest.options_ui.page); add(manifest.options_page);
+  for (const set of [manifest.icons, manifest.action && manifest.action.default_icon]) if (set) Object.values(set).forEach(add);
+  const absent = [...refs].filter((f) => !packageFiles.includes(f));
+  if (absent.length) { console.error('PACK REFUSED: the manifest names files that are not in the package: ' + absent.join(', ')); process.exit(1); }
+}
 
 function storeEntries(chrome) {
   return packageFiles.map((name) => {
@@ -88,16 +110,43 @@ function storeEntries(chrome) {
 }
 
 // ---------- source package (AMO "source code" upload) ----------
-const MODEL_FILES = ['train.mjs', 'split.mjs', 'build-corpus.mjs', 'corpus.jsonl', 'challenge-src.txt', 'metrics.json', 'README.md'];
+// Explicit inclusion list. Every archive entry must match one of these patterns, or the pack stops (nothing unexplained rides along).
+const MODEL_FILES = ['train.mjs', 'split.mjs', 'split-frozen.json', 'build-corpus.mjs', 'corpus.jsonl', 'challenge-src.txt', 'metrics.json', 'README.md'];
+const SOURCE_ALLOW = [
+  ...PACKAGE_ALLOW,
+  /^(build|verify|pack)\.mjs$/, /^README\.md$/, /^icons\/veto-mark\.svg$/, /^vendor\/veto-guard\.js$/,
+  /^test\/[A-Za-z0-9_-][A-Za-z0-9_.-]*$/
+];
+const SOURCE_NAME_OK = [
+  /^veto-source\/extension\/(.+)$/,   // checked below against SOURCE_ALLOW
+  /^veto-source\/core\/veto-[a-z0-9-]+\.js$/,
+  new RegExp('^veto-source/model/(?:' + MODEL_FILES.map((n) => n.replace(/[.]/g, '\\.')).join('|') + ')$'),
+  /^veto-source\/model\/corpus-src\/[a-z_]+\.txt$/,
+  /^veto-source\/BUILD\.md$/
+];
 function sourceEntries() {
   const out = [];
   const add = (base, f, prefix) => out.push({ name: prefix + rel(base, f), data: read(f) });
-  const extFiles = walk(HERE).filter((p) => { const f = rel(HERE, p); return !f.startsWith('dist/') && !f.startsWith('node_modules/') && !isLab(f) && f !== 'STORE-CHECKLIST-dev.md' && f !== 'BUILD.md'; });
-  for (const f of extFiles) add(HERE, f, 'veto-source/extension/');
-  for (const f of walk(join(ROOT, 'core'))) add(ROOT, f, 'veto-source/');
-  for (const n of MODEL_FILES) { const f = join(ROOT, 'model', n); if (existsSync(f)) add(ROOT, f, 'veto-source/'); else throw new Error('missing model file ' + n); }
-  for (const f of walk(join(ROOT, 'model', 'corpus-src'))) add(ROOT, f, 'veto-source/');
+  for (const p of walk(HERE)) { const f = rel(HERE, p); if (!isLab(f) && SOURCE_ALLOW.some((re) => re.test(f))) add(HERE, p, 'veto-source/extension/'); }
+  for (const f of walk(join(ROOT, 'core')).filter((p) => /^core\/veto-[a-z0-9-]+\.js$/.test(rel(ROOT, p)))) add(ROOT, f, 'veto-source/');
+  for (const n of MODEL_FILES) {
+    const f = join(ROOT, 'model', n);
+    if (!existsSync(f)) throw new Error('missing model file ' + n);
+    add(ROOT, f, 'veto-source/');
+  }
+  // the frozen train/test membership: training silently falls back to the rank split without it, so it must be present and valid
+  {
+    const fr = JSON.parse(read(join(ROOT, 'model', 'split-frozen.json')).toString('utf8'));
+    if (!fr || !Array.isArray(fr.test) || !fr.test.length || typeof fr.seed !== 'number') throw new Error('model/split-frozen.json is not a valid frozen split');
+  }
+  for (const f of walk(join(ROOT, 'model', 'corpus-src')).filter((p) => /\.txt$/.test(p))) add(ROOT, f, 'veto-source/');
   out.push({ name: 'veto-source/BUILD.md', data: read(join(HERE, 'BUILD.md')) });
+  const bad = out.filter((e) => {
+    const m = SOURCE_NAME_OK.map((re) => re.exec(e.name)).find(Boolean);
+    if (!m) return true;
+    return e.name.startsWith('veto-source/extension/') && !SOURCE_ALLOW.some((re) => re.test(m[1]));
+  });
+  if (bad.length) throw new Error('unexpected entries in the source package: ' + bad.map((e) => e.name).join(', '));
   return out;
 }
 

@@ -118,7 +118,12 @@ test('commitment changes, French (Nightreel+ 2024 -> 2025): the fee appears', ()
   assert.deepEqual([f.minTerm.from, f.minTerm.to], [0, 6]);
   assert.deepEqual([f.earlyCancelFee.from, f.earlyCancelFee.to], [false, true]);
   assert.equal(f.earlyCancelFee.worse, true);
-  assert.equal(f.cancelChannel, undefined, 'adding phone next to online is no extra burden');
+  // adding phone next to online is a change of fact, but no heavier burden: reported as 'changed', never as 'worse'
+  assert.ok(f.cancelChannel, 'a change of channels is kept');
+  assert.equal(f.cancelChannel.direction, 'changed');
+  assert.equal(f.cancelChannel.worse, false);
+  assert.deepEqual(f.cancelChannel.fromAll, ['online']);
+  assert.deepEqual(f.cancelChannel.toAll.slice().sort(), ['online', 'phone']);
 });
 
 test('commitment changes, English (Mira 2025 -> 2026), including a fact that disappears', () => {
@@ -285,4 +290,60 @@ test('shipped files: no network APIs, no inline handlers, no emoji, no banned wo
     assert.ok(!banned.test(src), f + ' banned word ' + (banned.exec(src) || [''])[0]);
     assert.ok(!/\balert\(|\bconfirm\(|\bprompt\(|window\.open/.test(src), f + ' dialogs');
   }
+});
+
+// ---- Audit fixes (15 Dec, money bucket): amounts read with the engine's parser, a currency is part of a price ----
+const priceOf = (text) => {
+  const c = diffTerms('Nothing here.', text).commitmentChanges.find((x) => x.field === 'price');
+  return c && c.to;
+};
+
+test('diff money: every format and currency is read, with its own currency', () => {
+  for (const [text, amount, currency] of [
+    ['The price is 1 299,99 EUR per month.', 1299.99, 'EUR'], ['The price is 12345 EUR per month.', 12345, 'EUR'], ['Pay USD 12.50 per month.', 12.5, 'USD'],
+    ['Pay £12 a month.', 12, 'GBP'], ["Pay CHF 1'234.50 per month.", 1234.5, 'CHF'], ['Płacisz 199 zł miesięcznie, 199 zł per month.', 199, 'PLN'], ['Pay 4,50 € per month.', 4.5, 'EUR']
+  ]) {
+    const p = priceOf(text);
+    assert.ok(p, text);
+    assert.equal(p.amount, amount, text);
+    assert.equal(p.currency, currency, text);
+  }
+});
+
+test('diff money: €10 and $10 (or CHF 10) are not ranked; the same currency still is', () => {
+  const d = (a, b) => diffTerms(a, b).commitmentChanges.find((x) => x.field === 'price');
+  const x = d('Price: €10 per month.', 'Price: $10 per month.');
+  assert.equal(x.direction, 'unclear');
+  assert.equal(x.worse, false);
+  assert.equal(x.incomparable, true);
+  const y = d('Price: €10 per month.', 'Price: CHF 8 per month.');
+  assert.equal(y.direction, 'unclear', 'a smaller number in another currency is not "better"');
+  assert.equal(d('Price: €10 per month.', 'Price: €12 per month.').direction, 'worse');
+  assert.equal(d('Price: $10 per month.', 'Price: $8 per month.').direction, 'better');
+  assert.equal(d('Price: £10 per month.', 'Price: £10 per month.'), undefined, 'no change, no entry');
+});
+
+test('diff money: a channel swap of equal weight is a change, not silence', () => {
+  const d = (a, b) => diffTerms(a, b).commitmentChanges.find((x) => x.field === 'cancelChannel');
+  const swap = d('You can cancel by phone.', 'You can cancel by post.');
+  assert.ok(swap);
+  assert.deepEqual([swap.fromAll, swap.toAll], [['phone'], ['post']]);
+  const more = d('You can cancel online.', 'You can cancel online or by phone.');
+  assert.ok(more && more.worse === false && more.direction === 'changed');
+  assert.equal(d('You can cancel online.', 'You can cancel online.'), undefined);
+});
+
+test('diff money: without the core loaded the stand-in reads the same numerals and currencies', () => {
+  const sb = { console };
+  sb.globalThis = sb;
+  vm.createContext(sb);
+  vm.runInContext(readFileSync(path.join(here, '..', 'core', 'veto-diff.js'), 'utf8'), sb);
+  const alone = sb.Veto.diffTerms;
+  const to = (text) => { const c = alone('Nothing.', text).commitmentChanges.find((x) => x.field === 'price'); return c && c.to; };
+  for (const [text, amount, currency] of [['Price 1 299,99 EUR per month.', 1299.99, 'EUR'], ['Price 12345 EUR per month.', 12345, 'EUR'], ["Price CHF 1'234.50 per month.", 1234.5, 'CHF'], ['Price USD 12.50 per month.', 12.5, 'USD'], ['Price £12 a month.', 12, 'GBP']]) {
+    const p = to(text);
+    assert.ok(p, text);
+    assert.deepEqual([p.amount, p.currency], [amount, currency], text);
+  }
+  assert.equal(alone('Price: €10 per month.', 'Price: $10 per month.').commitmentChanges[0].direction, 'unclear');
 });

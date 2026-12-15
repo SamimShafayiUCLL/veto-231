@@ -23,7 +23,10 @@ or click. When a page plays fair, Veto stays quiet.
    work on any website, not only on our fictional scenes. See `lib/commit.js`.
 4. Runs `Veto.analyze` with your settings (language, under-16 mode).
 5. Only if something is found, mounts `Veto.sensor.mount` over the page: highlighter marks, margin notes,
-   the Veto card and, when pressure stacks up at a payment, the pause. You can always continue.
+   the Veto card and, when pressure stacks up at a payment, the pause. You can always continue. The pause is a strong
+   prompt, not a lock: it holds the step you pressed (and only if you pressed it), repeats it exactly once you continue, asks again if
+   the price, your choices or the address changed, and sends nothing if it cannot repeat it exactly. A page that acts on its own,
+   or keeps removing Veto's note, cannot be stopped by an extension; the popup says when Veto lost its place.
    On a clean payment or cancel page it shows one small, collapsible note instead: the fine-print X-ray
    (price, renewal, minimum term, how to cancel) and what the page does not say.
 6. Re-checks when the page really changes: debounced, at most once every 2 seconds, never while the tab is
@@ -164,8 +167,9 @@ iPad supports Web Extensions since iOS 15.
 
 ## Known limits
 
-- Reads the top frame only. Payment forms inside cross-origin iframes (most card processors) are invisible
-  to every extension's content script; Veto still sees the surrounding checkout page.
+- Runs in every frame (Chrome and Firefox both let a content script into cross-origin frames), each frame on its own: a frame is read, shown
+  and held on its own, and frames never exchange text. The toolbar popup reports the top frame only; a frame smaller than 240 x 120 px is
+  left alone. A payment field drawn by a closed shadow root, or inside a browser-controlled widget, is still out of reach.
 - Pages already open when Veto is installed need a reload (no `scripting` permission, on purpose).
 - The core detects patterns in EN, NL, FR and DE. Other languages get structural checks only
   (pre-ticked boxes, button prominence, hidden reject options).

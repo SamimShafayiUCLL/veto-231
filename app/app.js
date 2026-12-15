@@ -39,7 +39,7 @@
       ? 'If something online scares you: Child Focus <a href="tel:116000">116 000</a> (free, 24/7). '
       : c === 'AT' || c === 'CH'
         ? 'If something online scares you: call ' + (c === 'AT' ? 'Rat auf Draht' : '147 Pro Juventute') + ' <a href="tel:147">147</a> (free, 24/7), or 112 in an emergency. '
-        : 'If something online scares you: call the child helpline <a href="tel:116111">116 111</a> (free in most European countries), or 112 in an emergency. ') +
+        : 'If something online scares you: call the child helpline <a href="tel:116111">116 111</a> (the EU-wide child helpline number, free in most European countries), or 112 in an emergency. These are general European numbers, not specific to your country. ') +
       '<a href="#messages">Check a message</a>';
   }
   // Pocket money in euros a week: a positive number up to 1000, rounded to cents; anything else means "not set".

@@ -68,21 +68,36 @@ test('required files are in the zip', () => {
   }
 });
 
-test('every zip entry matches the source under extension/', () => {
+test('every zip entry matches the source under extension/, and no entry is unexplained', () => {
   assert.ok(entries, stale('downloads/veto-extension.zip is missing'));
+  const seen = new Set();
   for (const e of entries) {
+    assert.ok(!seen.has(e.name), stale(`duplicate entry ${e.name}`)); seen.add(e.name);
     const rel = e.name.slice(PREFIX.length);
+    assert.ok(rel && !rel.split('/').some((s) => s === '' || s === '.' || s === '..' || s.startsWith('.')), stale(`entry ${e.name} has a hidden or unsafe path`));
     const src = path.join(EXT, ...rel.split('/'));
-    if (!fs.existsSync(src)) continue;
+    // an entry with no source file under extension/ is unexplained: it is rejected, not skipped
+    assert.ok(fs.existsSync(src) && fs.statSync(src).isFile(), stale(`entry ${e.name} has no source file extension/${rel}`));
     const srcBytes = fs.readFileSync(src);
     if (srcBytes.equals(e.data)) continue;
     assert.equal(rel, 'manifest.json', stale(`${rel} differs from extension/${rel}`));
-    // manifest.json may differ (e.g. browser_specific_settings in the Firefox package): compare the keys both have.
+    // The only transformation allowed on the Firefox package's manifest is none; any difference must be one the packer is known to make
+    // (removing browser_specific_settings, which the Chrome package does). Everything else must be equal, key for key.
     const zipManifest = JSON.parse(e.data.toString('utf8'));
     const srcManifest = JSON.parse(srcBytes.toString('utf8'));
-    assert.equal(zipManifest.version, srcManifest.version, stale('manifest.json version differs'));
-    for (const k of Object.keys(zipManifest)) {
-      if (k in srcManifest) assert.deepEqual(zipManifest[k], srcManifest[k], stale(`manifest.json key "${k}" differs`));
-    }
+    const expected = JSON.parse(JSON.stringify(srcManifest));
+    delete expected.browser_specific_settings;
+    const got = JSON.parse(JSON.stringify(zipManifest));
+    delete got.browser_specific_settings;
+    assert.deepEqual(got, expected, stale('manifest.json differs from extension/manifest.json beyond the allowed transformation'));
   }
+});
+
+test('the zip manifest is the complete source manifest (permissions, CSP and content scripts included)', () => {
+  assert.ok(entries, stale('downloads/veto-extension.zip is missing'));
+  const e = entries.find((x) => x.name === PREFIX + 'manifest.json');
+  assert.ok(e, stale('manifest.json is missing'));
+  const zipManifest = JSON.parse(e.data.toString('utf8'));
+  const srcManifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
+  assert.deepEqual(zipManifest, srcManifest, stale('the Firefox download must carry the full manifest, nothing added or removed'));
 });

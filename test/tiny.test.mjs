@@ -174,26 +174,39 @@ test('corpus hygiene: labels, languages, sources, no real brand names', () => {
 
 test('leakage check: no corpus phrase of 3+ words appears verbatim in the scenes', (t) => {
   const dir = join(root, 'scenes');
-  let files = [];
-  try { files = readdirSync(dir).filter((f) => f.endsWith('.js')); } catch { t.diagnostic('no scenes/ folder yet'); return; }
+  // every scene file except the shared _site.js registers one scene: a missing folder, a file that fails to load or a scene that does not
+  // register is a failure, not a pass on an empty list
+  const files = readdirSync(dir).filter((f) => f.endsWith('.js') && f !== '_site.js');
+  assert.ok(files.length > 0, 'scenes/ has no scene files');
   const ctx = { console };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  for (const f of files) {
-    try { vm.runInContext(readFileSync(join(dir, f), 'utf8'), ctx, { filename: f }); } catch (e) { t.diagnostic(`could not load ${f}: ${e.message}`); }
+  const loadErrors = [];
+  for (const f of ['_site.js', ...files]) {
+    try { vm.runInContext(readFileSync(join(dir, f), 'utf8'), ctx, { filename: f }); } catch (e) { loadErrors.push(`${f}: ${e.message}`); }
   }
+  assert.deepEqual(loadErrors, [], 'scene files that failed to load');
   const scenes = (ctx.Veto && ctx.Veto.scenes) || [];
+  assert.equal(scenes.length, files.length, `${files.length} scene files but ${scenes.length} scenes registered`);
   const { tokens } = tiny._internal;
-  const sceneText = [];
+  // the languages the product supports; a scene that cannot render in one of them is reported, never skipped
+  const LANGS = ['en', 'nl', 'fr', 'de'];
+  const sceneText = [], renderErrors = [];
   for (const s of scenes) {
-    for (const lang of ['en', 'nl', 'fr']) {
-      try { sceneText.push(' ' + tokens(String(s.html({ lang })).replace(/<[^>]*>/g, ' ')).join(' ') + ' '); } catch { /* scene without html for this lang */ }
+    for (const lang of LANGS) {
+      try {
+        const html = String(s.html({ lang }));
+        if (!html.replace(/<[^>]*>/g, ' ').trim()) throw new Error('empty');
+        sceneText.push(' ' + tokens(html.replace(/<[^>]*>/g, ' ')).join(' ') + ' ');
+      } catch (e) { renderErrors.push(`${s.id}/${lang}: ${e.message}`); }
     }
   }
+  assert.deepEqual(renderErrors, [], 'scenes that did not render in every supported language');
+  assert.equal(sceneText.length, scenes.length * LANGS.length);
   const all = sceneText.join('\n');
   const corpus = prepare().rows;
   const hits = corpus.filter((r) => { const k = tokens(r.text); return k.filter((x) => /\p{L}/u.test(x)).length >= 3 && all.includes(' ' + k.join(' ') + ' '); });
-  t.diagnostic(`${scenes.length} scenes read; ${hits.length} corpus phrases (3+ words) appear verbatim in scene text`);
+  t.diagnostic(`${scenes.length} scenes read in ${LANGS.join('/')}; ${hits.length} corpus phrases (3+ words) appear verbatim in scene text`);
   for (const h of hits.slice(0, 20)) t.diagnostic(`  ${h.id} ${h.label}: ${h.text}`);
   assert.equal(hits.length, 0, 'remove these phrases from model/corpus-src/, then rebuild and retrain, so the Lab measures generalisation and not memory');
 });

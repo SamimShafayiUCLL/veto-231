@@ -1473,7 +1473,7 @@
           res.report = V.analyze(V.sensor.snapshot(siteEl, { url: url, title: sc.name }), opts);
           res.source = 'sensor';
         } else if (typeof V.htmlToSnapshot === 'function' && typeof V.analyze === 'function') {
-          res.report = V.analyze(V.htmlToSnapshot(sc.html({ lang: sc.lang || 'en' }), { url: url, title: sc.name }), opts);
+          res.report = V.analyze(V.htmlToSnapshot(sc.html({ lang: sc.lang || 'en' }), { trusted: true, url: url, title: sc.name }), opts);
           res.source = 'html';
         }
       } catch (e) {

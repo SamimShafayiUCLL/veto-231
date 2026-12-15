@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { crc32 } from './build.mjs';
+import { crc32, CORE_FILES, OWN_CONTENT, verifyVendor } from './build.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORE = join(HERE, '..', 'core');
@@ -45,11 +45,23 @@ ok(!m.background, 'no background script or service worker');
 ok(!m.web_accessible_resources, 'no web-accessible resources (pages cannot fingerprint Veto)');
 ok(!m.externally_connectable, 'no externally_connectable (no page or other extension can message Veto)');
 const csp = (m.content_security_policy || {}).extension_pages || '';
-for (const d of ["script-src 'self'", "object-src 'none'", "connect-src 'none'"]) ok(csp.includes(d), 'extension CSP has ' + d);
+// parse the directives and compare the complete source lists: an extra source in a matching directive (or an extra directive) is a failure
+{
+  const parsed = {};
+  for (const part of csp.split(';').map((x) => x.trim()).filter(Boolean)) { const [name, ...src] = part.split(/\s+/); parsed[name.toLowerCase()] = src.join(' '); }
+  const WANT = { 'script-src': "'self'", 'object-src': "'none'", 'connect-src': "'none'", 'base-uri': "'none'", 'form-action': "'none'" };
+  ok(JSON.stringify(Object.entries(parsed).sort()) === JSON.stringify(Object.entries(WANT).sort()), 'extension CSP is exactly ' + JSON.stringify(WANT) + ' (got ' + JSON.stringify(parsed) + ')');
+  ok(Object.keys(m.content_security_policy || {}).join() === 'extension_pages', 'only an extension_pages CSP is set');
+}
 ok(m.minimum_chrome_version === '116', 'minimum_chrome_version 116');
 ok(!!(m.browser_specific_settings && m.browser_specific_settings.gecko && m.browser_specific_settings.gecko.id), 'Firefox gecko id set');
-const cs = m.content_scripts && m.content_scripts[0];
-ok(cs && cs.matches.includes('http://*/*') && cs.matches.includes('https://*/*') && !cs.matches.includes('<all_urls>') && cs.run_at === 'document_idle' && cs.all_frames === false, 'content script: http and https pages only, document_idle, top frame only');
+// every content-script entry, not just the first, is compared with the one allowed entry
+ok(Array.isArray(m.content_scripts) && m.content_scripts.length === 1, 'exactly one content-script entry (got ' + (m.content_scripts || []).length + ')');
+const cs = (m.content_scripts && m.content_scripts[0]) || { matches: [], js: [] };
+const EXPECT_JS = CORE_FILES.filter((f) => f.injected && existsSync(join(CORE, f.name))).map((f) => 'vendor/' + f.name).concat(OWN_CONTENT);
+ok(JSON.stringify(cs.matches) === JSON.stringify(['http://*/*', 'https://*/*']) && cs.run_at === 'document_idle' && cs.all_frames === true &&
+  JSON.stringify(Object.keys(cs).sort()) === JSON.stringify(['all_frames', 'js', 'matches', 'run_at']) && JSON.stringify(cs.js) === JSON.stringify(EXPECT_JS),
+  'content script: exactly http and https pages, document_idle, every frame, no other keys, exactly the built script list');
 for (const f of cs.js) ok(existsSync(join(HERE, f)), 'content script file exists: ' + f);
 ok(cs.js[cs.js.length - 1] === 'content.js', 'content.js runs last');
 for (const p of [m.action.default_popup, m.options_ui.page]) ok(existsSync(join(HERE, p)), 'page exists: ' + p);
@@ -101,7 +113,6 @@ for (const f of files.filter((x) => x.endsWith('.html'))) {
   ok(!/(src|href)=["']https?:/i.test(html), 'no remote resources in ' + f);
   for (const [, src] of html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)) {
     if (existsSync(join(HERE, dirname(f), src))) passes++;
-    else if (src.includes('vendor/')) warn(`${f}: ${src} not built yet (optional; the page handles it)`);
     else ok(false, `${f}: script ${src} exists`);
   }
 }
@@ -167,12 +178,12 @@ ok(d.enabled === true && d.pauseScreen === true && d.minor === false && d.mode =
 ok(d.lang === 'nl', 'language follows the browser (nl-BE -> nl)');
 ok(S.normalize({ lang: 'it' }).lang === 'nl' && S.normalize({ lang: 'fr' }).lang === 'fr' && S.normalize({ lang: 'de' }).lang === 'de', 'unsupported language falls back, German is kept');
 ok(S.normalize({ mode: 'loud' }).mode === 'auto', 'unknown mode falls back to auto');
-ok(S.hostKey('https://www.Shop.Example/checkout?x=1') === 'shop.example', 'hostKey strips scheme, www and path');
+ok(S.hostKey('https://www.Shop.Example/checkout?x=1') === 'www.shop.example', 'hostKey strips scheme and path and keeps the exact host (www and the bare name are different sites)');
 ok(S.hostKey('javascript:alert(1)') === '' && S.hostKey('<b>x</b>') === '', 'hostKey rejects junk');
 const s1 = S.withHost(d, 'www.news.example', true);
-ok(S.isPaused(s1, 'news.example') && S.isPaused(s1, 'www.news.example') && !S.isPaused(s1, 'shop.example'), 'pause one site');
-ok(!S.isPaused(S.withHost(s1, 'news.example', false), 'news.example'), 'resume one site');
-ok(S.normalize({ pausedHosts: ['a.example', 'A.example', 'www.a.example', 7, null] }).pausedHosts.length === 1, 'paused list is deduplicated and cleaned');
+ok(S.isPaused(s1, 'www.news.example') && !S.isPaused(s1, 'news.example') && !S.isPaused(s1, 'shop.example'), 'pause one site (the exact host only)');
+ok(!S.isPaused(S.withHost(s1, 'www.news.example', false), 'www.news.example'), 'resume one site');
+ok(S.normalize({ pausedHosts: ['a.example', 'A.example', 'www.a.example', 7, null] }).pausedHosts.length === 2, 'paused list is deduplicated and cleaned (exact hosts)');
 ok(S.normalize({ pausedHosts: Array.from({ length: 900 }, (_, i) => 's' + i + '.example') }).pausedHosts.length === 500, 'paused list is capped at 500');
 
 // ---------- the opt-in feedback log ----------
@@ -225,27 +236,29 @@ ok(C.detect(snap('https://x.example/', []), { paymentField: true }).kind === 'pa
 
 // ---------- vendor = core ----------
 section('vendor copies');
-if (existsSync(join(HERE, 'vendor', 'SOURCES.json'))) {
-  const src = JSON.parse(read('vendor/SOURCES.json'));
-  for (const [name, info] of Object.entries(src.files)) {
-    const v = readFileSync(join(HERE, 'vendor', name));
-    ok(createHash('sha256').update(v).digest('hex') === info.sha256, `vendor/${name} matches SOURCES.json`);
-    const c = join(CORE, name);
-    if (existsSync(c) && createHash('sha256').update(readFileSync(c)).digest('hex') !== info.sha256) warn(`vendor/${name} is older than ../core/${name}: run node build.mjs`);
-  }
-  for (const f of ['veto-core.js', 'veto-sensor.js', 'veto-html.js', 'veto-i18n.js', 'veto-tiny.js', 'veto-tiny-weights.js', 'veto-guard.js']) {
-    if (!src.files[f]) {
-      if (existsSync(join(CORE, f))) warn(`../core/${f} exists but is not vendored yet: run node build.mjs`);
-      else warn(`../core/${f} does not exist yet`);
+// Any difference between vendor/ and ../core, a missing required engine file or a manifest out of step is a FAILURE, not a warning.
+{
+  const problems = verifyVendor();
+  ok(problems.length === 0, 'vendor/ matches ../core and SOURCES.json' + (problems.length ? ': ' + problems.join('; ') + ' (run node build.mjs)' : ''));
+  if (existsSync(join(HERE, 'vendor', 'SOURCES.json'))) {
+    const src = JSON.parse(read('vendor/SOURCES.json'));
+    for (const [name, info] of Object.entries(src.files)) {
+      ok(existsSync(join(HERE, 'vendor', name)) && createHash('sha256').update(readFileSync(join(HERE, 'vendor', name))).digest('hex') === info.sha256, `vendor/${name} matches SOURCES.json`);
     }
+    for (const f of CORE_FILES.filter((x) => x.required)) ok(!!src.files[f.name], `${f.name} is vendored`);
   }
-} else warn('vendor/SOURCES.json missing: run node build.mjs');
+}
 
 // ---------- the real engine, end to end ----------
 section('engine end to end (vendor files, as the extension runs them)');
 const need = ['veto-core.js', 'veto-html.js'];
 if (need.every((f) => existsSync(join(HERE, 'vendor', f)) && statSync(join(HERE, 'vendor', f)).size > 200)) {
-  const ectx = vm.createContext({ console, URL, Intl, performance, navigator: { language: 'en' } });
+  // Runtime network denial: every network entry point is replaced by a recorder. Running the engine, the strings, the settings and the
+  // feedback code must never call one (the regex scan above cannot prove that on its own).
+  const netCalls = [];
+  const deny = (name) => function () { netCalls.push(name); throw new Error('network denied: ' + name); };
+  const ectx = vm.createContext({ console, URL, Intl, performance, navigator: { language: 'en', sendBeacon: deny('sendBeacon') },
+    fetch: deny('fetch'), XMLHttpRequest: deny('XMLHttpRequest'), WebSocket: deny('WebSocket'), EventSource: deny('EventSource'), Image: deny('Image'), importScripts: deny('importScripts') });
   for (const f of ['veto-i18n.js', 'veto-tiny-weights.js', 'veto-tiny.js', 'veto-core.js', 'veto-html.js', 'veto-guard.js']) {
     const p = join(HERE, 'vendor', f);
     if (existsSync(p)) vm.runInContext(readFileSync(p, 'utf8'), ectx, { filename: 'vendor/' + f });
@@ -272,18 +285,26 @@ if (need.every((f) => existsSync(join(HERE, 'vendor', f)) && statSync(join(HERE,
   const sceneDir = join(HERE, '..', 'scenes');
   if (existsSync(sceneDir)) {
     for (const f of readdirSync(sceneDir).filter((x) => x.endsWith('.js'))) {
-      try { vm.runInContext(readFileSync(join(sceneDir, f), 'utf8'), ectx, { filename: 'scenes/' + f }); } catch (e) { warn(`scene ${f} did not load: ${e.message}`); }
+      try { vm.runInContext(readFileSync(join(sceneDir, f), 'utf8'), ectx, { filename: 'scenes/' + f }); } catch (e) { ok(false, `scene ${f} loads: ${e.message}`); }
     }
+    // the scenes that must exist, and must all run: a failed import can not leave the end-to-end check empty
+    const EXPECT_SCENES = ['shardfall', 'nightreel', 'wayline', 'control-bakery', 'morning-ledger', 'parcel', 'mira', 'control-library', 'control-news'];
+    const have = (Veto.scenes || []).map((x) => x.id);
+    for (const id of EXPECT_SCENES) ok(have.includes(id), `scene ${id} is loaded`);
+    let ran = 0, controls = 0;
     for (const sc of Veto.scenes || []) {
       try {
         const out = runOne(sc.html({ lang: sc.lang }), 'https://' + sc.domain + '/', sc.name);
-        const n = out.r.findings.length + out.r.truthGaps.length;
-        if (sc.kind === 'control') ok(n === 0 || out.r.decision.action !== 'pause', `control scene ${sc.id}: no pause on an honest page`);
+        ran++;
+        // asserted on the decision itself: an honest page must not get a pause, whatever the finding count is
+        if (sc.kind === 'control') { controls++; ok(out.r.decision.action !== 'pause', `control scene ${sc.id}: no pause on an honest page (decision ${out.r.decision.action})`); }
         console.log(`  info  ${sc.id.padEnd(16)} ${sc.kind.padEnd(8)} commit=${String(out.c.kind).padEnd(7)} findings=${String(out.r.findings.length).padEnd(3)} gaps=${String(out.r.truthGaps.length).padEnd(2)} decision=${out.r.decision.action.padEnd(6)} ${out.ms.toFixed(2)} ms`);
       } catch (e) { ok(false, `scene ${sc.id} runs through the extension path: ${e.message}`); }
     }
-  }
-} else warn('core not built yet: end-to-end engine checks skipped (run again after the core lands)');
+    ok(ran >= EXPECT_SCENES.length && controls >= 3, `end to end: ${ran} scenes ran, ${controls} of them controls`);
+  } else ok(false, 'the scenes folder exists next to extension/');
+  ok(netCalls.length === 0, 'no network call was attempted while the engine and the extension libraries ran' + (netCalls.length ? ' (' + netCalls.join(', ') + ')' : ''));
+} else ok(false, 'core is not built (vendor/veto-core.js and veto-html.js): the end-to-end engine checks cannot run');
 
 console.log(`\n${fails ? 'FAILED' : 'OK'}: ${passes} checks passed, ${fails} failed, ${warns} warnings.`);
 process.exit(fails ? 1 : 0);

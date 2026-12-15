@@ -215,6 +215,30 @@ export function labelPaths(abs) {
   return { json: base + LABEL_SUFFIX + '.json', html: base + LABEL_SUFFIX + '.html' };
 }
 
+// A path as the file system sees it, for comparing two paths that might name the same file.
+function samePathKey(p) {
+  let r = path.resolve(p);
+  try { r = fs.realpathSync(r); } catch { try { r = path.join(fs.realpathSync(path.dirname(r)), path.basename(r)); } catch { /* keep the resolved path */ } }
+  return process.platform === 'win32' || process.platform === 'darwin' ? r.toLowerCase() : r;
+}
+
+// --label names its files from the page name without the extension, so page.htm and page.html would write the same
+// label; and --label must never write the file --verify-label is about to read.
+export function checkLabelTargets(files, verifyLabel, cwd = process.cwd()) {
+  const rel = (f) => path.relative(cwd, f).split(path.sep).join('/') || path.basename(f);
+  const seen = new Map();
+  const verify = verifyLabel ? samePathKey(path.resolve(cwd, verifyLabel)) : null;
+  for (const f of files) {
+    const out = labelPaths(f);
+    for (const target of [out.json, out.html]) {
+      const key = samePathKey(target);
+      if (seen.has(key) && seen.get(key) !== f) throw new UsageError(safe(`--label would write ${rel(target)} for both ${rel(seen.get(key))} and ${rel(f)}; scan one of them or rename it`));
+      seen.set(key, f);
+      if (verify && key === verify) throw new UsageError(safe(`--label would overwrite ${rel(target)}, which is the label --verify-label is checking; verify a label that is not written in the same run`));
+    }
+  }
+}
+
 function labelDocument(fragment, json, lang) {
   const name = (json.business && (json.business.name || json.business.domain)) || (json.offer && json.offer.title) || 'this offer';
   const e = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -257,7 +281,15 @@ function makePaint(on) {
   const w = (code) => (s) => (on ? `\x1b[${code}m${s}\x1b[0m` : String(s));
   return { red: w('31'), yellow: w('33'), green: w('32'), dim: w('2'), bold: w('1') };
 }
-const one = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+// Text from a page, a file name or a label file goes to a terminal or a Markdown viewer. A terminal obeys escape
+// sequences (colours, cursor moves, window titles, clipboard writes) and bidi controls reorder what a person reads, so
+// both are removed first, then every other control and invisible character; whitespace is folded to single spaces.
+const ESC_SEQ = /\u001b\[[0-?]*[ -\/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[P^_X][^\u001b]*(?:\u001b\\)?|\u001b[ -\/]*[0-~]|\u009b[0-?]*[ -\/]*[@-~]/g;
+const BAD_CH = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]|[\u{e0000}-\u{e007f}]/gu;
+export function safe(s) { return String(s == null ? '' : s).replace(ESC_SEQ, '').replace(BAD_CH, '').replace(/[\s\u2028\u2029]+/g, ' ').trim(); }
+const one = safe;
+// Same, for text that already has its own line structure (the shared Markdown report): lines and indentation stay.
+export function stripControls(s) { return String(s == null ? '' : s).replace(ESC_SEQ, '').replace(BAD_CH, '').replace(/\r/g, ''); }
 const clip = (s, n) => { s = one(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 const clipLeft = (s, n) => (s.length > n ? '…' + s.slice(s.length - n + 1) : s);
 const ms = (x) => (x < 10 ? x.toFixed(2) : x.toFixed(1));
@@ -291,6 +323,8 @@ function totals(results, opts) {
     truthGaps: ok.reduce((a, r) => a + r.summary.truthGaps, 0),
     thresholdReached: results.filter((r) => r.thresholdReached).length,
     labelMismatches: results.filter((r) => r.labelCheck && !r.labelCheck.ok).length,
+    labelChecked: results.filter((r) => r.labelCheck).length,
+    labelUnchecked: opts.verifyLabel ? results.filter((r) => !r.labelCheck).length : 0,
     failOn: opts.failOn,
     totalMs: total,
     avgMs: ok.length ? total / ok.length : 0,
@@ -298,7 +332,7 @@ function totals(results, opts) {
   };
 }
 
-export function exitCodeFor(t) { return t.errors ? 2 : (t.thresholdReached || t.labelMismatches) ? 1 : 0; }
+export function exitCodeFor(t) { return (t.errors || t.labelUnchecked) ? 2 : (t.thresholdReached || t.labelMismatches) ? 1 : 0; }
 
 // ---------------------------------------------------------------- formats
 function formatText(results, ctx) {
@@ -311,7 +345,7 @@ function formatText(results, ctx) {
   for (const r of results) {
     const s = r.summary;
     rows.push([
-      cell(clipLeft(r.file, 52)), levelCell(r, paint, kit),
+      cell(clipLeft(safe(r.file), 52)), levelCell(r, paint, kit),
       cell(s ? s.score : '-'), cell(s ? s.findings : '-'), cell(s ? s.truthGaps : '-'),
       cell(s && s.patterns.length ? s.patterns.join(' ') : '-'), cell(r.error ? '-' : ms(r.ms)),
       r.thresholdReached ? cell('FAIL', paint.red('FAIL')) : cell('')
@@ -321,15 +355,15 @@ function formatText(results, ctx) {
   L.push(table(rows, ['l', 'l', 'r', 'r', 'r', 'l', 'r', 'l']));
 
   for (const r of results) {
-    if (r.error) { L.push(''); L.push(paint.bold(r.file)); L.push('  ' + paint.red('could not scan: ') + r.error); continue; }
+    if (r.error) { L.push(''); L.push(paint.bold(safe(r.file))); L.push('  ' + paint.red('could not scan: ') + safe(r.error)); continue; }
     const rep = kit.safeReport(r.report);
     const extra = labelLines(r, ctx);
     if (!rep.findings.length && !rep.truthGaps.length) {
-      if (extra.length) { L.push(''); L.push(paint.bold(r.file) + paint.dim('  no dark pattern found')); L.push(...extra); }
+      if (extra.length) { L.push(''); L.push(paint.bold(safe(r.file)) + paint.dim('  no dark pattern found')); L.push(...extra); }
       continue;
     }
     L.push('');
-    L.push(paint.bold(r.file) + paint.dim(`  ${kit.LEVEL_LABEL[r.summary.level]}, score ${r.summary.score}/100, a person would see ${kit.ACTION_LABEL[r.summary.action]}${r.summary.action === 'pause' && r.summary.pauseSeconds ? ` (${r.summary.pauseSeconds} s)` : ''}`));
+    L.push(paint.bold(safe(r.file)) + paint.dim(`  ${kit.LEVEL_LABEL[r.summary.level]}, score ${r.summary.score}/100, a person would see ${kit.ACTION_LABEL[r.summary.action]}${r.summary.action === 'pause' && r.summary.pauseSeconds ? ` (${r.summary.pauseSeconds} s)` : ''}`));
     const groups = kit.groupByStake(rep.findings);
     let n = 0;
     for (const st of kit.STAKES) {
@@ -337,18 +371,18 @@ function formatText(results, ctx) {
         n++;
         const sev = kit.SEVERITY_LABEL[f.severity] || f.severity;
         const sevOut = f.severity >= 3 ? paint.red(sev) : sev;
-        L.push(`  ${String(n).padStart(2)}. ${paint.bold(clip(kit.pick(f.title, opts.lang) || f.code, 70))}  ${paint.dim(`${f.pattern} · ${kit.STAKE_LABEL[st].toLowerCase()} · severity`)} ${sevOut}`);
-        for (const q of (f.evidence || []).slice(0, 2)) L.push(`      “${clip(q.quote, 110)}” ${paint.dim(q.source === 'page' ? '(page)' : `(${q.source})`)}`);
-        L.push(`      ${paint.dim('may conflict with:')} ${kit.rulesFor(f, { minor: opts.minor }).map((ru) => ru.short).join('; ')}`);
-        L.push(`      ${paint.dim('fix:')} ${kit.fixFor(f)}`);
+        L.push(`  ${String(n).padStart(2)}. ${paint.bold(clip(kit.pick(f.title, opts.lang) || f.code, 70))}  ${paint.dim(`${safe(f.pattern)} · ${kit.STAKE_LABEL[st].toLowerCase()} · severity`)} ${sevOut}`);
+        for (const q of (f.evidence || []).slice(0, 2)) L.push(`      “${clip(q.quote, 110)}” ${paint.dim(q.source === 'page' ? '(page)' : `(${safe(q.source)})`)}`);
+        L.push(`      ${paint.dim('may conflict with:')} ${safe(kit.rulesFor(f, { minor: opts.minor }).map((ru) => ru.short).join('; '))}`);
+        L.push(`      ${paint.dim('fix:')} ${safe(kit.fixFor(f))}`);
       }
     }
     rep.truthGaps.forEach((g, i) => {
-      L.push(`  ${paint.red('gap')} ${i + 1}. ${paint.bold(kit.GAP_LABEL[g.kind] || g.kind)}`);
+      L.push(`  ${paint.red('gap')} ${i + 1}. ${paint.bold(safe(kit.GAP_LABEL[g.kind] || g.kind))}`);
       if (g.claim) L.push(`      ${paint.dim('page says:')}       “${clip(g.claim.quote, 100)}”`);
       if (g.fact) L.push(`      ${paint.dim('fine print says:')} “${clip(g.fact.quote, 100)}”`);
-      L.push(`      ${paint.dim('may conflict with:')} ${kit.gapRulesFor(g).map((ru) => ru.short).join('; ')}`);
-      L.push(`      ${paint.dim('fix:')} ${kit.gapFixFor(g)}`);
+      L.push(`      ${paint.dim('may conflict with:')} ${safe(kit.gapRulesFor(g).map((ru) => ru.short).join('; '))}`);
+      L.push(`      ${paint.dim('fix:')} ${safe(kit.gapFixFor(g))}`);
     });
     if (!rep.quotesVerified) L.push('  ' + paint.yellow('warning: some quotes could not be verified verbatim'));
     L.push(...extra);
@@ -360,7 +394,12 @@ function formatText(results, ctx) {
     `${t.withFindings} with findings, ${t.clean} clean${t.errors ? `, ${paint.red(t.errors + ' could not be scanned')}` : ''}. ` +
     `${t.findings} finding${t.findings === 1 ? '' : 's'}, ${t.truthGaps} truth gap${t.truthGaps === 1 ? '' : 's'}.`;
   L.push(line);
-  if (opts.verifyLabel) L.push(t.labelMismatches ? paint.red(`The label ${opts.verifyLabel} does not match ${t.labelMismatches} page${t.labelMismatches === 1 ? '' : 's'}. Exit code ${code}.`) : paint.green(`The label ${opts.verifyLabel} matches every page scanned.`));
+  if (opts.verifyLabel) {
+    const vl = safe(opts.verifyLabel);
+    if (t.labelMismatches) L.push(paint.red(`The label ${vl} does not match ${t.labelMismatches} page${t.labelMismatches === 1 ? '' : 's'}. Exit code ${code}.`));
+    else if (t.labelUnchecked) L.push(paint.red(`The label ${vl} could not be checked against ${t.labelUnchecked} of ${t.files} page${t.files === 1 ? '' : 's'} (scan errors). Exit code ${code}.`));
+    else L.push(paint.green(`The label ${vl} matches every page scanned.`));
+  }
   if (opts.failOn) L.push(t.thresholdReached ? paint.red(`${t.thresholdReached} page${t.thresholdReached === 1 ? '' : 's'} reached --fail-on ${opts.failOn}. Exit code ${code}.`) : paint.green(`No page reached --fail-on ${opts.failOn}. Exit code ${code}.`));
   else if (code && !opts.verifyLabel) L.push(`Exit code ${code}.`);
   L.push(paint.dim('Not legal advice: rule references show where a finding may conflict with EU or Belgian law.'));
@@ -370,16 +409,16 @@ function formatText(results, ctx) {
 function labelLines(r, ctx) {
   const { paint, opts } = ctx;
   const out = [];
-  const rel = (p) => path.relative(opts.cwd || process.cwd(), p).split(path.sep).join('/');
+  const rel = (p) => safe(path.relative(opts.cwd || process.cwd(), p).split(path.sep).join('/'));
   if (r.label) out.push(`  ${paint.dim('commitment label:')} ${rel(r.label.json)}, ${rel(r.label.html)} ${paint.dim(`(${r.label.warnings} warning${r.label.warnings === 1 ? '' : 's'} on the label)`)}`);
   if (r.labelCheck) {
     if (r.labelCheck.ok) out.push(`  ${paint.dim('published label:')} ${paint.green('matches this page')}`);
     else {
       out.push(`  ${paint.dim('published label:')} ${paint.red(`${r.labelCheck.mismatches.length} mismatch${r.labelCheck.mismatches.length === 1 ? '' : 'es'}`)}`);
       for (const m of r.labelCheck.mismatches) {
-        out.push(`    ${paint.red('x')} ${paint.bold(m.field)}: ${m.text}`);
-        if (m.labelSays || m.pageSays) out.push(`      ${paint.dim('label says:')} ${m.labelSays || '-'}  ${paint.dim('page says:')} ${m.pageSays || '-'}`);
-        if (m.pageQuote && m.pageQuote.quote) out.push(`      “${clip(m.pageQuote.quote, 110)}” ${paint.dim(`(${m.pageQuote.source})`)}`);
+        out.push(`    ${paint.red('x')} ${paint.bold(safe(m.field))}: ${safe(m.text)}`);
+        if (m.labelSays || m.pageSays) out.push(`      ${paint.dim('label says:')} ${safe(m.labelSays) || '-'}  ${paint.dim('page says:')} ${safe(m.pageSays) || '-'}`);
+        if (m.pageQuote && m.pageQuote.quote) out.push(`      “${clip(m.pageQuote.quote, 110)}” ${paint.dim(`(${safe(m.pageQuote.source)})`)}`);
         else if (m.kind === 'quote_not_found') out.push(`      “${clip(m.label, 110)}” ${paint.dim('(on the label, not found on the page)')}`);
       }
     }
@@ -415,13 +454,16 @@ function formatJson(results, ctx) {
     summary: { ...t, totalMs: Number(t.totalMs.toFixed(3)), avgMs: Number(t.avgMs.toFixed(3)), maxMs: Number(t.maxMs.toFixed(3)), exitCode: exitCodeFor(t) },
     disclaimer: 'Not legal advice. Rule references show where a finding may conflict with EU or Belgian law.'
   };
-  return JSON.stringify(out, null, 2) + '\n';
+  // JSON escapes control characters on its own; bidi and invisible ones are written as \uXXXX too, so a viewer cannot reorder them.
+  return JSON.stringify(out, null, 2).replace(/[\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\n';
 }
 
 function formatMd(results, ctx) {
   const { kit, opts, engine } = ctx;
   const t = totals(results, opts);
-  const esc = (s) => one(s).replace(/([\\`*_\[\]<>|])/g, '\\$1');
+  const esc = (s) => one(s).replace(/([\\`*_\[\]<>|&~])/g, '\\$1').replace(/^([#>+-]|\d+[.)])(?=\s|$)/, '\\$1');
+  // File names are page-controlled: a code span with a fence longer than any backtick run inside it.
+  const code = (s) => { const t = one(s); const run = (t.match(/`+/g) || []).reduce((m, x) => Math.max(m, x.length), 0); const f = '`'.repeat(run + 1); const pad = /^`|`$/.test(t) ? ' ' : ''; return f + pad + t + pad + f; };
   const L = [];
   L.push('# Veto Scan');
   L.push('');
@@ -431,19 +473,19 @@ function formatMd(results, ctx) {
   L.push('|---|---|---:|---:|---:|---|---:|' + (opts.failOn ? '---|' : ''));
   for (const r of results) {
     const s = r.summary;
-    L.push(`| \`${r.file.replace(/`/g, "'")}\` | ${r.error ? '**error**' : (s.level === 'high' ? '**' + kit.LEVEL_LABEL[s.level] + '**' : kit.LEVEL_LABEL[s.level])} | ${s ? s.score : '-'} | ${s ? s.findings : '-'} | ${s ? s.truthGaps : '-'} | ${s && s.patterns.length ? s.patterns.join(' ') : '-'} | ${r.error ? '-' : ms(r.ms)} |` +
+    L.push(`| ${code(r.file).replace(/\|/g, '\\|')} | ${r.error ? '**error**' : (s.level === 'high' ? '**' + kit.LEVEL_LABEL[s.level] + '**' : kit.LEVEL_LABEL[s.level])} | ${s ? s.score : '-'} | ${s ? s.findings : '-'} | ${s ? s.truthGaps : '-'} | ${s && s.patterns.length ? s.patterns.join(' ') : '-'} | ${r.error ? '-' : ms(r.ms)} |` +
       (opts.failOn ? (r.thresholdReached ? ' **reached** |' : ' ok |') : ''));
   }
   L.push('');
   L.push(`${t.withFindings} with findings, ${t.clean} clean${t.errors ? `, ${t.errors} could not be scanned` : ''}.` + (opts.failOn ? ` ${t.thresholdReached} reached \`--fail-on ${opts.failOn}\`.` : ''));
   if (opts.verifyLabel) {
     L.push('');
-    L.push(`## Published label: \`${opts.verifyLabel.replace(/`/g, "'")}\``);
+    L.push(`## Published label: ${code(opts.verifyLabel)}`);
     L.push('');
     for (const r of results) {
-      if (!r.labelCheck) continue;
-      if (r.labelCheck.ok) { L.push(`- \`${r.file}\`: the label matches the page.`); continue; }
-      L.push(`- \`${r.file}\`: **${r.labelCheck.mismatches.length} mismatch${r.labelCheck.mismatches.length === 1 ? '' : 'es'}**`);
+      if (!r.labelCheck) { L.push(`- ${code(r.file)}: **could not be checked** (scan error).`); continue; }
+      if (r.labelCheck.ok) { L.push(`- ${code(r.file)}: the label matches the page.`); continue; }
+      L.push(`- ${code(r.file)}: **${r.labelCheck.mismatches.length} mismatch${r.labelCheck.mismatches.length === 1 ? '' : 'es'}**`);
       for (const m of r.labelCheck.mismatches) {
         L.push(`  - **${esc(m.field)}**: ${esc(m.text)}` + (m.labelSays || m.pageSays ? ` Label: ${esc(m.labelSays || '-')}. Page: ${esc(m.pageSays || '-')}.` : ''));
         if (m.pageQuote && m.pageQuote.quote) L.push(`    > “${esc(m.pageQuote.quote)}”`);
@@ -456,14 +498,14 @@ function formatMd(results, ctx) {
       L.push('');
       L.push('## Commitment labels written');
       L.push('');
-      for (const r of written) L.push(`- \`${path.relative(opts.cwd || process.cwd(), r.label.json).split(path.sep).join('/')}\` (${r.label.warnings} warning${r.label.warnings === 1 ? '' : 's'}) and \`.html\``);
+      for (const r of written) L.push(`- ${code(path.relative(opts.cwd || process.cwd(), r.label.json).split(path.sep).join('/'))} (${r.label.warnings} warning${r.label.warnings === 1 ? '' : 's'}) and ${code(path.relative(opts.cwd || process.cwd(), r.label.html).split(path.sep).join('/'))}`);
     }
   }
   for (const r of results) {
     L.push('');
-    if (r.error) { L.push(`## \`${r.file}\``); L.push(''); L.push(`Could not scan: ${esc(r.error)}`); continue; }
+    if (r.error) { L.push(`## ${code(r.file)}`); L.push(''); L.push(`Could not scan: ${esc(r.error)}`); continue; }
     if (r.summary.findings + r.summary.truthGaps === 0) continue;
-    L.push(kit.toMarkdown(r.report, { label: r.file, lang: opts.lang, minor: opts.minor, bytes: r.bytes, level: 2, footer: false }));
+    L.push(stripControls(kit.toMarkdown(r.report, { label: one(r.file), lang: opts.lang, minor: opts.minor, bytes: r.bytes, level: 2, footer: false })));
   }
   L.push('');
   L.push('---');
@@ -492,6 +534,7 @@ export function main(argv = process.argv.slice(2), io = { out: process.stdout, e
     if (!files.length) throw new UsageError(`no .html or .htm files found in ${opts.paths.join(', ')}`);
     engine = loadEngine();
     if ((opts.label || opts.verifyLabel) && !(engine.Veto.label && typeof engine.Veto.label.fromReport === 'function')) throw new UsageError('--label and --verify-label need core/veto-label.js next to the core');
+    if (opts.label) checkLabelTargets(files, opts.verifyLabel, io.cwd);
     const published = opts.verifyLabel ? readPublishedLabel(opts.verifyLabel, io.cwd) : null;
     opts.cwd = io.cwd;
     const engName = engineName(engine.Veto);
