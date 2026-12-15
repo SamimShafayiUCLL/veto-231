@@ -180,10 +180,15 @@ async function main() {
     console.log('       verdict ' + v.verdict + (v.saferAction ? ', safer: ' + v.saferAction.elementId : ''));
   });
 
-  await step('veto_guard_action allows the honest order', async () => {
-    const r = await call('veto_guard_action', { html: HONEST, goal: 'Order one loaf, no extras', elementId: 'pay' });
+  await step('veto_guard_action allows the honest order with no rule, and asks (never blocks) under "no extras"', async () => {
+    let r = await call('veto_guard_action', { html: HONEST, goal: 'Order one loaf', elementId: 'pay' });
     assert.ok(!r.result.isError);
     assert.equal(r.result.structuredContent.verdict, 'allow');
+    // round 7: under a rule a purchase is a plain allow only when the guard can tell it is no purchase; the honest order asks the user instead
+    r = await call('veto_guard_action', { html: HONEST, goal: 'Order one loaf, no extras', elementId: 'pay' });
+    assert.ok(!r.result.isError);
+    assert.equal(r.result.structuredContent.verdict, 'warn');
+    assert.equal(r.result.structuredContent.needsConfirmation, true);
   });
 
   await step('bad input returns isError, server keeps running', async () => {

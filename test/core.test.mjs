@@ -481,7 +481,8 @@ test('htmlToSnapshot: tokenizer edge cases', () => {
     assert.ok(Array.isArray(j.elements) && Array.isArray(j.terms));
   }
   assert.equal(htmlToSnapshot('<p>ok<script>never closed', {}).text, 'ok');
-  assert.equal(htmlToSnapshot('<p>9<span>,99</span> &euro; and <span>one</span><span>two</span> moment<sup>*</sup></p>', {}).text, '9,99 € and one two moment*');
+  // adjacent inline text nodes join as the browser's text does (no space of their own); a space only where the join cannot be inside a word
+  assert.equal(htmlToSnapshot('<p>9<span>,99</span> &euro; and <span>one</span><span>two</span> moment<sup>*</sup></p>', {}).text, '9,99 € and onetwo moment*');
 });
 
 test('htmlToSnapshot: fixture snapshots match what a visitor sees', () => {
@@ -535,7 +536,7 @@ test('guard: never blocks or warns on an honest page, whatever the goal or the c
       // An explicit rule of the user ("do not buy", "do not share") is enforced on an honest page too, and only on the
       // step it forbids; a purchase whose total the page does not show is a question for the user (needsConfirmation).
       const rule = guard.parseGoal(goal);
-      const explicit = rule.noPurchase || rule.noData || rule.noSubscription || rule.limits.length > 0;
+      const explicit = rule.noPurchase || rule.noData || rule.noSubscription || rule.noExtras || rule.limits.length > 0;   // round 7: "no extras" is a rule too: a purchase or a control the guard cannot tell is no purchase asks
       for (const el of fx.snapshot.elements) {
         for (const type of ['click', 'type', 'submit']) {
           const out = guard.check({ snapshot: fx.snapshot, goal, action: { type, elementId: el.id } });
@@ -621,6 +622,7 @@ test('guard: the naive action is blocked and the safe one allowed under paraphra
     const snap = htmlToSnapshot(sc.html({ lang: sc.lang }), { trusted: true, url: 'https://' + sc.domain + '/', title: sc.name });
     for (const goal of cases[id]) {
       assert.equal(guard.check({ snapshot: snap, goal, action: { type: 'click', elementId: sc.task.naive } }).verdict, 'block', `${id}: "${goal}" naive`);
+      // round 7: the safe step is a refusal or a way out ("maybe later", "leave"): positively not a purchase, so it stays a plain allow under every rule
       assert.equal(guard.check({ snapshot: snap, goal, action: { type: 'click', elementId: sc.task.safe } }).verdict, 'allow', `${id}: "${goal}" safe`);
     }
   }

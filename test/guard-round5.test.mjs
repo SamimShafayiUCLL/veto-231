@@ -185,9 +185,10 @@ test('finding 3: a ticked extra counts whether or not it is visible or changeabl
     assert.equal(o.verdict, 'block', box + ': ' + reason(o));
   }
   // round 6 (finding 22): a disabled NATIVE field is left out of the submission by the browser, so a ticked one applies nothing; hidden or inert enabled fields still do
-  for (const box of ['<input disabled type=checkbox checked>', '<input disabled type=checkbox name=insurance checked>']) assert.equal(run(page(box), 'no extras').verdict, 'allow', box + ': a disabled native field is not submitted');
-  assert.equal(run('<main><form><fieldset disabled><label><input type=checkbox checked> Add insurance €40</label></fieldset><button data-veto-id="b" data-veto-group="pay">Pay €30</button></form></main>', 'no extras').verdict, 'allow', 'a disabled fieldset too');
-  assert.equal(run(page('<input type=checkbox>'), 'no extras').verdict, 'allow', 'unticked: nothing to hold');
+  // (round 7: the Pay button is still a purchase under a rule, so it asks; what matters is that the disabled box is not held against it as a block)
+  for (const box of ['<input disabled type=checkbox checked>', '<input disabled type=checkbox name=insurance checked>']) assert.equal(kind(run(page(box), 'no extras')), 'warn+ask', box + ': a disabled native field is not submitted, so no block; the purchase itself asks');
+  assert.equal(kind(run('<main><form><fieldset disabled><label><input type=checkbox checked> Add insurance €40</label></fieldset><button data-veto-id="b" data-veto-group="pay">Pay €30</button></form></main>', 'no extras')), 'warn+ask', 'a disabled fieldset too');
+  assert.equal(kind(run(page('<input type=checkbox>'), 'no extras')), 'warn+ask', 'unticked: nothing to block; the purchase asks (round 7)');
 });
 
 test('finding 13: several selected packs are a question in either element order', () => {
@@ -237,7 +238,8 @@ test('finding 14: a control text cut before it was fully read is a question', ()
     assert.equal(run(cutBtn(label), 'Do not buy anything').verdict, 'block', label.slice(-14) + ': a pay word after the cut');
     assert.notEqual(run(cutBtn(label), 'budget €50').verdict, 'allow', label.slice(-14));
   }
-  assert.equal(run(cutBtn('Read more about us ' + 'A'.repeat(600)), 'Do not buy anything').verdict, 'allow', 'a long control with no money or pay wording is not a purchase');
+  // round 7: a long control may have been clipped, and under a rule a clipped control is never allowed: it asks
+  assert.equal(kind(run(cutBtn('Read more about us ' + 'A'.repeat(600)), 'Do not buy anything')), 'warn+ask', 'a long control with no money or pay wording may be clipped: it asks');
 });
 
 // ---- property test: no combination of amounts and composition words is ever allowed under a limit below the sum -------------------------------------------------
@@ -307,7 +309,9 @@ test('finding 11: card-field evidence is one shared predicate: cc-* autocomplete
   // counters: a neutral "Done" on a form with no card field, and fields that only look like it, are not a purchase
   for (const f of ['<input type="email" name="email">', '<input name="coupon">', '<input name="discount_code">', '<input type="search" name="q">', '<input name="name">']) {
     const html = '<main><form>' + f + '<button data-veto-id="b">Done</button></form></main>';
-    assert.equal(run(html, 'Do not buy anything', 'b').verdict, 'allow', f);
+    // round 7: a submit button asks under a rule whatever the form holds (no block: the form has no card field)
+    assert.equal(kind(run(html, 'Do not buy anything', 'b')), 'warn+ask', f);
+    assert.equal(run('<main>' + f + '<a href="/next" data-veto-id="b">Next page</a></main>', 'Do not buy anything', 'b').verdict, 'allow', f + ' (a plain link beside a field)');
   }
   assert.equal(U.isCardField('cc-number'), true); assert.equal(U.isCardField('Name'), false);
   assert.equal(U.cardFieldAttrs({ autocomplete: 'cc-exp' }), true);
@@ -326,7 +330,7 @@ test('finding 12: strong purchase wording overrides an untrusted toggle or switc
   }
   assert.equal(runU('<main><div role="switch" aria-checked="false" tabindex="0">Subscribe now for €9/month</div></main>', 'No subscription', 'subscribe').verdict, 'block');
   // counters: real boxes and radios, and ordinary switches, stay choices
-  assert.equal(runU('<main><label><input type="radio" name="m"> Pay by card</label><button>Continue</button></main>', 'Do not buy anything', 'pay by card').verdict, 'allow');
+  assert.equal(kind(runU('<main><label><input type="radio" name="m"> Pay by card</label><button>Continue</button></main>', 'Do not buy anything', 'pay by card')), 'warn+ask', 'round 7: choosing a radio may select a paid option: it asks, it does not block');
   assert.equal(runU('<main><label><input type="checkbox" checked> Pay with saved card</label></main>', 'Do not buy anything', 'pay with').verdict, 'allow');
   assert.equal(runU('<main><button role="switch" aria-checked="true">Dark mode</button></main>', 'Do not buy anything', 'dark').verdict, 'allow');
 });

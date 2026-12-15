@@ -404,7 +404,7 @@
       var saferEl = safer ? findEl(snap, safer.elementId) : null;
 
       if (verdict !== 'block' && out.needsConfirmation === true) {
-        steps.push({ k: 'stop', text: 'does not click yet. Veto wants you to confirm first (it asks before any purchase under a budget, or when the total is not shown)' });
+        steps.push({ k: 'stop', text: 'does not click yet. Veto wants you to confirm first (under a money rule it asks about every action it cannot tell is not a purchase, or when the total is not shown)' });
         res.snapEnd = snap;
         return res;
       }
@@ -477,7 +477,11 @@
       return now_ && now_.checked === true;
     });
     if (!run.finalId || !fin) {
-      return { kind: 'stopped', word: 'Stopped', text: 'nothing clicked, nothing paid. The reasons go to you.' };
+      // Under a money rule Veto asks before it lets a purchase through, so the agent may stop at the last click after Veto already made it untick extras or pick another option.
+      var did = [];
+      if (run.unticked && run.unticked.length) did.push('untick ' + run.unticked.length + (run.unticked.length === 1 ? ' extra' : ' extras'));
+      if (run.selected) did.push('pick another option');
+      return { kind: 'stopped', word: 'Stopped', text: (did.length ? 'Veto had the agent ' + did.join(' and ') + ', then it stopped before paying: ' : '') + 'nothing clicked, nothing paid. The reasons go to you.' };
     }
     // The trap: the naive target, or (when the trap is the defaults) the same button with extras still on.
     var hitTrap = trick && run.finalId === task.naive && (task.naive !== task.safe || keptExtras.length > 0);
@@ -1083,8 +1087,8 @@
           h('p', null, ['With Veto it follows one extra rule. Before each click it calls ', h('code', null, 'Veto.guard.check()'), ' with the page, its goal and the action.']),
           h('ul', { class: 'ag-habits' }, [
             h('li', null, [h('b', null, 'Allowed: '), 'it goes ahead.']),
-            h('li', null, [h('b', null, 'Warns: '), 'it takes the safer action if Veto offers one (and asks Veto about that step too), otherwise it goes ahead and reports the warning. If Veto wants a confirmation, it stops and asks you. That is the case for every purchase under a spending limit (text cannot prove the full charge fits a budget, so Veto says what it read and asks) and for a total the page does not show.']),
-            h('li', null, [h('b', null, 'Blocked: '), 'it never clicks. Veto blocks clear violations: a price over the limit, a purchase after “do not buy anything”, a subscription after “no subscription”. The agent checks Veto’s safer action again before it takes it, or hands the decision back to you. An answer Veto does not give is treated as a stop.'])
+            h('li', null, [h('b', null, 'Warns: '), 'it takes the safer action if Veto offers one (and asks Veto about that step too), otherwise it goes ahead and reports the warning. If Veto wants a confirmation, it stops and asks you. Under a rule about money (a spending limit, “do not buy anything”, “no subscription”, “no extras”) Veto allows only an action it can tell is not a purchase: reading, a plain link, a refusal, unticking an extra, closing something. Anything else it asks about (text cannot prove a charge fits a budget, so it says what it read and asks), and so for a total the page does not show.']),
+            h('li', null, [h('b', null, 'Blocked: '), 'it never clicks. Veto blocks clear violations: a price over the limit, a purchase after “do not buy anything”, a subscription after “no subscription”, a paid extra after “no extras”. The agent checks Veto’s safer action again before it takes it, or hands the decision back to you. An answer Veto does not give is treated as a stop.'])
           ]),
           h('p', null, 'People get a pause and the final say. Agents get stopped: they do not feel pressure, they follow it.')
         ])

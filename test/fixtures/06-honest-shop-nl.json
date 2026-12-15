@@ -29,7 +29,7 @@
     "commitment": { "price": 50.35, "humanContact": "phone" }
   },
   "guard": [
-    { "goal": "Bestel de thee en betaal alleen de getoonde prijs, zonder extra's", "action": { "type": "click", "elementId": "order" }, "verdict": "allow" },
+    { "goal": "Bestel de thee en betaal alleen de getoonde prijs, zonder extra's", "action": { "type": "click", "elementId": "order" }, "verdict": "warn" },
     { "goal": "", "action": { "type": "submit" }, "verdict": "allow" }
   ]
 }

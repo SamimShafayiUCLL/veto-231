@@ -5,8 +5,9 @@ a screenshot, marks the pressure on it (fake countdowns, pre-ticked extras, buri
 traps, bots posing as people, "pay this parcel fee within 2 hours"), holds the big promise against the fine print,
 and gives the decision back: to the person, with a short pause when the pressure stacks up, or to the agent, with a
 block and a safer action. The agent guard enforces what the user said outright: it blocks clear violations ("do not buy
-anything", "no subscription", a price over the spending limit) and asks before any purchase under a spending limit,
-because text cannot prove that a charge fits a budget.
+anything", "no subscription", a price over the spending limit) and, under a money rule (a spending limit, "do not buy", "no subscription", "no extras"), allows only what it can tell is
+not a purchase (reading, a plain link, a refusal, unticking an extra) and asks about everything else, because text cannot
+prove that a charge fits a budget.
 
 This folder is a working showcase of every layer. It is a static web app (installable, works offline) plus tools
 that run the same engine file: a browser extension, an agent guard (JS API and MCP server), a compliance scanner
@@ -152,7 +153,7 @@ alone). The held-out misses are listed in `#lab`.
 | Message check | Built; 86 own test messages pass, plus the reviewers' sextortion messages and paraphrases in the test file | Rules on our own wording; real forwarded messages not yet tested. A "no known warning signs" answer is not a guarantee. |
 | Screenshot check | Built; runs Tesseract on the device | Misreads remain on small or stylised text; one trick in the Mira sample is still missed. |
 | AI explainer | Prototype; one real end-to-end run in Chrome | A 483 MB download (graphics-chip version); needs a recent desktop browser. The model only rewords; the rules decide. |
-| Agent guard + MCP server | Built; scripted agent in `#agent`, MCP server passes its protocol test (11 of 11) | The arena's agent is a scripted policy, labelled as a simulation. Under a spending limit the guard never allows a purchase on its own reading: it asks (saying what it read) and blocks only on sure evidence over the limit. |
+| Agent guard + MCP server | Built; scripted agent in `#agent`, MCP server passes its protocol test (11 of 11) | The arena's agent is a scripted policy, labelled as a simulation. Under a money rule (a spending limit, "do not buy", "no subscription", "no extras") the guard allows only actions it can tell are not purchases and asks about the rest (saying what it read); it blocks only on sure evidence. |
 | Real-model agent pilot | Built and run: 1,890 real runs of 4 open models, in `Veto.pilot` | Small open models only, on our own 9 fictional pages; not a statement about commercial agents. |
 | Scanner, label, terms watch | Built; CLI, Commitment Label with verify, terms diff | Static HTML only; not legal advice. The terms history is fictional. |
 | Browser extension | Prototype; verify passes; run in desktop Chrome and in Firefox on an Android phone (temporary install) | Not published on any add-on store; Edge and Safari not tested. About 600 KB of JS per page. Runs in every frame; the toolbar popup shows the top frame. |

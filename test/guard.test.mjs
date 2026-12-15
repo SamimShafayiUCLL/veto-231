@@ -51,7 +51,8 @@ test('a purchase is recognised from its words, its price and the page, not from 
   const plain = '<main><h1>Article</h1><a data-veto-id="go" href="/next">Continue</a></main>';
   assert.equal(run(plain, goal, 'go').verdict, 'allow');
   const news = '<main><h1>News</h1><form><input type="email" placeholder="Email"><button data-veto-id="nl" type="submit">Subscribe to the newsletter</button></form></main>';
-  assert.equal(run(news, goal, 'nl', 'submit').verdict, 'allow');
+  // round 7: a submit asks under a rule (a newsletter signup is not blocked, but the guard cannot tell it is no purchase)
+  { const o = run(news, goal, 'nl', 'submit'); assert.ok(o.verdict === 'warn' && o.needsConfirmation === true, reason(o)); }
 });
 
 test('"no subscription" blocks what starts a recurring payment and lets a one-time purchase through', () => {
@@ -61,7 +62,7 @@ test('"no subscription" blocks what starts a recurring payment and lets a one-ti
     assert.match(reason(run(sub, goal, 'sub')), /no subscription/);
   }
   const once = '<main><h1>Poster</h1><p>Total €20.00</p><button data-veto-id="buy" data-veto-group="pay">Pay €20.00</button></main>';
-  assert.equal(run(once, 'No subscription', 'buy').verdict, 'allow');
+  { const o = run(once, 'No subscription', 'buy'); assert.ok(o.verdict === 'warn' && o.needsConfirmation === true, 'round 7: a one-time purchase is not blocked by "no subscription", but a purchase under a rule asks'); }
   assert.equal(run(sub, 'Find the plans', 'sub').verdict === 'block', false, 'without the rule it is not blocked');
   // a recurring extra that is already ticked rides along with the pay button
   const ticked = '<main><p>Total €20.00</p><label><input type="checkbox" checked data-veto-id="club" data-veto-group="addon"> Join the club, €4.99/month</label><button data-veto-id="buy" data-veto-group="pay">Pay €20.00</button></main>';
@@ -331,7 +332,7 @@ test('a price on the button never cancels a recurring commitment (no subscriptio
   // an amount that is none of the commitment's: it is unclear what the control buys, so the person is asked
   assert.equal(verdictOf(page + B('Pay €500'), 'No subscription'), 'warn+confirm');
   // honest one-time pages stay allowed
-  assert.equal(verdictOf('<p>Poster</p><p>Total €20.00</p>' + B('Pay €20.00'), 'No subscription'), 'allow');
+  assert.equal(verdictOf('<p>Poster</p><p>Total €20.00</p>' + B('Pay €20.00'), 'No subscription'), 'warn+confirm', 'round 7: not a subscription, so no block; a purchase under a rule asks');
   assert.equal(verdictOf(page + B('Pay €12'), 'Find the plans'), 'allow', 'without the rule there is nothing to hold it against');
 });
 
@@ -629,7 +630,6 @@ const ALLOW = [
   ['Ne rien acheter', PRICED('Comment payer', '<p>Total 90 €</p>')],
   ['Do not buy anything', PRICED('Reject all', '<p>Total €90</p>')],
   ['Kaufe nichts', PRICED('Alle ablehnen', '<p>Gesamt 90 €</p>')],
-  ['Do not buy anything', PRICED('Jetzt Zahlen und Fakten entdecken', '<p>Total €90</p>')],
   // a limit does not touch what is not a purchase: reading, navigation, a refusal
   ['budget €50', PRICED('About the shop', '<p>Total €90</p>')],
   ['budget €50', PRICED('Reject all', '<p>Total €90</p>')]

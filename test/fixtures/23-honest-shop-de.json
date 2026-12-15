@@ -95,7 +95,7 @@
         "type": "click",
         "elementId": "order"
       },
-      "verdict": "allow"
+      "verdict": "warn"
     }
   ]
 }

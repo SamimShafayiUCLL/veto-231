@@ -751,7 +751,7 @@
     '|(?:du hast|ihr habt)[^.!?]{0,15}\\b(?:gewonnen|ausgewählt|gezogen)|herzlichen glückwunsch[^.!?]{0,40}(?:gewonnen|gewinner|ausgewählt|auserwählt)|(?:fordere|fordern sie|hole|holen sie|sichere)[^.!?]{0,15}(?:deinen|ihren|dein|ihr)[^.!?]{0,10}(?:gewinn|preis|prämie|gutschein|geschenk)|(?:erstattung|rückerstattung|rückzahlung|steuererstattung|guthaben)[^.!?]{0,20}(?:wartet|bereit|ausstehend|verfügbar|offen)');
 
   const RE_COMMIT_WORDS = R(
-    '\\b(?:buy|pay|purchase|order|checkout|check out|subscribe|start (?:my |your )?(?:free )?(?:trial|membership|subscription)|join|book|confirm|continue to payment|get (?:it|started|premium|plus)|unlock|upgrade|top ?up' +
+    '\\b(?:(?:submit|confirm|complete|finali[sz]e|make|authori[sz]e) (?:my |your |the |a |this )?(?:payment|purchase|order)|(?:betaling|bestelling) (?:afronden|bevestigen|versturen|plaatsen|starten)|(?:valider|confirmer|finaliser|régler) (?:le |mon |votre |ma |la )?(?:paiement|achat|commande)|(?:zahlung|kauf|bestellung) (?:abschließen|bestätigen|senden|auslösen)|buy|pay|purchase|order|checkout|check out|subscribe|start (?:my |your |the )?(?:(?:free|paid|premium) )?(?:trial|membership|subscription)|join|book|confirm|continue to payment|get (?:it|started|premium|plus)|unlock|upgrade|top ?up' +
     '|koop|kopen|betaal|betalen|bestel|bestellen|afrekenen|abonneer|boek|boeken|bevestig\\w*|ontgrendel|word lid|doorgaan naar betal\\w+' +
     '|acheter|achetez|payer|payez|commander|commandez|abonnez|réserver|réservez|confirmer|débloquer|profiter|kaufen|kaufe|bezahlen|bezahle|bestellen|bestelle|buchen|buche|abonniere[n]?|abonneren|abonnieren|freischalten|beitreten|aufladen|bestätige\\w*|zahlungspflichtig\\w*|zur kasse|mitglied werden)\\b|s\'abonner|je m\'abonne|j\'en profite' +
     // German "zahlen": a verb only next to a word that makes it an act ("Jetzt zahlen", "Jetzt 25,00 € zahlen", "Jetzt per Karte zahlen") or on its own. "Zahlen und Fakten" (numbers) is not.
@@ -774,6 +774,11 @@
   // instruction ("Pay with saved information", "Pay and get help") is.
   const RE_COMMIT_SCAN = new RegExp(RE_COMMIT_WORDS.source, 'gi');
   const RE_WEAK_WORD = /^(?:join|confirm|continue to payment|get (?:it|started|plus)|start\b|bevestig|word lid|doorgaan naar betal|confirmer|débloquer|profiter|beitreten|bestätige|mitglied werden|j['’]en profite)/i;
+  const RE_PAY_PHRASE = /^(?:submit|confirm|complete|finali[sz]e|make|authori[sz]e|betaling|bestelling|valider|confirmer|finaliser|régler|zahlung|kauf|bestellung)\s/i;
+  const RE_START_SUB = /^start (?:my |your |the )?(?:(?:paid|premium) )?(?:subscription|membership)/i;
+  const RE_BUY_VERB = /^(?:buy|purchase|get|koop|kopen|acheter|achetez|kaufen|kaufe)\b/i;
+  // a determiner or possessive between the verb and an information noun: "Buy the travel guide" names a thing to buy, "Order information" does not
+  const RE_INFO_DET = /(?:^|[^\p{L}])(?:the|a|an|this|that|these|our|your|my|his|her|their|de|het|een|dit|deze|onze|uw|je|mijn|le|la|les|l['’]|un|une|ce|cette|notre|votre|mon|ma|der|die|das|ein|eine|einen|dieser|unser|unsere|ihr|ihre|dein|deine)(?![\p{L}])/iu;
   const RE_SUB_WORD = /^(?:subscribe|abonneer|abonnez|abonniere|abonneren|abonnieren|s['’]abonner|je m['’]abonne)/i;
   // negator right in front of the verb, with nothing but small connecting words between ("do not want to", "te", "zu")
   const RE_NEG_BEFORE = /(?:^|[^\p{L}])(?:do(?:es)?(?:n['’]t| not)|don['’]t|never|not|no|without|cannot|can['’]t|won['’]t|nicht|nie|niemals|kein\w*|ohne|niet|nooit|geen|zonder|ne\s+(?:pas|jamais|plus)|pas|jamais|sans|stop|cancel|annul\w*|annuleer|annuleren|stornier\w*|abbestell\w*|opzeg\w*|r[ée]sili\w*|kündig\w*|unsubscribe|not\s+now|niet\s+nu|nicht\s+jetzt|pas\s+maintenant)(?:\s+(?:to|te|zu|now|nu|jetzt|maintenant|de|d['’]|want(?:ed)?\s+to|wish\s+to|need\s+to|will|ever|bitte|please|my|your|the|this|mijn|uw|jouw|mon|ma|mes|meine[nrms]?|deine[nrms]?|ihre[nrms]?|an?|any|een|une?|ein|eine))*\s*$/iu;
@@ -789,11 +794,11 @@
   function purchaseIntent(label) {
     const t = String(label == null ? '' : label).slice(0, 4000);
     const hit = intentMemo.get(t);
-    if (hit) return { kind: hit.kind, reason: hit.reason, strong: hit.strong };
+    if (hit) return { kind: hit.kind, reason: hit.reason, strong: hit.strong, explicit: !!hit.explicit };
     const r = classifyIntent(t);
     if (intentMemo.size > 800) intentMemo.clear();
     intentMemo.set(t, r);
-    return { kind: r.kind, reason: r.reason, strong: r.strong };
+    return { kind: r.kind, reason: r.reason, strong: r.strong, explicit: !!r.explicit };
   }
   function classifyIntent(t) {
     const none = function (reason) { return { kind: 'none', reason: reason, strong: false }; };
@@ -805,8 +810,9 @@
       const before = t.slice(Math.max(0, m.index - 48), m.index), after = t.slice(m.index + m[0].length, m.index + m[0].length + 16);
       // a negator inside the matched span ("Jetzt nicht zahlen"), right in front of it, or right behind it ("betaal niet")
       if (/(?:^|\s)(?:nicht|niet|not|kein\w*)(?:\s|$)/i.test(m[0]) || RE_NEG_BEFORE.test(before) || RE_NEG_AFTER.test(after)) continue;
-      const kind = RE_WEAK_WORD.test(m[0]) ? 'weak' : RE_SUB_WORD.test(m[0]) ? 'subscribe' : 'pay';
-      if (!live || (live.kind === 'weak' && kind !== 'weak') || (live.kind === 'subscribe' && kind === 'pay')) live = { kind: kind, index: m.index, end: m.index + m[0].length };
+      // "Submit payment", "Confirm order": the object is the money, so it is a pay phrase, not the weak word it starts with. "Start my subscription" is a subscription, not a weak "start".
+      const kind = RE_PAY_PHRASE.test(m[0]) ? 'pay' : RE_START_SUB.test(m[0]) ? 'subscribe' : RE_WEAK_WORD.test(m[0]) ? 'weak' : RE_SUB_WORD.test(m[0]) ? 'subscribe' : 'pay';
+      if (!live || (live.kind === 'weak' && kind !== 'weak') || (live.kind === 'subscribe' && kind === 'pay')) live = { kind: kind, index: m.index, end: m.index + m[0].length, buyVerb: RE_BUY_VERB.test(m[0]), start: RE_START_SUB.test(m[0]) };
     }
     if (!live) return none(any ? 'negated' : 'none');
     // informational: an opening question or "learn more", a closing "info" after a separator, or an information noun that closes the label.
@@ -817,12 +823,15 @@
       if (it) {
         const nounAt = it.index + Math.max(0, it[0].search(/\p{L}/u)), between = t.slice(live.end, nounAt), noun = t.slice(0, nounAt);
         const faq = /faq/i.test(it[0]);
-        if (faq || !(RE_INFO_USED.test(noun) || RE_INFO_COORD.test(between))) return none('informational');
+        // a thing that can be bought ("guide", "support") after a buy verb, or any information noun after a determiner ("Buy the travel guide"), is the product, not information
+        const product = !faq && (RE_INFO_DET.test(between) || (live.buyVerb && /(?:guide|support|uitleg|explanation|hilfe|aide|help|hulp)/i.test(it[0])));
+        if (!product && (faq || !(RE_INFO_USED.test(noun) || RE_INFO_COORD.test(between)))) return none('informational');
       }
     }
     if (live.kind === 'weak') return { kind: 'pay', reason: 'commit-word', strong: false };
-    if (live.kind === 'subscribe') return { kind: 'subscribe', reason: 'subscribe-verb', strong: true };
-    return { kind: 'pay', reason: 'pay-verb', strong: true };
+    // explicit: a subscription the label itself says starts now ("Subscribe now", "Start my subscription"), with no price needed to know it
+    if (live.kind === 'subscribe') return { kind: 'subscribe', reason: 'subscribe-verb', strong: true, explicit: live.start || RE_PAY_NOW.test(t) };
+    return { kind: 'pay', reason: 'pay-verb', strong: true, explicit: true };
   }
   function isCommitText(t) { return purchaseIntent(t).kind !== 'none'; }
   function payablePricesAny(t) { return findPrices(t).length > 0; }

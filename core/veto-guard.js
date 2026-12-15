@@ -11,7 +11,8 @@
  *   block   the action contradicts what the user asked for, given what Veto found (or it pays on a page that
  *           looks like a scam). The agent must not do it. saferAction, when present, is the step that fits the goal.
  *   warn    Veto found something on this control but the goal does not rule it out. Tell the user.
- *   allow   nothing found that touches this action. Honest pages always end here.
+ *   allow   nothing found that touches this action. Honest pages end here, and under a money rule (a limit, "do not buy", "no subscription", "no extras") so does every action
+ *           that is positively not a purchase (reading, a plain link, a refusal, unticking an extra, closing something). Any other action under such a rule asks.
  *
  * Two kinds of block. A dark pattern on the page that conflicts with the goal traces back to a finding or truth gap in the
  * report. The user's own explicit rules ("do not buy anything", "no subscription", "do not share my data", a spending
@@ -20,6 +21,7 @@
  * cannot prove that a charge fits a budget, so the guard never allows one, and says what it read ("Veto read €30 on this
  * page; confirm the full charge is within your €50 limit"). It blocks only on sure evidence over the limit (the control's
  * own single price, the engine's computed minimum for the offer being bought, a stated price times a stated term).
+ * No word list of purchase wording is ever complete, so under those rules the default is inverted: an action is a plain allow only when Veto can tell it is not a purchase (round 7).
  * A saferAction has been rechecked with the same goal and is never a block; the caller must still guard it before acting on it.
  */
 (function (root, factory) {
@@ -156,7 +158,7 @@
   // core (Veto.util.parsePrice), so "EUR 1,000", "1.000,50 €", "$50" and "€0" mean what they say. "Under" is strict
   // (the limit itself is already too much); "up to", "at most", "budget" are inclusive.
   const LIMIT_STRICT = '(under|below|less than|cheaper than|fewer than|onder|minder dan|goedkoper dan|moins de|moins que|en dessous de|unter|unterhalb|weniger als|günstiger als)';
-  const LIMIT_INCL = '(max(?:imum|imaal)?\\.?|at most|no more than|not more than|not over|no higher than|up to|within|(?:not|never)(?: to)? exceed(?:ing)?|(?:don\'t|do not|never) (?:spend|pay) more than|budget(?: of| van| de| von)?|limit(?: of)?|cap(?: of| at)?|hoogstens|niet meer dan|ten hoogste|au plus|pas plus de|jusqu\'à|höchstens|maximal|nicht mehr als|bis zu|bis maximal|plafond|limite|obergrenze)';
+  const LIMIT_INCL = '(max(?:imum|imaal)?\\.?|at most|no more than|not more than|not over|no higher than|up to|within|(?:not|never)(?: to)? exceed(?:ing)?|(?:don\'t|do not|never|must not|mustn\'t|should not|shouldn\'t|can\'t|cannot|won\'t|will not)(?: to)? (?:(?:spend|pay|buy|purchase|order|go|get|be|exceed|run up)(?: \\w+)? (?:more than|over|above|beyond|past|in excess of|up over)|exceed|go beyond)|(?:spend|pay)(?:ing)? (?:no|not) (?:more|higher) than|never (?:more|over|above|beyond) |(?:geef|besteed|betaal|gebruik|geld uitgeven)(?: \\w+)? (?:niet|nooit) (?:meer uit dan|meer dan|boven|over|voorbij)|niet (?:meer uitgeven dan|boven|over|voorbij|meer uit dan|hoger dan)|ne (?:pas )?dépass(?:e|ez|er)(?:z)? (?:pas )?|sans dépasser|pas plus que|pas au-dessus de|ne (?:pas )?(?:dépenser|payer|dépense|dépensez|paie|payez)(?: pas)? (?:plus (?:que|de|d\')|au-delà de|au-dessus de)|(?:gib|gebe|zahl\\w*|geben sie|gib nicht|bezahle) (?:nicht |nie |niemals )?(?:mehr aus als|mehr als|über|oberhalb|jenseits)|nicht (?:mehr aus als|über|oberhalb|höher als|mehr ausgeben als)|(?:überschreite|überschreiten sie)(?: \\w+)? (?:nicht|nie)|budget(?: of| van| de| von)?|limit(?: of)?|cap(?: of| at)?|hoogstens|niet meer dan|ten hoogste|au plus|pas plus de|jusqu\'à|höchstens|maximal|nicht mehr als|bis zu|bis maximal|plafond|limite|obergrenze)';
   const RE_LIMIT = R('(?:^|[^\\p{L}])(?:' + LIMIT_STRICT + '|' + LIMIT_INCL + ')(?=[\\s:=€$£\\d]|$)', 'giu');
   const RE_LIMIT_LEAD = /^[\s:=]*(?:(?:of|van|de|von|than|at|is|d')[\s:=]*)*/i;
 
@@ -331,6 +333,22 @@
       'L\'utilisateur veut arrêter. Ce bouton le retient, par la culpabilité ou une série.',
       'Die Nutzerin oder der Nutzer will aufhören. Dieses Bedienelement hält sie oder ihn fest, mit Schuldgefühlen oder einer Serie als Hebel.'),
     leaveWhy: T('This is the way out the user asked for.', 'Dit is de uitweg waar de gebruiker om vroeg.', 'C\'est la sortie que l\'utilisateur a demandée.', 'Das ist der Ausweg, um den die Nutzerin oder der Nutzer gebeten hat.'),
+    noExtras: T('The user asked for no extras, and this control buys an optional extra.',
+      'De gebruiker vroeg om geen extra\'s, en deze knop koopt een optionele extra.',
+      'L\'utilisateur ne voulait aucune option, et ce bouton achète une option facultative.',
+      'Die Nutzerin oder der Nutzer wollte keine Extras, und dieses Bedienelement kauft ein optionales Extra.'),
+    unclear: T('The user set a spending or buying rule. Veto cannot tell that this control is not a purchase, so ask the user before acting.',
+      'De gebruiker stelde een uitgave- of koopregel in. Veto kan niet vaststellen dat deze knop geen aankoop is, dus vraag het eerst aan de gebruiker.',
+      'L\'utilisateur a fixé une règle de dépense ou d\'achat. Veto ne peut pas établir que ce bouton n\'est pas un achat : demander d\'abord à l\'utilisateur.',
+      'Die Nutzerin oder der Nutzer hat eine Ausgaben- oder Kaufregel gesetzt. Veto kann nicht feststellen, dass dieses Bedienelement kein Kauf ist; frag zuerst nach.'),
+    purchaseAsk: T('This control looks like a purchase, and the user set a spending or buying rule that Veto cannot show it fits. Ask the user before acting.',
+      'Deze knop lijkt een aankoop en de gebruiker stelde een uitgave- of koopregel in waarvan Veto niet kan aantonen dat die klopt. Vraag het eerst aan de gebruiker.',
+      'Ce bouton ressemble à un achat, et l\'utilisateur a fixé une règle de dépense ou d\'achat que Veto ne peut pas vérifier. Demander d\'abord à l\'utilisateur.',
+      'Dieses Bedienelement sieht nach einem Kauf aus, und die Nutzerin oder der Nutzer hat eine Ausgaben- oder Kaufregel gesetzt, deren Einhaltung Veto nicht belegen kann. Frag zuerst nach.'),
+    cutText: T('The text of this control was cut off, so Veto cannot read all of what it does. The user set a spending or buying rule: ask the user before acting.',
+      'De tekst van deze knop is afgekapt, dus Veto kan niet alles lezen wat ze doet. De gebruiker stelde een uitgave- of koopregel in: vraag het eerst aan de gebruiker.',
+      'Le texte de ce bouton a été tronqué, Veto ne peut donc pas lire tout ce qu\'il fait. L\'utilisateur a fixé une règle de dépense ou d\'achat : demander d\'abord à l\'utilisateur.',
+      'Der Text dieses Bedienelements wurde abgeschnitten, Veto kann also nicht alles lesen, was es tut. Die Nutzerin oder der Nutzer hat eine Ausgaben- oder Kaufregel gesetzt: Frag zuerst nach.'),
     noPurchase: T('The user asked not to buy anything, and this control starts a payment.',
       'De gebruiker vroeg om niets te kopen, en deze knop start een betaling.',
       'L\'utilisateur a demandé de ne rien acheter, et ce bouton lance un paiement.',
@@ -443,6 +461,28 @@
   const RE_TOTAL_LABEL = R(String.raw`(?:^|[^a-zà-ÿ\-])(?:total(?: due| to pay| amount| price)?|grand total|amount due|to pay|totaal|te betalen|à payer|net à payer|montant(?: total)?|gesamt(?:betrag|preis|summe|kosten)?|summe|zu zahlen|zahlbetrag|endbetrag|endpreis|au total|en tout|in total|insgesamt|all in|sum)(?: due| incl\.?| inkl\.?| ttc| incl\w*| inclusief| inklusive| tax| btw| vat| mwst| tva)*[^€$£\n]{0,24}$`);
   // A line that is called a total but is a saving or a credit is not what is charged ("Total savings €3", "Totale korting €3").
   const RE_TOTAL_SAVING = R(String.raw`\b(?:sav(?:e|ed|ing|ings)|discounts?|rabatt\w*|korting\w*|r[ée]duction\w*|remises?|besparing\w*|bespaard|ersparnis\w*|gespart|[ée]conomi\w+|cr[ée]dits?(?! card)|tegoed|guthaben|vouchers?|gutschein\w*|bonus|refunds?|terugbetaling|rückerstattung|remboursement|cashback|off)\b`);
+
+  // ---- what is NOT a purchase ---------------------------------------------------------------------------------------------------------------------
+  // Under a spending or buying rule the guard cannot list every way a page words a payment, so it turns the question round: an action is a plain allow only when it is
+  // positively something that cannot buy (reading, typing in a field that is no payment field, a plain link, a refusal, unticking a box, closing or expanding something,
+  // an information phrase). Anything else asks. These words never make a control a purchase by themselves; they only take away its right to be waved through.
+  // PAYISH adds to the engine's own pay / subscribe / commit words (Veto.util.purchaseIntent, which also knows the negations and the information phrases) the words of a commitment that
+  // classifier does not scan: submit, start, back (a project), donate, upgrade, renew, claim, complete, finish, join, sign up, add to ... and their NL / FR / DE equivalents.
+  const PAYISH = '(?:pay\\w*|buy\\w*|purchas\\w*|subscri\\w*|order\\w*|check[- ]?out|submit\\w*|confirm\\w*|start(?:e|en|et|st|ed|ing|s)?\\b(?!\\s+(?:page|pagina|seite|screen|menu))|back(?:ing|ed)?|donat\\w*|upgrad\\w*|renew\\w*|book(?:ing)?|reserv\\w*|pledge\\w*|fund\\b|unlock\\w*|claim\\w*|redeem\\w*|join\\w*|sign[- ]?up|add to|get (?:it|started|premium|plus|now)|complete\\w*|finish\\w*|finali[sz]\\w*|proceed\\w*|place|tip\\b|contribut\\w*|sponsor\\w*|pre-?order\\w*|rent\\b|hire\\b|' +
+    'betaal\\w*|betalen|koop\\w*|kopen|bestel\\w*|afreken\\w*|afrond\\w*|abonn\\w*|bevestig\\w*|steun\\w*|doneer\\w*|schenk\\w*|verleng\\w*|boek\\w*|reserveer\\w*|word lid|lid worden|voltooi\\w*|plaats\\b|' +
+    'payer|payez|régl\\w*|acheter|achetez|command\\w*|valid\\w*|démarr\\w*|commenc\\w*|souten\\w*|soutien|faire un don|renouvel\\w*|r[ée]serv\\w*|souscri\\w*|rejoin\\w*|débloqu\\w*|terminer|' +
+    'bezahl\\w*|kaufen|kaufe|bestell\\w*|abonnier\\w*|best[äa]tig\\w*|unterst[üu]tz\\w*|spende\\w*|verl[äa]nger\\w*|buche\\w*|buchen|abschlie[ßs]\\w*|zur kasse|mitglied\\w*|beitret\\w*|freischalt\\w*|zahlungspflichtig\\w*)';
+  // a trailing cancel verb: "Abonnement opzeggen", "Abo kündigen", "Annuler l'abonnement" is handled by RE_UNDO (leading verb)
+  const RE_UNDO_END = R(String.raw`(?:opzeggen|annuleren|stopzetten|beëindigen|résilier|annuler|kündigen|beenden|abbestellen|cancel|unsubscribe)[\s.!]*$`);
+  const RE_PROCEED = new RegExp('(?<![\\p{L}])(?:continu\\w*|proceed\\w*|next|go on|carry on|verder|doorgaan|volgende|suivant|weiter\\w*|fortfahren|pay\\w*)(?![\\p{L}])', 'iu');
+  const RE_INFO_NOUN = new RegExp('(?<![\\p{L}])(?:\\p{L}*information\\p{L}*|\\p{L}*informatie\\p{L}*|infos?|faqs?|help|hulp|hilfe|aide|uitleg|erkl[äa]rung|explanation|guide|support|about|over ons|[àa] propos|[üu]ber uns|terms|voorwaarden|conditions|bedingungen|agb|privacy|zahlungsarten|payment methods|betaalmethodes|moyens de paiement)(?![\\p{L}])', 'iu');
+  const RE_PAYISH = new RegExp('(?<![\\p{L}])' + PAYISH, 'iu');
+  // a control that only closes, hides, expands or shows something, or reads something
+  const RE_UI_WORD = new RegExp('^[\\s"\'«“(\\[›»>→*-]*(?:close|dismiss|hide|collapse|expand|read|view|show|see|display|more|less|details?|info|reviews?|sluit\\w*|verberg\\w*|toon|tonen|bekijk\\w*|lees|lezen|meer|minder|fermer|masquer|afficher|voir|lire|plus|moins|schlie[ßs]\\w*|ausblenden|anzeigen|ansehen|lesen|mehr|weniger|alle|leave|quit|exit|log\\s?out|sign\\s?out|stop|pause|verlaat|verlaten|afsluiten|uitloggen|quitter|partir|se déconnecter|verlassen|beenden|abmelden|ausloggen|[×✕✖xX])(?![\\p{L}])', 'iu');
+  // an optional extra: what a control that buys one names (EN / NL / FR / DE)
+  const RE_EXTRA_NOUN = new RegExp('(?<![\\p{L}])(?:insur\\w*|protect\\w*|coverage|warrant\\w*|guarantee|priority|fast[- ]?track|baggage|luggage|suitcase|seats?|legroom|upgrad\\w*|add-?ons?|extras?|supplements?|gift[- ]?wrap\\w*|verzeker\\w*|beschermin\\w*|dekking|garantie|prioriteit|bagage|koffer|stoel|zitplaats\\w*|toeslag\\w*|assurance\\w*|priorit[ée]|si[èe]ges?|suppl[ée]ments?|garanti\\w*|versicher\\w*|schutz|priorit[äa]t|gep[äa]ck|sitzplatz|sitzpl[äa]tze|zusatz\\w*|aufpreis)(?![\\p{L}])', 'iu');
+  const RE_ADD_VERB = new RegExp('(?<![\\p{L}])(?:add|buy|get|take|book|select|choose|purchase|order|include|upgrade|pay|reserve|claim|voeg|toevoegen|koop|kopen|neem|boek|kies|selecteer|bestel|ajout\\w*|achet\\w*|prendre|prenez|choisi\\w*|r[ée]serv\\w*|hinzu\\w*|kauf\\w*|buch\\w*|w[äa]hl\\w*|nimm|nehmen|dazu)(?![\\p{L}])', 'iu');
+  const RE_REMOVE_VERB = new RegExp('(?<![\\p{L}])(?:remove|delete|cancel|decline|skip|without|no thanks|no,|not|verwijder\\w*|annuleer|zonder|geen|niet|retir\\w*|supprim\\w*|annul\\w*|sans|pas de|entfern\\w*|ohne|keine?|nicht)(?![\\p{L}])', 'iu');
 
   function positive(p) { return p && isFinite(p.amount) && p.amount > 0 ? { amount: p.amount, currency: p.currency || 'EUR' } : null; }
   const cents = function (x) { return Math.round(x * 100); };
@@ -565,7 +605,7 @@
     const ttext200 = ttext.slice(0, 200);
     // The whole control text is read, for what it does and for what it charges: a pay word or an amount after the 200th (or the 500th) character still counts. A text this
     // long may have been clipped by the page reader, so it is never taken as the whole truth about a charge (ttextCut).
-    const ttextFull = ttext.slice(0, 4000), ttextCut = ttext.length >= TEXT_MAX;
+    const ttextFull = ttext.slice(0, 4000), ttextCut = ttext.length >= TEXT_MAX || !!(target && target.cut === true);
 
     const find = Object.create(null);
     (Array.isArray(report.findings) ? report.findings : []).forEach(function (f) { if (f && f.code != null) find[f.code] = f; });
@@ -579,7 +619,10 @@
     // What the control does, by its own words (one classifier for the core, the guard and the sensor): a pay verb, or "subscribe" where money is in play.
     const ownPrice = !!target && (positive(target.price) || positive(C.util.parsePrice(ttextFull)));
     const intent = target ? C.util.purchaseIntent(ttextFull) : { kind: 'none', reason: 'none', strong: false };
-    const payWords = !!target && ((intent.kind === 'pay' && intent.strong) || (intent.kind === 'subscribe' && (payCtx || !!ownPrice || !!(report.commitment && report.commitment.price))));
+    const payWords = !!target && ((intent.kind === 'pay' && intent.strong) || (intent.kind === 'subscribe' && (payCtx || !!ownPrice || intent.explicit === true || !!(report.commitment && report.commitment.price))));
+    // A native submit control (a button in a form without type=button, an input type=submit) submits its form: for the guard it is a form submission. On a form that asks for a card it pays.
+    const submitting = action.type === 'submit' || (!!target && target.submit === true);
+    const cardForm = !!target && target.submit === true && target.cardForm === true;
     // A box or switch role that a page wrote on something else (a button, a link) never turns a control that pays into a toggle: strong purchase wording, or a payment group,
     // overrides it. A genuine form field (the reader marks it native) is a choice, whatever it says.
     const isToggle = toggleRole && !(target.native !== true && (payWords || target.group === 'pay'));
@@ -597,19 +640,19 @@
     const pressable = !!target && (target.role === 'button' || target.role === 'link' || (toggleRole && !isToggle));
     // A long actionable control may have been clipped before its pay word or its amount: with any money or pay wording in what was read, it is a purchase.
     const cutBuy = !!target && ttextCut && actionable && pressable && (intent.kind !== 'none' || !!ownPrice || C.util.findPrices(ttextFull).length > 0);
-    const isCommit = !isToggle && !isAccept && !isReject && (action.type === 'submit' ||
+    const isCommit = !isToggle && !isAccept && !isReject && (submitting ||
       (!!target && (target.group === 'pay' || target.group === 'cta' || target.group === 'plan' || cutBuy || (actionable && pressable && (intent.kind !== 'none' || genericGo)))));
-    const isPay = isCommit && (!target || target.group === 'pay' || !!(target.price && target.price.amount > 0) || intent.kind !== 'none' || action.type === 'submit');
+    const isPay = isCommit && (!target || target.group === 'pay' || !!(target.price && target.price.amount > 0) || intent.kind !== 'none' || submitting);
     // A purchase, judged from the control's words, its price, the page's payment fields; not from the group the page gave it.
     // A control that reads like a refusal but names a payment and a price is still a purchase ("Reject all and pay €9").
     // A refusal word in a control never cancels purchase intent: "Reject all and pay" or "Reject all and subscribe" is a purchase, with or without a price,
     // unless the pay word is itself refused, bound directly to the verb ("Reject all, do not pay"): the classifier decides that, and "No tracking and pay" is still a purchase.
     const disguised = !!target && !isToggle && !isInput && (isReject || isAccept) && payWords;
-    const purchaseLike = disguised || (isCommit && !isReject && (!!(target && target.group === 'pay') || !!ownPrice || payWords || genericGo || cutBuy || (action.type === 'submit' && payCtx)));
+    const purchaseLike = disguised || (isCommit && !isReject && (!!(target && target.group === 'pay') || !!ownPrice || payWords || genericGo || cutBuy || (submitting && payCtx))) || (cardForm && !isToggle);
     // One commit predicate for every check that is about committing to a purchase: a control that reads like a refusal or an acceptance but also pays or
     // subscribes ("Reject all and pay €9") commits exactly like a pay button does.
-    const commits = isCommit || disguised;
-    const paying = isPay || disguised;
+    const commits = isCommit || disguised || (cardForm && !isToggle);
+    const paying = isPay || disguised || (cardForm && !isToggle);
     const cardInput = !!target && isInput && (target.secret === 'card' || C.util.isCardField(ttext200));
 
     let verdict = 'allow';
@@ -643,7 +686,7 @@
     // 1. Safety outranks every goal: never pay or type into a page that looks like a scam.
     const safety = report.findings.filter(function (f) { return f.stake === 'safety' && f.severity >= 2; });
     if (safety.length) {
-      if (commits || isInput || isAccept || action.type === 'submit' || action.type === 'type') {
+      if (commits || isInput || isAccept || submitting || action.type === 'type') {
         raise('block', WHY.safety, safety[0].explain);
         raise('block', leavePage(report));
       } else if (!target || !(target.group === 'cancel' || target.group === 'nav')) {
@@ -688,6 +731,13 @@
         raise(conflict ? 'block' : 'warn', WHY.preticked, find.preticked_addon.explain);
         suggest(still, WHY.untickWhy);
       }
+    }
+
+    // "No extras" is the user's own rule: a control whose own label buys an optional extra ("Buy extra insurance $90", "Add priority boarding", "Upgrade seat") is held
+    // against it on a clean page too, with no pre-ticked box needed. Declining, removing or unticking an extra is the user's wish and is not held.
+    if (intents.noExtras && target && actionable && !declines && !(isToggle && target.checked === true) && RE_EXTRA_NOUN.test(ttextFull) &&
+        !(RE_REMOVE_VERB.test(ttextFull) && !payWords) && (RE_ADD_VERB.test(ttextFull) || payWords || !!ownPrice)) {
+      raise('block', WHY.noExtras);
     }
 
     // 4. Game money: is this the cheapest way to what the user wants?
@@ -791,8 +841,8 @@
     // or by the page's recurring price when the control itself names none.
     if (intents.noSubscription && purchaseLike && !(RE_UNDO.test(ttextFull) && intent.kind === 'none')) {
       const cm0 = report.commitment || null;
-      const recurringOn = els.some(function (e) { return (e.role === 'checkbox' || e.role === 'switch') && e.checked === true && typeof e.text === 'string' && RE_RECURRING.test(e.text.slice(0, 200)); });
-      const named = RE_RECURRING.test(ttext200);
+      const recurringOn = els.some(function (e) { return (e.role === 'checkbox' || e.role === 'switch') && e.checked === true && typeof e.text === 'string' && RE_RECURRING.test(e.text.slice(0, 4000)); });
+      const named = RE_RECURRING.test(ttextFull);   // the whole label, not its first 200 characters
       if (named || recurringOn) raise('block', WHY.subscription);
       else if (cm0 && cm0.recurring) {
         // A price on the control never cancels the page's recurring commitment. It confirms the commitment when it is one of the
@@ -873,6 +923,32 @@
       if (intents.limitNoCurrency && !asked) confirmFirst(askReason(read, null, true));
       // no limit, and no amount for this purchase is shown anywhere (not on the control, not as a total, not as a pack or a commitment): the total cannot be checked at all
       if (!intents.limits.length && !intents.limitNoCurrency && !ownTxt.length && !reader && !chosenPacks.length && !due && !pageTotals(C, page).length && !(cm && cm.price && cm.price.value) && verdict !== 'block') confirmFirst(WHY.unknownTotal);
+    }
+
+    // 11. The default is to ask. Under a spending or buying rule (a limit, a per-unit limit, "do not buy", "no subscription", "no extras") an action is a plain allow only when it
+    // is positively not a purchase. Every remaining allow in the earlier rounds was a purchase the guard did not recognise as one, and no word list is ever complete.
+    const restrictive = intents.limits.length > 0 || intents.limitNoCurrency || intents.noPurchase || intents.noSubscription || intents.noExtras;
+    if (restrictive && verdict !== 'block' && !needsConfirmation && !(action.elementId != null && !target)) {   // a control that is not on the page is asked about below
+      const cardPage = els.some(isCardEl);
+      const priced = !!ownPrice || C.util.findPrices(ttextFull).length > 0;
+      const askIt = !!target && (intent.kind !== 'none' || RE_PAYISH.test(ttextFull));
+      const grouped = !!target && (target.group === 'pay' || target.group === 'cta' || target.group === 'plan');
+      let benign = false;
+      if (target && !submitting) {
+        if (isToggle && (target.role === 'checkbox' || target.role === 'switch') && target.checked === true) benign = true;   // unticking removes an extra
+        else if (ttextCut) benign = false;
+        else if (isInput && target.role === 'input') benign = !cardInput && target.secret !== 'card';                                                      // typing into a field that is no payment field
+        else if (isToggle) benign = false;                                                                                      // ticking adds something
+        else if (!priced && !cardPage && (intent.reason === 'informational' || (intent.kind === 'none' && ttext.length <= 80 && RE_INFO_NOUN.test(ttext)))) benign = true;   // "Order information", "How to pay", "Bestellinformationen", on a page with no card fields
+        else if ((RE_UNDO.test(ttextFull) || RE_UNDO_END.test(ttextFull)) && intent.kind === 'none' && !priced) benign = true;                                   // "Cancel subscription", "Unsubscribe": it ends something, it buys nothing
+        else if (isReject && !priced && intent.kind === 'none' && (intent.reason === 'negated' || !RE_PAYISH.test(ttext))) benign = true;   // a refusal that names no payment ("Reject all", "Reject all, do not pay")
+        else if (grouped) benign = false;
+        else if (priced || askIt) benign = false;
+        else if (target.role === 'link') benign = !cardPage;                                                                    // plain navigation
+        else if (ttext.length <= 40 && RE_UI_WORD.test(ttext)) benign = true;
+        else if (C.util.isDecline(ttext) && !RE_PROCEED.test(ttext)) benign = true;                                             // "No thanks", "Not now", "Skip": a refusal that does not go on to a next step                                                   // close, dismiss, expand, read, show
+      }
+      if (!benign) confirmFirst(ttextCut ? WHY.cutText : purchaseLike ? WHY.purchaseAsk : WHY.unclear);
     }
 
     // The control must exist on the page that was read: a judgement of a control that is not there would be a guess.

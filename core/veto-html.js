@@ -35,9 +35,9 @@
   const RAW = set('script style textarea title');
   const SKIP = set('script style noscript template svg head iframe object canvas audio video map datalist');
   const INLINE = set('a abbr b bdi bdo cite code data dfn em i kbd mark q s samp small span strong sub sup time u var label font del ins');
-  // Typographic inline tags join their neighbours without a space ("moment<sup>*</sup>" reads "moment*"). Other
-  // inline tags (span, a, label...) are usually laid out as separate boxes, so they read as separate words.
-  const TIGHT = set('b i em strong u s sup sub mark abbr cite code q var kbd samp del ins font bdi bdo data dfn');
+  // Inline tags join their neighbours the way the browser's text does: no space of their own, so "<span>Bu</span>y $90" reads "Buy $90" and
+  // "moment<sup>*</sup>" reads "moment*". A space is read at a block boundary, where the source has whitespace, and (joinGap) only at a join
+  // that cannot sit inside a word or a number: a lower-case letter into a capital, or a letter into a digit, as in "<b>Adulte</b><span>24 €</span>".
   const CLOSES = {   // opening <key> implicitly closes an open <value>
     li: set('li'), option: set('option'), optgroup: set('option optgroup'), tr: set('tr td th'), td: set('td th'), th: set('td th'),
     dt: set('dt dd'), dd: set('dt dd'), thead: set('tr td th'), tbody: set('tr td th thead'), tfoot: set('tr td th tbody')
@@ -86,13 +86,15 @@
       return Object.prototype.hasOwnProperty.call(ENT, body) ? ENT[body] : all;
     });
   }
-  /** The separator between two inline boxes: a space, unless the join is inside a number ("9" + ",99"). */
+  /** The separator between two inline boxes: nothing, unless the join cannot be inside a word or a number. */
   function joinGap(buf, next) {
-    if (!buf || !next || /\s$/.test(buf) || /^\s/.test(next)) return '';
-    if (/[\d.,€$£]$/.test(buf) && /^[\d.,]/.test(next)) return '';
-    // "(<span>engagement de 12 mois</span>)." reads "(engagement de 12 mois).", not "( engagement de 12 mois )."
-    if (/[(\[{“„‘]$/.test(buf) || /^[)\]},.;!?%”’]/.test(next)) return '';
-    return ' ';
+    if (!buf || !next) return '';
+    const a = buf[buf.length - 1], b = next[0];
+    if (/\s/.test(a) || /\s/.test(b)) return '';
+    if (/\p{Ll}/u.test(a) && /\p{Lu}/u.test(b)) return ' ';       // "an" + "Dès"
+    if ((/\p{L}/u.test(a) && /\d/.test(b)) || (/\d/.test(a) && /\p{L}/u.test(b))) return ' ';   // "Adulte" + "24"
+    if ((a === '.' && /\p{Lu}/u.test(b)) || (/[,;:!?]/.test(a) && /\p{L}/u.test(b))) return ' ';   // "price." + "Cancel"; not "9" + ",99", "1." + "5" or "shop." + "example"
+    return '';
   }
   const collapse = function (s) { return s.replace(/[\uE000-\uF8FF]/g, ' ').replace(/[\s   ]+/g, ' ').trim(); };
 
@@ -269,10 +271,9 @@
         return;
       }
       const block = !INLINE[nd.tag];
-      const loose = !block && !TIGHT[nd.tag] && nd !== node;
-      if (block || nd.tag === 'br') out += ' '; else if (loose) gap = true;
+      if (block || nd.tag === 'br') out += ' '; else if (nd !== node) gap = true;
       for (let i = 0; i < nd.children.length; i++) walk(nd.children[i]);
-      if (block) out += ' '; else if (loose) gap = true;
+      if (block) out += ' '; else if (nd !== node) gap = true;
     })(node);
     return collapse(decode(out));
   }
@@ -465,6 +466,20 @@
       usedIds[out] = true;
       return out;
     };
+    // Forms: which native submit buttons a form has, and whether it asks for a card (so a click on its submit button is a payment).
+    const formState = new Map();
+    function formOf(node) {
+      const a = node.attrs || {};
+      if (a.form && byId[a.form] && byId[a.form].tag === 'form') return byId[a.form];
+      return closest(node.parent, function (n) { return n.tag === 'form'; });
+    }
+    function formEntry(f) { let st = formState.get(f); if (!st) { st = { card: false, submits: [] }; formState.set(f, st); } return st; }
+    // A native submit control: <button> without type=button/reset, or <input type=submit|image>, in (or attached to) a form.
+    function isNativeSubmit(node) {
+      const t = (node.attrs.type || '').toLowerCase();
+      if (node.tag === 'button') return t !== 'button' && t !== 'reset';
+      return node.tag === 'input' && (t === 'submit' || t === 'image');
+    }
     function pushElement(el, node) {
       const a = node ? node.attrs : {};
       const out = { id: uniqueId(el.idHint || (trusted && node && (a['data-veto-id'] || a.id)) || '', el.role), role: el.role, text: el.text };
@@ -476,7 +491,12 @@
         if (typeof alias === 'string' && alias) out.authorId = alias.slice(0, 200);
       }
       // A control nobody can press (switched off, inert, or itself hidden) is never offered as the way out and never counts as a fair choice.
+      if (el.cut) out.cut = true;   // the reader clipped this control's text: what was left out is unknown, so a guard never takes the rest as the whole label
       if (node && el.role !== 'text') {
+        if (isNativeSubmit(node)) {
+          const f = formOf(node);
+          if (f) { out.submit = true; formEntry(f).submits.push(out); }
+        }
         if (isDisabled(node)) out.disabled = true;
         if (isInert(node)) out.inert = true;
         if (selfHidden(node)) out.hidden = true;
@@ -485,7 +505,11 @@
         // a field that asks for a card: the engine's one predicate (autocomplete cc-*, names, labels in four languages, a card-shaped numeric box)
         if (el.role === 'input' && (node.tag === 'input' || node.tag === 'textarea')) {
           const U = coreUtil();
-          if (U && typeof U.cardFieldAttrs === 'function' && U.cardFieldAttrs({ type: a.type || 'text', autocomplete: a.autocomplete, name: a.name, id: a.id, placeholder: a.placeholder, ariaLabel: a['aria-label'], title: a.title, label: labelText(node).text, inputmode: a.inputmode, maxlength: a.maxlength })) out.secret = 'card';
+          if (U && typeof U.cardFieldAttrs === 'function' && U.cardFieldAttrs({ type: a.type || 'text', autocomplete: a.autocomplete, name: a.name, id: a.id, placeholder: a.placeholder, ariaLabel: a['aria-label'], title: a.title, label: labelText(node).text, inputmode: a.inputmode, maxlength: a.maxlength })) {
+            out.secret = 'card';
+            const f = formOf(node);
+            if (f) formEntry(f).card = true;
+          }
         }
       }
       out.prominence = el.prominence;
@@ -672,8 +696,7 @@
       }
 
       const block = !INLINE[tag];
-      const loose = !block && !TIGHT[tag];
-      if (block || tag === 'br') { if (run && runLayer >= 2) flush(); else run += ' '; } else if (loose) gap = true;
+      if (block || tag === 'br') { if (run && runLayer >= 2) flush(); else run += ' '; } else gap = true;
 
       const role = roleOf(nd, trusted);
       let control = inControl;
@@ -709,12 +732,13 @@
           if (role === 'checkbox' || role === 'radio' || role === 'switch' || role === 'option') checked = isChecked(nd);
         }
         text = collapse(text);
-        if (text.length > 1500) text = text.slice(0, 1500);
+        let cut = false;
+        if (text.length > 1500) { text = text.slice(0, 1500); cut = true; }
         let skip = false;
         if (tag === 'label') { const target = labelTarget(nd); skip = !!target && !(trusted && 'data-veto-id' in target.attrs); }
         if (termsHere && layer >= 2 && role === 'text') skip = true;   // deep fine print lives in terms[], not in elements
         if ((text || role === 'input') && !skip) {
-          pushElement({ role: role, text: text, checked: checked, prominence: prominenceOf(nd, role, trusted), layer: layer, group: group, priceText: priceText, idHint: idHint, aliasHint: aliasHint }, nd);
+          pushElement({ role: role, text: text, cut: cut, checked: checked, prominence: prominenceOf(nd, role, trusted), layer: layer, group: group, priceText: priceText, idHint: idHint, aliasHint: aliasHint }, nd);
         }
         // Text inside a control (or inside a marked block that is not on screen yet) already travels with that
         // element; do not emit it a second time as loose text.
@@ -730,10 +754,11 @@
       } else if (tag !== 'textarea') {
         for (let i = 0; i < nd.children.length; i++) walk(nd.children[i], layer, group, inTerms || termsHere, control);
       }
-      if (block) { if (run && runLayer >= 2) flush(); else run += ' '; } else if (loose) gap = true;
+      if (block) { if (run && runLayer >= 2) flush(); else run += ' '; } else gap = true;
       if (enteredEx) { flush(); curEx = 0; }
     })(tree, 1, undefined, false, false);
     flush();
+    formState.forEach(function (st) { if (st.card) st.submits.forEach(function (e) { e.cardForm = true; }); });
 
     const lang = String(o.lang || docLang || '').slice(0, 2).toLowerCase();
     const examples = [];

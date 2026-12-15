@@ -712,19 +712,24 @@
   // Every element that belongs to a form as a person meets it: what stands under it in the page's tree and in each open shadow tree
   // (querySelector stops at a shadow boundary), and the controls that belong to it from outside (<button form="id">: form.elements).
   // The one place the composed form questions go through: card fields, search fields, submit buttons, commit controls.
-  function formParts(form, limit) {
-    let list = [];
-    try { list = composedElements(form, limit || 500).list.slice(); } catch (e) { list = []; }
+  // `cut` is true when the walk or the form.elements scan stopped at its limit before it finished: the list is then NOT the whole form.
+  const MAX_FORM_ELEMENTS = 20000;
+  function formPartsInfo(form, limit) {
+    let list = [], cut = false;
+    try { const w = composedElements(form, limit || 500); list = w.list.slice(); cut = !!w.cut; } catch (e) { list = []; cut = true; }
     try {
+      // form.elements is a cheap, live list of every control that belongs to the form: read all of it (up to a hard cap), never just the first few
       const fe = form.elements;
-      if (fe) { const seen = new Set(list); for (let i = 0; i < fe.length && i < 200; i++) if (!seen.has(fe[i])) list.push(fe[i]); }
+      if (fe) { const seen = new Set(list); for (let i = 0; i < fe.length && i < MAX_FORM_ELEMENTS; i++) if (!seen.has(fe[i])) list.push(fe[i]); if (fe.length > MAX_FORM_ELEMENTS) cut = true; }
     } catch (e) { /* ignore */ }
-    return list;
+    return { list: list, cut: cut };
   }
+  function formParts(form, limit) { return formPartsInfo(form, limit).list; }
+  // A form whose fields could not all be read (the scan hit its limit) is treated as possibly asking for a card: holding is the safe side.
   function formAsksCard(form) {
-    const list = formParts(form, 500);
+    const info = formPartsInfo(form, 5000), list = info.list;
     for (let i = 0; i < list.length; i++) if (cardField(list[i]) && !inertComposed(list[i])) return true;
-    return false;
+    return info.cut;
   }
   // A search or navigation form: it looks things up, it is not a purchase, whatever else is on the page.
   // The page's role="search" (on the form or around it) is metadata the page controls, so it proves nothing alone: a search is a form with a search
@@ -3625,7 +3630,6 @@
     // paying in the same label cancels the exemption ("Buy voucher", "Pay and subscribe").
     const RE_BUYING = /(?<![a-z])(?:buy|pay|purchase|order|check ?out|book|subscribe|koop|koopt|kopen|betaal|betalen|bestel|bestellen|boek|boeken|acheter|payer|commander|r[eé]server|kaufen|bezahlen|buchen|abonnieren|zahlungspflichtig)(?![a-z])/i;
     const RE_NONPURCHASE_WORD = /(?<![a-z])(?:coupon|voucher|promo(?:tion(?:al)?)?[\s_-]?code|discount|korting\w*|code[\s_-]promo|r[eé]duction|gutschein\w*|rabatt\w*|aktionscode|search|find|look[\s_-]?up|zoek\w*|rechercher|chercher|suche\w*|finden|newsletter|nieuwsbrief|infolettre)(?![a-z])/i;
-    const RE_NAV_VERB = /^\s*(?:cancel|back|go back|previous|close|annuleren|terug|vorige|sluiten|annuler|retour|pr[eé]c[eé]dent|fermer|abbrechen|zur[uü]ck|schlie[sß]en)(?![a-z])/i;
     const RE_BARE_VERB = /^\s*(?:apply|redeem|toepassen|inwisselen|appliquer|einl[oö]sen|anwenden)(?![a-z])/i;
     const RE_COUPON_FIELD = /(?<![a-z])(?:coupon|voucher|cadeaubon|waardebon|kortingsbon|promo(?:tion(?:al)?)?[\s_-]?code|discount|korting\w*|code[\s_-]promo|r[eé]duction|gutschein\w*|rabatt\w*|aktionscode)(?![a-z])/i;
     const RE_COUPON_ATTR = RE_COUPON_FIELD, RE_SEARCH_ATTR = /(?<![a-z])(?:search|find|look[\s_-]?up|zoek\w*|rechercher|chercher|suche\w*|finden)(?![a-z])/i, RE_NEWS_ATTR = /(?<![a-z])(?:newsletter|nieuwsbrief|infolettre)(?![a-z])/i;
@@ -3680,7 +3684,7 @@
     function nonPurchaseOp(ctl, form) {
       const label = ctlText(ctl);
       if (RE_BUYING.test(label)) return false;
-      if (RE_NAV_VERB.test(label) || RE_BARE_VERB.test(label) || RE_NONPURCHASE_WORD.test(label)) return true;
+      if (pureLeave(visibleLabel(ctl)) || RE_BARE_VERB.test(label) || RE_NONPURCHASE_WORD.test(label)) return true;
       if (!form || formAsksCard(form)) return false;
       const named = [ctl.getAttribute && ctl.getAttribute('name'), ctl.id, ctl.getAttribute && ctl.getAttribute('aria-label')].filter(Boolean).join(' ');
       if (!named) return false;
@@ -3694,14 +3698,40 @@
     function neutralSubmitPays(ctl, form) {
       if (!operable(ctl) || gapOnly()) return false;
       if (NOT_COMMIT_GROUPS.has(markGroup(ctl, rootEl).toLowerCase())) return false;
+      // A form that asks for a card is the payment step, whatever the page's metadata or the label claims (name, id, role="search", "No thanks"):
+      // card evidence comes first. Only a pure leave control or a visible "Apply" with a visible coupon field passes (see cardFormHolds).
+      if (formAsksCard(form)) return cardFormHolds(ctl, form);
       const text = ctlText(ctl);
-      const U = root.Veto && root.Veto.util;
       if (refusesOnly(text)) return false;
-      // A form that asks for a card is the payment step, whatever the page's metadata claims (name, id, role="search"): only a control that plainly
-      // leaves ("Cancel", "Back", "Terug") or a visible "Apply" with a visible coupon field in the form passes. No card: the exemptions below apply, then the pay mark.
-      if (formAsksCard(form)) return !(RE_NAV_VERB.test(text) || couponApply(ctl, form));
       if (nonPurchaseOp(ctl, form) || isSearchForm(form)) return false;
       return formPaysEvidence(form);
+    }
+    // A submission of a form that asks for a card (or whose fields could not all be read) is held unless (a) the submitter is a pure leave control:
+    // its whole visible label is one navigation word, with an arrow or "to cart" at most, no amount, no other words ("Back this project for $90" is
+    // a payment); or (b) it is a visible Apply / Redeem button with a visible coupon field. A refusal ("No thanks, continue without insurance")
+    // never exempts: declining an extra still submits the payment.
+    const RE_LEAVE_WORD = '(?:back|go back|cancel|previous|prev|terug|annuleren|vorige|retour|annuler|pr[eé]c[eé]dent|zur[uü]ck|abbrechen)';
+    const RE_LEAVE_TAIL = '(?:\\s+(?:to|naar|au|zum|zur|vers)\\s+(?:(?:the|my|your|de|mijn|uw|het|le|mon|votre|dem|der|meinem|ihrem)\\s+)?(?:(?:shopping\\s+)?(?:cart|basket|bag)|winkelwagen|winkelwagentje|winkelmand|mandje|panier|warenkorb|einkaufswagen))?';
+    const RE_PURE_LEAVE = new RegExp('^' + RE_LEAVE_WORD + RE_LEAVE_TAIL + '$', 'i');
+    function pureLeave(label) {
+      // arrows, chevrons, brackets and other marks around the word are decoration; letters and digits are words and amounts
+      const t = String(label || '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+      return t.length > 0 && t.length <= 40 && !/\p{N}/u.test(t) && RE_PURE_LEAVE.test(t);
+    }
+    // A control that opens with a navigation word but is not a pure leave control and carries an amount ("Back this project for $90",
+    // "Back up for €5/month"): the navigation word is not what it does, the amount is. A submission of it is a commit, on any form.
+    const RE_LEAVE_LEAD = new RegExp('^[^\\p{L}\\p{N}]*' + RE_LEAVE_WORD + '(?![\\p{L}])', 'iu');
+    function pricedLeave(ctl) {
+      if (!operable(ctl) || gapOnly() || NOT_COMMIT_GROUPS.has(markGroup(ctl, rootEl).toLowerCase())) return false;
+      const label = visibleLabel(ctl);
+      if (!label || pureLeave(label) || !RE_LEAVE_LEAD.test(label)) return false;
+      const U = root.Veto && root.Veto.util;
+      return U && typeof U.findPrices === 'function' ? U.findPrices(label).length > 0 : PRICE_RE.test(label);
+    }
+    function cardFormHolds(ctl, form) {
+      if (!operable(ctl) || gapOnly()) return false;
+      if (NOT_COMMIT_GROUPS.has(markGroup(ctl, rootEl).toLowerCase())) return false;
+      return !(pureLeave(visibleLabel(ctl)) || couponApply(ctl, form));
     }
     function paymentForm(form) {
       if (formPaysEvidence(form)) return true;
@@ -3721,14 +3751,15 @@
         submitter = e.submitter || null;
         if (submitter && containsComposed(rootEl, submitter)) {
           ctl = submitter;
-          // the label alone does not decide: a form that asks for a card is a payment whatever its submit button says
-          if (!pausesAt(ctl) && !neutralSubmitPays(ctl, form)) return null;
+          // the label alone does not decide: a form that asks for a card is a payment whatever its submit button says, and card evidence comes first
+          if (!gapOnly() && formAsksCard(form)) { if (!cardFormHolds(ctl, form)) return null; }
+          else if (!pausesAt(ctl) && !neutralSubmitPays(ctl, form) && !pricedLeave(ctl)) return null;
         } else {
           // No submitter (Enter in a field handled by a script, form.requestSubmit() with no argument, a form with no submit button at all).
           // The first submit button, if it is a commit control, is the step. Otherwise the form itself is the step when it is a payment
           // form: marked as one by the page, or asking for a card, or carrying a commit control or a total of its own.
           const first = formParts(form, 500).filter(function (e) { return e.matches && e.matches('button:not([type]),button[type=submit],input[type=submit],input[type=image]'); })[0];
-          if (first && pausesAt(first)) ctl = first;
+          if (first && (pausesAt(first) || pricedLeave(first))) ctl = first;
           else {
             if (gapOnly() || !paymentForm(form)) return null;
             ctl = form;

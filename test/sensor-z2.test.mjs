@@ -78,8 +78,53 @@ const CASES = {
   cardAriaApply:       { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Done', ' aria-label="Apply coupon"') + '</form>' },
   cardSearchWithField: { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Search') + '</form>' },
   cardNoSubmitter:     { held: true,  act: 'nosub',  html: '<form id="f" role="search">' + CARD + '<button type="button">Done</button></form>' },
+  // ---- audit cases 10-12: on a card form only a PURE leave control or a visible Apply + code field passes; a refusal, a paid "Back ..." and a form whose fields cannot all be read are held
+  cardBackProject:     { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="submit" id="b" value="Back this project for $90"></form>' },
+  cardBackProjectBtn:  { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Back this project') + '</form>' },
+  cardBackAndPay:      { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Back to cart and pay €20') + '</form>' },
+  cardCancelOrder:     { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Cancel and pay later') + '</form>' },
+  cardBackupData:      { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Back up my data') + '</form>' },
+  cardNoThanksInsure:  { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="submit" id="b" value="No thanks, continue without insurance">' + '</form>' },
+  cardNoThanks:        { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('No thanks') + '</form>' },
+  cardRejectAll:       { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Reject all') + '</form>' },
+  cardNoThanksNl:      { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Nee bedankt, verder zonder verzekering') + '</form>' },
+  cardManyHiddenDone:  { held: true,  act: 'submit', html: '<form id="f">' + '<input type="hidden">'.repeat(500) + CARD + btn('Done') + '</form>' },
+  cardManyHiddenNoSub: { held: true,  act: 'nosub',  html: '<form id="f">' + '<input type="hidden">'.repeat(500) + CARD + '<button type="button">Done</button></form>' },
+  cardManyDivsDone:    { held: true,  act: 'submit', html: '<form id="f">' + '<span></span>'.repeat(700) + CARD + btn('Done') + '</form>' },
+  cardManyHiddenOutside: { held: true, act: 'submit', html: '<form id="f">' + '<input type="hidden">'.repeat(600) + '</form>' + '<input type="text" form="f" autocomplete="cc-number"><button type="submit" form="f" id="b">Done</button>' },
+  cardBackPlain:       { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Back') + '</form>' },
+  cardBackToCart:      { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('← Back to cart') + '</form>' },
+  cardBackToBasket:    { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Back to basket') + '</form>' },
+  cardCancel:          { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Cancel') + '</form>' },
+  cardPrevious:        { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('« Previous') + '</form>' },
+  cardTerug:           { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Terug') + '</form>' },
+  cardAnnuleren:       { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Annuleren') + '</form>' },
+  cardVorige:          { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Vorige') + '</form>' },
+  cardRetour:          { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Retour') + '</form>' },
+  cardAnnuler:         { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Annuler') + '</form>' },
+  cardPrecedent:       { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Précédent') + '</form>' },
+  cardZurueck:         { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Zurück') + '</form>' },
+  cardAbbrechen:       { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Abbrechen') + '</form>' },
+  cardBackInput:       { held: false, act: 'submit', html: '<form id="f">' + CARD + '<input type="submit" id="b" value="Back">' + '</form>' },
+  // the same hole off card forms: a navigation exemption is a pure leave control, never a prefix ("Back this project for $90")
+  noCardBackProject:   { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="nickname"><input type="submit" id="b" value="Back this project for $90"></form>' },
+  noCardBackMonthly:   { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="nickname"><input type="submit" id="b" value="Back up for €5/month"></form>' },
+  noCardBackProjectBtn: { held: true, act: 'submit', html: '<form id="f"><input type="text" name="nickname">' + btn('Back this project for $90') + '</form>' },
+  noCardBackNoSub:     { held: true,  act: 'nosub',  html: '<form id="f"><input type="text" name="nickname"><input type="submit" value="Back this project for $90"></form>' },
+  // a form the page marks as a payment (a data-veto-group="pay" part, read only with pageMarks): the label still decides which control leaves
+  markedBackProject:   { held: true,  act: 'submit', marks: true, html: '<form id="f"><div data-veto-group="pay">Total €40</div><input type="text" name="nickname"><input type="submit" id="b" value="Back this project for $90"></form>' },
+  markedBackMonthly:   { held: true,  act: 'submit', marks: true, html: '<form id="f"><div data-veto-group="pay">Total €40</div><input type="text" name="nickname"><input type="submit" id="b" value="Back up for €5/month"></form>' },
+  markedBack:          { held: false, act: 'submit', marks: true, html: '<form id="f"><div data-veto-group="pay">Total €40</div><input type="text" name="nickname">' + btn('Back') + '</form>' },
+  markedCancel:        { held: false, act: 'submit', marks: true, html: '<form id="f"><div data-veto-group="pay">Total €40</div><input type="text" name="nickname">' + btn('Cancel') + '</form>' },
+  markedBackToCart:    { held: false, act: 'submit', marks: true, html: '<form id="f"><div data-veto-group="pay">Total €40</div><input type="text" name="nickname">' + btn('← Back to cart') + '</form>' },
+  markedDone:          { held: true,  act: 'submit', marks: true, html: '<form id="f"><div data-veto-group="pay">Total €40</div><input type="text" name="nickname">' + btn('Done') + '</form>' },
+  noCardBack:          { held: false, act: 'submit', html: '<form id="f"><input type="text" name="nickname">' + btn('Back') + '</form>' },
+  noCardCancel:        { held: false, act: 'submit', html: '<form id="f"><input type="text" name="nickname">' + btn('Cancel') + '</form>' },
+  noCardBackToCart:    { held: false, act: 'submit', html: '<form id="f"><input type="text" name="nickname">' + btn('← Back to cart') + '</form>' },
+  noCardNoThanks:      { held: false, act: 'submit', html: '<form id="f"><input type="text" name="nickname">' + btn('No thanks') + '</form>' },
+  noCardNoThanksInsure: { held: false, act: 'submit', html: '<form id="f"><input type="text" name="nickname">' + btn('No thanks, continue without insurance') + '</form>' },
   // counter-tests: a form with no card fields stays free
-  searchForm:          { held: false, act: 'submit', html: '<form id="f" role="search"><input type="search" name="q">' + btn('Go') + '</form>' },
+  searchForm:         { held: false, act: 'submit', html: '<form id="f" role="search"><input type="search" name="q">' + btn('Go') + '</form>' },
   searchByName:        { held: false, act: 'submit', html: '<form id="f" role="search"><input type="text" name="q">' + btn('Go') + '</form>' },
   couponNoCard:        { held: false, act: 'submit', html: '<form id="f"><input type="text" name="coupon">' + btn('Apply', ' name="coupon"') + '</form>' },
   couponNoCardNl:      { held: false, act: 'submit', html: '<form id="f"><input type="text" name="kortingscode">' + btn('Toepassen') + '</form>' },
@@ -121,10 +166,10 @@ var CASES = ${JSON.stringify(CASES)};
       holder.innerHTML = c.html;
       var form = holder.querySelector('#f'), sub = holder.querySelector(c.pick || '#b');
       if (form) form.addEventListener('submit', function (e) { e.preventDefault(); sent++; });
-      var snap = Veto.sensor.snapshot(app, { url: location.href, title: 'Checkout', pageMarks: false });
+      var snap = Veto.sensor.snapshot(app, { url: location.href, title: 'Checkout', pageMarks: !!c.marks });
       var rep = JSON.parse(JSON.stringify(Veto.analyze(snap, { useTiny: true, context: { minor: false, country: 'BE', lang: 'en' } })));
       rep.decision = { action: 'pause', pauseSeconds: 0, reasons: [], help: [] };
-      var m = Veto.sensor.mount(app, rep, { lang: 'en', mode: 'none', float: true, dismiss: true, calm: true, pageMarks: false, closedShadow: false, trustSynthetic: true, url: location.href });
+      var m = Veto.sensor.mount(app, rep, { lang: 'en', mode: 'none', float: true, dismiss: true, calm: true, closedShadow: false, trustSynthetic: true, url: location.href, pageMarks: !!c.marks });
       await pump(250);
       var armed = m.pauseState().armed;
       if (c.act === 'submit') form.requestSubmit(sub); else if (c.act === 'nosub') form.requestSubmit(); else sub.click();

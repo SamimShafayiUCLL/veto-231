@@ -71,6 +71,9 @@ In Node, a file that needs another core file does `const tiny = (typeof module==
     layer: 1,                     // how many clicks deep it is reachable (1 = visible now). data-veto-layer if set
     group: 'consent'|'addon'|'plan'|'cta'|'cancel'|'pay'|'nav'|undefined,  // data-veto-group if set
     price: { amount: 14.99, currency: 'EUR' } | undefined,
+    submit: true | undefined,     // a native submit control (button without type=button/reset, input type=submit|image) inside, or attached by form=, a <form>: the guard reads a click as submitting that form
+    cardForm: true | undefined,   // on a submit control: its form holds a card field (the engine's one card-field predicate), so the click pays
+    cut: true | undefined,        // the reader clipped this control's text (1,500 characters): what was left out is unknown, and a guard under a money rule asks
     heading: 'Settings' | undefined  // controls and prices: title of the section it sits in (nearest heading above, or a title-only block)
   }],
   terms: [{ source: 'terms'|'faq'|'footnote'|'chat', text: '...' }],  // fine print found on or linked from the page ([data-veto-terms])
