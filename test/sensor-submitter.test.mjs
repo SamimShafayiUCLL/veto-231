@@ -1,6 +1,6 @@
 // A submit that comes WITH a submit button is judged by the form too, not only by the button's words: a form that asks for a card is the
-// payment step whatever its button says ("Done", "Continue", "Weiter", "Doorgaan"). Plain non-purchase operations stay free: applying a
-// coupon or voucher, a search, an address look-up, a newsletter sign-up, a refusal. Real headless Chrome or Edge (none: skipped; set
+// payment step whatever its button says ("Done", "Continue", "Weiter", "Doorgaan"). Plain non-purchase operations stay free OFF a card form: applying a
+// coupon or voucher, a search, an address look-up, a newsletter sign-up, a refusal. ROUND 8: ON a card form nothing is free: a Cancel, Back or Apply submitter posts the card too, so it is held. Real headless Chrome or Edge (none: skipped; set
 // VETO_CHROME). Every page is invented; no site, brand or host names.
 // Run: node --test test/sensor-submitter.test.mjs
 import test from 'node:test';
@@ -65,25 +65,25 @@ var CASES = ${JSON.stringify({
   inShadow:      { held: true, shadow: true, html: '<form id="f">' + CARD + btn('Done') + '</form>' },
   // ---- a card form: a submission is held unless it is a visible 'Apply'/'Redeem' phrase with a visible coupon field in the form (audit finding 14); name, id,
   // role and aria metadata never exempt, and search, look-up and newsletter buttons are held. A control that plainly leaves ('Cancel', 'Back') passes, below.
-  couponApply:   { held: false, html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Apply') + '</form>' },
-  couponApplyCode: { held: false, html: '<form id="f">' + CARD + '<input type="text" name="code" placeholder="Coupon code">' + btn('Apply coupon code') + '</form>' },
+  couponApply:   { held: true, html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Apply') + '</form>' },
+  couponApplyCode: { held: true, html: '<form id="f">' + CARD + '<input type="text" name="code" placeholder="Coupon code">' + btn('Apply coupon code') + '</form>' },
   couponApplyNoField: { held: true, html: '<form id="f">' + CARD + btn('Apply coupon code') + '</form>' },
-  voucherRedeem: { held: false, html: '<form id="f">' + CARD + '<input type="text" id="v" aria-label="Voucher">' + btn('Redeem voucher') + '</form>' },
-  couponNl:      { held: false, html: '<form id="f">' + CARD + '<input type="text" name="kortingscode">' + btn('Kortingscode toepassen') + '</form>' },
-  couponNlBare:  { held: false, html: '<form id="f">' + CARD + '<input type="text" name="korting">' + btn('Toepassen') + '</form>' },
-  couponNlInwisselen: { held: false, html: '<form id="f">' + CARD + '<input type="text" name="cadeaubon">' + btn('Inwisselen') + '</form>' },
-  couponFr:      { held: false, html: '<form id="f">' + CARD + '<input type="text" name="code_promo">' + btn('Appliquer le code promo') + '</form>' },
-  couponFrUtiliser: { held: false, html: '<form id="f">' + CARD + '<input type="text" placeholder="Code promo">' + btn('Utiliser le code') + '</form>' },
-  couponDe:      { held: false, html: '<form id="f">' + CARD + '<input type="text" name="gutschein">' + btn('Gutschein einlösen') + '</form>' },
-  couponDeAnwenden: { held: false, html: '<form id="f">' + CARD + '<input type="text" name="rabattcode">' + '<input type="submit" id="b" value="Anwenden"></form>' },
+  voucherRedeem: { held: true, html: '<form id="f">' + CARD + '<input type="text" id="v" aria-label="Voucher">' + btn('Redeem voucher') + '</form>' },
+  couponNl:      { held: true, html: '<form id="f">' + CARD + '<input type="text" name="kortingscode">' + btn('Kortingscode toepassen') + '</form>' },
+  couponNlBare:  { held: true, html: '<form id="f">' + CARD + '<input type="text" name="korting">' + btn('Toepassen') + '</form>' },
+  couponNlInwisselen: { held: true, html: '<form id="f">' + CARD + '<input type="text" name="cadeaubon">' + btn('Inwisselen') + '</form>' },
+  couponFr:      { held: true, html: '<form id="f">' + CARD + '<input type="text" name="code_promo">' + btn('Appliquer le code promo') + '</form>' },
+  couponFrUtiliser: { held: true, html: '<form id="f">' + CARD + '<input type="text" placeholder="Code promo">' + btn('Utiliser le code') + '</form>' },
+  couponDe:      { held: true, html: '<form id="f">' + CARD + '<input type="text" name="gutschein">' + btn('Gutschein einlösen') + '</form>' },
+  couponDeAnwenden: { held: true, html: '<form id="f">' + CARD + '<input type="text" name="rabattcode">' + '<input type="submit" id="b" value="Anwenden"></form>' },
   couponByName:  { held: true, html: '<form id="f">' + CARD + btn('Go', ' name="apply_coupon"') + '</form>' },
   searchButton:  { held: true, html: '<form id="f">' + CARD + btn('Search') + '</form>' },
   addressLookup: { held: true, html: '<form id="f">' + CARD + btn('Find address') + '</form>' },
   addressNl:     { held: true, html: '<form id="f">' + CARD + btn('Zoek adres') + '</form>' },
   newsletter:    { held: true, html: '<form id="f">' + CARD + btn('Keep me posted by newsletter') + '</form>' },
   // ---- a card form, but the control only leaves: free
-  cancel:        { held: false, html: '<form id="f">' + CARD + btn('Cancel') + '</form>' },
-  backNl:        { held: false, html: '<form id="f">' + CARD + btn('Terug') + '</form>' },
+  cancel:        { held: true, html: '<form id="f">' + CARD + btn('Cancel') + '</form>' },
+  backNl:        { held: true, html: '<form id="f">' + CARD + btn('Terug') + '</form>' },
   // ---- the buying word cancels the exemption
   buyVoucher:    { held: true, html: '<form id="f">' + CARD + btn('Buy voucher EUR 40.00') + '</form>' },
   payExplicit:  { held: true, html: '<form id="f">' + CARD + btn('Pay EUR 40.00') + '</form>' },
@@ -137,7 +137,7 @@ var CASES = ${JSON.stringify({
 })();
 })();`;
 
-test('a submit with a submit button: a form that asks for a card is held whatever the button says or what the page metadata claims; the same words in a form with no card, and a plain Cancel or Back, are not', { skip: SKIP }, () => {
+test('a submit with a submit button: a form that asks for a card is held whatever the button says or what the page metadata claims; the same words in a form with no card are not (round 8: a Cancel, Back or Apply submitter on a card form is held too)', { skip: SKIP }, () => {
   const res = runPage(PAGE);
   assert.deepEqual(res.errors, []);
   const names = Object.keys(res.cases);

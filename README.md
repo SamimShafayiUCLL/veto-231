@@ -6,7 +6,7 @@ traps, bots posing as people, "pay this parcel fee within 2 hours"), holds the b
 and gives the decision back: to the person, with a short pause when the pressure stacks up, or to the agent, with a
 block and a safer action. The agent guard enforces what the user said outright: it blocks clear violations ("do not buy
 anything", "no subscription", a price over the spending limit) and, under a money rule (a spending limit, "do not buy", "no subscription", "no extras"), allows only what it can tell is
-not a purchase (reading, a plain link, a refusal, unticking an extra) and asks about everything else, because text cannot
+not a purchase (reading, a plain link, a refusal, unticking a named extra, with no script behind it and no payment wording in its visible or accessible name) and asks about everything else, because text cannot
 prove that a charge fits a budget.
 
 This folder is a working showcase of every layer. It is a static web app (installable, works offline) plus tools

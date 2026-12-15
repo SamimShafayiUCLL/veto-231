@@ -13,6 +13,10 @@ payment page), cookies, passwords, your history, other tabs, or anything outside
 It also runs inside embedded frames of a page (an embedded payment form, for example) and reads them the same way: the words
 and controls on show, never what is typed into them, and each frame is checked on its own, on your device.
 
+One exception, at the moment a form is submitted while a purchase pause is armed: to decide whether that form carries card data, Veto looks at
+whether any field in it holds something shaped like a card number (13 to 19 digits that pass the card checksum). It checks this in memory,
+gets a yes or no, and keeps nothing: the value is never stored, logged, sent or shown, and it is not part of any report or of the feedback log.
+
 The popup reads the text you have selected on the page only when you press its "Use the text I selected on the page" button (opening the
 popup reads nothing), to fill the "Check a message" box. That text stays in the popup, is checked there, and is gone when the popup closes. With the feedback log on
 (see below) the popup also has a "Veto missed a trick" button that asks the page for the selection the same way.

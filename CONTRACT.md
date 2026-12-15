@@ -73,9 +73,15 @@ In Node, a file that needs another core file does `const tiny = (typeof module==
     price: { amount: 14.99, currency: 'EUR' } | undefined,
     submit: true | undefined,     // a native submit control (button without type=button/reset, input type=submit|image) inside, or attached by form=, a <form>: the guard reads a click as submitting that form
     cardForm: true | undefined,   // on a submit control: its form holds a card field (the engine's one card-field predicate), so the click pays
+    name: 'Pay €90' | undefined,  // the accessible name when it says more than `text` (aria-label, aria-labelledby, title, value, alt): the guard judges both
+    scripted: true | undefined,   // an inline event handler (on*) on the control, on anything around it, or on its form: a script decides what it does
+    href: '/a/b?c=1' | 'javascript:' | '#' | undefined,   // links: the path and query (no host, no fragment); a script address is only marked. A guard waves a link through only with a real href
+    readonly: true | undefined,   // a field the person cannot edit
     cut: true | undefined,        // the reader clipped this control's text (1,500 characters): what was left out is unknown, and a guard under a money rule asks
     heading: 'Settings' | undefined  // controls and prices: title of the section it sits in (nearest heading above, or a title-only block)
   }],
+  postForm: true | undefined,       // some <form> posts (method=post)
+  formPrice: true | undefined,      // some <form> shows a price or a total. A card field, formPrice, or postForm with a price on the page is a payment surface to the guard
   terms: [{ source: 'terms'|'faq'|'footnote'|'chat', text: '...' }],  // fine print found on or linked from the page ([data-veto-terms])
   hidden: ['...'] | undefined                       // text the person cannot see (another tab's panel, hidden / display:none block, closed <details> body, collapsed aria-hidden):
                                                     // it stays in `text`, listed here in page order so a quote is never taken from it. Private-use icon glyphs are not in any text.

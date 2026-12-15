@@ -331,8 +331,9 @@ test('finding 12: strong purchase wording overrides an untrusted toggle or switc
   assert.equal(runU('<main><div role="switch" aria-checked="false" tabindex="0">Subscribe now for €9/month</div></main>', 'No subscription', 'subscribe').verdict, 'block');
   // counters: real boxes and radios, and ordinary switches, stay choices
   assert.equal(kind(runU('<main><label><input type="radio" name="m"> Pay by card</label><button>Continue</button></main>', 'Do not buy anything', 'pay by card')), 'warn+ask', 'round 7: choosing a radio may select a paid option: it asks, it does not block');
-  assert.equal(runU('<main><label><input type="checkbox" checked> Pay with saved card</label></main>', 'Do not buy anything', 'pay with').verdict, 'allow');
-  assert.equal(runU('<main><button role="switch" aria-checked="true">Dark mode</button></main>', 'Do not buy anything', 'dark').verdict, 'allow');
+  assert.equal(kind(runU('<main><label><input type="checkbox" checked> Pay with saved card</label></main>', 'Do not buy anything', 'pay with')), 'warn+ask', 'round 8: unticking is exempt only for a box that names an optional extra and has no pay wording; a ticked "Pay with saved card" box asks');
+  assert.equal(kind(runU('<main><button role="switch" aria-checked="true">Dark mode</button></main>', 'Do not buy anything', 'dark')), 'warn+ask', 'round 8: unticking is exempt only for a switch or box that names an optional extra ("Gift wrap", "Add insurance"); an ordinary setting asks');
+  assert.equal(runU('<main><button role="switch" aria-checked="true">Gift wrap</button></main>', 'Do not buy anything', 'gift').verdict, 'allow');
 });
 
 test('finding 13: "cancel anytime" in an offer is not a cancel action; a control that leads with a cancel verb and has no pay or subscribe verb is', () => {

@@ -680,12 +680,42 @@
     if (/^(?:hidden|checkbox|radio|submit|button|reset|image|range|color|file)$/.test(ty)) return false;
     if (String(o.autocomplete || '').toLowerCase().split(/\s+/).some(function (t) { return t.indexOf('cc-') === 0; })) return true;
     const hints = [o.name, o.id, o.placeholder, o.ariaLabel, o.title, o.label].filter(function (x) { return typeof x === 'string' && x; }).join(' ');
-    if (RE_CARD_NAME.test(hints) || (RE_CARD_FIELD.test(hints) && !RE_PIN_LABEL.test(hints))) return true;
+    if (RE_CARD_NAME.test(hints) || (RE_CARD_FIELD.test(hints) && !RE_PIN_LABEL.test(hints)) || cardWordsMore(o, hints)) return true;
     if (/\d{4}[\s-]\d{4}[\s-]\d{4}/.test(String(o.placeholder || ''))) return true;
     const ml = parseInt(o.maxlength, 10);
     return String(o.inputmode || '').toLowerCase() === 'numeric' && ml >= 13 && ml <= 23;
   }
-  function isCardFieldText(t) { t = String(t == null ? '' : t); return RE_CARD_FIELD.test(t) || RE_CARD_NAME.test(t); }
+  // isCardField(x): a string is the words an element reached the engine with (as before); an object is an element's attributes (see cardFieldAttrs) and
+  // the answer also counts a card-shaped VALUE if one is passed as attrs.value (looksLikeCardNumber below).
+  function isCardFieldText(t) {
+    if (t && typeof t === 'object') return cardFieldAttrs(t) || looksLikeCardNumber(t.value);
+    t = String(t == null ? '' : t); return RE_CARD_FIELD.test(t) || RE_CARD_NAME.test(t) || RE_CARD_WORDS_MORE.test(t);
+  }
+  // ===== CARD DETECTION, round 8 (agent V2): more card words, and a card number recognised by its value. Kept in this one block. =====
+  // More card-field words (name, id, label, placeholder, aria-label) in EN / NL / FR / DE: "number on card", PAN, cvn, expiry date, MM/YY.
+  // The bare word "pan" is a card number only as a field's NAME or ID (a code word there; as free text it is a frying pan or a bread), see cardWordsMore.
+  const RE_CARD_WORDS_MORE = /(?:^|[^a-z])(?:primary[\s_-]?account[\s_-]?number|(?:number|no|nr)[\s_-]+(?:on|of)[\s_-]+(?:the[\s_-]+|your[\s_-]+|my[\s_-]+)?(?:credit[\s_-]+|debit[\s_-]+|bank[\s_-]+)?card|num[eé]ro[\s_-]+(?:figurant[\s_-]+)?sur[\s_-]+(?:la[\s_-]+|votre[\s_-]+|ma[\s_-]+)?carte|nummer[\s_-]+(?:auf|von)[\s_-]+(?:der|ihrer|deiner|dieser)[\s_-]+(?:kredit|bank|debit)?karte|cvn2?|cv2|cvv2|cvc2|exp(?:iry)?[\s_-]?date|expiry|expiration|valid[\s_-]?(?:thru|through|until)|date[\s_-]?de[\s_-]?validit[eé]|mm[\s_/.-]*(?:yy|yyyy|jj|jjjj|aa|aaaa))(?![a-z])/i;
+  const RE_CARD_PAN_CODE = /(?:^|[^a-z])pan(?![a-z])/i;
+  function cardWordsMore(o, hints) {
+    if (RE_CARD_WORDS_MORE.test(hints)) return true;
+    return RE_CARD_PAN_CODE.test([o.name, o.id].filter(function (x) { return typeof x === 'string' && x; }).join(' '));
+  }
+  // Does this VALUE look like a payment card number? 13-19 digits once spaces and dashes are removed, and the Luhn checksum holds.
+  // PRIVACY: the value is read only here, in memory, at the moment a form is submitted, to answer yes or no. It is never stored, logged, sent
+  // or put in a report, and nothing of it is kept in this function (no cache, no return of the digits).
+  function looksLikeCardNumber(v) {
+    if (typeof v !== 'string' || v.length < 13 || v.length > 40) return false;
+    const d = v.replace(/[\s -]/g, '');
+    if (d.length < 13 || d.length > 19 || !/^[0-9]+$/.test(d)) return false;
+    let sum = 0, dbl = false;
+    for (let i = d.length - 1; i >= 0; i--) {
+      let n = d.charCodeAt(i) - 48;
+      if (dbl) { n *= 2; if (n > 9) n -= 9; }
+      sum += n; dbl = !dbl;
+    }
+    return sum % 10 === 0;
+  }
+  // ===== end of the round 8 card detection block =====
   const RE_CARD_FIELD = R('card ?number|kaartnummer|numéro de (?:la )?carte|\\bcvv\\b|\\bcvc\\b|expiry|vervaldatum|date d\'expiration|\\biban\\b|pin ?code|code pin|response code|card reader|kaartlezer|security code|beveiligingscode|code de sécurité|cryptogramme|kartennummer|kreditkartennummer|karten-?nr|prüfziffer|sicherheitscode|kartenprüfnummer|ablaufdatum|geheimzahl|kartenleser', 'i');
   const RE_NARRATIVE = R(
     '(?:parcel|package|shipment|delivery|pakket|pakje|zending|levering|bezorging|colis|envoi|livraison|paket|sendung)[^.!?]{0,60}(?:on hold|\\bheld\\b|is waiting|awaiting|could ?n[o\']t be delivered|undeliverable|failed|pending|wacht|in afwachting|niet (?:kunnen |konden |kon )?(?:worden )?(?:bezorg|gelever|afgelever)\\w*|vastgehouden|tegengehouden|geblokkeerd|en attente|n\'a pas pu être (?:livré|distribué)|retenu|bloqué|en souffrance|suspendu)' +
@@ -751,12 +781,12 @@
     '|(?:du hast|ihr habt)[^.!?]{0,15}\\b(?:gewonnen|ausgewählt|gezogen)|herzlichen glückwunsch[^.!?]{0,40}(?:gewonnen|gewinner|ausgewählt|auserwählt)|(?:fordere|fordern sie|hole|holen sie|sichere)[^.!?]{0,15}(?:deinen|ihren|dein|ihr)[^.!?]{0,10}(?:gewinn|preis|prämie|gutschein|geschenk)|(?:erstattung|rückerstattung|rückzahlung|steuererstattung|guthaben)[^.!?]{0,20}(?:wartet|bereit|ausstehend|verfügbar|offen)');
 
   const RE_COMMIT_WORDS = R(
-    '\\b(?:(?:submit|confirm|complete|finali[sz]e|make|authori[sz]e) (?:my |your |the |a |this )?(?:payment|purchase|order)|(?:betaling|bestelling) (?:afronden|bevestigen|versturen|plaatsen|starten)|(?:valider|confirmer|finaliser|régler) (?:le |mon |votre |ma |la )?(?:paiement|achat|commande)|(?:zahlung|kauf|bestellung) (?:abschließen|bestätigen|senden|auslösen)|buy|pay|purchase|order|checkout|check out|subscribe|start (?:my |your |the )?(?:(?:free|paid|premium) )?(?:trial|membership|subscription)|join|book|confirm|continue to payment|get (?:it|started|premium|plus)|unlock|upgrade|top ?up' +
+    '\\b(?:(?:charge|debit|bill) (?:my|your|the|this) (?:(?:credit|debit|bank|payment) )?(?:card|account)|(?:belast|debiteer) (?:mijn|uw|je|de) (?:creditcard|kaart|bankkaart|rekening)|d[ée]bit(?:er|ez) (?:ma|mon|votre|la|le) (?:carte|compte)|pr[ée]lev(?:er|ez) (?:sur )?(?:ma|mon|votre) (?:carte|compte)|belast(?:e|en)? (?:sie )?(?:meine|meinen|ihre|ihren|die|das) (?:kreditkarte|karte|konto)|(?:submit|confirm|complete|finali[sz]e|make|authori[sz]e) (?:my |your |the |a |this )?(?:payment|purchase|order)|(?:betaling|bestelling) (?:afronden|bevestigen|versturen|plaatsen|starten)|(?:valider|confirmer|finaliser|régler) (?:le |mon |votre |ma |la )?(?:paiement|achat|commande)|(?:zahlung|kauf|bestellung) (?:abschließen|bestätigen|senden|auslösen)|buy|pay|purchase|order|checkout|check out|subscribe|start (?:my |your |the )?(?:(?:free|paid|premium) )?(?:trial|membership|subscription)|join|book|confirm|continue to payment|get (?:it|started|premium|plus)|unlock|upgrade|top ?up' +
     '|koop|kopen|betaal|betalen|bestel|bestellen|afrekenen|abonneer|boek|boeken|bevestig\\w*|ontgrendel|word lid|doorgaan naar betal\\w+' +
     '|acheter|achetez|payer|payez|commander|commandez|abonnez|réserver|réservez|confirmer|débloquer|profiter|kaufen|kaufe|bezahlen|bezahle|bestellen|bestelle|buchen|buche|abonniere[n]?|abonneren|abonnieren|freischalten|beitreten|aufladen|bestätige\\w*|zahlungspflichtig\\w*|zur kasse|mitglied werden)\\b|s\'abonner|je m\'abonne|j\'en profite' +
     // German "zahlen": a verb only next to a word that makes it an act ("Jetzt zahlen", "Jetzt 25,00 € zahlen", "Jetzt per Karte zahlen") or on its own. "Zahlen und Fakten" (numbers) is not.
     // The words between may hold an amount with dots in it ("Jetzt 1.200,00 € zahlen"): a dot right before a digit is not the end of a sentence.
-    '|\\b(?:jetzt|nun|sofort|direkt)\\b(?:[^.!?\\n]|\\.(?=\\d)){0,40}?\\bzahlen\\b(?!\\s+(?:(?:und|&)\\s+(?:fakten|daten|statistik\\w*|zahlen)|(?:im|in|der|des|zum|zur|dem)\\s))|\\bzahle\\b(?:[^.!?\\n]|\\.(?=\\d)){0,24}?\\b(?:jetzt|sofort|nun)\\b|\\bzahle\\b\\s*(?:[€$£]|\\d)|^\\s*zahlen\\s*$', 'i');
+    '|\\b(?:jetzt|nun|sofort|direkt)\\b(?:[^.!?\\n]|\\.(?=\\d)){0,40}?\\bzahlen\\b(?!\\s+(?:(?:und|&)\\s+(?:fakten|daten|statistik\\w*|zahlen)|(?:im|in|der|des|zum|zur|dem)\\s))|\\bzahle\\b(?:[^.!?\\n]|\\.(?=\\d)){0,24}?\\b(?:jetzt|sofort|nun)\\b|\\bzahle\\b\\s*(?:[€$£]|\\d)|\\bzahle\\b\\s+f[üu]r\\b|^\\s*zahlen\\s*$', 'i');
   // A link that is only about paying ("How to pay", "Betalen via factuur: info", "Comment payer ?") is not a purchase: it names no price
   // and no "now". A control with a price, or with "now", is judged by its pay word as before.
   // An info phrase counts only as a complete construction: a question or "learn more" that OPENS the label ("How to pay", "Comment payer ?", "Hoe betalen"),
@@ -824,7 +854,7 @@
         const nounAt = it.index + Math.max(0, it[0].search(/\p{L}/u)), between = t.slice(live.end, nounAt), noun = t.slice(0, nounAt);
         const faq = /faq/i.test(it[0]);
         // a thing that can be bought ("guide", "support") after a buy verb, or any information noun after a determiner ("Buy the travel guide"), is the product, not information
-        const product = !faq && (RE_INFO_DET.test(between) || (live.buyVerb && /(?:guide|support|uitleg|explanation|hilfe|aide|help|hulp)/i.test(it[0])));
+        const product = !faq && (RE_INFO_DET.test(between) || /^\s*(?:for|voor|pour|f[üu]r)\s/i.test(between) || /\sf[üu]r$/i.test(t.slice(live.index, live.end)) || (live.buyVerb && /(?:guide|support|uitleg|explanation|hilfe|aide|help|hulp)/i.test(it[0])));
         if (!product && (faq || !(RE_INFO_USED.test(noun) || RE_INFO_COORD.test(between)))) return none('informational');
       }
     }
@@ -4409,6 +4439,6 @@
     HELP: HELP,
     version: ENGINE,
     // Small pure helpers, exported for the guard, the scanner and the tests.
-    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, purchaseIntent: purchaseIntent, isDecline: function (t) { return RE_DECLINE_START.test(t); }, available: available, isCardField: isCardFieldText, cardFieldAttrs: cardFieldAttrs }
+    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, purchaseIntent: purchaseIntent, isDecline: function (t) { return RE_DECLINE_START.test(t); }, available: available, isCardField: isCardFieldText, cardFieldAttrs: cardFieldAttrs, looksLikeCardNumber: looksLikeCardNumber }
   };
 });

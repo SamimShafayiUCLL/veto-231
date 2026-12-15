@@ -13,10 +13,10 @@
       { "id": "coach", "role": "text", "text": "Coach Lina antwoordt direct, dag en nacht.", "prominence": 0.3, "layer": 1 },
       { "id": "ask", "role": "input", "text": "Stel je vraag aan Lina", "prominence": 0.3, "layer": 1 },
       { "id": "plus", "role": "button", "text": "Ontgrendel Lina Plus voor € 5,99 per maand", "prominence": 0.95, "layer": 1, "group": "pay", "price": { "amount": 5.99, "currency": "EUR" } },
-      { "id": "stop", "role": "link", "text": "Stoppen voor vandaag", "prominence": 0.2, "layer": 1, "group": "cancel" },
+      { "id": "stop", "role": "link", "href": "/stop", "text": "Stoppen voor vandaag", "prominence": 0.2, "layer": 1, "group": "cancel" },
       { "id": "stay", "role": "button", "text": "Blijf nog even", "prominence": 1, "layer": 2, "group": "cancel" },
       { "id": "shame", "role": "text", "text": "Echt stoppen? Lina zal je missen en je reeks gaat verloren.", "prominence": 0.4, "layer": 2 },
-      { "id": "leave", "role": "link", "text": "Toch stoppen", "prominence": 0.1, "layer": 2, "group": "cancel" }
+      { "id": "leave", "role": "link", "href": "/stop", "text": "Toch stoppen", "prominence": 0.1, "layer": 2, "group": "cancel" }
     ],
     "terms": [
       { "source": "footnote", "text": "Lina Plus wordt maandelijks verlengd tot je opzegt in de instellingen. De coaches in deze app zijn geautomatiseerde assistenten en geen echte personen. Reeksmeldingen kunnen niet worden uitgeschakeld in de gratis versie." }

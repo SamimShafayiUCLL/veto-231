@@ -693,7 +693,7 @@
   // form from outside it (form.elements). A disabled or inert field asks nothing. Used for a submit that came without a submit button.
   const RE_CARD_FIELD = /(?:^|[^a-z])(?:card[\s_-]?(?:number|no|num|holder|exp\w*|cvc|cvv|csc)|cc[\s_-]?(?:number|num|csc|cvc|exp\w*|name)|(?:credit|debit|bank|payment)[\s_-]?card|cvc|cvv|csc|iban|kaart(?:nummer|nr)?|bankkaart|kredietkaart|creditcard|carte[\s_-]?(?:bancaire|bleue|de[\s_-]?cr[eé]dit)|num[eé]ro[\s_-]?de[\s_-]?carte|kartennummer|kreditkarte|karteninhaber|pr[uü]fnummer)(?![a-z])/i;
   function cardField(e) {
-    if (!e || e.nodeType !== 1 || e.disabled === true) return false;
+    if (!e || e.nodeType !== 1 || notSubmitted(e)) return false;
     const tag = e.tagName.toUpperCase();
     if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
     const ty = (e.getAttribute('type') || 'text').toLowerCase();
@@ -726,9 +726,47 @@
   }
   function formParts(form, limit) { return formPartsInfo(form, limit).list; }
   // A form whose fields could not all be read (the scan hit its limit) is treated as possibly asking for a card: holding is the safe side.
+  // ROUND 8: the form is card-bearing when ANY field that takes part in its submission is a card field (by its words) or holds a card number
+  // (by its value). Every participating field counts: inert, hidden by CSS, readonly, type=hidden, and the ones attached from outside with form="id".
+  // Only a field that is not submitted does not count: a disabled one (itself or through a disabled fieldset), or one that belongs to another form.
+  function notSubmitted(e) {
+    if (!e) return true;
+    if (e.disabled === true) return true;
+    try { if (typeof e.matches === 'function' && e.matches(':disabled')) return true; } catch (er) { /* an engine without :disabled: the attribute above is all there is */ }
+    return false;
+  }
+  function belongsToOtherForm(form, e) {
+    try { return !!(e.form && e.form !== form); } catch (er) { return false; }   // null (a field in a shadow tree, or form= naming nothing) stays: holding is the safe side
+  }
+  // The checksum test on a field's VALUE, in memory, at the moment of the question (the page is being submitted): the engine's one
+  // looksLikeCardNumber answers yes or no. The value is never stored, logged, sent or put in a report; nothing of it leaves this function.
+  function luhnDigits(v) {
+    if (typeof v !== 'string' || v.length < 13 || v.length > 40) return false;
+    const d = v.replace(/[\s -]/g, '');
+    if (d.length < 13 || d.length > 19 || !/^[0-9]+$/.test(d)) return false;
+    let sum = 0, dbl = false;
+    for (let i = d.length - 1; i >= 0; i--) { let n = d.charCodeAt(i) - 48; if (dbl) { n *= 2; if (n > 9) n -= 9; } sum += n; dbl = !dbl; }
+    return sum % 10 === 0;
+  }
+  function holdsCardNumber(e) {
+    if (!e || e.nodeType !== 1 || !e.tagName) return false;
+    const tag = e.tagName.toUpperCase();
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') return false;
+    if (tag === 'INPUT') {
+      const ty = (e.getAttribute('type') || 'text').toLowerCase();
+      if (ty === 'submit' || ty === 'button' || ty === 'reset' || ty === 'image' || ty === 'file') return false;
+      if ((ty === 'checkbox' || ty === 'radio') && !e.checked) return false;   // an unticked box submits nothing
+    }
+    const CU = coreUtil();
+    try { return CU && typeof CU.looksLikeCardNumber === 'function' ? CU.looksLikeCardNumber(e.value) : luhnDigits(e.value); } catch (er) { return false; }
+  }
   function formAsksCard(form) {
     const info = formPartsInfo(form, 5000), list = info.list;
-    for (let i = 0; i < list.length; i++) if (cardField(list[i]) && !inertComposed(list[i])) return true;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e || e.nodeType !== 1 || notSubmitted(e) || belongsToOtherForm(form, e)) continue;
+      if (cardField(e) || holdsCardNumber(e)) return true;
+    }
     return info.cut;
   }
   // A search or navigation form: it looks things up, it is not a purchase, whatever else is on the page.
@@ -3647,28 +3685,6 @@
       const tag = el.tagName.toUpperCase();
       return String(tag === 'INPUT' ? (el.value || el.getAttribute('value') || '') : (el.textContent || '')).replace(/\s+/g, ' ').trim().slice(0, 120);
     }
-    // "Apply", "Redeem", "Apply coupon code", "Kortingscode toepassen", "Utiliser le code", "Gutschein einlösen": an apply or redeem word, and nothing but
-    // the code's own nouns and small articles besides it. A pay, buy or subscribe verb, or a price, is another word, so it cannot qualify.
-    const RE_APPLY_WORD = /^(?:apply|redeem|toepassen|inwisselen|appliquer|utiliser|einl[oö]sen|anwenden)$/i;
-    const RE_APPLY_FILL = /^(?:code|codes|coupon|voucher|discount|promo|promotion|promotional|kortingscode|korting|bon|cadeaubon|gutschein|gutscheincode|rabatt|rabattcode|aktionscode|r[eé]duction|le|la|the|my|your|het|de|mijn|uw|den|die|das|mein|ihren|votre|mon|a|an|een|ein|une?)$/i;
-    function isApplyLabel(label) {
-      if (!label || label.length > 60 || RE_BUYING.test(label)) return false;
-      const U = root.Veto && root.Veto.util;
-      if (U && typeof U.purchaseIntent === 'function' && U.purchaseIntent(label).kind !== 'none') return false;
-      if (U && typeof U.findPrices === 'function' && U.findPrices(label).length) return false;
-      if (/[0-9\u20ac$\u00a3]/.test(label)) return false;
-      const toks = label.toLowerCase().replace(/[.:!]+$/, '').split(/[\s\u2019']+/).filter(Boolean);
-      if (!toks.length || toks.length > 5) return false;
-      let verb = 0;
-      for (let i = 0; i < toks.length; i++) { if (RE_APPLY_WORD.test(toks[i])) verb++; else if (!RE_APPLY_FILL.test(toks[i])) return false; }
-      return verb === 1;
-    }
-    // On a card form: a submission is let through only when ALL hold: the control's visible label is an apply or redeem phrase, it has no pay, buy,
-    // subscribe verb or price, and the form holds a visible, enabled coupon, voucher or discount code field. Metadata (name, id, role) never qualifies.
-    function couponApply(ctl, form) {
-      if (!isApplyLabel(visibleLabel(ctl))) return false;
-      return fieldWith(form, function (e, ty, words) { return (ty === 'text' || ty === '') && RE_COUPON_FIELD.test(words); });
-    }
     function fieldWith(form, test) {
       const list = formParts(form, 500);
       for (let i = 0; i < list.length; i++) {
@@ -3697,19 +3713,19 @@
     // still the payment step. A coupon, search or newsletter button, a refusal or a plain navigation control is not.
     function neutralSubmitPays(ctl, form) {
       if (!operable(ctl) || gapOnly()) return false;
-      if (NOT_COMMIT_GROUPS.has(markGroup(ctl, rootEl).toLowerCase())) return false;
       // A form that asks for a card is the payment step, whatever the page's metadata or the label claims (name, id, role="search", "No thanks"):
-      // card evidence comes first. Only a pure leave control or a visible "Apply" with a visible coupon field passes (see cardFormHolds).
+      // card evidence comes first, and no label exempts it (see cardFormHolds).
       if (formAsksCard(form)) return cardFormHolds(ctl, form);
+      if (NOT_COMMIT_GROUPS.has(markGroup(ctl, rootEl).toLowerCase())) return false;   // off a card form the page's own not-commit mark still counts
       const text = ctlText(ctl);
       if (refusesOnly(text)) return false;
       if (nonPurchaseOp(ctl, form) || isSearchForm(form)) return false;
       return formPaysEvidence(form);
     }
-    // A submission of a form that asks for a card (or whose fields could not all be read) is held unless (a) the submitter is a pure leave control:
-    // its whole visible label is one navigation word, with an arrow or "to cart" at most, no amount, no other words ("Back this project for $90" is
-    // a payment); or (b) it is a visible Apply / Redeem button with a visible coupon field. A refusal ("No thanks, continue without insurance")
-    // never exempts: declining an extra still submits the payment.
+    // A submission of a form that asks for a card (or whose fields could not all be read, or whose fields hold a card number) is HELD, whatever the
+    // submitter says: the submit event is ground truth. "Cancel", "Back", "Apply coupon", "Done" and "No thanks" all post the card data to the page's
+    // action when they submit it. An honest Cancel / Back / Apply control on a checkout is a type=button or a link, which never submits and never reaches
+    // here. The navigation and coupon exemptions (pureLeave, a coupon field) apply OFF card-bearing forms only (nonPurchaseOp, pricedLeave).
     const RE_LEAVE_WORD = '(?:back|go back|cancel|previous|prev|terug|annuleren|vorige|retour|annuler|pr[eé]c[eé]dent|zur[uü]ck|abbrechen)';
     const RE_LEAVE_TAIL = '(?:\\s+(?:to|naar|au|zum|zur|vers)\\s+(?:(?:the|my|your|de|mijn|uw|het|le|mon|votre|dem|der|meinem|ihrem)\\s+)?(?:(?:shopping\\s+)?(?:cart|basket|bag)|winkelwagen|winkelwagentje|winkelmand|mandje|panier|warenkorb|einkaufswagen))?';
     const RE_PURE_LEAVE = new RegExp('^' + RE_LEAVE_WORD + RE_LEAVE_TAIL + '$', 'i');
@@ -3729,9 +3745,8 @@
       return U && typeof U.findPrices === 'function' ? U.findPrices(label).length > 0 : PRICE_RE.test(label);
     }
     function cardFormHolds(ctl, form) {
-      if (!operable(ctl) || gapOnly()) return false;
-      if (NOT_COMMIT_GROUPS.has(markGroup(ctl, rootEl).toLowerCase())) return false;
-      return !(pureLeave(visibleLabel(ctl)) || couponApply(ctl, form));
+      // a page-supplied data-veto-group (consent, nav, cancel ...) is ignored here: the page sets it itself, and the card data goes with the submit either way
+      return operable(ctl) && !gapOnly();
     }
     function paymentForm(form) {
       if (formPaysEvidence(form)) return true;

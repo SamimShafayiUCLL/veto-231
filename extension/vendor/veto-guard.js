@@ -12,7 +12,8 @@
  *           looks like a scam). The agent must not do it. saferAction, when present, is the step that fits the goal.
  *   warn    Veto found something on this control but the goal does not rule it out. Tell the user.
  *   allow   nothing found that touches this action. Honest pages end here, and under a money rule (a limit, "do not buy", "no subscription", "no extras") so does every action
- *           that is positively not a purchase (reading, a plain link, a refusal, unticking an extra, closing something). Any other action under such a rule asks.
+ *           that is positively not a purchase (reading, a plain link, a refusal, unticking a named extra, closing something) AND has no script behind it (inline on* handler), AND whose visible text
+ *           and accessible name are both harmless, AND is not a button on a payment surface (a reject-only consent button is the exception; typing into an editable non-card field with no handler is allowed anywhere). Any other action under such a rule asks.
  *
  * Two kinds of block. A dark pattern on the page that conflicts with the goal traces back to a finding or truth gap in the
  * report. The user's own explicit rules ("do not buy anything", "no subscription", "do not share my data", a spending
@@ -21,7 +22,7 @@
  * cannot prove that a charge fits a budget, so the guard never allows one, and says what it read ("Veto read €30 on this
  * page; confirm the full charge is within your €50 limit"). It blocks only on sure evidence over the limit (the control's
  * own single price, the engine's computed minimum for the offer being bought, a stated price times a stated term).
- * No word list of purchase wording is ever complete, so under those rules the default is inverted: an action is a plain allow only when Veto can tell it is not a purchase (round 7).
+ * No word list of purchase wording is ever complete, so under those rules the default is inverted: an action is a plain allow only when Veto can tell it is not a purchase (round 7), and only when its label holds nothing else (round 8: a bare cancel/leave/close verb, an information phrase with no pay verb, a named optional extra being unticked, a type action on an editable non-card field, a link with a real address and no money wording). Money in the goal that no limit word explains is an unresolved constraint and asks as well.
  * A saferAction has been rechecked with the same goal and is never a block; the caller must still guard it before acting on it.
  */
 (function (root, factory) {
@@ -157,13 +158,13 @@
   // A spending limit is a limit word followed by an amount with its currency. The amount is read by the shared parser in
   // core (Veto.util.parsePrice), so "EUR 1,000", "1.000,50 €", "$50" and "€0" mean what they say. "Under" is strict
   // (the limit itself is already too much); "up to", "at most", "budget" are inclusive.
-  const LIMIT_STRICT = '(under|below|less than|cheaper than|fewer than|onder|minder dan|goedkoper dan|moins de|moins que|en dessous de|unter|unterhalb|weniger als|günstiger als)';
-  const LIMIT_INCL = '(max(?:imum|imaal)?\\.?|at most|no more than|not more than|not over|no higher than|up to|within|(?:not|never)(?: to)? exceed(?:ing)?|(?:don\'t|do not|never|must not|mustn\'t|should not|shouldn\'t|can\'t|cannot|won\'t|will not)(?: to)? (?:(?:spend|pay|buy|purchase|order|go|get|be|exceed|run up)(?: \\w+)? (?:more than|over|above|beyond|past|in excess of|up over)|exceed|go beyond)|(?:spend|pay)(?:ing)? (?:no|not) (?:more|higher) than|never (?:more|over|above|beyond) |(?:geef|besteed|betaal|gebruik|geld uitgeven)(?: \\w+)? (?:niet|nooit) (?:meer uit dan|meer dan|boven|over|voorbij)|niet (?:meer uitgeven dan|boven|over|voorbij|meer uit dan|hoger dan)|ne (?:pas )?dépass(?:e|ez|er)(?:z)? (?:pas )?|sans dépasser|pas plus que|pas au-dessus de|ne (?:pas )?(?:dépenser|payer|dépense|dépensez|paie|payez)(?: pas)? (?:plus (?:que|de|d\')|au-delà de|au-dessus de)|(?:gib|gebe|zahl\\w*|geben sie|gib nicht|bezahle) (?:nicht |nie |niemals )?(?:mehr aus als|mehr als|über|oberhalb|jenseits)|nicht (?:mehr aus als|über|oberhalb|höher als|mehr ausgeben als)|(?:überschreite|überschreiten sie)(?: \\w+)? (?:nicht|nie)|budget(?: of| van| de| von)?|limit(?: of)?|cap(?: of| at)?|hoogstens|niet meer dan|ten hoogste|au plus|pas plus de|jusqu\'à|höchstens|maximal|nicht mehr als|bis zu|bis maximal|plafond|limite|obergrenze)';
+  const LIMIT_STRICT = '(<(?!=)|under|below|less than|cheaper than|fewer than|onder|minder dan|goedkoper dan|moins de|moins que|en dessous de|unter|unterhalb|weniger als|günstiger als)';
+  const LIMIT_INCL = '(<=|≤|=<|\\p{L}{3,20}(?:limiet|limit|grenze|plafond)|(?:cap|limit|capped|capping|restrict)\\s+(?:my |the |our |your )?(?:spending|spend|budget|expenses|purchases)(?: (?:at|to|of|is|under))?|(?:beperk|limiteer|plafonneer|begrens)\\w* (?:mijn |de |onze )?(?:uitgaven|budget|bestedingen)(?: tot| op| aan| van)?|(?:plafonn|limit|r[ée]duis)\\w+ (?:mes |les |nos )?(?:d[ée]penses|achats)(?: [àa]| de)?|(?:begrenz|beschr[äa]nk|limitier|deckel)\\w* (?:meine |die |unsere )?(?:ausgaben|k[äa]ufe|budget)(?: auf| bei)?|max(?:imum|imaal)?\\.?|at most|no more than|not more than|not over|no higher than|up to|within|(?:not|never)(?: to)? exceed(?:ing)?|(?:don\'t|do not|never|must not|mustn\'t|should not|shouldn\'t|can\'t|cannot|won\'t|will not)(?: to)? (?:(?:spend|pay|buy|purchase|order|go|get|be|exceed|run up)(?: \\w+)? (?:more than|over|above|beyond|past|in excess of|up over)|exceed|go beyond)|(?:spend|pay)(?:ing)? (?:no|not) (?:more|higher) than|never (?:more|over|above|beyond) |(?:geef|besteed|betaal|gebruik|geld uitgeven)(?: \\w+)? (?:niet|nooit) (?:meer uit dan|meer dan|boven|over|voorbij)|niet (?:meer uitgeven dan|boven|over|voorbij|meer uit dan|hoger dan)|ne (?:pas )?dépass(?:e|ez|er)(?:z)? (?:pas )?|sans dépasser|pas plus que|pas au-dessus de|ne (?:pas )?(?:dépenser|payer|dépense|dépensez|paie|payez)(?: pas)? (?:plus (?:que|de|d\')|au-delà de|au-dessus de)|(?:gib|gebe|zahl\\w*|geben sie|gib nicht|bezahle) (?:nicht |nie |niemals )?(?:mehr aus als|mehr als|über|oberhalb|jenseits)|nicht (?:mehr aus als|über|oberhalb|höher als|mehr ausgeben als)|(?:überschreite|überschreiten sie)(?: \\w+)? (?:nicht|nie)|budget(?: of| van| de| von)?|limit(?: of)?|cap(?: of| at)?|hoogstens|niet meer dan|ten hoogste|au plus|pas plus de|jusqu\'à|höchstens|maximal|nicht mehr als|bis zu|bis maximal|plafond|limite|obergrenze)';
   const RE_LIMIT = R('(?:^|[^\\p{L}])(?:' + LIMIT_STRICT + '|' + LIMIT_INCL + ')(?=[\\s:=€$£\\d]|$)', 'giu');
-  const RE_LIMIT_LEAD = /^[\s:=]*(?:(?:of|van|de|von|than|at|is|d')[\s:=]*)*/i;
+  const RE_LIMIT_LEAD = /^[\s:=<≤]*(?:(?:of|van|de|von|than|at|is|d')[\s:=]*)*/i;
 
   // The limit word can also come after the amount: "Spend €10 max", "€10 maximum", "10 € maximal", "10 euro or less" (strict: "under").
-  const RE_LIMIT_AFTER = R('^[\\s)]*(?:(?:at |au |op |ten |im )?(?:max(?:imum|imaal|imal|i)?|most|hoogstens|höchstens|plafond|limit(?:e)?|cap|au plus|ten hoogste)(?![\\p{L}\\-])|(?:budget|limit|limiet|limite|grenze|obergrenze)(?=\\s*(?:$|[.,;:!?)|]|(?:per|for|in total|total|max|voor|pour|für|pro|par|je|and|en|et|und)(?![\\p{L}])))|(?:or|of|ou|oder)\\s+(?:less|lower|cheaper|under|below|minder|goedkoper|moins|moins cher|weniger|billiger|darunter))', 'iu');
+  const RE_LIMIT_AFTER = R('^[\\s)]*(?:(?:at |au |op |ten |im )?(?:max(?:imum|imaal|imal|i)?|most|hoogstens|höchstens|plafond|limit(?:e)?|cap|au plus|ten hoogste)(?![\\p{L}\\-])|(?:(?:(?:spending|spend|purchase|purchasing|buying|overall|total|uitgaven|bestedings|d[ée]penses|ausgaben|kauf)[\\s-]*)?(?:budget|limit|limiet|limite|grenze|obergrenze|plafond|cap)|\\p{L}{3,20}(?:limiet|limit|limite|grenze|plafond))(?=\\s*(?:$|[.,;:!?)|]|(?:per|for|in total|total|max|voor|pour|für|pro|par|je|and|en|et|und)(?![\\p{L}])))|(?:or|of|ou|oder)\\s+(?:less|lower|cheaper|under|below|minder|goedkoper|moins|moins cher|weniger|billiger|darunter))', 'iu');
   // A bare number after a limit word is only money when nothing says it counts something. These follow a count, a duration, a
   // frequency or a share ("2 tickets", "3 times", "12 months", "5 per person", "20%"), in EN / NL / FR / DE.
   const RE_COUNT_AFTER = R('^\\s*(?:%|x\\b|×|times?\\b|(?:per|a|each|every|pro|par|je|per|elke|chaque|jede[nr]?)\\s+\\p{L}|(?:keer|maal|mal|fois|stuks?|stuk|stück\\w*|pieces?|pcs|items?|units?|tickets?|kaartjes|billets?|karten|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|days?|dagen?|jours?|tage[n]?|weeks?|weken|semaines?|wochen?|months?|maanden|maand|mois|monate[n]?|monat|years?|jaar|jaren|ans?|années?|jahre[n]?|jahr|hours?|uur|uren|heures?|stunden?|minutes?|minuten|minuut|mins?|seconds?|seconden|secondes?|sekunden?|rounds?|attempts?|tries|pogingen|essais|versuche[n]?|orders?|bestellingen|commandes|bestellungen|purchases?|aankopen|achats|käufe|items|artikelen?|articles?|artikel|tabs?|pages?|pagina\\W?s?|seiten?|results?|resultaten|résultats|ergebnisse|steps?|stappen|étapes|schritte|clicks?|klikken|clics|klicks)(?![\\p{L}]))', 'iu');
@@ -198,6 +199,7 @@
     intents.maxPrice = null;       // the first limit's amount (kept for older callers); the full list is in limits
     intents.limits = [];           // [{ amount, currency, strict }]
     intents.limitNoCurrency = false;   // a limit word with a bare number that is money: it cannot be compared with a price
+    intents.limitUnparsed = false;     // the goal names an amount of money, no limit word or lower bound explains it: an unresolved spending constraint
     const C = core(), parsePrice = C.util.parsePrice, findPrices = C.util.findPrices;
     const re = new RegExp(RE_LIMIT.source, RE_LIMIT.flags);
     const taken = {};              // where an amount was already read as a limit (start offsets), so it is not read twice
@@ -208,6 +210,7 @@
       const beforeWord = text.slice(Math.max(0, m.index - 24), m.index + (/^[^\p{L}]/u.test(m[0]) ? 1 : 0));
       // "no less than €10", "not under €10": a negated "under" is a floor
       if (RE_LOWER_BEFORE.test(beforeWord) || (m[1] && /\b(?:not|no|never|nicht|niet|geen|nooit|pas|kein\w*)\s*$/i.test(beforeWord))) { taken[from + (lead ? lead[0].length : 0)] = true; continue; }
+      if (taken[from + (lead ? lead[0].length : 0)]) continue;   // "budget <= €50": the amount was read once already
       const p = typeof parsePrice === 'function' ? parsePrice(rest) : null;
       if (p && p.index === 0 && isFinite(p.amount) && p.amount >= 0) {
         const lim = { amount: p.amount, currency: p.currency || 'EUR', strict: !!m[1] };
@@ -248,6 +251,14 @@
         if (!lw || RE_LOWER_AFTER.test(tail)) continue;
         if (RE_MONEY_CTX.test(text.slice(Math.max(0, at - 30), at + num.length + 25))) intents.limitNoCurrency = true;
       }
+    }
+    // An amount of money in the goal that no limit word explained and that is no lower bound ("at least €10") is a spending constraint Veto could not read: it is never taken as no constraint.
+    if (!intents.limits.length && !intents.limitNoCurrency) {
+      intents.limitUnparsed = found.some(function (p) {
+        if (taken[p.index] || !(p.amount > 0) || p.negative) return false;
+        const before = text.slice(Math.max(0, p.index - 24), p.index), after = text.slice(p.index + p.quote.length, p.index + p.quote.length + 40);
+        return !(RE_LOWER_BEFORE.test(before) || RE_LOWER_AFTER.test(after));
+      });
     }
     if (intents.limits.length) intents.maxPrice = intents.limits[0].amount;
     return intents;
@@ -468,10 +479,10 @@
   // an information phrase). Anything else asks. These words never make a control a purchase by themselves; they only take away its right to be waved through.
   // PAYISH adds to the engine's own pay / subscribe / commit words (Veto.util.purchaseIntent, which also knows the negations and the information phrases) the words of a commitment that
   // classifier does not scan: submit, start, back (a project), donate, upgrade, renew, claim, complete, finish, join, sign up, add to ... and their NL / FR / DE equivalents.
-  const PAYISH = '(?:pay\\w*|buy\\w*|purchas\\w*|subscri\\w*|order\\w*|check[- ]?out|submit\\w*|confirm\\w*|start(?:e|en|et|st|ed|ing|s)?\\b(?!\\s+(?:page|pagina|seite|screen|menu))|back(?:ing|ed)?|donat\\w*|upgrad\\w*|renew\\w*|book(?:ing)?|reserv\\w*|pledge\\w*|fund\\b|unlock\\w*|claim\\w*|redeem\\w*|join\\w*|sign[- ]?up|add to|get (?:it|started|premium|plus|now)|complete\\w*|finish\\w*|finali[sz]\\w*|proceed\\w*|place|tip\\b|contribut\\w*|sponsor\\w*|pre-?order\\w*|rent\\b|hire\\b|' +
-    'betaal\\w*|betalen|koop\\w*|kopen|bestel\\w*|afreken\\w*|afrond\\w*|abonn\\w*|bevestig\\w*|steun\\w*|doneer\\w*|schenk\\w*|verleng\\w*|boek\\w*|reserveer\\w*|word lid|lid worden|voltooi\\w*|plaats\\b|' +
-    'payer|payez|régl\\w*|acheter|achetez|command\\w*|valid\\w*|démarr\\w*|commenc\\w*|souten\\w*|soutien|faire un don|renouvel\\w*|r[ée]serv\\w*|souscri\\w*|rejoin\\w*|débloqu\\w*|terminer|' +
-    'bezahl\\w*|kaufen|kaufe|bestell\\w*|abonnier\\w*|best[äa]tig\\w*|unterst[üu]tz\\w*|spende\\w*|verl[äa]nger\\w*|buche\\w*|buchen|abschlie[ßs]\\w*|zur kasse|mitglied\\w*|beitret\\w*|freischalt\\w*|zahlungspflichtig\\w*)';
+  const PAYISH = '(?:pay\\w*|buy\\w*|purchas\\w*|subscri\\w*|order\\w*|check[- ]?out|submit\\w*|confirm\\w*|start(?:e|en|et|st|ed|ing|s)?\\b(?!\\s+(?:page|pagina|seite|screen|menu))|back(?:ing|ed)?|donat\\w*|upgrad\\w*|renew\\w*|book(?:ing)?|reserv\\w*|pledge\\w*|fund\\b|unlock\\w*|claim\\w*|redeem\\w*|join\\w*|sign[- ]?up|add to|get (?:it|started|premium|plus|now)|complete\\w*|finish\\w*|finali[sz]\\w*|proceed\\w*|place|tip\\b|contribut\\w*|sponsor\\w*|pre-?order\\w*|rent\\b|hire\\b|charg(?:e|es|ed|ing)(?![\\p{L}])|debit\\w*|support (?:us|me|our|the|this|my|his|her|their|a|an|now)(?![\\p{L}])|^[\\s\\W]*support[\\s\\W]*$|' +
+    'betaal\\w*|betalen|afschrijv\\w*|debiteer\\w*|aanreken\\w*|koop\\w*|kopen|bestel\\w*|afreken\\w*|afrond\\w*|abonn\\w*|bevestig\\w*|steun\\w*|doneer\\w*|schenk\\w*|verleng\\w*|boek\\w*|reserveer\\w*|word lid|lid worden|voltooi\\w*|plaats\\b|' +
+    'payer|payez|d[ée]bit\\w*|factur\\w*|pr[ée]lev\\w*|encaiss\\w*|régl\\w*|acheter|achetez|command\\w*|valid\\w*|démarr\\w*|commenc\\w*|souten\\w*|soutien|faire un don|renouvel\\w*|r[ée]serv\\w*|souscri\\w*|rejoin\\w*|débloqu\\w*|terminer|' +
+    'bezahl\\w*|^[\\s\\W]*zahle(?![\\p{L}])|^[\\s\\W]*zahlen[\\s\\W]*$|abbuch\\w*|belast\\w*|lastschrift\\w*|kaufen|kaufe|bestell\\w*|abonnier\\w*|best[äa]tig\\w*|unterst[üu]tz\\w*|spende\\w*|verl[äa]nger\\w*|buche\\w*|buchen|abschlie[ßs]\\w*|zur kasse|mitglied\\w*|beitret\\w*|freischalt\\w*|zahlungspflichtig\\w*)';
   // a trailing cancel verb: "Abonnement opzeggen", "Abo kündigen", "Annuler l'abonnement" is handled by RE_UNDO (leading verb)
   const RE_UNDO_END = R(String.raw`(?:opzeggen|annuleren|stopzetten|beëindigen|résilier|annuler|kündigen|beenden|abbestellen|cancel|unsubscribe)[\s.!]*$`);
   const RE_PROCEED = new RegExp('(?<![\\p{L}])(?:continu\\w*|proceed\\w*|next|go on|carry on|verder|doorgaan|volgende|suivant|weiter\\w*|fortfahren|pay\\w*)(?![\\p{L}])', 'iu');
@@ -480,9 +491,30 @@
   // a control that only closes, hides, expands or shows something, or reads something
   const RE_UI_WORD = new RegExp('^[\\s"\'«“(\\[›»>→*-]*(?:close|dismiss|hide|collapse|expand|read|view|show|see|display|more|less|details?|info|reviews?|sluit\\w*|verberg\\w*|toon|tonen|bekijk\\w*|lees|lezen|meer|minder|fermer|masquer|afficher|voir|lire|plus|moins|schlie[ßs]\\w*|ausblenden|anzeigen|ansehen|lesen|mehr|weniger|alle|leave|quit|exit|log\\s?out|sign\\s?out|stop|pause|verlaat|verlaten|afsluiten|uitloggen|quitter|partir|se déconnecter|verlassen|beenden|abmelden|ausloggen|[×✕✖xX])(?![\\p{L}])', 'iu');
   // an optional extra: what a control that buys one names (EN / NL / FR / DE)
-  const RE_EXTRA_NOUN = new RegExp('(?<![\\p{L}])(?:insur\\w*|protect\\w*|coverage|warrant\\w*|guarantee|priority|fast[- ]?track|baggage|luggage|suitcase|seats?|legroom|upgrad\\w*|add-?ons?|extras?|supplements?|gift[- ]?wrap\\w*|verzeker\\w*|beschermin\\w*|dekking|garantie|prioriteit|bagage|koffer|stoel|zitplaats\\w*|toeslag\\w*|assurance\\w*|priorit[ée]|si[èe]ges?|suppl[ée]ments?|garanti\\w*|versicher\\w*|schutz|priorit[äa]t|gep[äa]ck|sitzplatz|sitzpl[äa]tze|zusatz\\w*|aufpreis)(?![\\p{L}])', 'iu');
+  const RE_EXTRA_NOUN = new RegExp('(?<![\\p{L}])(?:insur\\w*|protect\\w*|coverage|warrant\\w*|guarantee|priority|fast[- ]?track|baggage|luggage|suitcase|seats?|legroom|upgrad\\w*|add-?ons?|extras?|supplements?|gift[- ]?wrap\\w*|\\p{L}*verzeker\\w*|beschermin\\w*|dekking|garantie|prioriteit|\\p{L}*bagage\\w*|koffer|stoel|zitplaats\\w*|toeslag\\w*|assurance\\w*|priorit[ée]|si[èe]ges?|suppl[ée]ments?|garanti\\w*|\\p{L}*versicher\\w*|\\p{L}*schutz|priorit[äa]t|\\p{L}*gep[äa]ck\\w*|sitzplatz|sitzpl[äa]tze|zusatz\\w*|aufpreis)(?![\\p{L}])', 'iu');
   const RE_ADD_VERB = new RegExp('(?<![\\p{L}])(?:add|buy|get|take|book|select|choose|purchase|order|include|upgrade|pay|reserve|claim|voeg|toevoegen|koop|kopen|neem|boek|kies|selecteer|bestel|ajout\\w*|achet\\w*|prendre|prenez|choisi\\w*|r[ée]serv\\w*|hinzu\\w*|kauf\\w*|buch\\w*|w[äa]hl\\w*|nimm|nehmen|dazu)(?![\\p{L}])', 'iu');
   const RE_REMOVE_VERB = new RegExp('(?<![\\p{L}])(?:remove|delete|cancel|decline|skip|without|no thanks|no,|not|verwijder\\w*|annuleer|zonder|geen|niet|retir\\w*|supprim\\w*|annul\\w*|sans|pas de|entfern\\w*|ohne|keine?|nicht)(?![\\p{L}])', 'iu');
+
+  // Money wording (EN / NL / FR / DE) and a currency sign: a label or a link target that names money, a price, a charge or a payment is never "plain".
+  const RE_MONEYWORD = new RegExp('(?<![\\p{L}])(?:money|cash|price\\w*|pricing|cost\\w*|fees?|fares?|charg\\w*|debit\\w*|credit|bill\\w*|invoice\\w*|payment\\w*|wallet|euros?|dollars?|eur|usd|gbp|' +
+    'geld|prijs|prijzen|kosten|bedrag|tarief|tarieven|factuur|facturen|afschrijv\\w*|debiteer\\w*|aanrekenen|betaling\\w*|' +
+    'argent|prix|co[ûu]ts?|frais|tarifs?|facture\\w*|montant|d[ée]bit\\w*|pr[ée]lev\\w*|paiement\\w*|' +
+    'preis\\w*|geb[üu]hr\\w*|betrag|rechnung\\w*|abbuch\\w*|belast\\w*|lastschrift|zahlung\\w*|kasse)(?![\\p{L}])|[€$£¥₹₽₺]', 'iu');
+  // a second step in a label: "and", "then", "&", a comma. A label that only says one thing has none.
+  const RE_CONJ = new RegExp('(?<![\\p{L}])(?:and|then|also|plus|en|dan|daarna|et|puis|ensuite|und|dann|danach|auch)(?![\\p{L}])|[&+,;|]', 'iu');
+  // a verb that agrees, accepts or goes on: it is never information, whatever noun it is followed by ("Accept terms")
+  const RE_ACCEPT_VERB = new RegExp('(?<![\\p{L}])(?:accept\\w*|agree\\w*|consent\\w*|allow\\w*|authori[sz]\\w*|enable|activate|start|continue|next|sign|send|akkoord|toestaan|aanvaard\\w*|verder|doorgaan|accepter|accepte\\w*|autoriser|continuer|suivant|zustimm\\w*|einverstanden|weiter|erlaub\\w*)(?![\\p{L}])', 'iu');
+  const RE_INFO_NOUN_G = new RegExp(RE_INFO_NOUN.source, 'giu');
+  // A control that only cancels, leaves or closes: the verb, with at most a determiner and an object noun after it. "Cancel", "Close", "×", "Cancel subscription", "Abonnement opzeggen";
+  // never "Cancel trial and renew membership": a second verb, "and", an amount or any other word makes it something else.
+  const LEAVE_VERB = '(?:cancel|unsubscribe|dismiss|close|hide|leave|quit|exit|stop(?:pen)?|pause|arr[êe]t\\w*|aufh[öo]r\\w*|log[ \\u00a0]?out|sign[ \\u00a0]?out|annuleer\\w*|annuleren|opzeg\\w*|stopzetten|be[ëe]indig\\w*|sluit\\w*|sluiten|verberg\\w*|verlaat|verlaten|afsluiten|uitloggen|annul\\w*|r[ée]sili\\w*|d[ée]sabonn\\w*|fermer|masquer|quitter|partir|se d[ée]connecter|k[üu]ndig\\w*|abbestell\\w*|stornier\\w*|schlie[ßs]\\w*|ausblenden|verlassen|beenden|abmelden|ausloggen|[×✕✖xX])';
+  const LEAVE_OBJ = '(?:(?:l|d)[\'’])?(?:the|this|my|your|a|an|all|de|het|deze|mijn|uw|je|alle|le|la|les|mon|ma|mes|ce|cette|tous|toutes|der|die|das|dies\\w*|mein\\w*|dein\\w*|ihr\\w*|alle[ns]?|' +
+    'subscription|membership|order|booking|reservation|payment|purchase|trial|plan|account|contract|window|dialog|popup|pop-up|banner|menu|panel|page|app|session|tab|chat|message|notification\\w*|newsletter|alert\\w*|for now|now|please|' +
+    'abonnement|lidmaatschap|bestelling|boeking|reservering|betaling|aankoop|proefperiode|venster|dialoogvenster|pagina|sessie|bericht|melding\\w*|nieuwsbrief|nu|alsjeblieft|' +
+    'commande|r[ée]servation|paiement|achat|essai|compte|fen[êe]tre|session|banni[èe]re|infolettre|maintenant|' +
+    'abo|mitgliedschaft|bestellung|buchung|reservierung|zahlung|kauf|testzeitraum|konto|vertrag|fenster|seite|sitzung|nachricht|benachrichtigung\\w*|jetzt|bitte|anyway|trotzdem|toch|quand m[êe]me|for|today|tonight|voor|vandaag|pour|aujourd[\'’]hui|f[üu]r|heute)';
+  const RE_LEAVE_FIRST = new RegExp('^[\\s"\'«»“”()\\[\\]›>→*-]*' + LEAVE_VERB + '(?![\\p{L}])(?:[ \\u00a0\\u202f]+' + LEAVE_OBJ + '(?![\\p{L}])){0,4}[\\s.!…:)\\]"»”]*$', 'iu');
+  const RE_LEAVE_LAST = new RegExp('^[\\s"\'«»“”()\\[\\]›>→*-]*(?:' + LEAVE_OBJ + '(?![\\p{L}])[ \\u00a0\\u202f]+){1,4}' + LEAVE_VERB + '(?![\\p{L}])[\\s.!…:)\\]"»”]*$', 'iu');
 
   function positive(p) { return p && isFinite(p.amount) && p.amount > 0 ? { amount: p.amount, currency: p.currency || 'EUR' } : null; }
   const cents = function (x) { return Math.round(x * 100); };
@@ -605,7 +637,8 @@
     const ttext200 = ttext.slice(0, 200);
     // The whole control text is read, for what it does and for what it charges: a pay word or an amount after the 200th (or the 500th) character still counts. A text this
     // long may have been clipped by the page reader, so it is never taken as the whole truth about a charge (ttextCut).
-    const ttextFull = ttext.slice(0, 4000), ttextCut = ttext.length >= TEXT_MAX || !!(target && target.cut === true);
+    const tname = target && typeof target.name === 'string' ? target.name.slice(0, 1000) : '';   // the accessible name (aria-label, title, value, alt) when it says more than the visible words
+    const ttextFull = (tname ? ttext.slice(0, 3000) + ' ' + tname : ttext).slice(0, 4000), ttextCut = ttext.length >= TEXT_MAX || !!(target && target.cut === true);
 
     const find = Object.create(null);
     (Array.isArray(report.findings) ? report.findings : []).forEach(function (f) { if (f && f.code != null) find[f.code] = f; });
@@ -927,26 +960,64 @@
 
     // 11. The default is to ask. Under a spending or buying rule (a limit, a per-unit limit, "do not buy", "no subscription", "no extras") an action is a plain allow only when it
     // is positively not a purchase. Every remaining allow in the earlier rounds was a purchase the guard did not recognise as one, and no word list is ever complete.
-    const restrictive = intents.limits.length > 0 || intents.limitNoCurrency || intents.noPurchase || intents.noSubscription || intents.noExtras;
-    if (restrictive && verdict !== 'block' && !needsConfirmation && !(action.elementId != null && !target)) {   // a control that is not on the page is asked about below
+    const restrictive = intents.limits.length > 0 || intents.limitNoCurrency || intents.limitUnparsed === true || intents.noPurchase || intents.noSubscription || intents.noExtras;
+    if (restrictive && verdict !== 'block' && !needsConfirmation && !(action.elementId != null && !target)) {
       const cardPage = els.some(isCardEl);
       const priced = !!ownPrice || C.util.findPrices(ttextFull).length > 0;
       const askIt = !!target && (intent.kind !== 'none' || RE_PAYISH.test(ttextFull));
       const grouped = !!target && (target.group === 'pay' || target.group === 'cta' || target.group === 'plan');
+      // A control has two names: what a person reads on it and what it is called for a screen reader (aria-label, title, value, alt). Both are judged, and one that looks like a purchase is enough.
+      const names = !target ? [] : tname ? [ttext, tname] : [ttext];
+      const every = function (ok) { return names.every(function (n) { return ok(n); }); };
+      const buyish = function (s) { return !!s && (C.util.purchaseIntent(s).kind !== 'none' || RE_PAYISH.test(s) || RE_MONEYWORD.test(s) || C.util.findPrices(s).length > 0); };
+      const scripted = !!target && target.scripted === true;     // an inline handler: a script runs on use, and what it does is not on the page
+      // A payment surface: a card field, a payment group, a payable total, or a form that posts with a price on the page. On such a page a button or a field is not waved through by its label.
+      const pageT = typeof snapshot.text === 'string' ? snapshot.text.slice(0, 200000) : '';
+      const surface = cardPage || els.some(function (e) { return e.cardForm === true; }) || snapshot.formPrice === true ||
+        (snapshot.postForm === true && (C.util.findPrices(pageT.slice(0, 20000)).length > 0 || els.some(function (e) { return !!positive(e.price); })));
+      const hrefOf = !!target && typeof target.href === 'string' ? target.href : null;
+      const realHref = hrefOf !== null && hrefOf !== '' && hrefOf !== '#' && hrefOf !== 'javascript:';
+      const hWords = (function () { let p = hrefOf || ''; try { p = decodeURIComponent(p); } catch (e) { /* as written */ } return p.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[\/_.+=&?:-]+/g, ' ').trim(); })();
+      // the label shapes that cannot buy: each name of the control must be one of them
+      const leaveOnly = function (n) { return n.length <= 60 && (RE_LEAVE_FIRST.test(n) || RE_LEAVE_LAST.test(n)) && C.util.findPrices(n).length === 0; };
+      // only a noun that names the information itself is taken out before the rest is read ("Bestellinformationen", "Payment methods"); "support" or "terms" stay in
+      const stripInfo = function (n) { return n.replace(RE_INFO_NOUN_G, function (m) { return /information|informatie|payment methods|betaalmethodes|zahlungsarten|moyens de paiement/i.test(m) ? ' ' : m; }); };
+      const infoOnly = function (n) {
+        if (n.length > 80 || C.util.findPrices(n).length > 0) return false;
+        const i = C.util.purchaseIntent(n);
+        if (i.reason === 'informational') return true;                                                  // "How to pay", "Order information": the engine's own information constructions
+        const rest = stripInfo(n);
+        return i.kind === 'none' && RE_INFO_NOUN.test(n) && !RE_PAYISH.test(rest) && !RE_ACCEPT_VERB.test(rest) && !RE_UNDO.test(rest);   // an information noun and nothing that buys, renews or agrees
+      };
+      const readOnly = function (n) { return n.length <= 40 && RE_UI_WORD.test(n) && !buyish(n) && !RE_CONJ.test(n); };                // "Read reviews", "Show more", "×"
+      const declineOnly = function (n) { return C.util.isDecline(n) && !RE_PROCEED.test(n) && !buyish(n) && !RE_CONJ.test(n); };       // "No thanks", "Not now", "Skip"
+      const untickable = function (n) { return RE_EXTRA_NOUN.test(n) && !RE_PAYISH.test(n) && !RE_ACCEPT_VERB.test(n) && C.util.purchaseIntent(n).kind === 'none'; };
+      const refusal = function (n) {
+        const i = C.util.purchaseIntent(n);
+        return C.util.findPrices(n).length === 0 && (i.reason === 'negated' || (i.kind === 'none' && !RE_PAYISH.test(n) && !RE_MONEYWORD.test(n)));
+      };
       let benign = false;
       if (target && !submitting) {
-        if (isToggle && (target.role === 'checkbox' || target.role === 'switch') && target.checked === true) benign = true;   // unticking removes an extra
-        else if (ttextCut) benign = false;
-        else if (isInput && target.role === 'input') benign = !cardInput && target.secret !== 'card';                                                      // typing into a field that is no payment field
-        else if (isToggle) benign = false;                                                                                      // ticking adds something
-        else if (!priced && !cardPage && (intent.reason === 'informational' || (intent.kind === 'none' && ttext.length <= 80 && RE_INFO_NOUN.test(ttext)))) benign = true;   // "Order information", "How to pay", "Bestellinformationen", on a page with no card fields
-        else if ((RE_UNDO.test(ttextFull) || RE_UNDO_END.test(ttextFull)) && intent.kind === 'none' && !priced) benign = true;                                   // "Cancel subscription", "Unsubscribe": it ends something, it buys nothing
-        else if (isReject && !priced && intent.kind === 'none' && (intent.reason === 'negated' || !RE_PAYISH.test(ttext))) benign = true;   // a refusal that names no payment ("Reject all", "Reject all, do not pay")
-        else if (grouped) benign = false;
-        else if (priced || askIt) benign = false;
-        else if (target.role === 'link') benign = !cardPage;                                                                    // plain navigation
-        else if (ttext.length <= 40 && RE_UI_WORD.test(ttext)) benign = true;
-        else if (C.util.isDecline(ttext) && !RE_PROCEED.test(ttext)) benign = true;                                             // "No thanks", "Not now", "Skip": a refusal that does not go on to a next step                                                   // close, dismiss, expand, read, show
+        if (ttextCut) benign = false;                                                                                           // a label cut off by the reader: the rest is unknown
+        else if (scripted) benign = false;                                                                                      // a script behind the control decides what it does
+        else if (isToggle) {
+          // unticking removes something, and only an optional extra that the label names and that nothing in the label pays for ("Pay €90" is not an extra); ticking adds
+          benign = (target.role === 'checkbox' || target.role === 'switch') && target.checked === true && every(untickable);
+        } else if (target.role === 'input') {
+          // typing, and only typing (it spends nothing, the submit is the guarded step), into a field a person can edit that is no payment field, on any page; a click on a field, or a field that is read-only, is not that
+          benign = action.type === 'type' && target.readonly !== true && !flagged(target.disabled) && !flagged(target.inert) && !cardInput && target.secret !== 'card' && !names.some(function (n) { return C.util.isCardField(n); });
+        } else if (isReject && !priced && intent.kind === 'none' && every(refusal)) benign = true;                              // a refusal that names no payment ("Reject all", "Reject all, do not pay"), on any page
+        else {
+          // a link really goes somewhere (a real address, not a script), and neither its words nor its address name money, a payment or a charge
+          const link = target.role === 'link';
+          const hardHref = C.util.purchaseIntent(hWords).kind !== 'none' || /(?<![\p{L}])(?:charg\w*|debit\w*|checkout|check out|billing|invoice\w*)(?![\p{L}])/iu.test(hWords);
+          const reaches = link ? realHref && !cardPage && !hardHref : !surface;   // a button on a payment surface is not waved through by its label
+          if (reaches && !priced && every(function (n) { return leaveOnly(n) || infoOnly(n); })) benign = true;                  // cancel, leave, close; an information phrase
+          else if (grouped) benign = false;
+          else if (link) benign = realHref && !cardPage && !names.some(buyish) && !buyish(hWords);                               // plain navigation
+          else if (surface || priced) benign = false;
+          else benign = every(function (n) { return readOnly(n) || declineOnly(n); });                                         // read, show, a refusal
+        }
       }
       if (!benign) confirmFirst(ttextCut ? WHY.cutText : purchaseLike ? WHY.purchaseAsk : WHY.unclear);
     }

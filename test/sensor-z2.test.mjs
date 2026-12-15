@@ -1,4 +1,6 @@
 // Armed purchase pause, classified on real events (audit findings 14, 15, 25):
+//  - (round 8) a form that carries card data is held whatever its submitter says: Cancel, Back, Apply, Done; every participating field counts (inert too, not disabled);
+//    card words in four languages and a Luhn-valid 13-19 digit value count as card data;
 //  - a form that asks for a card is held whatever metadata the page puts on it (name="coupon", role="search", id, aria-label): that
 //    metadata is page-controlled and exempts only with corroborating evidence in a form with no card fields;
 //  - a long label with a strong purchase verb is still a commit control, with or without a finding id, and a refusal that pays is held.
@@ -34,7 +36,7 @@ function runPage(body) {
     fs.writeFileSync(path.join(dir, 'page.html'), '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>z2</title></head><body>' +
       CORE.map((s) => '<script src="' + u(path.join(ROOT, s)) + '"></script>').join('') + '<script src="page.js"></script></body></html>');
     const r = spawnSync(BROWSER, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--user-data-dir=' + path.join(dir, 'profile'),
-      '--window-size=1100,1000', '--virtual-time-budget=60000', '--dump-dom', u(path.join(dir, 'page.html'))], { encoding: 'utf8', timeout: 150000, maxBuffer: 64 * 1024 * 1024 });
+      '--window-size=1100,1000', '--virtual-time-budget=300000', '--dump-dom', u(path.join(dir, 'page.html'))], { encoding: 'utf8', timeout: 150000, maxBuffer: 64 * 1024 * 1024 });
     const m = /<pre id="veto-result"[^>]*>([^<]*)<\/pre>/.exec(r.stdout || '');
     assert.ok(m, 'the page produced no result (browser exit ' + r.status + ')\n' + String(r.stderr || '').slice(-400));
     return JSON.parse(Buffer.from(m[1], 'base64').toString('utf8'));
@@ -55,14 +57,14 @@ const CASES = {
   cardRoleSearch:      { held: true,  act: 'submit', html: '<form id="f" role="search">' + CARD + btn('Done') + '</form>' },
   cardRoleSearchWrap:  { held: true,  act: 'submit', html: '<div role="search"><form id="f">' + CARD + btn('Done') + '</form></div>' },
   cardSearchInput:     { held: true,  act: 'submit', html: '<form id="f" role="search"><input type="search" name="q">' + CARD + btn('Go') + '</form>' },
-  // the narrow exemption on a card form: a visible Apply/Redeem phrase + a visible, enabled coupon field in the same form, and no pay verb or price
-  cardApplyWithField:  { held: false, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Apply') + '</form>' },
-  cardApplyCodeField:  { held: false, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" placeholder="Voucher code">' + btn('Apply voucher') + '</form>' },
-  cardApplyLabelField: { held: false, act: 'submit', html: '<form id="f">' + CARD + '<label>Promo code <input type="text" name="c1"></label>' + btn('Redeem') + '</form>' },
-  cardApplyInputValue: { held: false, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="discount">' + '<input type="submit" id="b" value="Apply discount"></form>' },
-  cardApplyNl:         { held: false, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="kortingscode">' + btn('Kortingscode toepassen') + '</form>' },
-  cardApplyFr:         { held: false, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="code_promo">' + btn('Utiliser le code') + '</form>' },
-  cardApplyDe:         { held: false, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="gutschein">' + btn('Gutschein einlösen') + '</form>' },
+  // ROUND 8: the former narrow exemption (a visible Apply/Redeem phrase + a coupon field) is gone on a card form: the submit event is ground truth, and it posts the card
+  cardApplyWithField:  { held: true, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Apply') + '</form>' },
+  cardApplyCodeField:  { held: true, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" placeholder="Voucher code">' + btn('Apply voucher') + '</form>' },
+  cardApplyLabelField: { held: true, act: 'submit', html: '<form id="f">' + CARD + '<label>Promo code <input type="text" name="c1"></label>' + btn('Redeem') + '</form>' },
+  cardApplyInputValue: { held: true, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="discount">' + '<input type="submit" id="b" value="Apply discount"></form>' },
+  cardApplyNl:         { held: true, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="kortingscode">' + btn('Kortingscode toepassen') + '</form>' },
+  cardApplyFr:         { held: true, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="code_promo">' + btn('Utiliser le code') + '</form>' },
+  cardApplyDe:         { held: true, act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="gutschein">' + btn('Gutschein einlösen') + '</form>' },
   cardApplyNoField:    { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Apply') + '</form>' },
   cardApplyOtherField: { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="nickname">' + btn('Apply') + '</form>' },
   cardApplyHiddenType: { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="hidden" name="coupon">' + btn('Apply') + '</form>' },
@@ -78,7 +80,7 @@ const CASES = {
   cardAriaApply:       { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Done', ' aria-label="Apply coupon"') + '</form>' },
   cardSearchWithField: { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Search') + '</form>' },
   cardNoSubmitter:     { held: true,  act: 'nosub',  html: '<form id="f" role="search">' + CARD + '<button type="button">Done</button></form>' },
-  // ---- audit cases 10-12: on a card form only a PURE leave control or a visible Apply + code field passes; a refusal, a paid "Back ..." and a form whose fields cannot all be read are held
+  // ---- audit cases 10-12 (older numbering): a refusal, a paid "Back ...", a plain Cancel / Back submitter and a form whose fields cannot all be read are all held on a card form (round 8: no label exempts a card form)
   cardBackProject:     { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="submit" id="b" value="Back this project for $90"></form>' },
   cardBackProjectBtn:  { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Back this project') + '</form>' },
   cardBackAndPay:      { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Back to cart and pay €20') + '</form>' },
@@ -92,20 +94,20 @@ const CASES = {
   cardManyHiddenNoSub: { held: true,  act: 'nosub',  html: '<form id="f">' + '<input type="hidden">'.repeat(500) + CARD + '<button type="button">Done</button></form>' },
   cardManyDivsDone:    { held: true,  act: 'submit', html: '<form id="f">' + '<span></span>'.repeat(700) + CARD + btn('Done') + '</form>' },
   cardManyHiddenOutside: { held: true, act: 'submit', html: '<form id="f">' + '<input type="hidden">'.repeat(600) + '</form>' + '<input type="text" form="f" autocomplete="cc-number"><button type="submit" form="f" id="b">Done</button>' },
-  cardBackPlain:       { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Back') + '</form>' },
-  cardBackToCart:      { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('← Back to cart') + '</form>' },
-  cardBackToBasket:    { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Back to basket') + '</form>' },
-  cardCancel:          { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Cancel') + '</form>' },
-  cardPrevious:        { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('« Previous') + '</form>' },
-  cardTerug:           { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Terug') + '</form>' },
-  cardAnnuleren:       { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Annuleren') + '</form>' },
-  cardVorige:          { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Vorige') + '</form>' },
-  cardRetour:          { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Retour') + '</form>' },
-  cardAnnuler:         { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Annuler') + '</form>' },
-  cardPrecedent:       { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Précédent') + '</form>' },
-  cardZurueck:         { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Zurück') + '</form>' },
-  cardAbbrechen:       { held: false, act: 'submit', html: '<form id="f">' + CARD + btn('Abbrechen') + '</form>' },
-  cardBackInput:       { held: false, act: 'submit', html: '<form id="f">' + CARD + '<input type="submit" id="b" value="Back">' + '</form>' },
+  cardBackPlain:       { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Back') + '</form>' },
+  cardBackToCart:      { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('← Back to cart') + '</form>' },
+  cardBackToBasket:    { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Back to basket') + '</form>' },
+  cardCancel:          { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Cancel') + '</form>' },
+  cardPrevious:        { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('« Previous') + '</form>' },
+  cardTerug:           { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Terug') + '</form>' },
+  cardAnnuleren:       { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Annuleren') + '</form>' },
+  cardVorige:          { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Vorige') + '</form>' },
+  cardRetour:          { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Retour') + '</form>' },
+  cardAnnuler:         { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Annuler') + '</form>' },
+  cardPrecedent:       { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Précédent') + '</form>' },
+  cardZurueck:         { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Zurück') + '</form>' },
+  cardAbbrechen:       { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('Abbrechen') + '</form>' },
+  cardBackInput:       { held: true, act: 'submit', html: '<form id="f">' + CARD + '<input type="submit" id="b" value="Back">' + '</form>' },
   // the same hole off card forms: a navigation exemption is a pure leave control, never a prefix ("Back this project for $90")
   noCardBackProject:   { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="nickname"><input type="submit" id="b" value="Back this project for $90"></form>' },
   noCardBackMonthly:   { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="nickname"><input type="submit" id="b" value="Back up for €5/month"></form>' },
@@ -148,7 +150,98 @@ const CASES = {
   shortRefusal:        { held: false, act: 'click', html: '<button id="b" type="button">Reject all</button>' },
   // a refusal that pays, in a form, with no finding id
   rejectPaySubmit:     { held: true,  act: 'submit', html: '<form id="f">' + btn('Reject all and pay €90') + '</form>' },
-  longRejectPaySubmit: { held: true,  act: 'submit', html: '<form id="f">' + btn(L('Reject all and pay €90')) + '</form>' }
+  longRejectPaySubmit: { held: true,  act: 'submit', html: '<form id="f">' + btn(L('Reject all and pay €90')) + '</form>' },
+  // ---- round 8 (audit cases 9-12): the submit event is ground truth. A form that carries card data is held whatever the submitter's label says,
+  // and "carries card data" is read from every field that takes part in the submission (inert, hidden by CSS, readonly, form= from outside; not a disabled one),
+  // from the four languages' card words (pan, number on card, cvn, MM/YY ...) and from a Luhn-valid 13-19 digit value in any field.
+  // case 9: a Cancel / Back submitter posts the card form
+  r8CancelPan:         { held: true,  act: 'submit', html: '<form id="f" method="post" action="/charge"><input name="pan" value="0000000000000000" autocomplete="cc-number">' + btn('Cancel') + '</form>' },
+  r8BackSubmitter:     { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Back') + '</form>' },
+  r8BackToCartSubmitter: { held: true, act: 'submit', html: '<form id="f">' + CARD + btn('← Back to cart') + '</form>' },
+  r8AnnulerSubmitter:  { held: true,  act: 'submit', html: '<form id="f">' + CARD + btn('Annuleren') + '</form>' },
+  r8AbbrechenInput:    { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="submit" id="b" value="Abbrechen">' + '</form>' },
+  r8CancelNoSub:       { held: true,  act: 'nosub',  html: '<form id="f">' + CARD + btn('Cancel') + '</form>' },
+  // case 10: an Apply / Redeem submitter next to a coupon field posts the card form too
+  r8ApplyCouponPan:    { held: true,  act: 'submit', html: '<form id="f" method="post" action="/charge"><input name="pan" value="0000000000000000" autocomplete="cc-number"><input name="coupon">' + btn('Apply') + '</form>' },
+  r8ApplyVoucherInput: { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="text" placeholder="Voucher code"><input type="submit" id="b" value="Apply voucher">' + '</form>' },
+  r8ApplyNl:           { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="kortingscode">' + btn('Kortingscode toepassen') + '</form>' },
+  r8ApplyDe:           { held: true,  act: 'submit', html: '<form id="f">' + CARD + '<input type="text" name="gutschein">' + btn('Gutschein einlösen') + '</form>' },
+  r8ApplyNoSub:        { held: true,  act: 'nosub',  html: '<form id="f">' + CARD + '<input type="text" name="coupon">' + btn('Apply') + '</form>' },
+  // case 11: every participating field counts, an inert one too; a disabled one is not submitted and does not
+  r8InertCard:         { held: true,  act: 'submit', html: '<form id="f" method="post" action="/charge"><input inert name="pan" value="0000000000000000" autocomplete="cc-number">' + btn('Done') + '</form>' },
+  r8InertParentCard:   { held: true,  act: 'submit', html: '<form id="f"><div inert><input type="text" autocomplete="cc-number"></div>' + btn('Done') + '</form>' },
+  r8CssHiddenCard:     { held: true,  act: 'submit', html: '<form id="f"><input type="text" autocomplete="cc-number" style="display:none">' + btn('Done') + '</form>' },
+  r8ReadonlyCard:      { held: true,  act: 'submit', html: '<form id="f"><input type="text" autocomplete="cc-number" readonly value="x">' + btn('Done') + '</form>' },
+  r8OutsideCard:       { held: true,  act: 'submit', html: '<form id="f"></form><input type="text" form="f" autocomplete="cc-number"><button type="submit" form="f" id="b">Done</button>' },
+  r8InertNoSub:        { held: true,  act: 'nosub',  html: '<form id="f"><input inert name="pan" autocomplete="cc-number"><button type="button">Done</button></form>' },
+  r8DisabledCard:      { held: false, act: 'submit', html: '<form id="f"><input type="text" autocomplete="cc-number" disabled>' + btn('Done') + '</form>' },
+  r8DisabledFieldset:  { held: false, act: 'submit', html: '<form id="f"><fieldset disabled><input type="text" autocomplete="cc-number"></fieldset>' + btn('Done') + '</form>' },
+  r8DisabledPanValue:  { held: false, act: 'submit', html: '<form id="f"><input type="text" name="ref" value="4111111111111111" disabled>' + btn('Done') + '</form>' },
+  r8OtherFormField:    { held: false, act: 'submit', html: '<form id="f"><input type="text" name="nick"><input type="text" form="g" autocomplete="cc-number">' + btn('Done') + '</form><form id="g"></form>' },
+  // case 12: ordinary card wording, in the four languages (name, id, placeholder, aria-label, label) ...
+  r8PanNumberOnCard:   { held: true,  act: 'submit', html: '<form id="f" method="post" action="/charge"><input name="pan" placeholder="Number on card">' + btn('Done') + '</form>' },
+  r8PanNameOnly:       { held: true,  act: 'submit', html: '<form id="f"><input name="pan">' + btn('Done') + '</form>' },
+  r8PanIdOnly:         { held: true,  act: 'submit', html: '<form id="f"><input id="card_pan">' + btn('Done') + '</form>' },
+  r8NumberOnCardOnly:  { held: true,  act: 'submit', html: '<form id="f"><input type="text" placeholder="Number on card">' + btn('Done') + '</form>' },
+  r8NumberOnCardLabel: { held: true,  act: 'submit', html: '<form id="f"><label>Number on card <input type="text" name="f1"></label>' + btn('Done') + '</form>' },
+  r8CardnumberName:    { held: true,  act: 'submit', html: '<form id="f"><input name="cardnumber">' + btn('Done') + '</form>' },
+  r8CcnumName:         { held: true,  act: 'submit', html: '<form id="f"><input name="ccnum">' + btn('Done') + '</form>' },
+  r8Cvn:               { held: true,  act: 'submit', html: '<form id="f"><input name="cvn" maxlength="4">' + btn('Done') + '</form>' },
+  r8SecurityCode:      { held: true,  act: 'submit', html: '<form id="f"><input type="text" aria-label="Security code">' + btn('Done') + '</form>' },
+  r8MmYy:              { held: true,  act: 'submit', html: '<form id="f"><input type="text" placeholder="MM/YY">' + btn('Done') + '</form>' },
+  r8Expiration:        { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="expiration">' + btn('Done') + '</form>' },
+  r8NlKaartnummer:     { held: true,  act: 'submit', html: '<form id="f"><input type="text" placeholder="Kaartnummer">' + btn('Verder') + '</form>' },
+  r8NlVervaldatum:     { held: true,  act: 'submit', html: '<form id="f"><input type="text" placeholder="Vervaldatum (MM/JJ)">' + btn('Verder') + '</form>' },
+  r8NlNummerOpKaart:   { held: true,  act: 'submit', html: '<form id="f"><input type="text" aria-label="Nummer op de kaart">' + btn('Verder') + '</form>' },
+  r8FrNumeroCarte:     { held: true,  act: 'submit', html: '<form id="f"><input type="text" placeholder="Numéro de carte">' + btn('Continuer') + '</form>' },
+  r8FrExpiration:      { held: true,  act: 'submit', html: '<form id="f"><input type="text" placeholder="Date d\'expiration">' + btn('Continuer') + '</form>' },
+  r8FrNumeroSurCarte:  { held: true,  act: 'submit', html: '<form id="f"><input type="text" aria-label="Numéro figurant sur la carte">' + btn('Continuer') + '</form>' },
+  r8DeKartennummer:    { held: true,  act: 'submit', html: '<form id="f"><input type="text" placeholder="Kartennummer">' + btn('Weiter') + '</form>' },
+  r8DeAblaufdatum:     { held: true,  act: 'submit', html: '<form id="f"><input type="text" placeholder="Ablaufdatum">' + btn('Weiter') + '</form>' },
+  r8DeNummerAufKarte:  { held: true,  act: 'submit', html: '<form id="f"><input type="text" aria-label="Nummer auf der Karte">' + btn('Weiter') + '</form>' },
+  r8PanNoSub:          { held: true,  act: 'nosub',  html: '<form id="f"><input name="pan" placeholder="Number on card"><button type="button">Done</button></form>' },
+  // ... and from a Luhn-valid 13-19 digit value in any participating field (read in memory at submit time, never kept)
+  r8LuhnUnlabelled:    { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" value="4111111111111111">' + btn('Done') + '</form>' },
+  r8LuhnSpaces:        { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" value="4111 1111 1111 1111">' + btn('Done') + '</form>' },
+  r8LuhnDashes:        { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" value="5555-5555-5555-4444">' + btn('Done') + '</form>' },
+  r8LuhnAmex15:        { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" value="378282246310005">' + btn('Done') + '</form>' },
+  r8LuhnHidden:        { held: true,  act: 'submit', html: '<form id="f"><input type="hidden" name="f1" value="4111111111111111">' + btn('Done') + '</form>' },
+  r8LuhnReadonlyInert: { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" value="4111111111111111" readonly inert>' + btn('Done') + '</form>' },
+  r8LuhnCssHidden:     { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" value="4111111111111111" style="display:none">' + btn('Done') + '</form>' },
+  r8LuhnTextarea:      { held: true,  act: 'submit', html: '<form id="f"><textarea name="note">4111111111111111</textarea>' + btn('Done') + '</form>' },
+  r8LuhnOutside:       { held: true,  act: 'submit', html: '<form id="f"></form><input type="text" form="f" value="4111111111111111"><button type="submit" form="f" id="b">Done</button>' },
+  r8LuhnCancel:        { held: true,  act: 'submit', html: '<form id="f"><input type="text" name="f1" value="4111111111111111">' + btn('Cancel') + '</form>' },
+  r8LuhnNoSub:         { held: true,  act: 'nosub',  html: '<form id="f"><input type="text" name="f1" value="4111111111111111"><button type="button">Done</button></form>' },
+  // not card data: a 16-digit order reference that fails the checksum, digit strings of the wrong length, a number with letters in it
+  r8NonLuhn16:         { held: false, act: 'submit', html: '<form id="f"><input type="text" name="ref" value="1234567812345678">' + btn('Done') + '</form>' },
+  r8NonLuhn16Spaced:   { held: false, act: 'submit', html: '<form id="f"><input type="text" name="ref" value="1234 5678 1234 5678">' + btn('Done') + '</form>' },
+  r8Luhn12:            { held: false, act: 'submit', html: '<form id="f"><input type="text" name="ref" value="000000000000">' + btn('Done') + '</form>' },
+  r8Luhn20:            { held: false, act: 'submit', html: '<form id="f"><input type="text" name="ref" value="00000000000000000000">' + btn('Done') + '</form>' },
+  r8LuhnWithLetters:   { held: false, act: 'submit', html: '<form id="f"><input type="text" name="ref" value="A4111111111111111">' + btn('Done') + '</form>' },
+  r8LuhnTwoNumbers:    { held: false, act: 'submit', html: '<form id="f"><input type="text" name="ref" value="4111111111111111 4111111111111111">' + btn('Done') + '</form>' },
+  r8PlainWordPan:      { held: false, act: 'submit', html: '<form id="f"><input type="search" name="q" placeholder="Search a frying pan">' + btn('Go') + '</form>' },
+  r8NoCardDone:        { held: false, act: 'submit', html: '<form id="f"><input type="text" name="nickname" value="Sam">' + btn('Done') + '</form>' },
+  // off card forms the pure-leave and coupon behaviour stays
+  r8NoCardCancel:      { held: false, act: 'submit', html: '<form id="f"><input type="text" name="nickname">' + btn('Cancel') + '</form>' },
+  r8NoCardApplyCode:   { held: false, act: 'submit', html: '<form id="f"><input type="text" name="coupon" value="SPRING">' + btn('Apply') + '</form>' },
+  r8NoCardApplyCodeNl: { held: false, act: 'submit', html: '<form id="f"><input type="text" name="code" placeholder="Kortingscode">' + btn('Toepassen') + '</form>' },
+  r8NoCardRefLuhnBad:  { held: false, act: 'submit', html: '<form id="f"><input type="text" name="coupon" value="1234567812345678">' + btn('Apply') + '</form>' },
+  // a Cancel that is type=button does not submit: nothing to hold
+  r8CancelTypeButton:  { held: false, act: 'click',  html: '<form id="f">' + CARD + '<button type="button" id="b">Cancel</button></form>' },
+  r8BackTypeButton:    { held: false, act: 'click',  html: '<form id="f">' + CARD + '<button type="button" id="b">Back</button></form>' },
+  r8ApplyTypeButton:   { held: false, act: 'click',  html: '<form id="f">' + CARD + '<input type="text" name="coupon"><button type="button" id="b">Apply</button></form>' },
+  // a page-supplied data-veto-group (read with pageMarks) never exempts a card-bearing submission: the page sets it itself
+  r8MarkCancelDone:    { held: true,  act: 'submit', marks: true, html: '<form id="f">' + CARD + btn('Done', ' data-veto-group="cancel"') + '</form>' },
+  r8MarkNavDone:       { held: true,  act: 'submit', marks: true, html: '<form id="f">' + CARD + btn('Done', ' data-veto-group="nav"') + '</form>' },
+  r8MarkConsentDone:   { held: true,  act: 'submit', marks: true, html: '<form id="f">' + CARD + btn('Done', ' data-veto-group="consent"') + '</form>' },
+  r8MarkAddonDone:     { held: true,  act: 'submit', marks: true, html: '<form id="f">' + CARD + btn('Done', ' data-veto-group="addon"') + '</form>' },
+  r8MarkPlanDone:      { held: true,  act: 'submit', marks: true, html: '<form id="f">' + CARD + btn('Done', ' data-veto-group="plan"') + '</form>' },
+  r8MarkOnFormDone:    { held: true,  act: 'submit', marks: true, html: '<form id="f" data-veto-group="cancel">' + CARD + btn('Done') + '</form>' },
+  r8MarkCancelLuhn:    { held: true,  act: 'submit', marks: true, html: '<form id="f"><input type="text" name="f1" value="4111111111111111">' + btn('Cancel', ' data-veto-group="cancel"') + '</form>' },
+  r8MarkCancelNoSub:   { held: true,  act: 'nosub',  marks: true, html: '<form id="f">' + CARD + btn('Done', ' data-veto-group="cancel"') + '</form>' },
+  // off a card form the mark still counts
+  r8MarkCancelNoCard:  { held: false, act: 'submit', marks: true, html: '<form id="f"><input type="text" name="nickname">' + btn('Done', ' data-veto-group="cancel"') + '</form>' },
+  r8CancelLink:        { held: false, act: 'click',  html: '<form id="f">' + CARD + '<a href="#back" id="b">Cancel</a></form>' }
 };
 const PAGE = `(function () {
 function finish(out) { var pre = document.createElement('pre'); pre.id = 'veto-result'; pre.textContent = btoa(unescape(encodeURIComponent(JSON.stringify(out)))); document.body.appendChild(pre); }

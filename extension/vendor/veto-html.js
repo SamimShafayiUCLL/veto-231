@@ -424,10 +424,12 @@
     // one pass to index ids, labels, <title>, lang
     const byId = Object.create(null);
     const labelFor = Object.create(null);
-    let docTitle = '', docLang = '', docUrl = '';
+    let docTitle = '', docLang = '', docUrl = '', postForm = false;
+    const forms = [];
     (function index(nd) {
       if (nd.text !== undefined) return;
       const a = nd.attrs;
+      if (nd.tag === 'form') { forms.push(nd); if (/^post$/i.test(a.method || '')) postForm = true; }   // a form that sends something to a server (snapshot.postForm)
       if (a.id && !(a.id in byId)) byId[a.id] = nd;
       if (nd.tag === 'label' && a.for && !(a.for in labelFor)) labelFor[a.for] = nd;
       if (nd.tag === 'title' && !docTitle && !closest(nd.parent, function (n) { return n.tag === 'svg'; })) docTitle = collapse(decode(nd.children.length ? nd.children[0].text : ''));
@@ -480,6 +482,42 @@
       if (node.tag === 'button') return t !== 'button' && t !== 'reset';
       return node.tag === 'input' && (t === 'submit' || t === 'image');
     }
+    // An inline event handler (onclick, onchange, onsubmit, ...) on the control, on anything around it, or on the form it submits: a script runs when it is used, and what
+    // the script does is not on the page. The page-level handlers of <html> and <body> (onload, onresize) are not about this control.
+    function hasHandler(node) {
+      const own = function (n) { for (const k in n.attrs) if (/^on[a-z]+$/.test(k)) return true; return false; };
+      for (let p = node; p && p.tag !== '#root'; p = p.parent) { if (p.tag === 'html' || p.tag === 'body') break; if (own(p)) return true; }
+      const f = (node.tag === 'button' || node.tag === 'input') ? formOf(node) : null;
+      return !!(f && own(f));
+    }
+    // The names a control has besides its visible words: aria-label, aria-labelledby, title, value, and the alt text of an image inside. Only what the visible text does not already say.
+    function accessibleName(node, visible) {
+      const a = node.attrs, parts = [], seen = (visible || '').toLowerCase();
+      const add = function (t) {
+        t = collapse(decode(String(t || '')));
+        if (t && seen.indexOf(t.toLowerCase()) < 0 && parts.indexOf(t) < 0) parts.push(t);
+      };
+      add(a['aria-label']);
+      if (a['aria-labelledby']) add(a['aria-labelledby'].split(/\s+/).map(function (id) { return byId[id] ? textOf(byId[id], true) : ''; }).join(' '));
+      add(a.title);
+      if (node.tag === 'input') { add(a.value); add(a.alt); }
+      (function imgs(nd, depth) {
+        if (nd.text !== undefined || depth > 4) return;
+        if (nd !== node && nd.tag === 'img') add(nd.attrs.alt);
+        else if (nd !== node && nd.tag === 'svg') { for (let i = 0; i < nd.children.length; i++) if (nd.children[i].tag === 'title' && nd.children[i].children[0] && nd.children[i].children[0].text) add(nd.children[i].children[0].text); }
+        for (let i = 0; i < nd.children.length; i++) imgs(nd.children[i], depth + 1);
+      })(node, 0);
+      return parts.join(' · ').slice(0, 300);
+    }
+    // Where a link goes, as words a guard can judge: the path and query, never the host or the fragment. A script address is only marked.
+    function hrefOf(node) {
+      const raw = node.attrs.href;
+      if (raw === undefined) return null;
+      const h = String(raw).replace(/[\u0000-\u0020]+/g, '');
+      if (/^(?:javascript|vbscript|data):/i.test(h)) return 'javascript:';
+      if (h === '' || h[0] === '#') return '#';
+      return h.replace(/#.*$/, '').replace(/^[a-z][a-z0-9+.-]*:\/\/[^\/?#]*/i, '').slice(0, 200) || '/';
+    }
     function pushElement(el, node) {
       const a = node ? node.attrs : {};
       const out = { id: uniqueId(el.idHint || (trusted && node && (a['data-veto-id'] || a.id)) || '', el.role), role: el.role, text: el.text };
@@ -499,6 +537,15 @@
         }
         if (isDisabled(node)) out.disabled = true;
         if (isInert(node)) out.inert = true;
+        // What a guard needs to tell a harmless control from one that only looks harmless: a script behind it, the name a screen reader gives it, where a link goes.
+        if (hasHandler(node)) out.scripted = true;
+        const nm = accessibleName(node, out.text);
+        if (nm) out.name = nm;
+        if (node.tag === 'a' || el.role === 'link') {
+          const h = hrefOf(node);
+          if (h !== null) out.href = h;
+        }
+        if (/^(?:input|textarea)$/.test(node.tag) && 'readonly' in a) out.readonly = true;
         if (selfHidden(node)) out.hidden = true;
         // a genuine form field (the browser itself submits or leaves out a checkbox, radio or select; a custom box with an ARIA role does neither)
         if (/^(?:input|select)$/.test(node.tag) && /^(?:checkbox|radio|switch|option)$/.test(el.role)) out.native = true;
@@ -705,7 +752,7 @@
         if (tag === 'input' || tag === 'textarea') {
           const lt = labelText(nd);
           const t = (a.type || '').toLowerCase();
-          if (role === 'button') text = a.value || lt.text || a['aria-label'] || a.title || (t === 'submit' ? 'Submit' : '');
+          if (role === 'button') text = a.value || lt.text || a['aria-label'] || a.title || a.alt || (t === 'submit' ? 'Submit' : '');
           else if (role === 'input') text = [lt.text, a.placeholder, a['aria-label'] !== lt.text ? a['aria-label'] : '', a.autocomplete && a.autocomplete !== 'off' && a.autocomplete !== 'on' ? a.autocomplete : '', a.name].filter(Boolean).join(' · ') || t;
           else text = lt.text || a.title || a.value || a.name || '';
           if (role === 'checkbox' || role === 'radio' || role === 'switch') {
@@ -728,7 +775,7 @@
           text = collapse((lt.text ? lt.text + ': ' : '') + (sel ? textOf(sel, true) : ''));
           checked = true;
         } else {
-          text = textOf(nd) || a['aria-label'] || a.title || '';
+          text = textOf(nd) || a['aria-label'] || a.title || accessibleName(nd, '');   // an icon button: the alt text of its image is its name
           if (role === 'checkbox' || role === 'radio' || role === 'switch' || role === 'option') checked = isChecked(nd);
         }
         text = collapse(text);
@@ -775,6 +822,8 @@
     };
     if (examples.length || elements.some(function (e) { return e.example; })) snap.examples = examples;
     if (docUrl && docUrl !== snap.url) snap.declaredUrl = docUrl;
+    if (postForm) snap.postForm = true;   // some form posts: with a price on the page, that is a payment surface
+    if (forms.some(function (f) { return !!priceIn(textOf(f, true)); })) snap.formPrice = true;   // some form shows a price or a total: a payment surface
     if (tree.flattened) warnings.push({ code: 'nesting_flattened', limit: MAX_DEPTH });
     if (warnings.length) snap.warnings = warnings.slice(0, 20);
     return snap;
