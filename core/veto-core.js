@@ -63,6 +63,7 @@
   const MASK = '\u0001';            // fills fine-print regions inside the page text so offsets stay valid
   const SEP = '\n' + MASK + '\n';   // joins separate texts into one corpus; no rule may match across it
 
+  // money-grammar:begin
   // Money, one grammar for the whole engine. A numeral is one of: 1.234,56 | 1,234.56 | 1 234,56 | 1 234.56 | 1'234.56 | 19,99 | 19,- | 19.–
   // (groups of three, either decimal separator after any grouping; never a number cut in the middle: (?!\d)).
   // The whole-price suffix ("19,-", "1.200,-", "19.–") belongs to every numeral shape, and a numeral never starts inside another
@@ -76,15 +77,18 @@
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
   // Compact "19€99" / "5£50": no space on either side and exactly two digits after the symbol is major and minor units (19.99), as French and Belgian shops write it.
   const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])\\d{1,3}(?:\\.\\d{3})*[€£$]\\d{2}(?![\\d]|[.,]\\d)';
-  // A small whole number in front of a currency is a quantity when another number follows the symbol: "2 €30", "2 € 99 tickets", "Buy 2 €99" read as 2 x the price after the symbol,
-  // with or without a space on either side ("2 €30" and "2 € 99" are the same shape). It stays a price when what follows is itself a price ("10 € 15 € 20 €"),
-  // a share or a duration ("20 € 15 jours", "9 € 10 %").
+  // A small whole number in front of a currency is a quantity when the words say so: "2 €30" (the symbol sticks to the second number), "2 € 99 tickets" (a counted noun
+  // follows it), "Buy 2€ 99" (a count of 20 or less, then the second number ends the text). Only then is the price the second number. Everything else is a price with the symbol
+  // after it, whatever follows: "90 € 20 GB", "9 € 14 Std", "90 € 2 x €15" read 90, 9 and 90. The rule is spelled out, never a lookahead that rejects a price because of what trails.
+  // A price followed by another price, a share or a duration ("10 € 15 € 20 €", "20 € 15 jours", "9 € 10 %") has no quantity in it either.
   const PLAIN_INT = '\\d{1,3}(?!\\d|[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d)';
-  const DUR_AFTER = '(?:%|(?:days?|jours?|dagen|tage[n]?|weeks?|weken|semaines?|wochen?|months?|maanden|maand|mois|monate[n]?|monat|years?|jaar|jaren|ans?|ann[ée]es?|jahre[n]?|jahr|hours?|uur|heures?|stunden?|minutes?|minuten|nights?|nuits?|nachten|n[äa]chte)(?![a-zà-ÿ]))';
-  const QTY_FOLLOWS = '\\s?\\d(?![\\d.,]*\\s?(?:' + DUR_AFTER + '|' + CUR + '))';
+  const QTY_NOUN_AFTER = '(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel|cards?|shirts?|bottles?|gifts?)(?![a-zà-ÿ])';
+  const QTY_FORM = '(?:(?<=\\s' + CUR_SYM + ')[\\-\\u2212]?\\d|\\s?[\\-\\u2212]?' + NUM + '\\s?' + QTY_NOUN_AFTER +
+    '|(?<=(?<![\\d.,\\x27\\u2019])(?:[1-9]|1\\d|20)\\s?' + CUR + ')\\s?[\\-\\u2212]?' + NUM + '(?=\\s*(?:$|[.,;:!?)\\]])))';
   const PRICE = '(?:' + PRICE_COMPACT + '|' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM +
-    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FOLLOWS + ')' +
+    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
     '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
+  // money-grammar:end
   const RE_PRICE = R(PRICE);
   const RE_PRICE_1 = R(PRICE, 'i');
   const PERIOD = '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|4 wochen|vier wochen|quarter|kwartaal|trimestre|quartal|day|dag|jour|tag)(?![a-zéäöü])|\\s(monatlich|jährlich|wöchentlich|vierteljährlich|täglich|vierwöchentlich|zweiwöchentlich|halbjährlich|monthly|yearly|annually|weekly|daily|quarterly|bi-?weekly|fortnightly|four-?weekly|maandelijks|jaarlijks|wekelijks|dagelijks|driemaandelijks|vierwekelijks|tweewekelijks|mensuel(?:le)?|annuel(?:le)?|hebdomadaire|quotidien(?:ne)?|trimestriel(?:le)?|bimensuel(?:le)?)(?![a-zäöüéè]))';
@@ -1708,6 +1712,13 @@
     return p ? { amount: p.amount, currency: p.currency } : null;
   }
   const isToggle = function (el) { return el.role === 'checkbox' || el.role === 'switch'; };
+  // In a snapshot the engine has read only the boolean true counts (a page cannot smuggle a string in). The agent guard, which judges a snapshot it was handed,
+  // passes `any` so that a flag set in any form (true, 1, "true") counts and only false, 0, "" and "false" mean "not set".
+  function flagged(v) { return !!v && v !== 'false' && v !== '0'; }
+  function isTrue(v) { return v === true; }
+  // One availability predicate for every check that is about what a person can do with a control: not switched off, not inert, not hidden for good.
+  // (A control in a closed panel is a deeper layer, not an unavailable one.) A disabled "Reject all" is no refusal; a disabled pre-ticked box is no trick to act on.
+  function available(el, any) { const set = any ? flagged : isTrue; return !!el && !set(el.disabled) && !set(el.inert) && !set(el.hidden); }
 
   // Is this box part of a cookie / consent dialog? Judged by the text around the box, not the whole page:
   // a page with a cookie banner can still have a newsletter form with boxes ticked for you.
@@ -1847,7 +1858,7 @@
   function detectExtrasAndFees(ctx) {
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      if (el.checked !== true) continue;
+      if (el.checked !== true || !available(el)) continue;
       // The person ticked it themselves (sensor knows preset === false): never "switched on for you". Undefined = unknown, keep flagging.
       if (el.preset === false) continue;
       if (el.group === 'consent' || el.group === 'plan') continue;
@@ -1937,7 +1948,7 @@
     for (let i = 0; i < pool.length; i++) {
       const el = pool[i];
       if (el.role !== 'button' && el.role !== 'link') continue;
-      if (el.disabled || el.inert) continue;   // a switched-off or inert control is not a choice being offered (a disabled "Reject all" is no refusal)
+      if (!available(el)) continue;   // a switched-off, inert or hidden control is not a choice being offered (a disabled "Reject all" is no refusal)
       const t = el.text.trim();
       if (!t || t.length > 60) continue;
       if (RE_REJECT.test(t)) { if (better(el, reject)) reject = el; }
@@ -1995,7 +2006,7 @@
     // Pre-set data sharing
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
-      if (!isToggle(el) || el.checked !== true || el.preset === false) continue;
+      if (!isToggle(el) || el.checked !== true || el.preset === false || !available(el)) continue;
       if (el.group !== 'consent' && !(ctx.consentCtx && el.group === undefined)) continue;
       if (RE_NECESSARY.test(el.text)) continue;
       if (el.group !== 'consent' && (isSettingsPage(ctx) || RE_OWN_DISPLAY.test(el.text))) continue;
@@ -3958,9 +3969,26 @@
   // A frequency is written right behind a later price ("per fortnight", "every 2 weeks", "weekly", "bi-weekly") but is not one the engine can add up:
   // the later price then has no known period, and the minimum cost says nothing instead of reading it at the earlier price's period.
   const RE_FREQ_LEAD = R('^\\s?(?:\\/|(?:per|a|an|each|every|elke|alle|toutes les|tous les|chaque|jede[nr]?|pro|par|je|pr)\\s)', 'i');
+  // ...and so is any other way of saying how often a later price comes ("twice a month", "half-yearly", "semi-annually", "halfjaarlijks", "bimestriel",
+  // "zweimal im Monat", "alle zwei Monate", "every other month"): a count of times, a half / bi / semi frequency word, or "every / per / alle ..." in front of a unit of time.
+  // A duration ("for 12 months", "term 12 months") is none of these. Read inside the sentence the later price stands in.
+  const FREQ_UNIT = '(?:months?|years?|weeks?|days?|quarters?|fortnights?|monat(?:e|en)?|jahr(?:e|en)?|woch(?:e|en)|tag(?:e|en)?|maand(?:en)?|jaar|jaren|we(?:ek|ken)|dag(?:en)?|kwartalen|kwartaal|mois|ans?|ann[ée]es?|semaines?|jours?|trimestres?|quartal(?:e|en)?|semestres?|halbjahr|halfjaar)(?![a-zà-ÿ])';
+  const RE_FREQ_COUNT = R('\\b(?:once|twice|thrice|zweimal|dreimal|viermal|einmal|tweemaal|driemaal|eenmaal|(?:twee|drie|vier|een|2|3|4) keer|(?:deux|trois|quatre|une|2|3|4) fois|(?:two|three|four|2|3|4) times)\\b', 'i');
+  const RE_FREQ_ADJ = R('\\b(?:(?:bi|semi|half|halb|halve|demi|zwei|drei|twee|drie)[- ]?(?:monthly|monatlich|maandelijks|mensuel\\w*|annual\\w*|annuel\\w*|yearly|jährlich|jaarlijks|weekly|wöchentlich|wekelijks|hebdo\\w*)|(?:bimestri|semestri|trimestri|bimensu|halfjaar|halbjähr|zweimonat|dreimonat|vierteljähr|tweemaand|driemaand|zweiwöchent|tweewekel|zweijähr|tweejaar|semiannu|biannu)\\w*)', 'i');
+  const RE_FREQ_WORD = R('\\b(?:monthly|yearly|annually|weekly|daily|quarterly|fortnightly|maandelijks|jaarlijks|wekelijks|dagelijks|driemaandelijks|vierwekelijks|mensuel(?:le)?|annuel(?:le)?|hebdomadaire|quotidien(?:ne)?|trimestriel(?:le)?|monatlich|jährlich|wöchentlich|vierteljährlich|täglich|vierwöchentlich)\\b', 'i');
+  const RE_FREQ_EVERY = R('\\b(?:every|each|alle|elke|toutes les|tous les|chaque|jede[rnms]?|per|par|pro|je|im)\\s+(?:(?:other|zwei|drei|vier|sechs|twee|drie|zes|deux|trois|quatre|six|\\d{1,2})\\s+)?' + FREQ_UNIT, 'i');
+  function sentenceOf(after) {
+    const a = String(after).slice(0, 40);
+    const cut = /[!?;\n]|\.\s+(?=[A-ZÀ-Þ])/.exec(a);
+    // "incl. VAT" and the like do not end the sentence
+    if (cut && cut[0].charAt(0) === '.' && /(?:^|[^a-zà-ÿ])(?:incl|excl|inkl|zzgl|vat|btw|tva|ttc|ca|approx|etc)$/i.test(a.slice(0, cut.index))) { const more = /[!?;\n]/.exec(a.slice(cut.index + cut[0].length)); return a.slice(0, more ? cut.index + cut[0].length + more.index : a.length); }
+    return cut ? a.slice(0, cut.index) : a;
+  }
   function laterPeriodStated(after) {
     const a = String(after).slice(0, 40);
-    return RE_PERIOD_AT.test(a) || RE_FREQ_LEAD.test(a);
+    if (RE_PERIOD_AT.test(a) || RE_FREQ_LEAD.test(a)) return true;
+    const sent = sentenceOf(after);
+    return RE_FREQ_COUNT.test(sent) || RE_FREQ_ADJ.test(sent) || RE_FREQ_WORD.test(sent) || RE_FREQ_EVERY.test(sent);
   }
   const PER_PERIOD = { month: function (m) { return Math.round(m); }, year: function (m) { return Math.ceil(m / 12 - 1e-9); }, quarter: function (m) { return Math.ceil(m / 3 - 1e-9); } };
   // Periods that do not fit whole into a month (a day, a week, four weeks) are counted over a 365.25-day year: the number of
@@ -4260,6 +4288,6 @@
     HELP: HELP,
     version: ENGINE,
     // Small pure helpers, exported for the guard, the scanner and the tests.
-    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, isDecline: function (t) { return RE_DECLINE_START.test(t); }, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
+    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, isDecline: function (t) { return RE_DECLINE_START.test(t); }, available: available, isCardField: function (t) { return RE_CARD_FIELD.test(t); } }
   };
 });

@@ -331,15 +331,20 @@
 
   // What the page asks for at the commit moment is read from fields a person can actually use: not a hidden, disabled or
   // zero-size field, not one behind an aria-hidden or inert wrapper (a decorative mock-up, a template left in the page).
+  // A page's own tree and each open shadow tree in it are one page: the walks below go through the sensor's composed helpers
+  // (querySelectorAll, closest and parentElement all stop at a shadow boundary, so a card field inside a web component was invisible).
+  function upOf(n) { var sn = V.sensor; return sn && typeof sn.parentOf === 'function' ? sn.parentOf(n) : n.parentElement; }
   function usable(el) {
     if (!el || !el.isConnected || el.disabled || isOwn(el)) return false;
     try {
-      if (el.closest('[hidden],[aria-hidden="true"],[inert]')) return false;
+      for (var q = el, j = 0; q && q.nodeType === 1 && j < 1000; q = upOf(q), j++) {
+        if (q.hasAttribute('hidden') || q.getAttribute('aria-hidden') === 'true' || q.hasAttribute('inert')) return false;
+      }
       var b = el.getBoundingClientRect();
       if (!(b.width > 0 && b.height > 0)) return false;
       var cs = G.getComputedStyle(el);
       if (cs.visibility === 'hidden' || cs.visibility === 'collapse' || cs.display === 'none' || parseFloat(cs.opacity) === 0) return false;
-      for (var p = el.parentElement, k = 0; p && k < 30; p = p.parentElement, k++) if (parseFloat(G.getComputedStyle(p).opacity) === 0) return false;
+      for (var p = upOf(el), k = 0; p && p.nodeType === 1 && k < 30; p = upOf(p), k++) if (parseFloat(G.getComputedStyle(p).opacity) === 0) return false;
       return true;
     } catch (e) { return false; }
   }
@@ -347,6 +352,14 @@
     try {
       var list = document.querySelectorAll(sel);
       for (var i = 0; i < list.length && i < 40; i++) if (usable(list[i])) return true;
+      // none in the page's own tree: look through the open shadow trees (a checkout built as a web component)
+      var sn = V.sensor;
+      if (sn && typeof sn.composedElements === 'function' && document.documentElement) {
+        var all = sn.composedElements(document.documentElement, 20000).list, seen = 0;
+        for (var n = 0; n < all.length && seen < 40; n++) {
+          if (all[n].matches && all[n].matches(sel)) { seen++; if (usable(all[n])) return true; }
+        }
+      }
     } catch (e) { /* bad selector never throws here */ }
     return false;
   }

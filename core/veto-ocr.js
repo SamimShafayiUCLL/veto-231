@@ -51,12 +51,22 @@
   /* ---------------------------------------------------------------- words Veto reads specially (EN, NL, FR) */
   // Same money grammar as the core (Veto.util.parsePrice reads the amount when the core is loaded): every EU currency +
   // USD/GBP/CHF/CAD, space/dot/comma/apostrophe grouping, either decimal separator, a sign after the symbol.
-  // Money grammar: the same text as veto-core.js (test/money-parse.test.mjs fails when a copy drifts).
+  // money-grammar:begin (the same code lines as in veto-core.js; test/money-parse.test.mjs fails when a copy drifts)
   const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
   const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
   const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
-  const RE_PRICE = new RegExp('(?:' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))', 'i');
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])\\d{1,3}(?:\\.\\d{3})*[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  const PLAIN_INT = '\\d{1,3}(?!\\d|[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d)';
+  const QTY_NOUN_AFTER = '(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel|cards?|shirts?|bottles?|gifts?)(?![a-zà-ÿ])';
+  const QTY_FORM = '(?:(?<=\\s' + CUR_SYM + ')[\\-\\u2212]?\\d|\\s?[\\-\\u2212]?' + NUM + '\\s?' + QTY_NOUN_AFTER +
+    '|(?<=(?<![\\d.,\\x27\\u2019])(?:[1-9]|1\\d|20)\\s?' + CUR + ')\\s?[\\-\\u2212]?' + NUM + '(?=\\s*(?:$|[.,;:!?)\\]])))';
+  const PRICE = '(?:' + PRICE_COMPACT + '|' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM +
+    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
+    '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
+  // money-grammar:end
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:\.\d{3})*)([€£$])(\d{2})$/;
+  const RE_PRICE = new RegExp(PRICE, 'i');
   const RE_PRICE_G = new RegExp(RE_PRICE.source, 'gi');
   // A clock that shows seconds is a timer on its own; "08:15" or "3 u 40 min" only next to countdown words.
   const RE_TIMER_STRONG = /\b\d{1,2}:\d{2}:\d{2}\b|\b\d{1,2}\s?(?:m|min)\s?\d{1,2}\s?(?:s|sec)\b/i;
@@ -100,11 +110,12 @@
     s = String(s || '');
     const m = RE_PRICE.exec(s);
     if (!m) return null;
-    const nm = new RegExp(NUM).exec(m[0]);
+    const cmp = RE_COMPACT_PRICE.exec(m[0]);   // "19€99" is 19.99: major and minor units around the symbol
+    const nm = cmp ? { 0: cmp[1], index: 0 } : new RegExp(NUM).exec(m[0]);
     if (!nm) return null;
-    let amount = amountOfNumeral(nm[0]);
+    let amount = amountOfNumeral(nm[0]) + (cmp ? Number(cmp[3]) / 100 : 0);
     if (!isFinite(amount)) return null;
-    const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
+    const tok = cmp ? cmp[2] : (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
     const currency = CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR');
     if (/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index)) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) amount = -Math.abs(amount);
     return { amount: amount, currency: currency };

@@ -17,7 +17,8 @@ const cands = [process.env.VETO_CHROME,
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium', '/usr/bin/chromium-browser',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
-const BROWSER = cands.find((p) => p && fs.existsSync(p)) || null;
+import { requireBrowser } from './browser-required.mjs';
+const BROWSER = requireBrowser(cands.find((p) => p && fs.existsSync(p)) || null);
 const u = (f) => pathToFileURL(f).href;
 
 test('a banner at the end of a long page is still read (the last buttons are kept past the element cap)', { skip: BROWSER ? false : 'no Chrome or Edge on this machine' }, () => {

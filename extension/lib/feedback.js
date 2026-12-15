@@ -25,6 +25,7 @@
   }
   // A web address becomes its host: no path, no query, no fragment, no user name or password, no port.
   var IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+  var RE_MAIL_LABEL = /^(?:mailto|e-?mail|mail|courriel|e-?post|to|from|cc|bcc|contact|reply-?to|adres|adresse|address)$/i;   // a word that says "an address follows"
   function hostOnly(url) {
     var m = String(url).match(/^(?:[a-z][a-z0-9+.-]*:)?(?:\/\/)?(?:[^\/?#@]*@)?(\[[0-9a-f:.]+\]|[^\/?#:]+)/i);
     if (!m) return '';
@@ -42,13 +43,25 @@
     var s = String(text == null ? '' : text)
       .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠﻿]/g, ' ')
       .replace(/\s+/g, ' ').trim();
-    s = s.replace(/\b(?:[a-z][a-z0-9+.\-]*:\/\/|www\.)[^\s<>"'`]+/gi, function (m) {
+    s = s.replace(/\b(?:[a-z][a-z0-9+.\-]{0,30}:\/\/|www\.)[^\s<>"'`]+/gi, function (m) {
       var tail = (m.match(/[.,;:!?)\]]+$/) || [''])[0];
       var host = hostOnly(m.slice(0, m.length - tail.length));
       return (host || '[link]') + tail;
     });
-    s = s.replace(/(?<![\w@.\-])((?:[a-z0-9\-]+\.)+[a-z]{2,})(?::\d{1,5})?(?:\/[^\s<>"'`]*|[?#][^\s<>"'`]+)/gi, function (m, host) { return host.toLowerCase().replace(/^www\./, ''); });
-    s = s.replace(/[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}/gi, '[email]');
+    // A web address with no scheme that starts with its credentials ("alice:myPass@portal.example/invoice/12?k=xyz"): reduced to the host,
+    // credentials, path, query and fragment gone, before the e-mail rule below can take the "pass@host" part and leave the rest. An address
+    // that is only an address ("anna@mail.example", "mailto:anna@mail.example?subject=Hi") is still an [email].
+    s = s.replace(/(?<![\w@.\-])([a-z0-9._%+\-]{1,100})(?::([^\s@\/?#<>"'`]{1,100}))?@((?:[a-z0-9\-]{1,63}\.){1,8}[a-z]{2,24}|\d{1,3}(?:\.\d{1,3}){3})(?::\d{1,5})?(\/[^\s<>"'`]*|[?#][^\s<>"'`]*)?/gi, function (m, user, pass, host, rest) {
+      const tail = rest ? (rest.match(/[.,;:!?)\]]+$/) || [''])[0] : '';
+      const labelled = RE_MAIL_LABEL.test(user);
+      if (!rest && (!pass || labelled)) return m;                                      // an address on its own: the e-mail rule below
+      if (labelled && pass) return user + ':[email]' + tail;                                // mailto:anna@host?subject=Hi: the address, its query dropped
+      if (!pass && /^[?#]/.test(rest) && !/[=&\/]/.test(rest)) return '[email]' + tail; // "anna@host?" : an address followed by a mark, not a query
+      const h = host.toLowerCase().replace(/^www\./, '');
+      return (IPV4.test(h) ? '[ip]' : h) + tail;
+    });
+    s = s.replace(/(?<![\w@.\-])((?:[a-z0-9\-]{1,63}\.){1,8}[a-z]{2,24})(?::\d{1,5})?(?:\/[^\s<>"'`]*|[?#][^\s<>"'`]+)/gi, function (m, host) { return host.toLowerCase().replace(/^www\./, ''); });
+    s = s.replace(/[a-z0-9._%+\-]{1,64}@(?:[a-z0-9\-]{1,63}\.){1,8}[a-z]{2,24}/gi, '[email]');   // bounded like real addresses, so a long dotted run stays linear
     // IP addresses (v4, and v6 with at least five groups or a "::" gap, so a time like 10:30:15 stays), with any port or path
     s = s.replace(/(?<![\w.:])(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?![\w]|\.\d)(?::\d{1,5})?(?:[\/?#][^\s<>"'`]*)?/g, '[ip]');
     s = s.replace(/\[?(?<![\w:])(?:(?:[0-9a-f]{1,4}:){4,7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5}|::(?:[0-9a-f]{1,4}:){0,5}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}:)(?![\w:])\]?(?::\d{1,5})?(?:[\/?#][^\s<>"'`]*)?/gi, '[ip]');

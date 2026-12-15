@@ -173,6 +173,7 @@
       earlyCancelFeeOther: { en: 'The label says there is a fee to leave early; the page says there is none.', nl: 'Het etiket vermeldt kosten bij vroeg opzeggen; de pagina zegt dat er geen zijn.', fr: 'L’étiquette mentionne des frais de résiliation anticipée ; la page dit qu’il n’y en a pas.', de: 'Das Etikett nennt eine Gebühr fürs vorzeitige Kündigen; die Seite sagt, es gibt keine.' },
       autoRenew: { en: 'The label says the plan does not renew; the terms renew it by itself.', nl: 'Het etiket zegt dat het abonnement niet verlengt; de voorwaarden verlengen het vanzelf.', fr: 'L’étiquette dit que la formule ne se renouvelle pas ; les conditions la renouvellent toute seule.', de: 'Das Etikett sagt, das Abo verlängert sich nicht; die Bedingungen verlängern es von selbst.' },
       autoRenewOther: { en: 'The label says the plan renews; the page says it does not.', nl: 'Het etiket zegt dat het abonnement verlengt; de pagina zegt van niet.', fr: 'L’étiquette dit que la formule se renouvelle ; la page dit que non.', de: 'Das Etikett sagt, das Abo verlängert sich; die Seite sagt, es tut es nicht.' },
+      cancelOnly: { en: 'The label and the page disagree on whether those are the only ways to cancel.', nl: 'Het etiket en de pagina spreken elkaar tegen over de vraag of dit de enige manieren van opzeggen zijn.', fr: 'L’étiquette et la page se contredisent : ces moyens de résilier sont-ils les seuls ?', de: 'Etikett und Seite widersprechen sich darin, ob das die einzigen Kündigungswege sind.' },
       cancel: { en: 'The label offers a way to cancel that the page or its terms do not allow.', nl: 'Het etiket belooft een manier van opzeggen die de pagina of de voorwaarden niet toelaten.', fr: 'L’étiquette promet un moyen de résilier que la page ou les conditions n’autorisent pas.', de: 'Das Etikett nennt einen Kündigungsweg, den die Seite oder ihre Bedingungen nicht erlauben.' },
       humanContact: { en: 'The label promises a contact the page does not give.', nl: 'Het etiket belooft een contact dat de pagina niet geeft.', fr: 'L’étiquette promet un contact que la page ne donne pas.', de: 'Das Etikett verspricht einen Kontakt, den die Seite nicht nennt.' },
       virtualCurrency: { en: 'The label gives a different game-money rate from the page.', nl: 'Het etiket geeft een andere koers voor het speelgeld dan de pagina.', fr: 'L’étiquette donne un autre taux de monnaie virtuelle que la page.', de: 'Das Etikett nennt einen anderen Spielgeld-Kurs als die Seite.' },
@@ -320,7 +321,7 @@
   const RE_FEE_NONE = /sans (?:aucun )?frais|sans pénalité|free of charge|at no (?:extra )?cost|for free|no (?:cancell?ation |exit |early[- ]termination |extra )?(?:fees?|charges?|penalt(?:y|ies))|without (?:any )?(?:fees?|charges?|costs?|penalt(?:y|ies))|kosteloos|zonder (?:extra )?kosten|gratis opzeggen|geen (?:opzeg|extra )?kosten/i;
   const RE_RENEW = /renouvel\w*\s+(?:tacitement|automatiquement)|renouvellement\s+automatique|reconduction\s+tacite|reconduit\w*\s+tacitement|renews?\s+(?:itself\s+)?automatically|automatically\s+renew\w*|auto-?renew\w*|automatisch\s+(?:\w+\s+)?verlengd|automatische\s+verlenging|stilzwijgend\s+verlengd|verlengt\s+(?:zich\s+)?automatisch|renews?\s+(?:every|each)\s+(?:month|year|week)|renouvel\w*\s+chaque\s+(?:mois|année|semaine)|(?:elke|iedere)\s+(?:maand|week|jaar)\s+verlengd/i;
   const RE_STEPS = /mon compte|mon espace|my account|your account|votre compte|mijn account|je account|uw account|account settings|paramètres|instellingen|settings|profil|profile|«|»|>|→/i;
-  const RE_ONLY = /\b(?:uniquement|exclusivement|only|solely|enkel|alleen|uitsluitend|seulement)\b/i;
+  const RE_ONLY = /\b(?:uniquement|exclusivement|only|solely|enkel|alleen|uitsluitend|seulement|nur|ausschlie(?:ß|ss)lich)\b/i;
   const CHANNEL_RES = [
     ['online', /en ligne|\bonline\b|\bin (?:the )?settings\b|dans les paramètres|in de instellingen|in (?:your|the) account|my account|mon compte|mijn account|in de app|dans l['’]app|in the app|self-service|via (?:de|la|the) (?:website|site)/i],
     ['email', /e-?mail|courriel/i],
@@ -879,6 +880,8 @@
     if (a && b && Array.isArray(a.channels) && Array.isArray(b.channels) && b.channels.length) {
       const extra = a.channels.filter(function (ch) { return b.channels.indexOf(ch) < 0; });
       if (extra.length) mm('cancel', 'cancel_channel', a.channels, b.channels, 'cancel');
+      // "only by email" against a page that names no such limit (or the other way round) is a contradiction, not a detail left unchecked
+      else if (typeof a.only === 'boolean' && typeof b.only === 'boolean' && a.only !== b.only) mm('cancel', 'cancel_only', a.only, b.only, 'cancelOnly', a.only ? 'medium' : 'high');
     } else if (a && !b && Array.isArray(a.channels) && a.channels.length && P.cancel && P.cancel.warnings && P.cancel.warnings.length) {
       mm('cancel', 'cancel_channel', a.channels, null, 'cancel');
     }

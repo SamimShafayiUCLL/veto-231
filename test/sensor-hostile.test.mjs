@@ -44,7 +44,8 @@ function findBrowser() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
   return cands.find((p) => p && fs.existsSync(p)) || null;
 }
-const BROWSER = findBrowser();
+import { requireBrowser } from './browser-required.mjs';
+const BROWSER = requireBrowser(findBrowser());
 
 // The page script: for each scene and payload, put the payload into the page (text nodes, or attributes of the controls),
 // read the page, analyse it, mount the sensor, open the card and the pause sheet (by pressing the pay button), use

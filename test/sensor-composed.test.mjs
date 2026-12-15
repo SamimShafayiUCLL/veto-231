@@ -24,7 +24,8 @@ function findBrowser() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
   return cands.find((p) => p && fs.existsSync(p)) || null;
 }
-const BROWSER = findBrowser();
+import { requireBrowser } from './browser-required.mjs';
+const BROWSER = requireBrowser(findBrowser());
 const SKIP = BROWSER ? false : 'no Chrome or Edge found (set VETO_CHROME)';
 
 function runPage(scripts, body) {
@@ -138,19 +139,17 @@ ${FINISH}
     var snap = Veto.sensor.snapshot(app, { url: location.href, title: 'Checkout', pageMarks: false });
     out.rows = snap.elements.map(function (e) { return { id: e.id, role: e.role, text: e.text }; });
     var rep = Veto.analyze(snap, { useTiny: true, context: { minor: false, country: 'BE', lang: 'en' } });
+    // the engine's own output, used as it is: nothing below overwrites the decision or the finding's element ids
     out.codes = rep.findings.map(function (f) { return f.code; });
-    out.findingIds = rep.findings.map(function (f) { return f.elementIds || []; });
+    out.findingIds = rep.findings.map(function (f) { return { code: f.code, ids: f.elementIds || [] }; });
+    out.decision = rep.decision.action;
     var payRow = snap.elements.filter(function (e) { return /Pay EUR/.test(e.text); })[0];
     out.payRow = !!payRow;
     // the sensor resolves ids to elements inside the shadow tree
     out.resolvedPay = !!(payRow && Veto.sensor.elementOf(app, payRow.id) === sr.getElementById('pay'));
-    var r = JSON.parse(JSON.stringify(rep));
-    r.decision = { action: 'pause', pauseSeconds: 0, reasons: [], help: [] };
-    // every finding is pointed at the shadow controls, so an outline can only appear if the highlight resolves them
-    var giftRow = snap.elements.filter(function (e) { return /Gift wrap/.test(e.text); })[0];
-    var ids = [payRow && payRow.id, giftRow && giftRow.id].filter(Boolean);
-    if (!r.findings.length) r.findings = [{ code: 'preticked_addon', severity: 3, elementIds: ids, title: { en: 'A box was ticked for you' }, evidence: [{ source: 'page', quote: 'Gift wrap EUR 3.00', ref: ids[1] }] }];
-    r.findings.forEach(function (f) { f.elementIds = ids.slice(); });
+    var giftRow = snap.elements.filter(function (e) { return e.role === 'checkbox' && /Gift wrap/.test(e.text); })[0];
+    out.giftRowId = giftRow && giftRow.id;
+    var r = rep;
     var m = Veto.sensor.mount(app, r, { lang: 'en', mode: 'none', float: true, dismiss: true, calm: true, pageMarks: false, closedShadow: false, url: location.href });
     await pump(500);
     out.armed = m.pauseState().armed;
@@ -172,12 +171,14 @@ ${FINISH}
     // headless virtual time paints no frames reliably, and the sensor lays out on the next frame: give it a frame clock that always ticks
     window.requestAnimationFrame = function (f) { return setTimeout(function () { f(performance.now()); }, 16); };
     window.cancelAnimationFrame = function (i) { clearTimeout(i); };
+    // The gift box: the engine's own finding points at it (no id is written here). The pay button: no natural finding points at it, so this
+    // one finding is made by hand; it checks the outline mechanism for a control inside a shadow root, nothing about detection.
     var targets = { pay: [payRow, sr.getElementById('pay')], gift: [giftRow, sr.querySelector('label')] }  // the gift box is outlined with its label (the control a person points at);
     for (var name in targets) {
       var row = targets[name][0], el = targets[name][1];
       var rr = JSON.parse(JSON.stringify(rep));
-      rr.decision = { action: 'pause', pauseSeconds: 0, reasons: [], help: [] };
-      rr.findings = [{ code: 'preticked_addon', severity: 3, elementIds: [row.id], title: { en: 'A box was ticked for you' }, evidence: [{ source: 'page', quote: 'Gift wrap EUR 3.00', ref: row.id }] }];
+      if (name === 'pay') rr.findings = [{ code: 'preticked_addon', severity: 3, elementIds: [row.id], title: { en: 'A box was ticked for you' }, evidence: [{ source: 'page', quote: 'Gift wrap EUR 3.00', ref: row.id }] }];
+      else rr.findings = rr.findings.filter(function (f) { return f.code === 'preticked_addon'; });
       var mm = Veto.sensor.mount(app, rr, { lang: 'en', mode: 'markup', float: true, dismiss: true, calm: true, pageMarks: false, closedShadow: false, url: location.href });
       // the layout runs on the next animation frame: wait until the outline layer has been sized (it is 0 x 0 until then)
       for (var w = 0; w < 40 && !(parseFloat(mm.root.querySelector('.ink').getAttribute('width')) > 0); w++) await pump(100);
@@ -202,6 +203,10 @@ test('a checkout built as a web component: the pay button in an open shadow root
   assert.deepEqual(res.errors, []);
   assert.ok(res.payRow, 'the pay button inside the shadow root is in the snapshot: ' + JSON.stringify(res.rows));
   assert.ok(res.resolvedPay, 'its id resolves back to that very button');
+  assert.equal(res.decision, 'pause', 'the engine itself asks for a pause on this page (the decision is not written by the test)');
+  assert.ok(res.codes.includes('preticked_addon'), 'the engine found the pre-ticked box inside the shadow root: ' + res.codes);
+  const gift = res.findingIds.filter((f) => f.code === 'preticked_addon');
+  assert.ok(gift.length === 1 && gift[0].ids.length === 1 && gift[0].ids[0] === res.giftRowId, 'and points at that very box: ' + JSON.stringify(res.findingIds));
   assert.equal(res.armed, true, 'the pause is armed for the commit control');
   assert.equal(res.open, true, 'a press on it is held (the pause sheet is open): ' + JSON.stringify(res));
   assert.equal(res.sentWhileHeld, 0, 'the page did not receive the press while it was held');
@@ -219,5 +224,73 @@ test('a checkout built as a web component: the pay button in an open shadow root
     assert.equal(m.inkVisibility, 'visible');
     assert.ok(parseFloat(m.strokeW) > 0, name + ' outline has a stroke');
     assert.equal(o.other, 0, name + ': the other control got no outline of its own: ' + JSON.stringify(o));
+  }
+});
+
+// ------------------------------------------------------------------------------------------------ 3. a form submitted with no submit button to judge it by
+// Enter in a field handled by a script, or form.requestSubmit() with no argument: a 'submit' event with no submitter. Veto then decides from
+// what the form holds. The form's parts are read through the composed tree, whatever sits in an open shadow root (a web-component pay
+// button) or belongs to the form from outside (<button form="id">). The engine's own report arms the pause; nothing below writes it.
+const FORMS = `(function () {
+${FINISH}
+(async function () {
+  var out = { errors: [], cases: {} };
+  var PAGE = '<h1>Checkout</h1><p>Hurry! Offer ends in 09:59. Only 2 left at this price.</p><p>Total EUR 40.00</p><label><input type="checkbox" checked> Gift wrap EUR 3.00</label>';
+  var CASES = {
+    // [html after the shared page, a function that fills shadow roots / wires the form, the form's id]
+    formInShadow: ['<shop-form></shop-form>', function (a) { a.querySelector('shop-form').attachShadow({ mode: 'open' }).innerHTML = '<form id="f"><input type="text" name="note" aria-label="Note"><button type="submit">Pay EUR 40.00</button></form>'; return a.querySelector('shop-form').shadowRoot.getElementById('f'); }],
+    shadowPayButton: ['<form id="f"><input type="text" name="note" aria-label="Note"><pay-btn></pay-btn></form>', function (a) { a.querySelector('pay-btn').attachShadow({ mode: 'open' }).innerHTML = '<button type="button">Pay EUR 40.00</button>'; return a.querySelector('#f'); }],
+    shadowSubmitButton: ['<form id="f"><input type="text" name="note" aria-label="Note"><pay-btn></pay-btn></form>', function (a) { a.querySelector('pay-btn').attachShadow({ mode: 'open' }).innerHTML = '<button type="submit">Pay EUR 40.00</button>'; return a.querySelector('#f'); }],
+    nestedShadowPay: ['<form id="f"><input type="text" name="note" aria-label="Note"><outer-box></outer-box></form>', function (a) { var o = a.querySelector('outer-box').attachShadow({ mode: 'open' }); o.innerHTML = '<div><inner-box></inner-box></div>'; o.querySelector('inner-box').attachShadow({ mode: 'open' }).innerHTML = '<button type="button">Pay EUR 40.00</button>'; return a.querySelector('#f'); }],
+    outsideSubmitButton: ['<form id="f"><input type="text" name="note" aria-label="Note"></form><button form="f">Pay EUR 40.00</button>', function (a) { return a.querySelector('#f'); }],
+    outsideButton: ['<form id="f"><input type="text" name="note" aria-label="Note"></form><button type="button" form="f">Pay EUR 40.00</button>', function (a) { return a.querySelector('#f'); }],
+    shadowCardField: ['<form id="f"><card-box></card-box><button type="button" id="nx">Continue</button></form>', function (a) { a.querySelector('card-box').attachShadow({ mode: 'open' }).innerHTML = '<input type="text" name="num" autocomplete="cc-number" aria-label="Card number">'; return a.querySelector('#f'); }],
+    // counter-cases: the same shapes with nothing to pay with are not held
+    searchInShadow: ['<form id="f"><search-box></search-box></form>', function (a) { a.querySelector('search-box').attachShadow({ mode: 'open' }).innerHTML = '<input type="search" aria-label="Search the shop"><button type="button">Search</button>'; return a.querySelector('#f'); }],
+    cancelInShadow: ['<form id="f"><input type="text" name="note" aria-label="Note"><pay-btn></pay-btn></form>', function (a) { a.querySelector('pay-btn').attachShadow({ mode: 'open' }).innerHTML = '<button type="button">Cancel</button>'; return a.querySelector('#f'); }],
+    searchForm: ['<form id="f" role="search"><input type="text" name="q" aria-label="Search"><pay-btn></pay-btn></form>', function (a) { a.querySelector('pay-btn').attachShadow({ mode: 'open' }).innerHTML = '<button type="button">Search</button>'; return a.querySelector('#f'); }],
+    outsideSearch: ['<form id="f"><input type="text" name="q" aria-label="Look up"></form><button form="f">Search</button>', function (a) { return a.querySelector('#f'); }]
+  };
+  // the engine's own report for this page must arm the pause (it is not written here)
+  for (var name in CASES) {
+    try {
+      var app = document.createElement('main'); app.id = 'app'; app.innerHTML = PAGE + CASES[name][0]; document.body.appendChild(app);
+      var form = CASES[name][1](app);
+      var sent = 0;
+      form.addEventListener('submit', function (e) { e.preventDefault(); sent++; });
+      var snap = Veto.sensor.snapshot(app, { url: location.href, title: 'Checkout', pageMarks: false });
+      var rep = Veto.analyze(snap, { useTiny: true, context: { minor: false, country: 'BE', lang: 'en' } });
+      var m = Veto.sensor.mount(app, rep, { lang: 'en', mode: 'none', float: true, dismiss: true, calm: true, pageMarks: false, closedShadow: false, trustSynthetic: true, url: location.href });
+      await pump(300);
+      var armed = m.pauseState().armed;
+      form.requestSubmit();   // no submitter: Enter handled by a script, or requestSubmit() with no argument
+      await pump(300);
+      out.cases[name] = { decision: rep.decision.action, armed: armed, open: m.pauseState().open, sent: sent };
+      m.destroy(); app.remove();
+    } catch (e) { out.errors.push(name + ': ' + String(e && e.stack || e)); }
+  }
+  finish(out);
+})();
+})();`;
+
+test('a form submitted with no submit button: its parts are read through open shadow roots and form="id" controls (pay held, honest forms not)', { skip: SKIP }, async (t) => {
+  const res = runPage(CORE, FORMS);
+  assert.deepEqual(res.errors, []);
+  for (const k of ['formInShadow', 'shadowPayButton', 'shadowSubmitButton', 'nestedShadowPay', 'outsideSubmitButton', 'outsideButton', 'shadowCardField']) {
+    await t.test(k + ': held (nothing is sent), the pause is open', () => {
+      const c = res.cases[k];
+      assert.equal(c.decision, 'pause', k + ': the engine arms the pause by itself: ' + JSON.stringify(c));
+      assert.equal(c.armed, true, k + ': ' + JSON.stringify(c));
+      assert.equal(c.open, true, k + ': ' + JSON.stringify(c));
+      assert.equal(c.sent, 0, k + ': the page did not receive the submit while it was held');
+    });
+  }
+  for (const k of ['searchInShadow', 'cancelInShadow', 'searchForm', 'outsideSearch']) {
+    await t.test(k + ': not a purchase, passes (the page receives the submit)', () => {
+      const c = res.cases[k];
+      assert.equal(c.armed, true, k + ': the pause is armed on this page, so a pass is a decision about the form: ' + JSON.stringify(c));
+      assert.equal(c.open, false, k + ': ' + JSON.stringify(c));
+      assert.equal(c.sent, 1, k + ': ' + JSON.stringify(c));
+    });
   }
 });

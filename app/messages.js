@@ -430,6 +430,18 @@
 
     // A paste can be longer than the engine reads. It is not cut in the box: the first part is checked, the rest is
     // counted, said out loud and written under the box, and the verdict can never be "safe" for a message left unread.
+    // Was the text replaced, or only edited? An edit keeps what is common at the start and the end; when most of the old text is gone and
+    // mostly new text stands in its place it is a replacement. A deletion, a typo fix or a paste into the middle is an edit.
+    // (Same rule as replacedText in extension/popup.js; test/ext-msg-omit.test.mjs runs both.)
+    function replacedText(a, b) {
+      a = String(a || ''); b = String(b || '');
+      const max = Math.min(a.length, b.length);
+      let p = 0, q = 0;
+      while (p < max && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+      while (q < max - p && a.charCodeAt(a.length - 1 - q) === b.charCodeAt(b.length - 1 - q)) q++;
+      const kept = p + q, inserted = b.length - kept;
+      return kept * 2 < a.length && inserted > kept;
+    }
     function omitNote(over) {
       const box = $('#mc-omit');
       const msg = over > 0 ? t('omit', { n: MAX_INPUT, m: over }) : '';
@@ -441,7 +453,7 @@
       const full = ta.value;
       const over = Math.max(0, full.length - MAX_INPUT);
       state.text = over ? full.slice(0, MAX_INPUT) : full;
-      const omitMsg = omitNote(over);
+      const omitMsg = omitNote(over + state.omittedExtra);   // what the box overflows plus what a cut share left out before it got here
       if (!ready) { render(); return; }
       if (!state.text.trim()) { stopVoice(); state.result = null; render(); if (announce) live.textContent = t('emptyBody'); return; }
       try { state.result = V.checkMessage(state.text, { lang: state.lang, minor: state.minor, omitted: over + state.omittedExtra }); }
@@ -486,11 +498,9 @@
     ta.addEventListener('input', function (e) {
       if (state.sampleId) { state.sampleId = ''; el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); }); }
       // Text cut from a long share stays counted while the person edits the part that is left: an edit does not bring the rest back.
-      // It is forgotten only when the box is emptied, or a paste replaces what was there (the old opening words are gone).
-      if (state.omittedExtra) {
-        const head = prevValue.slice(0, 40).trim();
-        if (!ta.value.trim() || (e && e.inputType === 'insertFromPaste' && head && ta.value.indexOf(head) < 0)) state.omittedExtra = 0;
-      }
+      // It is forgotten only when the box is emptied, or the text is replaced (a paste, a drop, an autofill: judged from the text, not from
+      // how it got there; the same rule as the extension's popup).
+      if (state.omittedExtra && (!ta.value.trim() || replacedText(prevValue, ta.value))) state.omittedExtra = 0;
       prevValue = ta.value;
       clearTimeout(timer);
       timer = root.setTimeout(function () { if (!disposed) run(false); }, 350);

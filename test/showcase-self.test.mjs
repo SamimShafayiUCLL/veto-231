@@ -21,7 +21,8 @@ function findBrowser() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
   return cands.find((p) => p && fs.existsSync(p)) || null;
 }
-const BROWSER = findBrowser();
+import { requireBrowser } from './browser-required.mjs';
+const BROWSER = requireBrowser(findBrowser());
 
 const VIEWS = ['home', 'playground', 'lens', 'learn', 'messages', 'agent', 'ai', 'scan', 'watch', 'audit', 'lab', 'how', 'pitch'];
 const SCENES = fs.readdirSync(path.join(ROOT, 'scenes')).filter((f) => f.endsWith('.js') && f !== '_site.js')

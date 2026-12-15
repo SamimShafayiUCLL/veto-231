@@ -63,7 +63,8 @@ function findBrowser() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
   return cands.find((p) => p && fs.existsSync(p)) || null;
 }
-const BROWSER = findBrowser();
+import { requireBrowser } from './browser-required.mjs';
+const BROWSER = requireBrowser(findBrowser());
 const row = (name, on) => '<div class="row"><div><b>' + name + '</b> <span>Recommended</span><p>Makes pages load faster for your visitors.</p></div><button role="switch" aria-checked="' + on + '" aria-label="' + name + '"></button></div>';
 const CASES = {
   divTitle: '<header><a href="#">Refer &amp; earn up to $500</a></header><nav><a href="#">Plan details</a></nav><section><div class="t">Settings</div>' + row('Page cache', true) + row('Image compression', true) + row('Maintenance mode', false) + '<button>Flush cache</button></section>',

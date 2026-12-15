@@ -81,7 +81,25 @@ test('20: every claimed detail inside a stated line is checked on its own: term,
   const base = check(p.json, p);
   assert.equal(base.verified, true, JSON.stringify(base.unverifiable) + JSON.stringify(base.mismatches));
   const flip = clone(p.json); flip.lines.cancel.value.only = !flip.lines.cancel.value.only;
-  assert.equal(check(flip, p).verified, false, 'a changed "only" detail is not verified');
+  const fv = check(flip, p);
+  assert.equal(fv.verified, false, 'a changed "only" detail is not verified');
+  assert.equal(fv.ok, false, 'a contradicted "only" is a mismatch, not an unchecked detail: ' + JSON.stringify(fv));
+  assert.ok(fv.mismatches.some((m) => m.field === 'cancel' && m.kind === 'cancel_only'), JSON.stringify(fv.mismatches));
+  assert.ok(!fv.unverifiable.some((u) => u.field === 'cancel'), 'a line that already fails is not also listed as unverifiable');
+  // the other way round: the page limits cancelling to one channel and the label hides it
+  const strict = build('<main><p>€9,99 per month. Cancel by email only with 30 days notice.</p><button>Join</button></main>');
+  assert.equal(check(strict.json, strict).verified, true, 'an honest "only" label is verified');
+  const hide = clone(strict.json); hide.lines.cancel.value.only = false;
+  const hv = check(hide, strict);
+  assert.equal(hv.ok, false);
+  assert.equal(hv.mismatches.find((m) => m.field === 'cancel').severity, 'high', 'hiding a limit is the serious direction');
+  // in every language
+  for (const t of ['<main><p>€9,99 par mois. Résiliation par e-mail uniquement, préavis de 30 jours.</p><button>Rejoindre</button></main>', '<main><p>€9,99 pro Monat. Kündigung nur per E-Mail, Frist 30 Tage.</p><button>Beitreten</button></main>', '<main><p>€9,99 per maand. Opzeggen enkel per e-mail, opzegtermijn 30 dagen.</p><button>Word lid</button></main>']) {
+    const q = build(t);
+    if (!(q.json.lines.cancel && q.json.lines.cancel.value && q.json.lines.cancel.value.only === true)) continue;
+    const h2 = clone(q.json); h2.lines.cancel.value.only = false;
+    assert.equal(check(h2, q).ok, false, t);
+  }
   const addr = clone(p.json); addr.lines.humanContact.value.address = 'nobody@elsewhere.example';
   assert.equal(check(addr, p).verified, false, 'an address the page does not print is not verified');
   const ok = clone(p.json); ok.lines.humanContact.value.address = 'help@club.example';

@@ -218,18 +218,32 @@ function loadAlone(file) {
 const GROUPED = ['1.200,- €', '€ 1.200,-', '€1.200,-', '1.200,-€', "CHF 1'200.–", "1'200.– CHF", '1 200,- €', '€ 1.200.–', '1.200.– €', '1,200.- $', '12.345.678,- €', '19,- €', '€ 19.–'];
 const WORDS = ['9 Franken', '9 francs', '4,50 Euro', 'Euro 4,50', '5 Pfund pro Monat', 'Pfund 5', '199 złoty', '199 zloty', '199 złotych', '1200 forint', '99 Kronen', '99 kroner', '99 kronor'];
 const QTY = ['Buy 2 €30 tickets for €60', 'Buy 3 x €15 tickets', '19,99 € 12 Monate Laufzeit', '3 tickets: 12,50 €', '€5 for 3 tickets'];
-const NOT_PRICES = ['19,99', 'Version 12.5', 'in 2026', 'SEKRET 12', '1 Pfund Butter', 'Fr. 10 Uhr', 'Frankenstein 5', '1.2000 items'];
-const ALL_FIXTURES = CASES.map((c) => c[0]).concat(GROUPED, WORDS, QTY);
+// 15 Dec follow-up: compact notation, the quantity forms, a price with a unit or a multiplier after it (never read as a quantity), currency words
+const COMPACT = ['19€99', 'Pay 19€99', 'Payer 5€50 maintenant', 'Nur 5£50', 'Buy 1.200€50', '2€30'];
+const QTY_FORMS = ['2 € 30', '2 €30', 'Buy 2 € 99 tickets', 'Koop 2 € 99 tickets', 'Acheter 2 € 99 billets', 'Kaufe 2 EUR 99 Tickets', 'Buy 2€ 99', 'Buy iPhone 15 €40'];
+const POSTFIX_THEN_NUMBER = ['Pay 90 € 20 GB', 'Pay 90 € 2 x €15', 'Ticket 9 € 14 Std', 'Zahle 90 € 20 GB', 'Payer 90 € 20 Go', 'Betaal 90 € 20 GB', 'Pay 9 € 14 h', 'Pay 90 € 20 mo', '10 € 15 € 20 €', '20 € 15 jours', 'Pay 9 € 10 % off'];
+const WORDS_MORE = ['9 Pfund', '199 złoty', '1200 forint', 'Pay 99 kroner'];
+const NOT_PRICES = ['19,99', 'Version 12.5', 'in 2026', 'SEKRET 12', '1 Pfund Butter', 'Fr. 10 Uhr', 'Frankenstein 5', '1.2000 items', 'BEUR 12', 'XEUR 12'];
+const ALL_FIXTURES = CASES.map((c) => c[0]).concat(GROUPED, WORDS, QTY, COMPACT, QTY_FORMS, POSTFIX_THEN_NUMBER, WORDS_MORE);
 
-test('the number grammar is the same text in the core and in every standalone copy', () => {
-  const grab = (file, name) => { const m = new RegExp('^\\s*const ' + name + ' = (\'.*\');$', 'm').exec(fs.readFileSync(path.join(ROOT, 'core', file), 'utf8')); return m && m[1]; };
-  const want = { NUM: grab('veto-core.js', 'NUM'), CUR_SYM: grab('veto-core.js', 'CUR_SYM'), CUR_CODE: grab('veto-core.js', 'CUR_CODE') };
-  assert.ok(want.NUM && want.CUR_SYM && want.CUR_CODE);
-  for (const [file, numName] of [['veto-sensor.js', 'NUM'], ['veto-ocr.js', 'NUM'], ['veto-html.js', 'NUM_S']]) {
-    assert.equal(grab(file, numName), want.NUM, file + ' NUM');
-    assert.equal(grab(file, 'CUR_SYM'), want.CUR_SYM, file + ' CUR_SYM');
-    assert.equal(grab(file, 'CUR_CODE'), want.CUR_CODE, file + ' CUR_CODE');
-  }
+const MODULES = ['veto-core.js', 'veto-sensor.js', 'veto-ocr.js', 'veto-html.js', 'veto-diff.js'];
+const grammarOf = (file) => {
+  const t = fs.readFileSync(path.join(ROOT, 'core', file), 'utf8');
+  const i = t.indexOf('// money-grammar:begin'), j = t.indexOf('// money-grammar:end');
+  assert.ok(i >= 0 && j > i, file + ': money-grammar markers');
+  return t.slice(t.indexOf('\n', i) + 1, j).replace(/\r/g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+};
+
+test('the whole money grammar (numeral, currencies, compact, quantity, price) is the same code in the core and in every standalone copy', () => {
+  const want = grammarOf('veto-core.js');
+  for (const name of ['NUM', 'CUR_SYM', 'CUR_CODE', 'CUR', 'PRICE_COMPACT', 'PLAIN_INT', 'QTY_NOUN_AFTER', 'QTY_FORM', 'PRICE']) assert.ok(want.includes('const ' + name + ' = '), 'core has ' + name);
+  for (const file of MODULES.slice(1)) assert.equal(grammarOf(file), want, file + ' money grammar drifted from veto-core.js');
+});
+
+test('the assembled price regex of each standalone copy is the core\'s', () => {
+  const src = (file) => new Function(grammarOf(file) + '; return PRICE;')();
+  const want = src('veto-core.js');
+  for (const file of MODULES.slice(1)) assert.equal(src(file), want, file);
 });
 
 test('standalone sensor: the full fixture list reads like the core', () => {
@@ -241,6 +255,13 @@ test('standalone sensor: the full fixture list reads like the core', () => {
     assert.deepEqual([p.amount, p.currency, !!p.ambiguous], [want.amount, want.currency, !!want.ambiguous], 'sensor alone: ' + s);
   }
   for (const s of NOT_PRICES) assert.equal(alone.parsePrice(s), undefined, 'sensor alone, not a price: ' + s);
+});
+
+test('standalone diff reader: the full fixture list reads like the core', () => {
+  const alone = loadAlone('veto-diff.js').termsDiff;
+  assert.equal(typeof alone._moneyIn, 'function');
+  for (const s of ALL_FIXTURES) assert.equal(JSON.stringify(alone._moneyIn(s).map((p) => [p.amount, p.currency])), JSON.stringify(U.findPrices(s).map((p) => [p.amount, p.currency])), 'diff alone: ' + s);
+  for (const s of NOT_PRICES) assert.equal(alone._moneyIn(s).length, 0, 'diff alone, not a price: ' + s);
 });
 
 test('standalone HTML reader: the full fixture list reads like the core', () => {

@@ -25,7 +25,8 @@ function findBrowser() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
   return cands.find((p) => p && fs.existsSync(p)) || null;
 }
-const BROWSER = findBrowser();
+import { requireBrowser } from './browser-required.mjs';
+const BROWSER = requireBrowser(findBrowser());
 const SKIP = BROWSER ? false : 'no Chrome or Edge found (set VETO_CHROME)';
 
 function runPage(body) {

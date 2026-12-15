@@ -410,10 +410,23 @@
   };
   // Money comes from the engine's one parser (Veto.util.findPrices); the stand-in below follows the same grammar for when the core is
   // not loaded: every EU currency + USD/GBP/CHF/CAD, space/dot/comma/apostrophe grouping, either decimal separator, whole numerals only.
-  const NUM_S = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
-  const CUR_S = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|\\$|£|EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|franken|francs?|SEK|NOK|DKK|PLN|zł|CZK|Kč|HUF|RON|lei|BGN|ISK)';
-  const RE_MONEY = new RegExp('(?:' + CUR_S + '\\s?[\\-\\u2212]?' + NUM_S + '|' + NUM_S + '\\s?' + CUR_S + '(?![a-zà-ÿ\\d]))', 'gi');
-  const CUR_MAP = { '€': 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'au$': 'AUD', '$': 'USD', '£': 'GBP', sfr: 'CHF', franken: 'CHF', franc: 'CHF', francs: 'CHF', 'zł': 'PLN', 'kč': 'CZK', lei: 'RON' };
+  // money-grammar:begin (the same code lines as in veto-core.js; test/money-parse.test.mjs fails when a copy drifts)
+  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
+  const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
+  const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])\\d{1,3}(?:\\.\\d{3})*[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  const PLAIN_INT = '\\d{1,3}(?!\\d|[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d)';
+  const QTY_NOUN_AFTER = '(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel|cards?|shirts?|bottles?|gifts?)(?![a-zà-ÿ])';
+  const QTY_FORM = '(?:(?<=\\s' + CUR_SYM + ')[\\-\\u2212]?\\d|\\s?[\\-\\u2212]?' + NUM + '\\s?' + QTY_NOUN_AFTER +
+    '|(?<=(?<![\\d.,\\x27\\u2019])(?:[1-9]|1\\d|20)\\s?' + CUR + ')\\s?[\\-\\u2212]?' + NUM + '(?=\\s*(?:$|[.,;:!?)\\]])))';
+  const PRICE = '(?:' + PRICE_COMPACT + '|' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM +
+    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
+    '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
+  // money-grammar:end
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:\.\d{3})*)([€£$])(\d{2})$/;
+  const RE_MONEY = new RegExp(PRICE, 'gi');
+  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
   function amountOf(raw) {
     const s = String(raw).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
     const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
@@ -434,11 +447,12 @@
     const re = new RegExp(RE_MONEY.source, 'gi'), out = [];
     let m, k = 0;
     while ((m = re.exec(s)) && k++ < 200) {
-      const nm = new RegExp(NUM_S).exec(m[0]);
+      const cmp = RE_COMPACT_PRICE.exec(m[0]);   // "19€99" is 19.99: major and minor units around the symbol
+      const nm = cmp ? { 0: cmp[1], index: 0 } : new RegExp(NUM).exec(m[0]);
       if (!nm) continue;
-      let amount = amountOf(nm[0]);
+      let amount = amountOf(nm[0]) + (cmp ? Number(cmp[3]) / 100 : 0);
       if (!isFinite(amount)) continue;
-      const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
+      const tok = cmp ? cmp[2] : (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
       if ((/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index))) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) amount = -Math.abs(amount);
       out.push({ amount: amount, currency: CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR'), index: m.index, end: m.index + m[0].length });
     }
@@ -805,6 +819,6 @@
     return hex;
   }
 
-  const termsDiff = { version: ENGINE, segment: segment, extract: extract, compare: compare, wordDiff: wordDiff, similarity: similarity, sha256: sha256, detectLang: detectLang, FIELDS: FIELDS, LABEL: LABEL };
+  const termsDiff = { version: ENGINE, segment: segment, extract: extract, compare: compare, wordDiff: wordDiff, similarity: similarity, sha256: sha256, detectLang: detectLang, FIELDS: FIELDS, LABEL: LABEL, _moneyIn: moneyIn };
   return { diffTerms: diffTerms, termsDiff: termsDiff };
 });

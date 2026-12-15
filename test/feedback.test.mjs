@@ -87,6 +87,44 @@ test('scrub: web addresses keep the host only (no path, query, fragment, user, p
   assert.ok(!/[?#]|\/pay|\/x\/y/.test(scrub('https://a.example/pay?token=abc#frag')));
 });
 
+test('scrub: a scheme-less address that starts with its credentials becomes its host (user, password, path, query, fragment gone)', () => {
+  const cases = [
+    ['See alice:myPass@portal.example/invoice/priv?k=xyz', 'See portal.example'],
+    ['See alice@portal.example/invoice/priv?k=xyz now', 'See portal.example now'],
+    ['open bob.smith:p4ss%21@Intranet.Firm.example:8443/a/b#frag.', 'open intranet.firm.example.'],
+    ['via alice:myPass@www.portal.example/x, then', 'via portal.example, then'],
+    ['alice:myPass@portal.example only', 'portal.example only'],
+    ['login bob:hunter2@10.0.0.5/admin?x=1 failed', 'login [ip] failed'],
+    ['(alice@portal.example/path)', '(portal.example)'],
+    ['alice@portal.example/path?q=1&r=2.', 'portal.example.']
+  ];
+  for (const [input, want] of cases) {
+    const out = scrub(input);
+    assert.equal(out, want, input);
+    assert.ok(!/alice|bob|myPass|hunter2|p4ss|priv|invoice|xyz|admin|\/|\?/.test(out), 'nothing of the credentials, path or query is left: ' + out);
+    assert.equal(scrub(out), out, 'twice: ' + input);
+  }
+});
+
+test('scrub: counter-cases: real e-mail addresses are still [email], and honest text with "@" is not mangled', () => {
+  const emails = [
+    ['write to anna@mail.example now', 'write to [email] now'],
+    ['mail anna.dupont+shop@mail.example.', 'mail [email].'],
+    ['mailto:anna@mail.example', 'mailto:[email]'],
+    ['mailto:anna@mail.example?subject=Hi%20there', 'mailto:[email]'],
+    ['E-mail:anna@mail.example', 'E-mail:[email]'],
+    ['contact: anna@mail.example, bob@work.example', 'contact: [email], [email]'],
+    ['from anna@mail.example; to bob@work.example', 'from [email]; to [email]'],
+    ['anna@mail.example?', '[email]?']
+  ];
+  for (const [input, want] of emails) assert.equal(scrub(input), want, input);
+  // text that has an @ but no address keeps its words
+  for (const s of ['meet @ 5pm at the station', 'cost 3 @ EUR 4.00 each', 'follow @shopname for news', 'login at shop.example, user name is your e-mail']) assert.equal(scrub(s), s, s);
+  // the other web-address rules are unchanged
+  assert.equal(scrub('go to http://user:pw@pay.example:8080/a/b?c=d.'), 'go to pay.example.');
+  assert.equal(scrub('bare shop.example/cart/step2 here'), 'bare shop.example here');
+});
+
 test('scrub: ordinary wording survives (prices, dates, times, counts, percentages, units)', () => {
   const keep = [
     'Only 2 left. Offer ends in 09:59.',
@@ -330,4 +368,15 @@ test('export: hosts in the file are the registrable domain, also for entries an 
   assert.equal(doc.entries[0].host, 'mijnschool.example');
   assert.equal(doc.entries[1].host, 'shop.co.uk');
   assert.equal(doc.entries[2], null);
+});
+
+test('scrub stays linear on long dotted, dashed and @-runs (no regex backtracking blow-up)', () => {
+  for (const s of ['a.b-'.repeat(10000), 'x' + '.y'.repeat(10000), 'a@' + 'b.'.repeat(10000) + 'c', 'ab+.-'.repeat(8000) + '://x']) {
+    const t = performance.now();
+    scrub(s);
+    assert.ok(performance.now() - t < 1500, `${s.slice(0, 12)}…: ${(performance.now() - t).toFixed(0)} ms`);
+  }
+  // still does its job on the bounded shapes
+  assert.equal(scrub('mail anna.de.vries@mail.example.org now'), 'mail [email] now');
+  assert.equal(scrub('see https://a.example/x?y=1'), 'see a.example');
 });

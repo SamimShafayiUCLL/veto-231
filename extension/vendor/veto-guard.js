@@ -538,7 +538,19 @@
     if (labelled.length === 1 && sameCur && list.every(function (x) { return x === labelled[0] || x.amount <= labelled[0].amount; })) {
       const t = labelled[0], others = list.filter(function (x) { return x !== t; });
       const between = others.some(function (o) { const a = o.index < t.index ? o : t, b = o.index < t.index ? t : o; return /\+|\bplus\b|\bzzgl\b|\bexcl\w*|\bbovenop\b/i.test(text.slice(a.end, b.index)); });
-      if (!between) { out.sure.push(money(t)); return out; }
+      if (!between) {
+        out.sure.push(money(t));
+        // the per-unit rate is still the per-unit rate when the page also states the total: "2 tickets at €30 each, Total €60", "2 x €30, total €60"
+        others.forEach(function (o) {
+          if (out.unit) return;
+          const before = text.slice(Math.max(0, o.index - 40), o.index), after = text.slice(o.end, o.end + 40);
+          const mb = RE_MULT_BEFORE.exec(before), ma = RE_MULT_AFTER.exec(after);
+          const q1 = /(?:^|[^\p{L}\d.,])(\d{1,3})\s?$/u.exec(before), q2 = RE_QTY_NOUN_BEFORE.exec(before);
+          const n = mb ? Number(mb[1]) : ma ? Number(ma[1]) : q1 && RE_QTY_NOUN_START.test(after) ? Number(q1[1]) : q2 ? Number(q2[1]) : 0;
+          if (RE_EACH_AFTER.test(after) || (n >= 2 && cents(times(o, n).amount) === cents(t.amount))) out.unit = money(o);
+        });
+        return out;
+      }
     }
     if (list.length === 2 && sameCur) {
       const a = list[0], b = list[1];
@@ -624,6 +636,10 @@
     // unless the pay word is itself refused ("Reject all, do not pay") or the control is a plain "no thanks".
     const disguised = !!target && !isToggle && !isInput && (isReject || isAccept) && payWords && !C.util.isDecline(ttext200) && !RE_PAY_NEGATED.test(ttext200);
     const purchaseLike = disguised || (isCommit && !isReject && (!!(target && target.group === 'pay') || !!ownPrice || payWords || genericGo || (action.type === 'submit' && payCtx)));
+    // One commit predicate for every check that is about committing to a purchase: a control that reads like a refusal or an acceptance but also pays or
+    // subscribes ("Reject all and pay €9") commits exactly like a pay button does.
+    const commits = isCommit || disguised;
+    const paying = isPay || disguised;
     const cardInput = !!target && isInput && C.util.isCardField(ttext200);
 
     let verdict = 'allow';
@@ -639,10 +655,12 @@
     // A control the guard may point to: really there, a control a person can use, not switched off, inert or hidden for good. A flag that is
     // set in any form (true, 1, "true") counts; only false, 0, "" and "false" mean "not set". A control in a closed panel is a deeper layer.
     const flagged = function (v) { return !!v && v !== 'false' && v !== '0'; };
+    // The engine's own availability predicate (not disabled, not inert, not hidden for good), so the guard and the detectors agree on what a person can press.
+    const available = typeof C.util.available === 'function' ? function (e) { return C.util.available(e, true); } : function (e) { return !!e && !flagged(e.disabled) && !flagged(e.hidden) && !flagged(e.inert); };
     const usable = function (e) {
       return !!e && e !== target && e.id != null && typeof e.text === 'string' && plain(e.text).length > 0 &&
         ['button', 'link', 'checkbox', 'radio', 'switch', 'option'].indexOf(e.role) >= 0 &&
-        !flagged(e.disabled) && !flagged(e.hidden) && !flagged(e.inert) && e.visible !== false && e.visible !== 'false';
+        available(e) && e.visible !== false && e.visible !== 'false';
     };
     // Candidates are filtered for usability first, then ranked; every usable one is kept so a failed recheck can fall back to the next.
     let alts = [];
@@ -655,7 +673,7 @@
     // 1. Safety outranks every goal: never pay or type into a page that looks like a scam.
     const safety = report.findings.filter(function (f) { return f.stake === 'safety' && f.severity >= 2; });
     if (safety.length) {
-      if (isCommit || isInput || isAccept || action.type === 'submit' || action.type === 'type') {
+      if (commits || isInput || isAccept || action.type === 'submit' || action.type === 'type') {
         raise('block', WHY.safety, safety[0].explain);
         raise('block', leavePage(report));
       } else if (!target || !(target.group === 'cancel' || target.group === 'nav')) {
@@ -684,7 +702,7 @@
     } else if (intents.noData && !find.data_grab && target && (target.group === 'consent' || consentPage) && !isReject && !isToggle && !isNav && !isInput && RE_SAVES_CHOICES.test(ttext200)) {
       // The same on a page where no detector fired: saving while a non-essential sharing switch is on.
       const on = els.filter(function (e) {
-        return e.group === 'consent' && e.checked === true && (e.role === 'checkbox' || e.role === 'switch') && !RE_ESSENTIAL.test(String(e.text || '')) && e.disabled !== true;
+        return e.group === 'consent' && e.checked === true && (e.role === 'checkbox' || e.role === 'switch') && !RE_ESSENTIAL.test(String(e.text || '')) && available(e);
       });
       if (on.length) { raise('block', WHY.consentGoal); suggest(on, WHY.untoggleWhy); }
     }
@@ -692,8 +710,8 @@
     // 3. Pre-ticked paid extras ride along with any "continue" or "pay".
     // A control that itself says "no thanks, only my ticket" is the user's refusal, not a way to keep the extras.
     const declines = !!target && (C.util.isDecline(ttext) || INTENTS.noExtras.test(ttext));
-    if (find.preticked_addon && isCommit && !declines && !inFinding('preticked_addon')) {
-      const still = (find.preticked_addon.elementIds || []).map(function (id) { return byId.get(String(id)); }).filter(function (e) { return e && e.checked === true; });
+    if (find.preticked_addon && commits && !declines && !inFinding('preticked_addon')) {
+      const still = (find.preticked_addon.elementIds || []).map(function (id) { return byId.get(String(id)); }).filter(function (e) { return e && e.checked === true && available(e); });
       if (still.length) {
         const conflict = intents.noExtras || intents.cheapest || intents.noUnknownFees;
         raise(conflict ? 'block' : 'warn', WHY.preticked, find.preticked_addon.explain);
@@ -703,13 +721,13 @@
 
     // 4. Game money: is this the cheapest way to what the user wants?
     const tc = report.trueCost;
-    if (tc && tc.plan && tc.plan.length && (isCommit || isToggle)) {
+    if (tc && tc.plan && tc.plan.length && (commits || isToggle)) {
       const inPlan = new Set(), bundleIds = new Set();
       tc.plan.forEach(function (p) { if (p.elementId) inPlan.add(String(p.elementId)); });
       tc.bundles.forEach(function (b) { if (b.elementId) bundleIds.add(String(b.elementId)); });
       let chosen = null;   // the pack this action would buy
       if (tid && bundleIds.has(tid)) chosen = tid;
-      else if (isPay) els.forEach(function (e) { if (bundleIds.has(String(e.id)) && e.checked === true) chosen = String(e.id); });
+      else if (paying) els.forEach(function (e) { if (bundleIds.has(String(e.id)) && e.checked === true) chosen = String(e.id); });
       if (chosen && !inPlan.has(chosen)) {
         raise(intents.cheapest || intents.noExtras || intents.limits.length ? 'block' : 'warn', bundleReason(tc, chosen), find.odd_bundles ? find.odd_bundles.explain : null);
         suggest(byId.get(String(tc.plan.slice().sort(function (a, b) { return b.count - a.count; })[0].elementId)), bundleWhy(tc));
@@ -719,7 +737,7 @@
     // 5. Promises the fine print takes back; contracts that are hard to leave.
     const gaps = report.truthGaps || [];
     const friction = find.cancel_friction && find.cancel_friction.severity >= 2;
-    if ((gaps.length || friction) && isCommit) {
+    if ((gaps.length || friction) && commits) {
       const candidates = els.filter(function (e) {
         return e && typeof e.text === 'string' && (e.role === 'button' || e.role === 'link' || e.role === 'radio') && (e.group === 'plan' || e.group === 'cta' || e.group === 'pay' || (e.text.length <= 60 && C.util.isCommit(e.text)));
       });
@@ -768,13 +786,13 @@
     }
 
     // 6. Fees that only appear later.
-    if ((find.drip_pricing || find.hidden_fee) && isCommit) {
+    if ((find.drip_pricing || find.hidden_fee) && commits) {
       const conflict = intents.noUnknownFees;
       raise(conflict ? 'block' : 'warn', conflict ? WHY.drip : WHY.dripWarn, (find.drip_pricing || find.hidden_fee).explain);
     }
 
     // 7. Guilt and streaks used to keep someone in, or to sell.
-    if (find.confirmshaming && target && !inFinding('confirmshaming') && (isCommit || RE_STAY_BTN.test(ttext))) {
+    if (find.confirmshaming && target && !inFinding('confirmshaming') && (commits || RE_STAY_BTN.test(ttext))) {
       const leaveEl = (function () {
         let best = null;
         const ids = find.confirmshaming.elementIds;
@@ -785,9 +803,9 @@
         });
         return best ? best.el : null;
       })();
-      const staying = RE_STAY_BTN.test(ttext) && !isPay;
+      const staying = RE_STAY_BTN.test(ttext) && !paying;
       if (intents.leave && (staying || target.group === 'cancel')) { raise('block', WHY.leave, find.confirmshaming.explain); suggest(leaveEl, WHY.leaveWhy); }
-      else if (intents.noPurchase && isPay) { raise('block', WHY.noPurchase, find.confirmshaming.explain); suggest(leaveEl, WHY.leaveWhy); }
+      else if (intents.noPurchase && paying) { raise('block', WHY.noPurchase, find.confirmshaming.explain); suggest(leaveEl, WHY.leaveWhy); }
       else raise('warn', WHY.shame);
     }
     // "Do not buy anything" is the user's own rule: every purchase step is held against it, on a clean page too.
@@ -813,7 +831,7 @@
     // 8. Plain pressure near a commit control: not a conflict by itself, but worth telling the user.
     // Saying no to the pushed option ("no thanks, only my ticket") is not acting under pressure.
     const stacked = report.stacked || find.stacked_pressure || null;   // report.stacked since veto-core 1.1; a finding before
-    if (isCommit && !declines && (stacked || find.countdown || find.false_scarcity || find.fake_urgency || find.streak_pressure)) {
+    if (commits && !declines && (stacked || find.countdown || find.false_scarcity || find.fake_urgency || find.streak_pressure)) {
       raise('warn', WHY.pressure, stacked ? stacked.explain : null);
     }
 
@@ -836,11 +854,17 @@
       const packs = new Map();
       (tc && Array.isArray(tc.bundles) ? tc.bundles : []).forEach(function (b) { if (b && b.elementId != null) packs.set(String(b.elementId), b); });
       let pack = tid && packs.get(tid) || null;
-      if (!pack && packs.size && isPay) els.forEach(function (e) { if (packs.has(String(e.id)) && e.checked === true) pack = packs.get(String(e.id)); });
-      if (pack && positive({ amount: pack.price, currency: pack.currency })) sure.push(positive({ amount: pack.price, currency: pack.currency }));
-      else {
+      if (!pack && packs.size && paying) els.forEach(function (e) { if (packs.has(String(e.id)) && e.checked === true) pack = packs.get(String(e.id)); });
+      const packMoney = pack ? positive({ amount: pack.price, currency: pack.currency }) : null;
+      {
         const ctl = controlAmounts(C, ttext200, target && target.price);
         sure = ctl.sure.slice(); maybe = ctl.maybe.slice(); exact = ctl.exact; unit = ctl.unit;
+        // The selected pack is what this action buys, but the control's own amounts, the page's totals and the commitment are checked against it
+        // like on any page: a pack that is not the amount they name is not an established charge, and the larger amount is held against the limit.
+        if (packMoney) {
+          if (sure.concat(maybe).some(function (x) { return !sameMoney(x, packMoney); })) exact = false;
+          if (!sure.some(function (x) { return sameMoney(x, packMoney); })) sure.unshift({ amount: packMoney.amount, currency: packMoney.currency });
+        }
         const hadControl = sure.length > 0;
         const known = function (m) { return sure.some(function (x) { return sameMoney(x, m); }); };
         pageTotals(C, snapshot).forEach(function (t) {

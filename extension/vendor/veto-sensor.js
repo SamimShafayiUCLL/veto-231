@@ -86,12 +86,22 @@
   // Money: the engine's one parser (Veto.util.parsePrice / findPrices, in veto-core.js) reads every price when the core is
   // loaded; the stand-in below follows the same grammar for when it is not (every EU currency + USD/GBP/CHF/CAD,
   // space/dot/comma/apostrophe grouping, either decimal separator, signs, a bare dollar read as USD).
-  // Money grammar: the same text as veto-core.js (test/money-parse.test.mjs fails when a copy drifts).
+  // money-grammar:begin (the same code lines as in veto-core.js; test/money-parse.test.mjs fails when a copy drifts)
   const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
   const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
   const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
-  const CUR_S = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
-  const PRICE_RE = new RegExp('(?:' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM + '|' + NUM + '\\s?' + CUR_S + '(?![a-zà-ÿ\\d]))', 'i');
+  const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])\\d{1,3}(?:\\.\\d{3})*[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  const PLAIN_INT = '\\d{1,3}(?!\\d|[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d)';
+  const QTY_NOUN_AFTER = '(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel|cards?|shirts?|bottles?|gifts?)(?![a-zà-ÿ])';
+  const QTY_FORM = '(?:(?<=\\s' + CUR_SYM + ')[\\-\\u2212]?\\d|\\s?[\\-\\u2212]?' + NUM + '\\s?' + QTY_NOUN_AFTER +
+    '|(?<=(?<![\\d.,\\x27\\u2019])(?:[1-9]|1\\d|20)\\s?' + CUR + ')\\s?[\\-\\u2212]?' + NUM + '(?=\\s*(?:$|[.,;:!?)\\]])))';
+  const PRICE = '(?:' + PRICE_COMPACT + '|' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM +
+    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
+    '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
+  // money-grammar:end
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:\.\d{3})*)([€£$])(\d{2})$/;
+  const PRICE_RE = new RegExp(PRICE, 'i');
   const PRICE_HINT = /(€|\bEUR\b|\bCHF\b|\beuros?\b|\bfranken\b|\bfrancs?\b|\bpfund\b|\bkr(?:onen|oner|onor)\b|\bz[łl]oty|\bz[łl]otych\b|\bforints?\b|\$|£|\b(?:USD|CAD|AUD|GBP|SEK|NOK|DKK|PLN|CZK|HUF|RON|BGN|ISK)\b|zł|Kč|\blei\b|\bSFr)/i;
   const CLOCK_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/;
   const TIMER_CUE = /\b(ends?|ending|left|remaining|expires?|hurry|countdown|nog|eindigt|loopt af|resterend|resterende|binnen|plus que|reste|restant|expire|termine|encore|within|noch|endet|läuft ab|verbleibend|nur noch|innerhalb|bleiben|restzeit|angebot endet)\b/i;
@@ -109,11 +119,12 @@
   }
   const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
   function priceOfMatch(m, s) {
-    const nm = new RegExp(NUM).exec(m[0]);
+    const cmp = RE_COMPACT_PRICE.exec(m[0]);   // "19€99" is 19.99: major and minor units around the symbol
+    const nm = cmp ? { 0: cmp[1], index: 0 } : new RegExp(NUM).exec(m[0]);
     if (!nm) return undefined;
-    let amount = parseAmount(nm[0]);
+    let amount = parseAmount(nm[0]) + (cmp ? Number(cmp[3]) / 100 : 0);
     if (!isFinite(amount)) return undefined;
-    const tok = (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
+    const tok = cmp ? cmp[2] : (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
     const out = { amount: Math.round(amount * 100) / 100, currency: CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR') };
     if (/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index)) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) { out.amount = -Math.abs(out.amount); out.negative = true; }
     if (tok === '$' || tok === 'kronen' || tok === 'kroner' || tok === 'kronor') out.ambiguous = true;
@@ -351,7 +362,7 @@
       chain.push(e);
       const c = parseColor(win.getComputedStyle(e).backgroundColor);
       if (c && c[3] > 0.5) { res = c; break; }
-      e = e.parentElement;
+      e = parentOf(e);
     }
     if (!res) res = [255, 255, 255, 1];
     for (let i = 0; i < chain.length; i++) cache.set(chain[i], res);
@@ -362,7 +373,7 @@
     if (cs.visibility === 'hidden' || cs.display === 'none') return 0;
     const area = rect.width * rect.height;
     if (!(area > 0)) return 0;
-    const under = effBg(el.parentElement, win, cache);
+    const under = effBg(parentOf(el), win, cache);
     const own = parseColor(cs.backgroundColor);
     let filled = false, pop = 1;
     if (own && own[3] > 0.5) { const c = contrast(own, under); if (c > 1.15) { filled = true; pop = Math.max(c, 1.6); } }
@@ -577,8 +588,8 @@
   // A long list of boxes that are mostly empty is a filter or a choice list ("Parking 70", "Free WiFi 173"):
   // what the person ticks there is their own search, not something the site switched on.
   function facetOf(el, cache) {
-    let p = el.parentElement;
-    for (let up = 0; up < 5 && p; up++, p = p.parentElement) {
+    let p = parentOf(el);
+    for (let up = 0; up < 5 && p; up++, p = parentOf(p)) {
       if (cache.has(p)) { if (cache.get(p) !== null) return cache.get(p); continue; }
       const boxes = p.querySelectorAll(BOX_SEL);
       if (boxes.length >= 5) {
@@ -603,8 +614,8 @@
   function groupFromBox(el) {
     const own = textOf(el).length;
     const form = el.closest ? el.closest('form') : null;
-    let p = el.parentElement;
-    for (let up = 0; up < 6 && p && p.nodeName !== 'BODY'; up++, p = p.parentElement) {
+    let p = parentOf(el);
+    for (let up = 0; up < 6 && p && p.nodeName !== 'BODY'; up++, p = parentOf(p)) {
       if ((p.textContent || '').length > 2000) break;   // a cheap native length first: a big ancestor is never walked
       const t = textOf(p);   // then the privacy-aware text: what a person typed in a box nearby never steers the group
       const atForm = form && p === form;
@@ -639,10 +650,23 @@
     return n;
   }
   // Inert as a browser treats it: the attribute on the control or on any ancestor, through shadow roots (closest() stops at a boundary).
-  function inertComposed(el) {
+  // The walk ends at the scanned root (rootEl itself still counts): what holds the page from OUTSIDE it (a host that keeps a rendered copy
+  // off screen and inert, a frame, a dialog's backdrop) is not the page's own say, so a snapshot reads the same wherever the page sits.
+  // Without a root (a form asked on its own) the walk goes to the top.
+  function inertComposed(el, rootEl) {
     for (let p = el, k = 0; p && p.nodeType === 1; p = parentOf(p), k++) {
       if (p.hasAttribute('inert')) return true;
+      if (p === rootEl) return false;
       if (k > 100000) return true;   // a chain that cannot be followed to its end is not trusted to be available
+    }
+    return false;
+  }
+  // The same walk for the two attributes that take a control out of use: inert, and aria-hidden="true" (a decorative copy).
+  function blockedComposed(el, rootEl) {
+    for (let p = el, k = 0; p && p.nodeType === 1; p = parentOf(p), k++) {
+      if (p.hasAttribute('inert') || p.getAttribute('aria-hidden') === 'true') return true;
+      if (p === rootEl) return false;
+      if (k > 100000) return true;
     }
     return false;
   }
@@ -670,10 +694,20 @@
     const ml = parseInt(e.getAttribute('maxlength'), 10);
     return (e.getAttribute('inputmode') || '').toLowerCase() === 'numeric' && ml >= 13 && ml <= 23;
   }
-  function formAsksCard(form) {
+  // Every element that belongs to a form as a person meets it: what stands under it in the page's tree and in each open shadow tree
+  // (querySelector stops at a shadow boundary), and the controls that belong to it from outside (<button form="id">: form.elements).
+  // The one place the composed form questions go through: card fields, search fields, submit buttons, commit controls.
+  function formParts(form, limit) {
     let list = [];
-    try { list = composedElements(form, 500).list; } catch (e) { list = []; }
-    try { const fe = form.elements; if (fe) for (let i = 0; i < fe.length && i < 200; i++) list.push(fe[i]); } catch (e) { /* ignore */ }
+    try { list = composedElements(form, limit || 500).list.slice(); } catch (e) { list = []; }
+    try {
+      const fe = form.elements;
+      if (fe) { const seen = new Set(list); for (let i = 0; i < fe.length && i < 200; i++) if (!seen.has(fe[i])) list.push(fe[i]); }
+    } catch (e) { /* ignore */ }
+    return list;
+  }
+  function formAsksCard(form) {
+    const list = formParts(form, 500);
     for (let i = 0; i < list.length; i++) if (cardField(list[i]) && !inertComposed(list[i])) return true;
     return false;
   }
@@ -681,8 +715,13 @@
   function isSearchForm(form) {
     const role = (form.getAttribute('role') || '').toLowerCase();
     if (role === 'search') return true;
-    try { if (form.querySelector('input[type="search"],[role="searchbox"]')) return true; } catch (e) { /* ignore */ }
-    return !!(form.closest && form.closest('[role="search"]'));
+    const list = formParts(form, 500);
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (e.getAttribute && (((e.getAttribute('type') || '').toLowerCase() === 'search' && e.tagName.toUpperCase() === 'INPUT') || (e.getAttribute('role') || '').toLowerCase() === 'searchbox')) return true;
+    }
+    for (let p = form, k = 0; p && p.nodeType === 1 && k < 100; p = parentOf(p), k++) if ((p.getAttribute('role') || '').toLowerCase() === 'search') return true;
+    return false;
   }
   function parentOf(n) { return n.parentElement || (n.parentNode && n.parentNode.host) || null; }
   // Is node inside rootEl, counting open shadow trees as part of their host? `rootEl.contains` stops at a shadow boundary, so a control
@@ -797,12 +836,13 @@
     try { found = n.querySelectorAll ? n.querySelectorAll(LIVE_SEL) : []; } catch (e) { return false; }
     const test = function (e) {
       if (e.disabled || isOverlay(e)) return false;
-      return !(e.closest && e.closest('[aria-hidden="true"],[inert]'));
+      return !blockedComposed(e, EX_ROOT);
     };
     if (n.nodeType === 1 && n.matches && n.matches(LIVE_SEL) && test(n)) return true;
     for (let i = 0; i < found.length && i < 100; i++) if (test(found[i])) return true;
     return false;
   }
+  let EX_ROOT = null;   // the root exampleMap() is reading: what sits above it does not decide whether a control in it is usable
   let ASK_BUDGET = 0;   // elements one exampleMap() may still look into (bounded work on a page full of "example" headings)
   function asksDom(n) {
     const list = [n];
@@ -812,7 +852,7 @@
     for (let i = 0; i < found.length && i < 300; i++) list.push(found[i]);
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
-      if (e.nodeType !== 1 || isOverlay(e) || e.disabled || (e.closest && e.closest('[inert]'))) continue;   // a disabled or inert control asks nothing
+      if (e.nodeType !== 1 || isOverlay(e) || e.disabled || inertComposed(e, EX_ROOT)) continue;   // a disabled or inert control asks nothing
       const tag = e.tagName.toUpperCase();
       if (tag === 'INPUT' || tag === 'TEXTAREA') {
         const ty = (e.getAttribute('type') || 'text').toLowerCase();
@@ -842,6 +882,7 @@
     const take = new Set();
     const headed = new Set();   // siblings already part of an example heading's unit: a repeated heading adds nothing twice
     ASK_BUDGET = 20000;
+    EX_ROOT = rootEl;
     for (let i = 0; i < list.length && i < 4000 && units.length < MAX_EX_UNITS; i++) {
       const el = list[i];
       if (isOverlay(el)) continue;
@@ -901,7 +942,7 @@
   function exampleOf(el, rootEl, ex) {
     if (!ex.map.size) return null;
     let found = null;
-    for (let p = el, k = 0; p && k < 80; p = p.parentElement, k++) {
+    for (let p = el, k = 0; p && k < 80; p = parentOf(p), k++) {
       const u = ex.map.get(p);
       if (u) found = u;
       if (p === rootEl) break;
@@ -909,7 +950,7 @@
     return found;
   }
   function exampleOuter(node, rootEl, ex) {
-    for (let p = node.parentElement, k = 0; p && k < 80; p = p.parentElement, k++) { if (ex.map.has(p)) return false; if (p === rootEl) break; }
+    for (let p = parentOf(node), k = 0; p && k < 80; p = parentOf(p), k++) { if (ex.map.has(p)) return false; if (p === rootEl) break; }
     return true;
   }
   /** examples(rootEl) -> the page elements Veto treats as examples (for "show the examples") */
@@ -1187,7 +1228,7 @@
       if (CONTROL_ROLES.has(it.role)) {
         try {
           if (el.matches(':disabled') || (el.getAttribute('aria-disabled') === 'true' && !/^(?:BUTTON|INPUT|SELECT|TEXTAREA|OPTION)$/.test(it.tag))) row.disabled = true;
-          if (inertComposed(el)) row.inert = true;
+          if (inertComposed(el, rootEl)) row.inert = true;
           if (hiddenForGood(el, win)) row.hidden = true;
         } catch (e) { /* an element that cannot be asked is read as available */ }
       }
@@ -2143,8 +2184,8 @@
     // the text colour is the better clue (light text sits on a dark picture).
     function onDark(el) {
       try {
-        const start = el.parentElement || el;
-        for (let e = start, k = 0; e && e.nodeType === 1 && k < 40; e = e.parentElement, k++) {
+        const start = parentOf(el) || el;
+        for (let e = start, k = 0; e && e.nodeType === 1 && k < 40; e = parentOf(e), k++) {
           const cs = win.getComputedStyle(e);
           const c = parseColor(cs.backgroundColor);
           if (c && c[3] > 0.5) return lum(c) < 0.18;
@@ -2250,7 +2291,7 @@
       // (like .browser) traps it, so then the card and the pause box are placed by script instead.
       st.vclip = [];
       let trap = null, found = false;
-      for (let p = host.parentElement, k = 0; p && p !== doc.documentElement && k < 60; p = p.parentElement, k++) {
+      for (let p = parentOf(host), k = 0; p && p !== doc.documentElement && k < 60; p = parentOf(p), k++) {
         if (p === doc.body && docRoot) break;
         const cs = win.getComputedStyle(p);
         const ox = cs.overflowX, oy = cs.overflowY;
@@ -3046,7 +3087,7 @@
         if (packs.length > 1 && P0.pending.el) {
           // the same price on two packs: the control the reader pressed is, or sits inside, one pack's element
           const ids = [];
-          for (let q = P0.pending.el, k = 0; q && k < 6; q = q.parentElement, k++) { const v = markAttr(q, 'data-veto-id') || q.id; if (v) ids.push(String(v)); }
+          for (let q = P0.pending.el, k = 0; q && k < 6; q = parentOf(q), k++) { const v = markAttr(q, 'data-veto-id') || q.id; if (v) ids.push(String(v)); }
           packs = packs.filter(function (b) { return b.elementId != null && ids.indexOf(String(b.elementId)) >= 0; });
         }
         const left = packs.length === 1 && typeof item.units === 'number' ? packs[0].units + (Number(T.balance) || 0) - item.units : null;
@@ -3499,12 +3540,11 @@
     // when it holds a commit control of its own (the page's report already says a pause is wanted, which is the transaction evidence).
     // A search or navigation form is none of these, whatever else the page shows: a total elsewhere on the page does not make it one.
     function paymentForm(form) {
-      const g = PAGE_MARKS ? (form.closest('[data-veto-group]') || form.querySelector('[data-veto-group="pay"]')) : null;
+      const g = PAGE_MARKS ? (markClosest(form, 'data-veto-group') || formParts(form, 500).filter(function (e) { return e.getAttribute && e.getAttribute('data-veto-group') === 'pay'; })[0]) : null;
       if (g && String(g.getAttribute('data-veto-group')).toLowerCase() === 'pay') return true;
       if (formAsksCard(form)) return true;
       if (isSearchForm(form)) return false;
-      let list = [];
-      try { list = form.querySelectorAll('button,input[type="button"],[role="button"],a[href]'); } catch (e) { list = []; }
+      const list = formParts(form, 500).filter(function (e) { return e.matches && e.matches('button,input[type="button"],[role="button"],a[href]'); });
       for (let i = 0; i < list.length && i < 100; i++) if (list[i] !== host && isCommitCtl(list[i])) return true;
       return false;
     }
@@ -3524,7 +3564,7 @@
           // No submitter (Enter in a field handled by a script, form.requestSubmit() with no argument, a form with no submit button at all).
           // The first submit button, if it is a commit control, is the step. Otherwise the form itself is the step when it is a payment
           // form: marked as one by the page, or asking for a card, or carrying a commit control or a total of its own.
-          const first = form.querySelector('button:not([type]),button[type=submit],input[type=submit],input[type=image]');
+          const first = formParts(form, 500).filter(function (e) { return e.matches && e.matches('button:not([type]),button[type=submit],input[type=submit],input[type=image]'); })[0];
           if (first && pausesAt(first)) ctl = first;
           else {
             if (gapOnly() || !paymentForm(form)) return null;
@@ -3720,7 +3760,7 @@
         d.items.forEach(function (it) {
           if (k++ >= 40) return;
           if (!st.floating && !docRoot) {
-            for (let p = it.el, j = 0; p && p !== rootEl && j < 30; p = p.parentElement, j++) {
+            for (let p = it.el, j = 0; p && p !== rootEl && j < 30; p = parentOf(p), j++) {
               const pos = win.getComputedStyle(p).position;
               if (pos === 'fixed' || pos === 'sticky') { st.floating = true; break; }
             }
@@ -3862,7 +3902,9 @@
       mount: mount,
       watch: watch,
       parsePrice: parsePrice,
-      textOf: textOf
+      textOf: textOf,
+      composedElements: composedElements,   // the one composed-tree walk (open shadow roots entered), shared with the extension's field checks
+      parentOf: parentOf
     }
   };
 });

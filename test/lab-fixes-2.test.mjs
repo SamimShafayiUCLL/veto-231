@@ -201,7 +201,8 @@ function findBrowser() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
   return cands.find((p) => p && fs.existsSync(p)) || null;
 }
-const BROWSER = findBrowser();
+import { requireBrowser } from './browser-required.mjs';
+const BROWSER = requireBrowser(findBrowser());
 const HID_CASES = {
   tabs: '<div role="tablist"><button role="tab" id="t1" aria-selected="true">Business</button><button role="tab" id="t2" aria-selected="false">Personal</button></div>' +
     '<div role="tabpanel" aria-labelledby="t1"><p>Starter</p><p><span>$</span><span>4</span> <span>per month / per user billed annually</span></p><button>Start Free Trial</button></div>' +

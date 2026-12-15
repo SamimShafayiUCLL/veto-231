@@ -21,7 +21,8 @@ function findBrowser() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
   return cands.find((p) => p && fs.existsSync(p)) || null;
 }
-const BROWSER = findBrowser();
+import { requireBrowser } from './browser-required.mjs';
+const BROWSER = requireBrowser(findBrowser());
 const SKIP = BROWSER ? false : 'no Chrome or Edge found (set VETO_CHROME)';
 
 // An in-memory stand-in for the extension APIs; the "tab" answers the selection request with whatever the test sets in window.__sel.
@@ -169,5 +170,128 @@ test('extension message check: a long paste, a long selection and a re-check nev
     assert.equal(res.clearBox, ''); assert.equal(res.clearNote, '');
     assert.equal(res.afterClear.omitted, 0); assert.equal(res.afterClear.incomplete, false);
     assert.equal(res.reselect.omitted, 12345 - 8000);
+  });
+});
+
+// ------------------------------------------------------------------------------------------------ the website's own #messages view (app/messages.js)
+// Same rule, but run on the real view: a shared 10 000-character text is cut at 8 000, the 2 000 left out are counted, said under the box
+// for as long as they are unread, and forgotten only when the text is replaced (a paste, a drop, an autofill: judged from the text itself).
+const VIEW_SCRIPTS = ['core/veto-i18n.js', 'core/veto-tiny-weights.js', 'core/veto-tiny.js', 'core/veto-core.js', 'core/veto-msg.js', 'app/messages.js'];
+const VIEW_PAGE = `(async function () {
+  var out = { errors: [], calls: [] };
+  function pump(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function finish(o) { var pre = document.createElement('pre'); pre.id = 'veto-result'; pre.textContent = btoa(unescape(encodeURIComponent(JSON.stringify(o)))); document.body.appendChild(pre); }
+  try {
+    var real = Veto.checkMessage;
+    Veto.checkMessage = function (text, o) { var r = real.apply(this, arguments); out.calls.push({ len: text.length, omitted: o && o.omitted, verdict: r.verdict, incomplete: !!r.incomplete }); return r; };
+    var ok = 'Hi, are we still on for dinner at seven? I booked the table near the station. ';
+    var long = (ok.repeat(140) + 'END').slice(0, 10000);   // a 10 000-character share
+    var view = Veto.views.filter(function (v) { return v.id === 'messages'; })[0];
+    var host = document.getElementById('app');
+    function mountShared(text) {
+      sessionStorage.setItem('veto-share-text', text);
+      var off = view.mount(host, { settings: { lang: 'en', minor: false }, route: {} });
+      return off;
+    }
+    var q = function (s) { return document.querySelector(s); };
+    var last = function () { return out.calls[out.calls.length - 1]; };
+    var note = function () { var n = q('#mc-omit'); return n && !n.hidden ? n.textContent : ''; };
+    var box = function () { return q('textarea').value.length; };
+    function type(fn, inputType) { var ta = q('#mc-form textarea') || q('textarea'); ta.value = fn(ta.value); ta.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: inputType || 'insertText' })); return ta; }
+
+    // 1. a shared long text: 8000 read, 2000 counted and said
+    var off = mountShared(long); await pump(100);
+    out.shared = { box: (q('textarea') || {}).value.length, note: note(), call: last() };
+    // 2. a deletion of a few characters: still 2000 unread, the note stays, the verdict is made with them
+    type(function (v) { return v.slice(0, v.length - 5); }, 'deleteContentBackward'); await pump(500);
+    out.deleted = { note: note(), call: last(), boxLen: box() };
+    // 3. a typed word in the middle, a one-character fix: edits, not replacements
+    type(function (v) { return v.slice(0, 500) + 'please ' + v.slice(500); }); await pump(500);
+    out.typed = { note: note(), call: last(), boxLen: box() };
+    // 4. a box that overflows on top of the cut share: the note adds both
+    type(function (v) { return v + ok.repeat(20); }); await pump(500);
+    out.overflow = { note: note(), call: last(), boxLen: q('textarea').value.length };
+    // 5. a drop or an autofill that replaces everything (no insertFromPaste): the count belongs to the old text and goes
+    type(function () { return 'Your parcel is held at the depot, please pick it up on Tuesday with your ID.'; }, 'insertFromDrop'); await pump(500);
+    out.replaced = { note: note(), call: last() };
+    off();
+    // 6. the same with an empty inputType (an autofill) and with insertReplacementText
+    var off2 = mountShared(long); await pump(100);
+    type(function () { return 'Another message, quite different: lunch at noon on Friday, my treat.'; }, ''); await pump(500);
+    out.autofill = { note: note(), call: last() };
+    off2();
+    // 7. a replacement through paste still clears it (the old rule), a paste into the middle does not
+    var off3 = mountShared(long); await pump(100);
+    type(function (v) { return v.slice(0, 300) + 'PASTED WORDS HERE ' + v.slice(300); }, 'insertFromPaste'); await pump(500);
+    out.pasteMiddle = { note: note(), call: last(), boxLen: box() };
+    type(function () { return 'A fresh message that replaces the whole box, nothing like the one before.'; }, 'insertFromPaste'); await pump(500);
+    out.pasteReplace = { note: note(), call: last() };
+    off3();
+    // 8. the box emptied, and Clear
+    var off4 = mountShared(long); await pump(100);
+    type(function () { return ''; }, 'deleteContentBackward'); await pump(500);
+    out.emptied = { note: note() };
+    type(function () { return ok; }); await pump(500);
+    out.afterEmptied = last();
+    off4();
+    var off5 = mountShared(long); await pump(100);
+    q('#mc-clear').click(); await pump(500);
+    out.cleared = { box: q('textarea').value, note: note() };
+    type(function () { return ok; }); await pump(500);
+    out.afterCleared = last();
+    off5();
+  } catch (e) { out.errors.push(String(e && e.stack || e)); }
+  finish(out);
+})();`;
+
+function runView() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-msgv-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'page.js'), VIEW_PAGE);
+    fs.writeFileSync(path.join(dir, 'page.html'), '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>messages</title></head><body><div id="app"></div>' +
+      VIEW_SCRIPTS.map((s) => '<script src="' + u(path.join(ROOT, s)) + '"></script>').join('') + '<script src="page.js"></script></body></html>');
+    const r = spawnSync(BROWSER, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', '--allow-file-access-from-files', '--user-data-dir=' + path.join(dir, 'profile'),
+      '--window-size=900,900', '--virtual-time-budget=40000', '--dump-dom', u(path.join(dir, 'page.html')) + '#messages'], { encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
+    const m = /<pre id="veto-result"[^>]*>([^<]*)<\/pre>/.exec(r.stdout || '');
+    assert.ok(m, 'the page produced no result (browser exit ' + r.status + ')\n' + String(r.stderr || '').slice(-400));
+    return JSON.parse(Buffer.from(m[1], 'base64').toString('utf8'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+test('website #messages view (app/messages.js itself): a cut share keeps its omitted count, in the note and in the check, until the text is replaced', { skip: SKIP }, async (t) => {
+  const res = runView();
+  assert.deepEqual(res.errors, []);
+  await t.test('a 10 000-character share: 8 000 read, the 2 000 left out are counted and said', () => {
+    assert.equal(res.shared.box, 8000);
+    assert.equal(res.shared.call.omitted, 2000, JSON.stringify(res.shared.call));
+    assert.ok(res.shared.call.incomplete && res.shared.call.verdict !== 'safe');
+    assert.match(res.shared.note, /2000|2,000|2 000/, 'the note under the box names the left-out part: ' + res.shared.note);
+  });
+  await t.test('deleting a few characters or typing in the middle does not bring the rest back: the note stays and the check keeps the count', () => {
+    for (const k of ['deleted', 'typed']) {
+      assert.equal(res[k].call.omitted, 2000 + Math.max(0, res[k].boxLen - 8000), k + ': ' + JSON.stringify(res[k].call));
+      assert.ok(res[k].call.incomplete && res[k].call.verdict !== 'safe', k);
+      assert.match(res[k].note, /20\d\d|2,0\d\d|2 0\d\d/, k + ': the note is still on screen: "' + res[k].note + '"');
+    }
+  });
+  await t.test('a box that also overflows: the note and the check add both', () => {
+    assert.ok(res.overflow.boxLen > 8000, String(res.overflow.boxLen));
+    assert.equal(res.overflow.call.len, 8000);
+    assert.equal(res.overflow.call.omitted, 2000 + (res.overflow.boxLen - 8000), JSON.stringify(res.overflow.call));
+    const n = Number(String(res.overflow.note).match(/(\d[\d,.   ]*)(?=[^\d]*$)/)[1].replace(/\D/g, ''));
+    assert.equal(n, res.overflow.call.omitted, 'the number in the note is the total left out: ' + res.overflow.note);
+  });
+  await t.test('a replacement is judged from the text, not from how it arrived: a drop and an autofill clear the count', () => {
+    for (const k of ['replaced', 'autofill', 'pasteReplace']) {
+      assert.equal(res[k].call.omitted, 0, k + ': ' + JSON.stringify(res[k].call));
+      assert.equal(res[k].call.incomplete, false, k);
+      assert.equal(res[k].note, '', k + ': no stale note');
+    }
+  });
+  await t.test('a paste into the middle is an edit (the count stays); emptied box and Clear forget it', () => {
+    assert.equal(res.pasteMiddle.call.omitted, 2000 + Math.max(0, res.pasteMiddle.boxLen - 8000), JSON.stringify(res.pasteMiddle.call));
+    assert.match(res.pasteMiddle.note, /20\d\d/);
+    assert.equal(res.emptied.note, ''); assert.equal(res.afterEmptied.omitted, 0);
+    assert.equal(res.cleared.box, ''); assert.equal(res.cleared.note, ''); assert.equal(res.afterCleared.omitted, 0);
   });
 });

@@ -122,7 +122,8 @@ function findBrowser() {
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge'];
   return cands.find((p) => p && fs.existsSync(p)) || null;
 }
-const BROWSER = findBrowser();
+import { requireBrowser } from './browser-required.mjs';
+const BROWSER = requireBrowser(findBrowser());
 test('14: the live sensor marks disabled and inert controls, and the engine then reads the banner like the static reader does', { skip: BROWSER ? false : 'no Chrome or Edge found (set VETO_CHROME)' }, () => {
   const u = (p) => pathToFileURL(p).href;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'veto-avail-'));
