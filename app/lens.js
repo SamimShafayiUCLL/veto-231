@@ -910,7 +910,8 @@
       });
     }
     function quoteHTML(q, terms) {
-      return '<span class="q">' + esc(q) + '</span>';
+      // a quote from a shipped sample page gets its English gloss; text read from the person's own image is never glossed
+      return V.gloss ? V.gloss.block(q, '', 'q') : '<span class="q">' + esc(q) + '</span>';
     }
     function renderPanel(announce) {
       var r = state.report, snap = state.snapshot;

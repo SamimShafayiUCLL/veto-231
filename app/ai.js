@@ -145,6 +145,13 @@
     (kids || []).forEach(function (c) { if (c != null && c !== '') f.appendChild(typeof c === 'object' ? c : d.createTextNode(String(c))); });
     return f;
   }
+  // a quote from the page: its own wording, then an English gloss when the table has one (text only, escaped by Veto.gloss)
+  function quoteNode(text, cls) {
+    var g = V.gloss, lg = g && g.langOf(text), en = g && g.en(text);
+    var kids = [h('span', { class: cls || null, lang: lg || null, text: text })];
+    if (en) kids.push(h('span', { class: 'gloss', lang: 'en', text: 'In English: \u201c' + en + '\u201d' }));
+    return frag(kids);
+  }
   function fill(el, kids) { el.textContent = ''; el.appendChild(frag(kids)); return el; }
   function num(v) { return typeof v === 'number' && isFinite(v) ? String(v) : ''; }
 
@@ -168,7 +175,7 @@
         return h('li', null, [
           h('b', { text: pick(f.title, lang) }), ' ',
           h('span', { class: 'meta', text: (f.pattern || '') + ', severity ' + num(f.severity) }),
-          qt ? h('span', { class: 'q', text: qt }) : null,
+          qt ? quoteNode(qt, 'q') : null,
           qt && e.source === 'terms' ? h('span', { class: 'meta', text: 'in the small print' }) : null
         ]);
       })));
@@ -177,6 +184,13 @@
     var tc = report.trueCost;
     if (tc && tc.spend) kids.push(h('p', { class: 'small', style: 'margin:6px 0 0', text: 'True cost: ' + money(tc.spend, lang) + (tc.leftoverUnits ? ', ' + num(tc.leftoverUnits) + ' ' + String(tc.unit || '') + ' left over' : '') + '.' }));
     return frag(kids);
+  }
+
+  // a quoted phrase from a fixed foreign page (in the gloss table): its language, and the English gloss after it
+  function foreignLang(text) { return (V.gloss && V.gloss.langOf(text)) || ''; }
+  function glossTail(text) {
+    var g = V.gloss && V.gloss.en(text);
+    return g ? h('span', { class: 'gloss-i', lang: 'en', text: ' (\u201c' + g + '\u201d)' }) : null;
   }
 
   /* The text with every checked token marked: red = not in the report, green underline = found. */
@@ -188,9 +202,12 @@
       if (it.index < pos) return;
       kids.push(text.slice(pos, it.index));
       var seg = text.slice(it.index, it.index + len);
+      var ql = it.kind === 'quote' ? foreignLang(seg) : '';   // a quote from a foreign page keeps its wording; English gloss after it
+      var lp = ql ? { lang: ql } : null;
       kids.push(it.ok
-        ? h('span', { class: 'ai-hl-ok' }, [seg, h('span', { class: 'sr', text: ' (found in the report)' })])
-        : h('mark', { class: 'ai-hl-bad' }, [seg, h('span', { class: 'sr', text: ' (not in the report)' })]));
+        ? h('span', Object.assign({ class: 'ai-hl-ok' }, lp), [seg, h('span', { class: 'sr', lang: 'en', text: ' (found in the report)' })])
+        : h('mark', Object.assign({ class: 'ai-hl-bad' }, lp), [seg, h('span', { class: 'sr', lang: 'en', text: ' (not in the report)' })]));
+      if (ql) kids.push(glossTail(seg));
       pos = it.index + len;
     });
     kids.push(text.slice(pos));
@@ -202,7 +219,8 @@
     if (!items.length) return h('p', { class: 'small', style: 'margin:10px 0 0', text: 'No amounts, dates, durations, contacts or quotes in this text, so there is nothing to compare.' });
     return h('ul', { class: 'ai-tok', 'aria-label': 'Checked items' }, items.map(function (it) {
       var label = it.kind === 'quote' ? '“' + it.text + '”' : it.text;
-      return h('li', { class: it.ok ? 'yes' : 'no' }, [h('b', { text: label }), ' ', h('span', { class: 'st', text: it.ok ? 'in the report' : 'not in the report' })]);
+      var ql = it.kind === 'quote' ? foreignLang(it.text) : '';
+      return h('li', { class: it.ok ? 'yes' : 'no' }, [h('b', { text: label, lang: ql || null }), ql ? glossTail(it.text) : null, ' ', h('span', { class: 'st', text: it.ok ? 'in the report' : 'not in the report' })]);
     }));
   }
 
@@ -371,7 +389,7 @@
         '</div>' +
         '<div class="ai-cols" data-veto-example>' +
           '<section class="ai-col" aria-labelledby="ai-c1"><h3 id="ai-c1">What the rules found</h3><div class="ai-rep"></div>' +
-            '<details><summary>Raw report (JSON)</summary><pre tabindex="0" class="ai-json"></pre></details></section>' +
+            '<details><summary>Raw report (JSON)</summary><pre tabindex="0" class="ai-json" data-gloss-exempt></pre></details></section>' +
           '<section class="ai-col" aria-labelledby="ai-c2"><h3 id="ai-c2">What the model gets</h3>' +
             '<p class="small">Only the report: not the page, not your settings. <span class="ai-psize"></span></p>' +
             '<details><summary>Instructions (system)</summary><pre tabindex="0" class="ai-sys"></pre></details>' +
@@ -447,6 +465,7 @@
       var t = template(report, state.lang, { minor: state.minor });
       textEl.setAttribute('lang', state.lang);
       textEl.textContent = t;
+      if (V.gloss) V.gloss.annotate(textEl, '');
       fill(ranEl, [chip('mark', state.lang, s('rules', state.lang)), note ? h('span', { class: 'small', text: note }) : null]);
       return t;
     }
@@ -463,6 +482,7 @@
       sysEl.textContent = prompt.system;
       userEl.textContent = prompt.user;
       userEl.setAttribute('lang', state.lang);
+      if (V.gloss) V.gloss.annotate(userEl, scene().lang);
       sizeEl.textContent = (prompt.system.length + prompt.user.length).toLocaleString('en-IE') + ' characters in total.';
       whyEl.textContent = '';
       showTemplate('');
@@ -497,6 +517,7 @@
       stopBtn.hidden = false;
       whyEl.textContent = '';
       textEl.textContent = '';
+      if (V.gloss) V.gloss.clear(textEl);
       textEl.setAttribute('aria-busy', 'true');
       textEl.setAttribute('lang', snap.lang);
       fill(ranEl, [h('span', { class: 'ai-chip', text: 'Chrome’s built-in model is writing. You see its text only after it has been checked…' })]);
@@ -522,6 +543,7 @@
       if (res.ok) {
         textEl.setAttribute('lang', snap.lang);
         textEl.textContent = text;
+        if (V.gloss) V.gloss.annotate(textEl, '');
         fill(ranEl, [chip('ok', snap.lang, s('checked', snap.lang)), h('span', { class: 'small', text: engineName + ', ' + Math.round(ms / 100) / 10 + ' s. ' + checkedNote(res) })]);
         whyEl.textContent = '';
       } else {

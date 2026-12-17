@@ -321,7 +321,7 @@
         html += plain(pos, m.a);
         const nums = m.nums.sort(function (x, y) { return x - y; });
         html += '<mark>' + plain(m.a, m.b) + '</mark>' +
-          '<span class="mc-ref"><span class="sr">(' + esc(nums.map(function (k) { return t('note', { n: k }); }).join(', ')) + ')</span><span aria-hidden="true">' + nums.join(',') + '</span></span>';
+          '<span class="mc-ref"><span class="sr" lang="' + state.lang + '">(' + esc(nums.map(function (k) { return t('note', { n: k }); }).join(', ')) + ')</span><span aria-hidden="true">' + nums.join(',') + '</span></span>';
         pos = m.b;
       });
       html += plain(pos, n);
@@ -330,8 +330,8 @@
     function riskWord(risk) { return t('risk_' + risk); }
     // a link is never clickable: its host in bold, the risk word after it
     function linkInline(l) {
-      return '<span class="mc-link r-' + esc(l.risk) + '"><b aria-hidden="true">' + esc(l.host) + '</b> <small aria-hidden="true">(' + esc(riskWord(l.risk)) + ')</small>' +
-        '<span class="sr">' + esc(t('linkSr', { host: l.host, risk: riskWord(l.risk) })) + '</span></span>';
+      return '<span class="mc-link r-' + esc(l.risk) + '"><b aria-hidden="true">' + esc(l.host) + '</b> <small aria-hidden="true" lang="' + state.lang + '">(' + esc(riskWord(l.risk)) + ')</small>' +
+        '<span class="sr" lang="' + state.lang + '">' + esc(t('linkSr', { host: l.host, risk: riskWord(l.risk) })) + '</span></span>';
     }
 
     function fmtMs(ms) {
@@ -355,9 +355,11 @@
       const vTitle = t('v_' + v);
       const vClass = v === 'safe' ? ' good' : (v === 'scam' || v === 'danger') ? ' bad' : '';
       let h = '';
+      // the message's language: the engine's guess, unless the text is a known sample in another language
+      const bubbleLang = (V.gloss && V.gloss.langOf(text, r.lang)) || r.lang || '';
       // the message, as it arrived
       h += '<p class="sr">' + esc(t('from')) + '</p>' +
-        '<p class="mc-bubble"' + (/^(?:en|nl|fr|de)$/.test(r.lang || '') ? ' lang="' + r.lang + '"' : '') + '>' + bubbleHTML(text, r) + '</p>';
+        '<p class="mc-bubble"' + (/^(?:en|nl|fr|de)$/.test(bubbleLang) ? ' lang="' + bubbleLang + '"' : '') + '>' + bubbleHTML(text, r) + '</p>' + (V.gloss ? V.gloss.line(text, bubbleLang) : '');
       // verdict: for a threat the calm, non-blaming line comes first
       h += '<div class="mc-v mc-v-' + esc(v) + '">' +
         (v === 'danger' && r.lead ? '<p class="mc-lead">' + esc(pick(r.lead)) + '</p>' : '') +
@@ -398,7 +400,7 @@
           return '<li><b><span class="sr">' + esc(t('note', { n: i + 1 })) + ': </span>' + esc(pick(f.title)) + '</b>' +
             '<p>' + esc(pick(f.explain)) + ' <span class="q">' + esc(pick(f.ask)) + '</span></p>' +
             f.evidence.filter(function (e) { const k = e.quote; if (seen[k]) return false; seen[k] = 1; return true; })
-              .map(function (e) { return '<p class="mc-quote"><span class="q">' + esc(e.quote) + '</span></p>'; }).join('') + '</li>';
+              .map(function (e) { return '<p class="mc-quote">' + (V.gloss ? V.gloss.block(e.quote, bubbleLang, 'q') : '<span class="q">' + esc(e.quote) + '</span>') + '</p>'; }).join('') + '</li>';
         }).join('') + '</ol>';
       } else h += '<p>' + esc(t('nothingMarked')) + '</p>';
       h += '</div>';

@@ -32,15 +32,15 @@
     '.ag-pin{position:absolute;z-index:6;pointer-events:none;border-radius:3px;outline-offset:4px}',
     '.ag-pin.alone{outline:2px solid #a4262c}',
     '.ag-pin.veto{outline:2px solid #2233c4}',
-    '.ag-pin>span{position:absolute;left:-6px;top:-34px;font:600 13px/1 var(--font);padding:5px 8px;white-space:nowrap;background:#fff;border-left:3px solid currentColor}',
+    '.ag-pin>span{position:absolute;left:-6px;top:-34px;font:600 13px/1 var(--font);padding:5px 8px;white-space:nowrap;background:#fff;border:1.5px solid currentColor;border-radius:3px}',
     '.ag-pin.alone>span{color:#a4262c}',
     '.ag-pin.veto>span{top:auto;bottom:-36px;color:#2233c4}',
     '.ag-prevnote{font-size:14px;color:var(--mute);margin:8px 0 0}',
     '.ag-prevnote:empty{display:none}',
     '.ag-col h3{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;margin:0 0 10px}',
     '.ag-col h3 .ag-ms{font-size:14px;font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums}',
-    '.ag-log{list-style:none;margin:0;padding:14px 16px;background:var(--sub);border-left:3px solid #a4262c;font:14px/1.55 var(--mono);min-height:120px}',
-    '.ag-col.veto .ag-log{border-left-color:#2233c4}',
+    '.ag-log{list-style:none;margin:0;padding:14px 16px;background:var(--sub);border:1.5px solid #a4262c;border-radius:6px;font:14px/1.55 var(--mono);min-height:120px}',
+    '.ag-col.veto .ag-log{border-color:#2233c4}',
     ':root.big-text .ag-log{font-size:16px}',
     '.ag-log>li{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 1ch;padding:2px 0}',
     '.ag-log>li::before{content:"agent \\203A";color:var(--mute)}',
@@ -890,6 +890,8 @@
       var goal = r.task ? pick(r.task.goal, 'en') + (r.task.synthesized ? ' (the page’s main action)' : '') : '';
       meta.appendChild(h('p', { class: 'ag-goal' }, [h('b', null, 'Goal:'), goal]));
       var who = s.kind === 'control' ? 'An honest page: Veto should stay quiet' : [s.who || '', s.stake ? ' · at stake: ' + s.stake : ''];
+      var pageLang = { nl: 'Dutch', fr: 'French', de: 'German' }[s.lang];
+      if (pageLang) who = (Array.isArray(who) ? who : [who]).concat(' · Page in ' + pageLang + '.');
       meta.appendChild(h('p', { class: 'small' }, who));
     }
 
@@ -1197,6 +1199,7 @@
       cardTitle.textContent = r ? (r.scene.name || r.scene.id) : '';
       var text = r && !r.error ? r.card : '';
       cardPre.textContent = text || 'No card: the guard did not produce a report for this page.';
+      if (text && V.gloss) V.gloss.annotate(cardPre, r.scene.lang);
       cardLen.textContent = text ? fmtInt(text.length) + ' characters' : '';
       cardStatus.textContent = '';
     }

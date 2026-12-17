@@ -5,6 +5,8 @@
 (function (root) {
   'use strict';
   var V = root.Veto = root.Veto || {};
+  // a message or excerpt shown as evidence: its own wording, then an English gloss when the table has one (app/gloss.js)
+  function gm(text, lang) { return V.gloss ? V.gloss.block(text, lang, 'msg-t') : '<span class="msg-t">' + String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>'; }
 
   var STYLE_ID = 'veto-lab-style';
   var PATTERN_IDS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'];
@@ -708,11 +710,11 @@
         (miss.length ? '<details><summary>Not as the audit found (' + miss.length + ')</summary><ul>' + miss.map(function (x) {
           return '<li><b>' + esc(x.c.sector) + '</b>, ' + (x.held ? 'held out' : 'dev') + ': expected ' + esc(expectWords(x.c)) + '; Veto found ' +
             esc(x.j.kinds.length || x.j.codes.length ? x.j.kinds.concat(x.j.codes).join(', ') : 'nothing') + (x.j.err ? ' (' + esc(x.j.err) + ')' : '') +
-            '<span class="msg-t">' + esc(x.c.claim) + '</span></li>';
+            gm(x.c.claim, x.c.lang) + '</li>';
         }).join('') + '</ul></details>' : '') +
         '<details><summary>All ' + o.n + ' excerpts</summary><div class="scroll"><table class="stack"><thead><tr><th>Excerpt</th><th>Set</th><th>Expected</th><th>Veto</th></tr></thead><tbody>' +
           o.list.map(function (x) {
-            return '<tr class="' + (x.j.ok ? '' : 'fail') + '"><td data-l="Excerpt"><b>' + esc(x.c.sector) + '</b>, ' + esc(String(x.c.lang || '').toUpperCase()) + '<span class="msg-t" lang="' + esc(x.c.lang || 'en') + '">' + esc(x.c.claim) + '</span></td>' +
+            return '<tr class="' + (x.j.ok ? '' : 'fail') + '"><td data-l="Excerpt"><b>' + esc(x.c.sector) + '</b>, ' + esc(String(x.c.lang || '').toUpperCase()) + gm(x.c.claim, x.c.lang || 'en') + '</td>' +
               '<td data-l="Set">' + (x.held ? 'held out' : 'dev') + '</td><td data-l="Expected">' + esc(expectWords(x.c)) + '</td>' +
               '<td data-l="Veto">' + res(x.j.ok, 'as expected', 'not as expected') + '</td></tr>';
           }).join('') + '</tbody></table></div></details>';
@@ -769,12 +771,12 @@
         '<p class="src">Bold counts got the expected verdict; underlined counts got a different one.</p>' +
         (wrong.length
           ? '<details><summary>Messages not as expected (' + wrong.length + ')</summary><ul>' + wrong.map(function (x) {
-              return '<li><b>' + esc(x.c.id) + '</b>: expected ' + esc(x.want.join(' or ')) + ', got ' + esc(x.got) + (x.err ? ' (' + esc(x.err) + ')' : '') + '<span class="msg-t">' + esc(x.c.text) + '</span></li>';
+              return '<li><b>' + esc(x.c.id) + '</b>: expected ' + esc(x.want.join(' or ')) + ', got ' + esc(x.got) + (x.err ? ' (' + esc(x.err) + ')' : '') + gm(x.c.text, x.c.lang) + '</li>';
             }).join('') + '</ul></details>'
           : '<p class="small" style="margin-top:10px">Every message got the verdict we expected.</p>') +
         '<details><summary>All ' + m.n + ' messages</summary><div class="scroll"><table class="stack"><thead><tr><th>Message</th><th>Expected</th><th>Got</th><th class="num">ms</th></tr></thead><tbody>' +
           m.list.map(function (x) {
-            return '<tr class="' + (x.ok ? '' : 'fail') + '"><td data-l="Message"><b>' + esc(x.c.id) + '</b>' + (x.c.minor ? ', under 16' : '') + '<span class="msg-t">' + esc(x.c.text) + '</span></td>' +
+            return '<tr class="' + (x.ok ? '' : 'fail') + '"><td data-l="Message"><b>' + esc(x.c.id) + '</b>' + (x.c.minor ? ', under 16' : '') + gm(x.c.text, x.c.lang) + '</td>' +
               '<td data-l="Expected">' + esc(x.want.join(' or ')) + '</td><td data-l="Got">' + res(x.ok, x.got, x.got) + '</td><td class="num" data-l="ms">' + fmtMs(x.ms) + '</td></tr>';
           }).join('') + '</tbody></table></div></details>';
     }
@@ -1034,7 +1036,7 @@
             '<input type="text" id="lab-try-in" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Any short sentence in EN, NL or FR"></label>' +
             '<div class="row"><button type="button" class="btn secondary small" data-act="score">Score it</button>' +
             '<span class="small">or try:</span>' +
-            EXAMPLES.map(function (x, i) { return '<button type="button" class="link ex" data-ex="' + i + '" lang="' + x.lang + '">' + esc(x.text.length > 28 ? x.text.slice(0, 27) + '…' : x.text) + '</button>'; }).join('') +
+            EXAMPLES.map(function (x, i) { return '<button type="button" class="link ex" data-ex="' + i + '" lang="' + x.lang + '">' + esc(x.text.length > 28 ? x.text.slice(0, 27) + '…' : x.text) + '</button>' + (V.gloss ? V.gloss.tail(x.text, x.lang) : ''); }).join('') +
             '</div><div class="lab-try-out" aria-live="polite"></div></div>'
           : '');
     }

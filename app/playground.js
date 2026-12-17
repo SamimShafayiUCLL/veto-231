@@ -58,7 +58,7 @@
     '.pg-main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px 36px;align-items:start;margin-top:24px}',
     '.pg-side{position:sticky;top:72px;max-height:calc(100vh - 88px);overflow:auto;overscroll-behavior:contain;padding-right:4px}',
     '@media(max-width:1100px){.pg-main{grid-template-columns:minmax(0,1fr)}.pg-side{position:static;max-height:none;overflow:visible;border-top:1px solid var(--rule);padding-top:20px}}',
-    '.pg-jump{display:none;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:0 0 10px;padding:10px 14px;border-left:3px solid var(--find);background:var(--find-bg)}',
+    '.pg-jump{display:none;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:0 0 10px;padding:10px 14px;border-radius:4px;background:var(--find-bg)}',
     '.pg-jump.off{border-color:var(--rule);background:var(--sub)}',
     '@media(max-width:1100px){.pg-jump:not([hidden]){display:flex}}',
     '.pg-jump button{font:inherit;background:none;border:0;padding:6px 0;min-height:40px;color:var(--act);text-decoration:underline;text-underline-offset:3px;cursor:pointer}',
@@ -293,7 +293,7 @@
             '<details class="pg-raw">' +
               '<summary>Show the raw report (for developers)</summary>' +
               '<div class="row"><button type="button" class="link" data-act="copy">Copy JSON</button><span class="small pg-copy-status" role="status"></span></div>' +
-              '<pre tabindex="0" aria-label="Raw report JSON"><code class="pg-json">No report yet.</code></pre>' +
+              '<pre tabindex="0" aria-label="Raw report JSON" data-gloss-exempt><code class="pg-json">No report yet.</code></pre>' +
             '</details>' +
             '<div class="pg-log" hidden><h3>What you chose</h3><ul class="pg-log-list"></ul></div>' +
           '</aside>' +
@@ -581,6 +581,9 @@
       if (!report) { liveEl.innerHTML = '<p class="pg-verdict off">Reading the page.</p>'; bodyEl.innerHTML = ''; return; }
 
       var r = report, lang = state.lang, h = [];
+      /* quotes from the page keep the page's own wording; an English gloss follows them (app/gloss.js) */
+      var sceneLang = (sceneById(state.sceneId) || {}).lang;
+      function qh(text, cls) { return V.gloss ? V.gloss.block(text, sceneLang, cls || 'q') : '<span class="' + (cls || 'q') + '">' + esc(text) + '</span>'; }
       liveEl.innerHTML = verdictHtml(r);
 
       /* why: decision reasons */
@@ -623,7 +626,7 @@
           return '<li class="pg-f"' + (meta ? ' title="' + esc(pick(meta.name, 'en')) + '"' : '') + '>' +
             '<b>' + esc(pick(f.title, lang) || f.code) + '</b>' +
             (f.explain ? '<p>' + esc(pick(f.explain, lang)) + '</p>' : '') +
-            (ev && ev.quote ? '<span class="q">' + esc(ev.quote) + '</span>' : '') +
+            (ev && ev.quote ? qh(ev.quote) : '') +
             (f.ask ? '<p class="ask">' + esc(pick(f.ask, lang)) + '</p>' : '') +
             (target ? '<button type="button" class="link pg-show" data-show="' + esc(target) + '" data-i="' + i + '">Show on the page</button>' : '') +
           '</li>';
@@ -635,8 +638,8 @@
       if (gs.length) {
         h.push('<h3>Claim vs fine print</h3>' + gs.map(function (g) {
           return '<div class="pg-gap"><b>' + esc(GAP_WORD[g.kind] || g.kind) + '</b>' +
-            (g.claim && g.claim.quote ? '<div class="callout claim"><small>The page says</small><span class="q">' + esc(g.claim.quote) + '</span></div>' : '') +
-            (g.fact && g.fact.quote ? '<div class="callout"><small>The ' + esc(g.fact.source || 'fine print') + ' says</small><span class="q">' + esc(g.fact.quote) + '</span></div>' : '') +
+            (g.claim && g.claim.quote ? '<div class="callout claim"><small>The page says</small>' + qh(g.claim.quote) + '</div>' : '') +
+            (g.fact && g.fact.quote ? '<div class="callout"><small>The ' + esc(g.fact.source || 'fine print') + ' says</small>' + qh(g.fact.quote) + '</div>' : '') +
             (g.explain ? '<p class="small">' + esc(pick(g.explain, lang)) + '</p>' : '') + '</div>';
         }).join(''));
       }
@@ -668,9 +671,9 @@
             var shown = f[0] === 'price' && c.shown && typeof c.shown.amount === 'number' && c.shown.amount !== c.value.amount
               ? ' <span class="small">(the page first showed ' + esc(fmtMoney(c.shown, lang)) + ')</span>' : '';
             var val = f[0] === 'minTerm' && typeof c.value === 'number' ? c.value + ' month' + (c.value === 1 ? '' : 's') : fmtValue(c.value, lang);
-            return '<tr><th scope="row">' + f[1] + '</th><td>' + esc(val) + shown + (c.quote ? '<span class="q small">' + esc(c.quote) + '</span>' : '') + '</td></tr>';
+            return '<tr><th scope="row">' + f[1] + '</th><td>' + esc(val) + shown + (c.quote ? qh(c.quote, 'q small') : '') + '</td></tr>';
           }
-          if (f[0] === 'price' && cm.priceVaries) return '<tr><th scope="row">' + f[1] + '</th><td>Depends on what you choose' + (cm.priceVaries.quote ? '<span class="q small">' + esc(cm.priceVaries.quote) + '</span>' : '') + '</td></tr>';
+          if (f[0] === 'price' && cm.priceVaries) return '<tr><th scope="row">' + f[1] + '</th><td>Depends on what you choose' + (cm.priceVaries.quote ? qh(cm.priceVaries.quote, 'q small') : '') + '</td></tr>';
           var miss = nf.indexOf(f[0]) >= 0;
           return '<tr><th scope="row">' + f[1] + '</th><td class="' + (miss ? 'nf' : '') + '">' + (miss ? 'Not stated anywhere on the page' : 'Not applicable') + '</td></tr>';
         }).join('') + '</tbody></table>' +

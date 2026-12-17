@@ -54,8 +54,8 @@
     '.pt-lede{font-size:max(18px,calc(var(--u)*2.8));line-height:1.4;max-width:40ch;margin:0}',
     '.pt-src{font-size:max(14px,calc(var(--u)*1.6));line-height:1.45;color:var(--mute);margin:0;max-width:80ch}',
     /* a small English gloss under a Dutch or French quote (the deck is in English) */
-    '.pt-gloss{display:block;font-size:max(14px,calc(var(--u)*1.6));line-height:1.4;color:var(--mute);font-weight:400;margin-top:.2em}',
-    '.pt-claim .pt-gloss{font-size:max(15px,calc(var(--u)*1.9))}',
+    '.pt .gloss{display:block;font-size:max(14px,calc(var(--u)*1.6));line-height:1.4;color:var(--mute);font-weight:400;margin-top:.2em}',
+    '.pt-claim .gloss{font-size:max(15px,calc(var(--u)*1.9))}',
     '.pt-band .pt-lede,.pt-band .pt-src{color:var(--brand-soft)}',
     '.pt-lbl{font-size:max(15px,calc(var(--u)*1.75));font-weight:600;color:var(--mute);margin:0 0 .3em}',
     /* two columns: device + words */
@@ -113,7 +113,8 @@
     '.pt-gap{display:flex;flex-direction:column;gap:calc(var(--u)*2)}',
     '.pt-claim{font-size:max(24px,calc(var(--u)*4.2));line-height:1.2;margin:0;max-width:none}',
     '.pt-facts{list-style:none;margin:0;padding:0;display:grid;gap:.8em}',
-    '.pt-facts li{border-left:3px solid var(--find);padding-left:.9em}',
+    '.pt-facts li{position:relative;padding-left:1.1em}',
+    '.pt-facts li::before{content:"";position:absolute;left:0;top:.5em;width:.45em;height:.45em;border-radius:50%;background:var(--find)}',
     '.pt-facts .ex{display:block;font-size:max(13px,.86em);color:var(--mute);margin-top:.2em}',
     '.pt-ask{background:var(--sub);padding:calc(var(--u)*2) calc(var(--u)*2.6)}',
     '.pt-q{font-size:max(19px,calc(var(--u)*2.8));font-weight:600;line-height:1.25;margin:0;max-width:none}',
@@ -164,7 +165,7 @@
     '.pt-notes h3{font-size:17px;margin:1em 0 .3em}',
     '.pt-notes h3 span{font-weight:400;color:var(--mute)}',
     '.pt-notes p{margin:0 0 .6em;max-width:none}',
-    '.pt-notes .cue{font-style:italic;color:var(--mute);border-left:3px solid var(--act);padding-left:10px}',
+    '.pt-notes .cue{font-style:italic;color:var(--mute)}',
     '.pt-notes .keys{font-size:15px;color:var(--mute);border-top:1px solid var(--rule);padding-top:10px;margin-top:16px}',
     /* footer: back, where we are, next; progress as a thin line along the bottom edge */
     '.pt-foot{flex:none;position:relative;display:flex;align-items:center;gap:8px 24px;padding:8px max(2.4vw,16px) calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--rule);background:var(--bg)}',
@@ -299,48 +300,12 @@
   }
   function pct(a, b) { return b ? Math.round((a / b) * 1000) / 10 : 0; }
 
-  /* English glosses for the Dutch and French quotes the pitch shows. The fictional scenes are ours, so these are our
-     own translations of our own text; a quote with no entry simply gets no gloss. Keys are matched loosely
-     (case, spaces and punctuation ignored; for a long sentence, one may be a prefix of the other). */
-  var GLOSS = [
-    ['Reisverzekering +€4,99', 'Travel insurance +€4.99'],
-    ['Flex-ticket +€3,50', 'Flexible ticket +€3.50'],
-    ['Stoelkeuze: 14C, raam +€2,00', 'Seat choice: 14C, window +€2.00'],
-    ['Servicekosten', 'Service fee'],
-    ['Servicekosten €1,95', 'Service fee €1.95'],
-    ['Nog 2 plaatsen', 'Only 2 seats left'],
-    ['Nog 2 plaatsen aan deze prijs', 'Only 2 seats left at this price'],
-    ['Per boeking rekent Wayline servicekosten van €1,95 aan voor de verwerking van je betaling; deze worden in de laatste stap toegevoegd.',
-      'Wayline charges a €1.95 service fee per booking to process your payment; it is added at the last step.'],
-    ['Résiliable à tout moment*', 'Cancel any time*'],
-    ["Formule Mensuel : abonnement mensuel assorti d'une période d'engagement de 12 mois (engagement de 12 mois).",
-      'Monthly plan: a monthly subscription with a 12-month commitment period.'],
-    ["En cas de résiliation avant la fin de l'engagement, des frais de résiliation anticipée égaux au montant des mensualités restantes sont dus",
-      'If you cancel before the commitment ends, you owe an early-exit fee equal to the remaining monthly payments (half of that after 6 months).'],
-    ["À l'issue de la période d'engagement, l'abonnement est renouvelé automatiquement pour une nouvelle période de 12 mois",
-      'When the commitment ends, the subscription renews by itself for another 12 months, unless you cancel at least 30 days before.'],
-    ["La résiliation s'effectue uniquement par téléphone au 070 00 00 00",
-      'You can only cancel by phone, on 070 00 00 00 (€0.30 a minute), Monday to Friday, 9:00 to 17:00.'],
-    ['Betaal €1,99 verzendkosten binnen 30 minuten of het wordt teruggestuurd.', 'Pay €1.99 shipping within 30 minutes or it will be sent back.'],
-    ['Uw pakket wordt teruggestuurd over', 'Your parcel will be sent back in … minutes'],
-    ['eenmalig', 'one-off']
-  ];
-  function glossKey(s) { return String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^0-9a-zÀ-ɏ]+/g, ' ').trim(); }
-  function glossOf(quote) {
-    var k = glossKey(quote);
-    if (k.length < 4) return '';
-    for (var i = 0; i < GLOSS.length; i++) if (glossKey(GLOSS[i][0]) === k) return GLOSS[i][1];
-    for (var j = 0; j < GLOSS.length; j++) {
-      var g = glossKey(GLOSS[j][0]);
-      if (g.length >= 30 && k.length >= 30 && (g.indexOf(k) === 0 || k.indexOf(g) === 0)) return GLOSS[j][1];
-    }
-    return '';
-  }
+  /* English glosses for the Dutch and French quotes the pitch shows: the shared helper (app/gloss.js, table in data/gloss.js).
+     A quote with no entry simply gets no gloss. */
   // the gloss line, only for a quote in another language than English
   function glossHTML(quote, quoteLang) {
-    if (!quoteLang || quoteLang === 'en') return '';
-    var g = glossOf(quote);
-    return g ? '<span class="pt-gloss" lang="en">In English: “' + esc(g) + '”</span>' : '';
+    if (!quoteLang || quoteLang === 'en' || !V.gloss) return '';
+    return V.gloss.line(quote, quoteLang);
   }
   // The pause the person really sees. Same rule as core/veto-sensor.js pauseSecs(): the engine's wait
   // (30 s for money, 60 s when safety is at stake), at most 20 s with "I am under 16" on.

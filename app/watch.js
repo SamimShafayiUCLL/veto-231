@@ -67,7 +67,7 @@
     '.wt input[type=date]{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--mute);border-radius:4px;padding:10px 12px;min-height:44px;width:100%}',
     '.wt-ct details{margin-top:4px;font-size:15px;border:0;padding:0}',
     '.wt-ct details>summary{font-weight:400;color:var(--act);min-height:32px}',
-    '.wt-ct .wq{margin:8px 0 0;padding-left:12px;border-left:1px solid var(--rule);max-width:70ch}',
+    '.wt-ct .wq{margin:8px 0 0;font-style:italic;max-width:70ch}',
     '.wt-ct .wq small{display:block}',
     '.wt .wt-none{color:var(--mute)}',
     /* versions */
@@ -254,8 +254,8 @@
         var r = diff(a.text, b.text, d.id + ':' + state.from + ':' + state.to);
         var w = r.commitmentChanges.filter(function (c) { return c.worse; }).length;
         var nCl = r.stats.changed + r.stats.added + r.stats.removed;
-        info = 'Comparing the copy of ' + esc(fmtDate(a.date, 'en')) + ' (<span lang="' + esc(d.lang) + '">' + esc(a.label) + '</span>) with ' + esc(fmtDate(b.date, 'en')) +
-          ' (<span lang="' + esc(d.lang) + '">' + esc(b.label) + '</span>): ' + nCl + ' clause' + (nCl === 1 ? '' : 's') + ' changed' + (w ? ', ' + w + ' commitment' + (w === 1 ? '' : 's') + ' worse for you' : '') + '.';
+        info = 'Comparing the copy of ' + esc(fmtDate(a.date, 'en')) + ' (' + gi(a.label, d.lang) + ') with ' + esc(fmtDate(b.date, 'en')) +
+          ' (' + gi(b.label, d.lang) + '): ' + nCl + ' clause' + (nCl === 1 ? '' : 's') + ' changed' + (w ? ', ' + w + ' commitment' + (w === 1 ? '' : 's') + ' worse for you' : '') + '.';
       } else info = 'Both dates point to the same copy.';
       var opts = function (sel) {
         return vs.map(function (v, i) { return '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + esc(fmtDate(v.date, 'en')) + '</option>'; }).join('');
@@ -284,10 +284,20 @@
       if (c.direction === 'unclear') return '<span class="other">' + esc(tr('unclear', l)) + '</span>';
       return '<span class="other">' + esc(tr('changed', l)) + '</span>';
     }
+    // glosses for the document's own text (fixed sample documents only; pasted text has no entry, so no gloss)
+    function gi(text, lang) { return V.gloss ? V.gloss.inline(text, lang) : '<span lang="' + esc(lang) + '">' + esc(text) + '</span>'; }
+    function gb(text, lang, cls) { return V.gloss ? V.gloss.block(text, lang, cls) : '<span class="' + esc(cls || '') + '" lang="' + esc(lang) + '">' + esc(text) + '</span>'; }
+    function gline(text, lang, label) { return V.gloss ? V.gloss.line(text, lang, label) : ''; }
+    // a version label in the document's own words, with its English gloss, then the date
+    function labelHtml(meta, which) {
+      var raw = which === 'old' ? meta.oldRaw : meta.newRaw;
+      if (!raw) return esc(which === 'old' ? meta.oldLabel : meta.newLabel);
+      return '<span lang="' + esc(meta.rawLang) + '">' + esc(raw) + '</span>' + (V.gloss ? V.gloss.tail(raw, meta.rawLang) : '') + ' (' + esc(which === 'old' ? meta.oldDate : meta.newDate) + ')';
+    }
     function quoteBlock(q, label, dateIso, docLang) {
       var l = state.lang;
       return '<p class="wq"><small>' + esc(label) + (dateIso ? ', ' + esc(fmtDate(dateIso, l)) : '') + '</small>' +
-        (q ? '<span class="q" lang="' + esc(docLang) + '">' + esc(q) + '</span>' : '<small>' + esc(tr('notInText', l)) + '</small>') + '</p>';
+        (q ? gb(q, docLang, 'q') : '<small>' + esc(tr('notInText', l)) + '</small>') + '</p>';
     }
 
     function wordsHTML(words, side) {
@@ -295,8 +305,8 @@
       var l = state.lang;
       return words.map(function (w) {
         if (w.op === '=') return esc(side === 'old' && w.oldText != null ? w.oldText : w.text);
-        if (w.op === '-' && side !== 'new') return '<del class="wt-del"><span class="sr">' + esc(tr('removed', l)) + ': </span>' + esc(w.text) + '</del>';
-        if (w.op === '+' && side !== 'old') return '<ins class="wt-ins"><span class="sr">' + esc(tr('added', l)) + ': </span>' + esc(w.text) + '</ins>';
+        if (w.op === '-' && side !== 'new') return '<del class="wt-del"><span class="sr" lang="' + esc(l) + '">' + esc(tr('removed', l)) + ': </span>' + esc(w.text) + '</del>';
+        if (w.op === '+' && side !== 'old') return '<ins class="wt-ins"><span class="sr" lang="' + esc(l) + '">' + esc(tr('added', l)) + ': </span>' + esc(w.text) + '</ins>';
         return '';
       }).join('');
     }
@@ -315,23 +325,25 @@
         flushSame();
         var g, o = '', n = '', cls = row.type + (head && row.type === 'same' ? ' head' : '');
         var labO = '<span class="lab">' + esc(tr('oldClause', l)) + '</span>', labN = '<span class="lab">' + esc(tr('newClause', l)) + '</span>';
-        if (row.type === 'same') { g = ''; o = esc(row.old); n = esc(row.new); }
+        // the document's own text sits in a lang span; the row's English gloss follows it (app/gloss.js)
+        var dl = function (html, text, label) { return '<span lang="' + esc(docLang) + '">' + html + '</span>' + gline(text, docLang, label); };
+        if (row.type === 'same') { g = ''; o = dl(esc(row.old), row.old); n = dl(esc(row.new), row.new); }
         else if (row.type === 'added') {
           g = '+';
-          n = '<ins class="wt-ins"><span class="sr">' + esc(tr('added', l)) + ': </span>' + esc(row.new) + '</ins>';
+          n = '<ins class="wt-ins"><span class="sr">' + esc(tr('added', l)) + ': </span><span lang="' + esc(docLang) + '">' + esc(row.new) + '</span>' + gline(row.new, docLang) + '</ins>';
         } else if (row.type === 'removed') {
           g = '−';
-          o = '<del class="wt-del"><span class="sr">' + esc(tr('removed', l)) + ': </span>' + esc(row.old) + '</del>';
+          o = '<del class="wt-del"><span class="sr">' + esc(tr('removed', l)) + ': </span><span lang="' + esc(docLang) + '">' + esc(row.old) + '</span>' + gline(row.old, docLang) + '</del>';
         } else {
           g = '~';
-          o = wordsHTML(row.words, 'old');
-          n = wordsHTML(row.words, 'new');
+          o = dl(wordsHTML(row.words, 'old'), row.old);
+          n = dl(wordsHTML(row.words, 'new'), row.new);
         }
         var gl = '<span class="g" aria-hidden="true">' + g + '</span>';
         var srKind = row.type === 'same' ? '' : '<span class="sr">' + esc(row.type === 'changed' ? tr('changedClause', l) : row.type === 'added' ? tr('added', l) : tr('removed', l)) + '. </span>';
         if (uni) {
-          var body = row.type === 'changed' ? wordsHTML(row.words, 'both') : row.type === 'added' ? n : row.type === 'removed' ? o : esc(row.new);
-          out.push('<div class="wt-r ' + cls + '" lang="' + esc(docLang) + '">' + gl + '<div class="n">' + srKind + body + '</div></div>');
+          var body = row.type === 'changed' ? dl(wordsHTML(row.words, 'both'), '') + gline(row.old, docLang, 'Before, in English') + gline(row.new, docLang, 'Now, in English') : row.type === 'added' ? n : row.type === 'removed' ? o : dl(esc(row.new), row.new);
+          out.push('<div class="wt-r ' + cls + '">' + gl + '<div class="n">' + srKind + body + '</div></div>');
           return;
         }
         var oc = '', nc = '';
@@ -339,7 +351,7 @@
         else if (row.type === 'added') nc = srKind + labN + n;
         else if (row.type === 'removed') oc = srKind + labO + o;
         else { oc = srKind + labO + o; nc = labN + n; }
-        out.push('<div class="wt-r ' + cls + '" lang="' + esc(docLang) + '">' + gl + '<div class="o">' + oc + '</div><div class="n">' + nc + '</div></div>');
+        out.push('<div class="wt-r ' + cls + '">' + gl + '<div class="o">' + oc + '</div><div class="n">' + nc + '</div></div>');
       });
       flushSame();
       return out.join('');
@@ -378,7 +390,7 @@
         var a = d.versions[state.from], b = d.versions[state.to];
         return {
           a: a.text, b: b.text, key: d.id + ':' + state.from + ':' + state.to, docLang: d.lang,
-          meta: { name: d.name, domain: d.domain, oldLabel: a.label + ' (' + a.date + ')', newLabel: b.label + ' (' + b.date + ')', oldDate: a.date, newDate: b.date }
+          meta: { name: d.name, domain: d.domain, oldLabel: a.label + ' (' + a.date + ')', newLabel: b.label + ' (' + b.date + ')', oldDate: a.date, newDate: b.date, oldRaw: a.label, newRaw: b.label, rawLang: d.lang }
         };
       }
       if (!state.pasteA.trim() && !state.pasteB.trim()) return null;
@@ -458,7 +470,7 @@
           '<div class="row"><button type="button" class="btn secondary" data-act="copy">Copy as evidence note</button></div>' +
           '<p class="wt-status" id="wt-copy-status" aria-live="polite"></p>' +
         '</div><div>' +
-          '<details class="wt-fold"><summary>Show the fingerprints</summary><dl><dt>Old</dt><dd>' + esc(p.meta.oldLabel) + '<br>' + esc(fa) + '</dd><dt>New</dt><dd>' + esc(p.meta.newLabel) + '<br>' + esc(fb) + '</dd>' +
+          '<details class="wt-fold"><summary>Show the fingerprints</summary><dl><dt>Old</dt><dd>' + labelHtml(p.meta, 'old') + '<br>' + esc(fa) + '</dd><dt>New</dt><dd>' + labelHtml(p.meta, 'new') + '<br>' + esc(fb) + '</dd>' +
           '<dt>Engine</dt><dd>' + esc(r.engine) + '</dd></dl></details>' +
           '<label class="sr" for="wt-note">Evidence note, Markdown</label><textarea id="wt-note" class="code" readonly hidden></textarea>' +
         '</div></div>';

@@ -1290,7 +1290,7 @@
       list.innerHTML = items.map(function (n, i) {
         var id = n.getAttribute('data-veto-id');
         var on = indexOfPick(id) >= 0;
-        return '<li><label><input type="checkbox" data-pick="' + esc(id) + '"' + (on ? ' checked' : '') + (state.revealed ? ' disabled' : '') + '><span>' + esc(elText(n)) + '</span></label></li>';
+        return '<li><label><input type="checkbox" data-pick="' + esc(id) + '"' + (on ? ' checked' : '') + (state.revealed ? ' disabled' : '') + '><span>' + sceneGloss(elText(n)) + '</span></label></li>';
       }).join('');
     }
     function syncList() {
@@ -1634,7 +1634,7 @@
           var n = findEl(p.id);
           return '<li><div class="hd"><span class="ln-st">' + esc(t.fine) + '</span>' +
             '<button type="button" class="link" data-show="' + esc(p.id) + '">' + esc(t.show) + '</button></div>' +
-            '<p><b>' + esc(n ? elText(n) : p.id) + '</b></p><p class="small">' + esc(t.fineExplain) + '</p></li>';
+            '<p><b>' + (n ? sceneGloss(elText(n)) : esc(p.id)) + '</b></p><p class="small">' + esc(t.fineExplain) + '</p></li>';
         }).join('') + '</ol>';
       }
       if (other.length) {
@@ -1679,6 +1679,11 @@
       var card = cardFor(tr.pattern);
       return tr.title || (card ? pickL(card.name) : '') || (tr.els[0] ? '“' + elText(tr.els[0]) + '”' : L().trick);
     }
+    // text of a page element, kept in the page's own language with an English gloss under it (fixed scene text only)
+    function sceneGloss(text, cls) {
+      var sc = currentScene();
+      return V.gloss && sc ? V.gloss.block(text, sc.lang, cls) : esc(text);
+    }
     function trickHTML(tr, more) {
       var t = L();
       var card = cardFor(tr.pattern);
@@ -1691,13 +1696,14 @@
         : tr.found ? '<span class="ln-st got">' + esc(t.found) + '</span>'
         : !tr.veto ? '<span class="ln-st">' + esc(t.tip) + '</span>'
         : '<span class="ln-st miss">' + esc(t.missed) + '</span>';
+      var titleHtml = (!tr.title && !card && tr.els[0] && V.gloss && currentScene()) ? V.gloss.inline(elText(tr.els[0]), currentScene().lang) : esc(title);
       return '<li><div class="hd">' + chip +
         (tr.ids.length ? '<button type="button" class="link" data-show="' + esc(tr.ids[0]) + '">' + esc(t.show) + '</button>' : '') + '</div>' +
-        '<h3>' + esc(title) + '</h3>' +
+        '<h3>' + titleHtml + '</h3>' +
         (explain ? '<p>' + esc(explain) + '</p>' : '') +
         (extraHint ? '<p class="small">' + esc(extraHint) + '</p>' : '') +
         (more ? '<p>' + esc(more) + '</p>' : '') +
-        (tr.quote ? '<p class="q">' + esc(tr.quote) + '</p>' : '') +
+        (tr.quote ? '<p>' + sceneGloss(tr.quote, 'q') + '</p>' : '') +
         (ask ? '<p class="ln-ask"><b>' + esc(t.ask) + ':</b> ' + esc(ask) + '</p>' : '') + '</li>';
     }
 

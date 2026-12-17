@@ -270,8 +270,10 @@
       var items = ex.map(function (e) {
         var tags = (e.tags || []).filter(function (t) { return P[t]; });
         var what = [KIND[e.kind] || e.kind].concat(tags.map(function (t) { return t + ' ' + P[t].name.toLowerCase(); })).join(', ');
-        var quote = e.claim ? '<blockquote><span class="q"' + (e.claimLang ? ' lang="' + esc(e.claimLang) + '"' : '') + '>' + esc(e.claim) + '</span>' +
-          (e.translation ? '<span class="src">Translated from ' + (e.claimLang === 'nl' ? 'Dutch' : e.claimLang === 'fr' ? 'French' : 'the original') + ': “' + esc(e.translation) + '”</span>' : '<span class="src">On the page, word for word</span>') + '</blockquote>' : '';
+        var quote = e.claim ? '<blockquote>' + (e.translation && V.gloss
+          ? V.gloss.block(e.claim, e.claimLang, 'q', e.translation)
+          : '<span class="q"' + (e.claimLang ? ' lang="' + esc(e.claimLang) + '"' : '') + '>' + esc(e.claim) + '</span>' +
+            (e.translation ? '<span class="src">Translated from ' + (e.claimLang === 'nl' ? 'Dutch' : e.claimLang === 'fr' ? 'French' : 'the original') + ': \u201c' + esc(e.translation) + '\u201d</span>' : '<span class="src">On the page, word for word</span>')) + '</blockquote>' : '';
         var does = VETO_DOES[e.kind] || VETO_DOES[tags[0]] || '';
         if (CHECKED[e.kind]) {
           // Only claim it where the engine does it, now, on this wording.

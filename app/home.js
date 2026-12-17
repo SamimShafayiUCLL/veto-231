@@ -21,6 +21,9 @@
     '.hm-copy .lede{font-size:19px;max-width:40ch}',
     '.hm-actions{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;margin-top:28px}',
     '.hm-actions .textlink{display:inline-flex;align-items:center;min-height:44px}',
+    '.hm-band .btn.store{background:transparent;color:#fff;border-color:rgba(255,255,255,.9)}',
+    '.hm-band .btn.store:hover{background:rgba(255,255,255,.12)}',
+    '.btn.store .vi{width:20px;height:20px;flex:none}',
     /* the X-ray: a white page in both themes; both layers share one row skeleton */
     '.hm-band .btn.on-band{color:var(--brand)}',
     '.hm-x{border-radius:10px;font-size:16px;line-height:1.5;color-scheme:light}',
@@ -72,7 +75,7 @@
     '.hm-frag.cookie .b{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:10px;align-items:center}',
     '.hm-frag.cookie .b span:first-child{background:var(--ink);color:var(--bg);padding:6px 12px;border-radius:4px;font-weight:600}',
     '.hm-frag.cookie .b span:last-child{font-size:14px;color:var(--mute);text-decoration:underline}',
-    '.hm-frag.log{font:14px/1.55 var(--mono);background:var(--bg);border-left:3px solid var(--brand);border-radius:0 8px 8px 0}',
+    '.hm-frag.log{font:14px/1.55 var(--mono);background:var(--bg);border:1px solid var(--rule);border-radius:8px}',
     '.hm-frag.log .x{color:var(--find);font-weight:700}',
     '.hm-vline{font-size:15px;color:var(--find);font-weight:600;margin:0 0 10px;min-height:1.5em}',
     '.hm-where h3{margin:14px 0 4px}',
@@ -224,8 +227,14 @@
   function row(r, cls, inner) { return '<div class="' + cls + '" data-r="' + r + '">' + inner + '</div>'; }
   function para(r, cls, inner) { return '<p class="' + cls + '" data-r="' + r + '">' + inner + '</p>'; }
 
+  // the sample shop is in another language than the showcase: say so next to the address
+  function pageIn(d) {
+    var n = { nl: 'Dutch', fr: 'French', de: 'German' }[d.scene && d.scene.lang];
+    return n ? ', page in ' + n : '';
+  }
+
   function pageLayer(d) {
-    var h = para('u', 'ex-url', '<span>' + esc(d.scene.domain) + '</span><span class="v">fictional site</span>') +
+    var h = para('u', 'ex-url', '<span>' + esc(d.scene.domain) + '</span><span class="v">fictional site' + pageIn(d) + '</span>') +
       para('t', 'ex-title', esc(d.title));
     if (d.fare) h += row('f', 'ex-row', '<span>' + esc(d.fare.page.name) + '</span><b>' + esc(d.fare.page.price) + '</b>');
     d.extras.forEach(function (x, i) {
@@ -239,6 +248,12 @@
 
   // Veto's layer keeps the shop's item names on the left (they line up with the shop's) and puts what Veto says on
   // the right, so the resting split shows the shop's names next to Veto's notes.
+
+  // the page's own button text, with an English gloss when the table has one (app/gloss.js)
+  function ctaHTML(d) {
+    var g = V.gloss, l = d.scene && d.scene.lang;
+    return '<span class="ex-cta"' + (l && l !== 'en' ? ' lang="' + esc(l) + '"' : '') + '>' + esc(d.cta) + '</span>' + (g && l ? g.tail(d.cta, l) : '');
+  }
 
   function vetoLayer(d, lang) {
     var h = para('u', 'ex-url', '<span>' + esc(d.scene.domain) + '</span><span class="v">' + esc(tr('device', lang)) + '</span>') +
@@ -258,7 +273,7 @@
       // Name the parts only when they add up to the difference the engine found; otherwise give the difference.
       if (parts.length && (!d.total || Math.abs(round2(d.late.fee + d.late.seat) - extra) < 0.005)) note = tr('incl', lang, parts.join(tr('and', lang)));
       else if (extra > 0) note = tr('more', lang, eur(extra, lang));
-      h += note ? row('c', 'ex-end vr', '<span class="veto-note">' + esc(note) + '</span>') : row('c', 'ex-end', '<span class="ex-cta">' + esc(d.cta) + '</span>');
+      h += note ? row('c', 'ex-end vr', '<span class="veto-note">' + esc(note) + '</span>') : row('c', 'ex-end', ctaHTML(d));
     }
     return h;
   }
@@ -467,7 +482,7 @@
             '<button type="button" data-show="veto" aria-pressed="true">What Veto sees</button>' +
           '</div>' +
           '<div class="xray hm-x" id="hm-xray" data-veto-example data-show="veto" style="--cut:100%">' +
-            '<div class="layer" role="group" aria-label="The sample checkout as the shop shows it" aria-hidden="true">' + pageLayer(xd) + '</div>' +
+            '<div class="layer" role="group" aria-label="The sample checkout as the shop shows it" aria-hidden="true" data-gloss-exempt>' + pageLayer(xd) + '</div>' +
             '<div class="layer veto" role="group" aria-label="The same checkout as Veto reads it">' + vetoLayer(xd, lang) + '</div>' +
             '<input type="range" min="0" max="100" step="any" value="100" aria-label="Move the split between the shop\u2019s page and what Veto sees">' +
             '<span class="handle" data-label="Drag" aria-hidden="true"></span>' +
@@ -481,6 +496,7 @@
           'Made for young people across Europe, and for the AI agents that shop for people.</p>' +
         '<div class="hm-actions">' +
           '<a class="btn on-band" href="#playground:wayline">Try it on a sample checkout</a>' +
+          (root.Veto.store ? root.Veto.store.html('store') : '') +
           '<a class="textlink" href="#agent">See it stop an AI agent</a>' +
         '</div>' +
       '</div>' +

@@ -2,7 +2,7 @@
    Design v2: icons appear only inside controls (close, play, copy...) and always next to text; never as decoration.
    Veto.icon(name, label?) -> inline SVG string. aria-hidden unless a label is given.
    Names (contract): shield eye alert pause clock euro lock user bot check x arrow copy scan book chart
-   layers phone desktop play reset info money data safety attention terms cart gift */
+   layers phone desktop play reset info money data safety attention terms cart gift puzzle */
 (function (root) {
   'use strict';
   root.Veto = root.Veto || {};
@@ -42,7 +42,9 @@
     attention: '<circle cx="15.2" cy="4.4" r="1.6"/><path d="M15.2 6v8.4a4.9 4.9 0 0 1-9.8 0v-2.6"/><path d="M5.4 11.8l3 2.6"/>',
     terms: '<path d="M6.2 3h8l4.2 4.2v12.6a1.2 1.2 0 0 1-1.2 1.2h-11A1.2 1.2 0 0 1 5 19.8V4.2A1.2 1.2 0 0 1 6.2 3z"/><path d="M14 3v4.4h4.4"/><path d="M8.4 12h7.2"/><path d="M8.4 15.4h7.2"/><path d="M8.4 8.6h2.8"/>',
     cart: '<path d="M2.8 4h2.6l2.3 10.6h10.1l2-7.4H6.3"/><circle cx="9.2" cy="19" r="1.5"/><circle cx="16.6" cy="19" r="1.5"/>',
-    gift: '<rect x="3.6" y="8.2" width="16.8" height="4" rx="1"/><path d="M5.2 12.2v8h13.6v-8"/><path d="M12 8.2v12"/><path d="M12 8.2c-1-3.2-5.4-4.3-5.4-1.7 0 1.4 2.4 1.7 5.4 1.7z"/><path d="M12 8.2c1-3.2 5.4-4.3 5.4-1.7 0 1.4-2.4 1.7-5.4 1.7z"/>'
+    gift: '<rect x="3.6" y="8.2" width="16.8" height="4" rx="1"/><path d="M5.2 12.2v8h13.6v-8"/><path d="M12 8.2v12"/><path d="M12 8.2c-1-3.2-5.4-4.3-5.4-1.7 0 1.4 2.4 1.7 5.4 1.7z"/><path d="M12 8.2c1-3.2 5.4-4.3 5.4-1.7 0 1.4-2.4 1.7-5.4 1.7z"/>',
+    // a puzzle piece: a browser extension (used only on the store button)
+    puzzle: '<path d="M4.5 9H8a2.4 2.4 0 1 1 4 0h3.5v3.5a2.4 2.4 0 1 1 0 4V20h-11z"/>'
   };
 
   function esc(s) {

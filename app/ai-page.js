@@ -90,8 +90,10 @@
       fill(repEl, [state.source === 'pasted' ? h('p', { class: 'ap-small', text: 'Using the report you pasted.' }) : null, K.reportNode(state.report, state.lang)]);
       promptEl.textContent = 'SYSTEM\n' + state.prompt.system + '\n\nUSER\n' + state.prompt.user;
       promptEl.setAttribute('lang', state.lang);
+      if (root.Veto && root.Veto.gloss) root.Veto.gloss.annotate(promptEl, '');
       tplEl.textContent = (V.aiKit && V.aiKit.template ? V.aiKit.template : V.explain.template)(state.report, state.lang, { minor: state.minor });
       tplEl.setAttribute('lang', state.lang);
+      if (root.Veto && root.Veto.gloss) root.Veto.gloss.annotate(tplEl, '');
       sceneSel.value = state.sceneId;
       Array.prototype.forEach.call(langSeg.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === state.lang)); });
       minorEl.checked = state.minor;
@@ -350,11 +352,13 @@
       if (res.ok) {
         textEl.textContent = text;
         textEl.setAttribute('lang', snap.lang);
+        if (root.Veto && root.Veto.gloss) root.Veto.gloss.annotate(textEl, '');
         fill(ranEl, [K.chip('ok', snap.lang, K.s('checked', snap.lang)), h('span', { class: 'ap-small', text: how + '. ' + K.checkedNote(res) })]);
         whyEl.textContent = '';
       } else {
         textEl.textContent = tpl(snap.report, snap.lang, { minor: snap.minor });
         textEl.setAttribute('lang', snap.lang);
+        if (root.Veto && root.Veto.gloss) root.Veto.gloss.annotate(textEl, '');
         fill(ranEl, [K.chip('red', snap.lang, K.s('replaced', snap.lang)), h('span', { class: 'ap-small', text: how + '.' })]);
         fill(whyEl, [K.whyPara(res, text, snap.lang, 'ap-small'),
           h('details', { class: 'ai-model', open: '' }, [h('summary', { text: 'What the model wrote (replaced)' }), h('p', { class: 'ai-text', lang: snap.lang }, [K.highlightNode(text, res)])])]);
@@ -373,6 +377,7 @@
       runBtn.disabled = true; stopBtn.hidden = false; speakBtn.hidden = true;
       whyEl.textContent = '';
       textEl.textContent = '';
+      if (root.Veto && root.Veto.gloss) root.Veto.gloss.clear(textEl);
       textEl.setAttribute('aria-busy', 'true');
       textEl.setAttribute('lang', snap.lang);
       fill(ranEl, [h('span', { class: 'ai-chip', text: 'The model is writing. You see its text only after it has been checked…' })]);
@@ -408,6 +413,7 @@
       }).catch(function (err) {
         if (my !== state.epoch) return;
         textEl.textContent = tpl(snap.report, snap.lang, { minor: snap.minor });
+        if (root.Veto && root.Veto.gloss) root.Veto.gloss.annotate(textEl, '');
         fill(ranEl, [K.chip('mark', snap.lang, K.s('rules', snap.lang)), h('span', { class: 'ap-small ap-err', text: 'The model stopped with an error: ' + (err && err.message ? err.message : String(err)) })]);
       }).then(function () {
         state.running = false; if (state.stopper === stopper) state.stopper = null;

@@ -487,6 +487,8 @@
   /* The browser view                                                   */
   /* ------------------------------------------------------------------ */
   const V = root.Veto = root.Veto || {};
+  // a quote from the page in its own wording, with an English gloss when the table has one (app/gloss.js)
+  function gq(text, cls) { return V.gloss ? V.gloss.block(text, '', cls || 'q') : '<span class="' + (cls || 'q') + '">' + esc(text) + '</span>'; }
   V.scanKit = kit;
 
   // Only the layout the design system (assets/veto.css) cannot express. DESIGN.md v2.
@@ -820,7 +822,7 @@
     function quoteCell(list) {
       return list.filter(function (q) { return q && q.quote; }).slice(0, 2).map(function (q) {
         const where = q.source === 'page' ? 'on the page' : 'in the ' + q.source;
-        return `<span class="q">${esc(clip(q.quote))}</span><span class="w">${esc(where)}</span>`;
+        return `${gq(clip(q.quote))}<span class="w">${esc(where)}</span>`;
       }).join('');
     }
 
@@ -882,7 +884,7 @@
         r.truthGaps.forEach(function (g, i) {
           rows += `<tr><td class="st" data-l="Stake">Money<span class="sev high">contradiction</span></td>
             <td data-l="Finding"><span class="t">${esc(kit.GAP_LABEL[g.kind] || g.kind)}</span><span class="w">The page and the fine print disagree.</span></td>
-            <td data-l="Quote">${g.claim && g.claim.quote ? `<span class="w">Page:</span><span class="q">${esc(clip(g.claim.quote))}</span>` : ''}${g.fact && g.fact.quote ? `<span class="w">Fine print:</span><span class="q">${esc(clip(g.fact.quote))}</span>` : ''}</td>
+            <td data-l="Quote">${g.claim && g.claim.quote ? `<span class="w">Page:</span>${gq(clip(g.claim.quote))}` : ''}${g.fact && g.fact.quote ? `<span class="w">Fine print:</span>${gq(clip(g.fact.quote))}` : ''}</td>
             <td data-l="May conflict with">${ruleCell(kit.gapRulesFor(g))}</td>
             <td data-l="Fix">${fixCell('g' + i + ':' + g.kind, kit.gapFixFor(g))}</td></tr>`;
         });
@@ -900,7 +902,7 @@
           <p class="small">As Veto could find it on the page and in the fine print. “Not found” is not a finding by itself.</p>
           <table class="stack"><thead><tr><th scope="col">Item</th><th scope="col">Found</th><th scope="col">Quote</th></tr></thead><tbody>${kit.COMMIT_FIELDS.map(function (cf) {
             const v = r.commitment[cf[0]];
-            return `<tr><td data-l="Item">${cf[1]}</td><td data-l="Found">${v ? esc(kit.commitValue(cf[0], v)) : '<span class="small">not found</span>'}</td><td data-l="Quote">${v && v.quote ? `<span class="q">${esc(v.quote)}</span>` : ''}</td></tr>`;
+            return `<tr><td data-l="Item">${cf[1]}</td><td data-l="Found">${v ? esc(kit.commitValue(cf[0], v)) : '<span class="small">not found</span>'}</td><td data-l="Quote">${v && v.quote ? gq(v.quote) : ''}</td></tr>`;
           }).join('')}</tbody></table></details>`;
       }
       out.innerHTML = html;
@@ -977,6 +979,7 @@
         try {
           state.labelOut = L.fromReport(state.report, { snapshot: state.snapshot, business: businessFor(), lang: state.lang, date: state.at ? state.at.slice(0, 10) : undefined });
           card.innerHTML = `<div class="vs-labelwrap">${state.labelOut.html}</div>`;
+          if (V.gloss) Array.prototype.forEach.call(card.querySelectorAll('q[lang]'), function (q) { q.insertAdjacentHTML('afterend', V.gloss.tail(q.textContent, q.getAttribute('lang'))); });
           $('#vs-lab-json').value = JSON.stringify(state.labelOut.json, null, 2);
           $('#vs-lab-html').value = state.labelOut.html;
           code.hidden = false;
@@ -1040,8 +1043,8 @@
         <ol class="found vs-mm">${res.mismatches.map(function (m) {
           const pq = m.pageQuote && m.pageQuote.quote ? m.pageQuote : null;
           return `<li><b>${esc(FIELD_NAME[m.field] || m.field)}</b><p>${esc(kit.pick(m.text, state.lang))}</p>
-            ${m.kind === 'quote_not_found' ? `<p class="small">On the label: <span class="q">${esc(m.label)}</span></p>` : ''}
-            ${m.labelSays || m.pageSays ? `<p class="small">The label says: ${esc(mmValue(m, 'labelSays') || '(nothing)')}. The page says: ${esc(mmValue(m, 'pageSays') || '(nothing)')}.</p>${pq ? `<p class="small"><span class="q">${esc(pq.quote)}</span></p>` : ''}` : ''}</li>`;
+            ${m.kind === 'quote_not_found' ? `<p class="small">On the label: ${gq(m.label)}</p>` : ''}
+            ${m.labelSays || m.pageSays ? `<p class="small">The label says: ${esc(mmValue(m, 'labelSays') || '(nothing)')}. The page says: ${esc(mmValue(m, 'pageSays') || '(nothing)')}.</p>${pq ? `<p class="small">${gq(pq.quote)}</p>` : ''}` : ''}</li>`;
         }).join('')}</ol>`;
       if (announce) { const first = box.querySelector('li'); if (first) first.setAttribute('tabindex', '-1'); }
     }
