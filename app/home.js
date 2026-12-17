@@ -21,9 +21,9 @@
     '.hm-copy .lede{font-size:19px;max-width:40ch}',
     '.hm-actions{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;margin-top:28px}',
     '.hm-actions .textlink{display:inline-flex;align-items:center;min-height:44px}',
-    '.hm-band .btn.store{background:transparent;color:#fff;border-color:rgba(255,255,255,.9)}',
-    '.hm-band .btn.store:hover{background:rgba(255,255,255,.12)}',
-    '.btn.store .vi{width:20px;height:20px;flex:none}',
+    '.store-badge{display:inline-flex;line-height:0;border-radius:6px}',
+    '.store-badge img{display:block;height:48px;width:auto}',
+    '.hm-band .store-badge:focus-visible{outline:2px solid #fff;outline-offset:3px}',
     /* the X-ray: a white page in both themes; both layers share one row skeleton */
     '.hm-band .btn.on-band{color:var(--brand)}',
     '.hm-x{border-radius:10px;font-size:16px;line-height:1.5;color-scheme:light}',

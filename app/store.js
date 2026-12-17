@@ -1,7 +1,8 @@
 /* Veto store button: one "Add Veto to <browser>" action that fits the visitor's browser.
    Chrome / Edge / other Chromium on a computer -> Chrome Web Store. Firefox on a computer or Android -> Firefox Add-ons.
    Anywhere an extension cannot be installed (iPhone and iPad, Chrome on Android, Safari, Samsung Internet...) -> nothing.
-   Read from the user agent on the device only; nothing is sent. Veto.store.html(cls) -> '' or an <a class="btn ..."> string. */
+   Read from the user agent on the device only; nothing is sent. Veto.store.html(cls) -> '' or a link holding the store's
+   official badge (assets/stores/, served from this site; used unmodified, as Google's and Mozilla's badge rules ask). */
 (function (root) {
   'use strict';
   root.Veto = root.Veto || {};
@@ -29,9 +30,12 @@
   function html(cls, nav) {
     var d = detect(nav);
     if (!d) return '';
-    var icon = root.Veto.icon ? root.Veto.icon('puzzle') : '';
-    return '<a class="btn ' + esc(cls || '') + '" href="' + esc(d.url) + '" rel="noopener" data-store="' + (d.url === AMO ? 'amo' : 'cws') + '">' +
-      icon + 'Add Veto to ' + esc(d.name) + '</a>';
+    var amo = d.url === AMO;
+    var img = amo
+      ? '<img src="assets/stores/firefox-get-the-addon.svg" width="138" height="48" alt="Get the add-on for Firefox">'
+      : '<img src="assets/stores/chrome-web-store.png" width="159" height="48" alt="Available in the Chrome Web Store">';
+    return '<a class="store-badge ' + esc(cls || '') + '" href="' + esc(d.url) + '" rel="noopener" data-store="' + (amo ? 'amo' : 'cws') + '"' +
+      ' aria-label="Add Veto to ' + esc(d.name) + (amo ? ' from Firefox Add-ons' : ' from the Chrome Web Store') + '">' + img + '</a>';
   }
 
   root.Veto.store = { detect: detect, html: html, CWS: CWS, AMO: AMO };
