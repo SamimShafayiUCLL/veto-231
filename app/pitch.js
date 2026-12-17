@@ -928,7 +928,7 @@
         return [
           { who: 'Speaker 2', at: '8:00\u20138:50', lines: [
             'Who pays? Not the people Veto protects. The extension, message check and Learn mode stay free, with no account and no data to sell.',
-            'Businesses pay. Veto Scan runs the same rules on their own pages, in their build pipeline, and shows which EU rule each finding touches, before a regulator or a customer finds it. With the Digital Fairness Act proposed in November 2026, that is a report a compliance team can use. Agent builders pay to put the guard between their agent and the click.',
+            'Businesses pay. Veto Scan runs the same rules on their own pages, in their build pipeline, and shows which EU rule each finding touches, before a regulator or a customer finds it. With the Digital Fairness Act proposed in November 2026, that is a report a compliance team can use. And enforcement is already here: on 17 December 2026 the Commission fined a very large platform 1.91 billion euros under the Digital Services Act for addictive design that harms young people. Agent builders pay to put the guard between their agent and the click.',
             'To be clear: this is our plan. We have no revenue and no customers yet.'
           ] },
           { who: 'Speaker 4', at: '8:50\u20139:25', lines: [

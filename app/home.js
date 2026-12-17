@@ -626,6 +626,7 @@
       '<div aria-labelledby="hm-biz-h" role="group">' +
         '<h2 id="hm-biz-h">For businesses</h2>' +
         '<p>Veto Scan checks your pages before customers see them, quoting each trick and the EU rule it touches. Terms watch shows what changed in your terms.</p>' +
+        '<p>The EU now fines design that hooks people: €1.91 billion under the Digital Services Act on 17 December 2026.</p>' +
         '<p><a class="textlink" href="#scan">Veto Scan</a> <span aria-hidden="true"> · </span> <a class="textlink" href="#watch">Terms watch</a></p>' +
       '</div>' +
       '<div aria-labelledby="hm-lab-h" role="group">' +

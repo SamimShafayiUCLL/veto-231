@@ -704,6 +704,7 @@
 <section class="sec" aria-labelledby="vs-plans-h">
   <h2 id="vs-plans-h">Free for people. Companies and regulators would pay.</h2>
   <p>Indicative: no prices set, no paying customers yet. Same engine in every plan, on your own machine.</p>
+  <p data-veto-ignore>Why now: on 17 December 2026 the European Commission fined a very large online platform €1.91 billion under the Digital Services Act for addictive design (endless feeds, autoplay, highly personalised feeds) and its harm to minors and vulnerable adults. Regulators now act on design itself, not only on prices. <span class="small">Source: European Commission press release, 17 Dec 2026.</span></p>
   <div class="scroll"><table class="stack vs-plans">
     <caption class="sr">Indicative plans</caption>
     <thead><tr><th scope="col">Who</th><th scope="col">Price (indicative)</th><th scope="col">What it includes</th></tr></thead>
