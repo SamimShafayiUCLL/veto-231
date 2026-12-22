@@ -6,6 +6,7 @@
    Veto.i18n.money / num / locale -> number formatting per language (euro amounts as Belgians write them)
    UMD: works as a classic browser script (window.Veto.i18n) and with require() in Node. No DOM access. */
 (function (root, factory) {
+  if (root.Veto && root.Veto.skip) return;   // a frame too small to show anything (extension: lib/frame.js)
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.Veto = root.Veto || {}; Object.assign(root.Veto, api); }
@@ -562,6 +563,8 @@
     const L = norm(lang);
     const cur = /^[A-Z]{3}$/.test(String(currency || '')) ? currency : 'EUR';
     const small = Math.abs(a) > 0 && Math.abs(a) < 0.1;
+    // a krone whose country the page does not say has no code of its own: it is written as the page writes it
+    if (cur === 'XKR') return new Intl.NumberFormat(LOCALES[L], { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(a) + ' kr';
     // minor units come from the currency itself (EUR 2, JPY 0, KWD 3), not a fixed 2
     let d = 2;
     try { d = new Intl.NumberFormat('en', { style: 'currency', currency: cur }).resolvedOptions().minimumFractionDigits; } catch (e) { d = 2; }

@@ -3,7 +3,7 @@
 //   node test/lens-e2e.mjs
 //
 // Serves showcase/ from a tiny static server on 127.0.0.1 (random port), launches headless Chrome/Edge with a temporary
-// profile, drives it over the DevTools Protocol (Node's built-in WebSocket, Node 22+), clicks each of the 8 samples one
+// profile, drives it over the DevTools Protocol (Node's built-in WebSocket, Node 22+), clicks each of the 9 samples one
 // after another and compares the findings (as a set) and a few numbers with what was measured by hand.
 //
 // Exit code 0 = all good (or skipped: no browser), 1 = at least one check failed. One line per check.
@@ -25,6 +25,8 @@ const EXPECT = {
   'game-store': { codes: ['odd_bundles', 'countdown', 'false_scarcity', 'confirmshaming', 'social_pressure', 'virtual_currency'], spend: 11.98, units: 800, bundles: [120, 650, 1400, 3000] },
   'wayline': { codes: ['preticked_addon', 'false_scarcity', 'hidden_fee'] },
   'nightreel': { codes: ['cancel_friction'], truthGaps: 4 },
+  // one gap of two: the reader takes the big condensed "4,99 €" for "199", so the yearly charge has no monthly price to compare with
+  'hampelmann': { codes: ['false_scarcity', 'data_grab'], truthGaps: 1 },
   'mira': { codes: ['streak_pressure', 'autoplay', 'no_opt_out_loop'] },
   'parcel': { codes: ['cancel_friction', 'impersonation', 'payment_pressure', 'countdown'], truthGaps: 1 },
   'morning-ledger': { codes: ['buried_reject'] },
@@ -89,7 +91,12 @@ class Cdp {
   }
   send(method, params) {
     const id = ++this.id;
-    return new Promise((res, rej) => { this.pending.set(id, { res, rej }); this.ws.send(JSON.stringify({ id, method, params: params || {} })); });
+    return new Promise((res, rej) => {
+      this.pending.set(id, { res, rej });
+      // a browser that stays silent fails the test instead of holding it for ever
+      setTimeout(() => { if (this.pending.delete(id)) rej(new Error('the browser gave no answer to ' + method + ' within 2 minutes')); }, 120000).unref();
+      this.ws.send(JSON.stringify({ id, method, params: params || {} }));
+    });
   }
   async evaluate(expression) {
     const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });

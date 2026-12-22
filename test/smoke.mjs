@@ -32,13 +32,13 @@ const ok = (cond, label, detail) => {
 const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const scriptSrcs = [...indexHtml.matchAll(/<script\b([^>]*)>/gi)].map((m) => {
   const src = /\bsrc="([^"]+)"/i.exec(m[1]);
-  return { src: src ? src[1] : null, defer: /\bdefer\b/i.test(m[1]) };
+  return { src: src ? src[1] : null, defer: /\bdefer\b/i.test(m[1]), late: /\btype="text\/veto-late"/.test(m[1]) };
 });
 
 console.log('index.html');
 ok(scriptSrcs.length > 0, scriptSrcs.length + ' script tags found');
 ok(scriptSrcs.every((s) => s.src), 'every <script> has a src (no inline script blocks)');
-ok(scriptSrcs.every((s) => s.defer), 'every <script> is defer');
+ok(scriptSrcs.every((s) => s.defer || s.late || s.src === 'app/route.js'), 'every <script> is defer or waits for app/load.js; only the tiny app/route.js runs before the page is drawn');
 const missing = scriptSrcs.filter((s) => s.src && !fs.existsSync(path.join(ROOT, s.src)));
 ok(missing.length === 0, 'every script file exists', missing.map((s) => s.src).join(', '));
 ok(!/<script\b[^>]*>[^<\s]/i.test(indexHtml), 'no inline <script> content');
@@ -57,7 +57,7 @@ let manifest = null;
 try { manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'manifest.webmanifest'), 'utf8')); } catch (e) { manifest = null; }
 const iconFiles = manifest && Array.isArray(manifest.icons) ? manifest.icons.map((i) => i.src) : [];
 ok(manifest && manifest.start_url && iconFiles.length >= 2 && iconFiles.every((f) => fs.existsSync(path.join(ROOT, f))), 'manifest parses and every icon file exists');
-const order = scriptSrcs.map((s) => s.src);
+const order = scriptSrcs.map((s) => s.src).filter((s) => s !== 'app/route.js');
 const expectedHead = ['core/veto-i18n.js', 'core/veto-tiny-weights.js', 'core/veto-tiny.js', 'core/veto-core.js',
   'core/veto-html.js', 'core/veto-guard.js', 'core/veto-sensor.js',
   'core/veto-msg.js', 'core/veto-ocr.js', 'core/veto-explain.js', 'core/veto-diff.js', 'core/veto-voice.js', 'core/veto-label.js'];
@@ -66,6 +66,10 @@ const coreFiles = fs.readdirSync(path.join(ROOT, 'core')).filter((f) => f.endsWi
 ok(coreFiles.every((f) => order.includes('core/' + f)), 'every core/*.js file is loaded by index.html', coreFiles.filter((f) => !order.includes('core/' + f)).join(', '));
 ok(order[order.length - 1] === 'app/app.js', 'app/app.js loads last');
 ok(order.indexOf('app/pwa.js') === order.length - 2, 'app/pwa.js loads just before app/app.js');
+{
+  const g = spawnSync(process.execPath, [path.join(ROOT, 'tools-showcase/gen-load.mjs'), '--check'], { encoding: 'utf8' });
+  ok(g.status === 0, 'which script waits for which page is up to date (tools-showcase/gen-load.mjs)', (g.stderr || '').trim());
+}
 const sceneIdx = order.map((s, i) => (s.startsWith('scenes/') ? i : -1)).filter((i) => i >= 0);
 const appIdx = order.map((s, i) => (s.startsWith('app/') ? i : -1)).filter((i) => i >= 0);
 const dataIdx = order.map((s, i) => (s.startsWith('data/') ? i : -1)).filter((i) => i >= 0);
@@ -76,7 +80,8 @@ const sceneFiles = fs.readdirSync(path.join(ROOT, 'scenes')).filter((f) => f.end
 const PAGE_ONLY = ['ai-page.js'];
 const appFiles = fs.readdirSync(path.join(ROOT, 'app')).filter((f) => f.endsWith('.js') && !PAGE_ONLY.includes(f));
 ok(sceneFiles.every((f) => order.includes('scenes/' + f)), 'every scenes/*.js file is loaded by index.html');
-ok(appFiles.every((f) => order.includes('app/' + f)), 'every app/*.js view file is loaded by index.html', appFiles.filter((f) => !order.includes('app/' + f)).join(', '));
+const loaded = new Set(scriptSrcs.map((s) => s.src));
+ok(appFiles.every((f) => loaded.has('app/' + f)), 'every app/*.js view file is loaded by index.html', appFiles.filter((f) => !loaded.has('app/' + f)).join(', '));
 ok(PAGE_ONLY.every((f) => !order.includes('app/' + f)), 'app/ai-page.js is not loaded by index.html');
 const dataFiles = fs.readdirSync(path.join(ROOT, 'data')).filter((f) => f.endsWith('.js'));
 ok(dataFiles.every((f) => order.includes('data/' + f)), 'every data/*.js file is loaded by index.html', dataFiles.filter((f) => !order.includes('data/' + f)).join(', '));
@@ -194,7 +199,7 @@ try {
 
 console.log('\nscenes');
 const scenes = V.scenes || [];
-ok(scenes.length === 9, scenes.length + ' scenes registered');
+ok(scenes.length === 10, scenes.length + ' scenes registered');
 const ids = scenes.map((s) => s.id);
 ok(new Set(ids).size === ids.length, 'scene ids are unique');
 for (const s of scenes) {
@@ -265,8 +270,12 @@ const cdnHits = files.concat(['manifest.webmanifest']).filter((f) => !MODEL_PAGE
 ok(cdnHits.length === 0, 'no CDN or model-host URLs outside ai.html (' + files.length + ' files)', cdnHits.join(', '));
 const aiHtml = fs.existsSync(path.join(ROOT, 'ai.html')) ? read('ai.html') : '';
 ok(!aiHtml || /connect-src 'self' https:\/\/huggingface\.co/.test(aiHtml), 'ai.html limits connect-src to itself and the model host');
-const forbiddenUi = browserFiles.filter((f) => /(?<![|(\w.'"])(?:alert|confirm|prompt)\(|window\.(?:alert|confirm|prompt|open)\s*\(|navigator\.clipboard\.read/.test(read(f).replace(/\/\/.*$/gm, '')));
-ok(forbiddenUi.length === 0, 'no alert/confirm/prompt, window.open or clipboard reads', forbiddenUi.join(', '));
+// The one place that may read the clipboard is the "Paste" button of the message check: once, and only inside its own click.
+const PASTE = 'app/messages.js';
+const pasteReads = (read(PASTE).match(/clipboard\.read\w*\(/g) || []).length;
+ok(pasteReads === 1 && /pasteBtn\.addEventListener\('click', function \(\) \{[^}]{0,200}clipboard\.readText\(\)/.test(read(PASTE)), 'the clipboard is read once, and only after pressing "Paste"');
+const forbiddenUi = browserFiles.filter((f) => f !== PASTE && /(?<![|(\w.'"])(?:alert|confirm|prompt)\(|window\.(?:alert|confirm|prompt|open)\s*\(|clipboard\.read/.test(read(f).replace(/\/\/.*$/gm, '')));
+ok(forbiddenUi.length === 0, 'no alert/confirm/prompt, window.open or other clipboard reads', forbiddenUi.join(', '));
 
 // emoji used as icons or decoration (pictographs, sparkles, the emoji variation selector). Plain typographic
 // symbols, such as the arrow and check mark in the HTML entity table, are fine.

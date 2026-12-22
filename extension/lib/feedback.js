@@ -5,6 +5,7 @@
    Every entry is cleaned here, in one place, before it is saved: see scrub() and clean(). */
 (function (root) {
   'use strict';
+  if (root.Veto && root.Veto.skip) return;   // a frame too small to show anything (lib/frame.js)
   var V = root.Veto = root.Veto || {};
   var X = V.ext = V.ext || {};
 
@@ -39,6 +40,35 @@
      numbers, tokens), IP addresses, and codes named by the words around them ("code: 4821", "your PIN is 7391",
      "verificatiecode 12 34 56", "OTP A1B2C3"). A web address loses its path, query and fragment also when it has no
      scheme ("shop.example?token=abc"). Safe to run twice. */
+  // A phone number need not start with 0 or +: much of Europe writes "612 345 678" or "20 12 34 56". So any group of 8 or more
+  // digits split by spaces, dots, dashes, slashes or brackets is blanked, unless it reads as a price (a currency sign or code beside
+  // it, or grouped thousands with decimals), or is made only of dates, years, times and amounts with decimals.
+  var GROUP = /\+?\(?(?<![\d.,])\d(?:[ .\-\/()\u2013]{0,3}\d)+/g;
+  var DATE = /(?<![\d.\/\-])(?:(?:0?[1-9]|[12]\d|3[01])([ .\/\-])(?:0?[1-9]|1[0-2])\1(?:19|20)\d\d|(?:0?[1-9]|[12]\d|3[01])([.\/\-])(?:0?[1-9]|1[0-2])\2\d\d|(?:19|20)\d\d([.\/\-])(?:0?[1-9]|1[0-2])\3(?:0?[1-9]|[12]\d|3[01]))(?![\d]|[.\/\-]\d)/g;
+  var PLAIN = /^(?:(?:19|20)\d\d|\d{1,6}\.\d\d|[01]?\d|2[0-4])$/;   // a year, a time or an amount, a lone hour or day
+  var MONEY = '(?:€|£|\\$|zł|Kč|Ft|лв|(?:CHF|EUR|GBP|USD|PLN|CZK|DKK|SEK|NOK|HUF|RON|BGN|lei|kr)(?![\\p{L}]))';
+  var MONEY_BEFORE = new RegExp('(?:^|[^\\p{L}])' + MONEY + '\\.?\\s?$', 'iu');
+  var MONEY_AFTER = new RegExp('^(?:[.,](?:\\d\\d|-|\u2013))?\\s?' + MONEY + '(?!\\s?\\d)', 'iu');
+  var AMOUNT = /^\d+$|^\d{1,3}(?:[ .]\d{3})+$/;
+  function blankGroups(s) {
+    return s.replace(GROUP, function (m, at, all) {
+      var lead = /^[+(]/.test(m) ? m.charAt(0) : '', body = m.slice(lead.length);
+      if (m.replace(/\D/g, '').length < 8 || !/\D/.test(body)) return m;
+      var before = all.slice(Math.max(0, at - 6), at), after = all.slice(at + m.length, at + m.length + 8);
+      if (lead !== '+' && !/^00/.test(body) && AMOUNT.test(body)) {
+        if (MONEY_BEFORE.test(before) || MONEY_AFTER.test(after)) return m;
+        if (/[ .]/.test(body) && /^,(?:\d\d(?!\d)|-)/.test(after)) return m;
+      }
+      // dates are taken out first; what stands between them is judged on its own
+      return m.split(DATE).filter(function (part, i) { return i % 4 === 0; }).reduce(function (out, part) {
+        if (part.replace(/\D/g, '').length < 8) return out;
+        var words = part.split(/[ \-\/()\u2013]+/).filter(Boolean);
+        if (words.every(function (w) { return PLAIN.test(w.replace(/\.+$/, '')); }) && words.some(function (w) { return /\./.test(w) || w.length === 4; })) return out;
+        return out.replace(part, part.match(/^[ .\-\/\u2013]*/)[0] + '[phone]' + part.match(/[ .\-\/\u2013]*$/)[0]);
+      }, m);
+    });
+  }
+
   function scrub(text, max) {
     var s = String(text == null ? '' : text)
       .replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁠﻿]/g, ' ')
@@ -87,7 +117,9 @@
     s = s.replace(/(?<![\d+(]|\d )\b[1-9]\d ?\d{3} ?\d{3} ?\d{3}\b(?! ?\d)/g, function (m) { return /\d \d/.test(m) ? '[id]' : m; });
     s = blank(s, /(?<![\w.])(?:\+|00)\d{1,3}[\d ()./\-]{6,}\d/g, '[phone]', 8);
     // national numbers, also with the area code in brackets: 030 12345678, (030) 12345678, (0)30 1234567
-    s = blank(s, /(?<![\w.,])(?:\(0\)\d{1,3}|\(?0\d{1,3}\)?)[ ./\-]?\d[\d ./\-]{5,}\d/g, '[phone]', 9);
+    // (not from inside a date: "12/05/2026 - ...", "01.01.26 - ...")
+    s = blank(s, /(?<![\w.,]|\d[\/\-])(?!0\d[.\/\-](?:0[1-9]|1[0-2])[.\/\-](?:19|20)?\d\d(?!\d|[.\/\-]\d))(?:\(0\)\d{1,3}|\(?0\d{1,3}\)?)[ ./\-]?\d[\d ./\-]{5,}\d/g, '[phone]', 9);
+    s = blankGroups(s);
     s = s.replace(/\d{6,}/g, '[number]');
     s = s.replace(/\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g, '[code]');
     if (max && s.length > max) s = s.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';

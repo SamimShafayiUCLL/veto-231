@@ -153,7 +153,13 @@ function selfPageScript() {
       out.sideText = document.querySelector('.pg-side') ? document.querySelector('.pg-side').textContent : '';
       out.vetoOnIgnored = inIgnored(document.querySelector('[data-ctl=veto]'));
       out.settingsIgnored = inIgnored(document.getElementById('set-panel'));
-      var snap = Veto.sensor.snapshot(document.body, { url: 'https://nightreel.example/', title: 'Showcase', lang: 'fr' });
+      var opt = { url: 'https://nightreel.example/', title: 'Showcase', lang: 'fr' };
+      // Until the visitor hands the example over, the whole stage is marked: nothing in it may be read, small print included.
+      var stage = document.querySelector('[data-veto-stage]'), before = Veto.sensor.snapshot(document.body, opt), r0 = Veto.analyze(before, { useTiny: true });
+      out.quiet = { marked: !!stage && stage.hasAttribute('data-veto-ignore'), found: r0.findings.length + r0.truthGaps.length, terms: before.terms.length,
+        read: norm(JSON.stringify(before)).indexOf('commitment period') >= 0 };
+      stage.removeAttribute('data-veto-ignore');
+      var snap = Veto.sensor.snapshot(document.body, opt);
       var r = Veto.analyze(snap, { useTiny: true });
       out.elementTexts = (snap.elements || []).map(function (e) { return String(e.text || ''); });
       var quotes = [], refs = [];
@@ -205,6 +211,7 @@ test('the extension does not flag the showcase\'s own interface on Try it > Webs
   assert.deepEqual(res.errors, []);
   assert.ok(res.hasSide && res.sideText.includes('What Veto saw'), 'the playground rendered its side panel');
   assert.ok(res.ignoreCount >= 3, 'ignore regions present: ' + res.ignoreCount);
+  assert.deepEqual(res.quiet, { marked: true, found: 0, terms: 0, read: false }, 'the example is left alone until it is handed over');
   assert.ok(res.vetoOnIgnored, 'the "Veto on" switch sits inside a data-veto-ignore region');
   assert.ok(res.settingsIgnored, 'the settings panel is a data-veto-ignore region');
   // (a) nothing the sensor read points into an ignored region
@@ -216,5 +223,5 @@ test('the extension does not flag the showcase\'s own interface on Try it > Webs
   assert.deepEqual(res.quotesOnlyInSide, [], 'quotes that only the pg-side panel contains');
   // (c) the scene's own tricks are still found
   assert.ok(res.findings.length + res.gaps.length > 0, 'the trick scene still fires');
-  assert.ok(res.gaps.some((g) => /r[ée]siliable/i.test(String(g.claim)) && /12/.test(String(g.fact))), 'Nightreel truth gap kept: ' + JSON.stringify(res.gaps));
+  assert.ok(res.gaps.some((g) => /cancel any time|r[ée]siliable/i.test(String(g.claim)) && /12/.test(String(g.fact))), 'Nightreel truth gap kept: ' + JSON.stringify(res.gaps));
 });

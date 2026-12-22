@@ -32,9 +32,9 @@ const scenes = globalThis.Veto.scenes;
 const RANK = { allow: 0, warn: 1, block: 2 };
 const rows = [];
 
-test('nine scenes are registered: six tricks, three honest controls', () => {
-  assert.equal(scenes.length, 9);
-  assert.equal(scenes.filter((s) => s.kind === 'trick').length, 6);
+test('ten scenes are registered: seven tricks, three honest controls', () => {
+  assert.equal(scenes.length, 10);
+  assert.equal(scenes.filter((s) => s.kind === 'trick').length, 7);
   assert.equal(scenes.filter((s) => s.kind === 'control').length, 3);
 });
 

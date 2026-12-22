@@ -23,30 +23,33 @@
       dfa: 'https://commission.europa.eu/document/download/0575d59f-554f-4a9e-b54b-e6b717175809_en'
     };
 
-    // Where to report a scam: the chosen (or device) country's scam desk from the engine, else the EU list of national teams.
-    function scamDesk() {
+    // Where to report a scam: the given, chosen or device country's scam desk from the engine, else the EU list of national teams.
+    function scamDesk(country) {
       const g = typeof globalThis !== 'undefined' ? globalThis : {}, V = g.Veto || {};
-      let c = '';
-      try { c = (V.app && V.app.settings && V.app.settings.country !== 'auto' && V.app.settings.country) || (V.deviceCountry ? V.deviceCountry() : ''); } catch (e) { c = ''; }
-      const d = V.SCAM_DESK && V.SCAM_DESK[c];
+      let c = country || '';
+      if (!c) { try { c = (V.app && V.app.settings && V.app.settings.country !== 'auto' && V.app.settings.country) || (V.deviceCountry ? V.deviceCountry() : ''); } catch (e) { c = ''; } }
+      let table = V.SCAM_DESK;
+      // in Node (the CLI) the engine is a module, not a global
+      if (!table && typeof module === 'object' && typeof require === 'function') { try { table = require('../core/veto-core.js').SCAM_DESK; } catch (e) { table = null; } }
+      const d = table && table[c];
       return d ? { name: d.name, contact: d.contact, url: d.url } : { name: 'your national cybersecurity team', contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/' };
     }
 
     // status: law = in force; guidance = authorities' reading, not binding text; upcoming = not law yet; note = not a rule
     const RULES = {
-      ucpd_a1_7: { short: 'UCPD Annex I(7)', act: 'Unfair Commercial Practices Directive 2005/29/EC', where: 'Annex I, point 7', status: 'law', url: LINK.ucpd,
+      ucpd_a1_7: { short: 'UCPD Annex I(7)', act: 'Unfair Commercial Practices Directive 2005/29/EC', where: 'Annex I, point 7', status: 'law', url: LINK.ucpd, directive: true,
         what: 'Always unfair: falsely stating that a product will only be available, or only on particular terms, for a very limited time, to push an immediate decision.' },
-      ucpd_a1_28: { short: 'UCPD Annex I(28)', act: 'Unfair Commercial Practices Directive 2005/29/EC', where: 'Annex I, point 28', status: 'law', url: LINK.ucpd,
+      ucpd_a1_28: { short: 'UCPD Annex I(28)', act: 'Unfair Commercial Practices Directive 2005/29/EC', where: 'Annex I, point 28', status: 'law', url: LINK.ucpd, directive: true,
         what: 'Always unfair: directly urging children to buy, or to get their parents to buy for them.', note: 'Relevant because you marked the audience as including children.' },
-      ucpd_6_7: { short: 'UCPD Art. 6-7', act: 'Unfair Commercial Practices Directive 2005/29/EC', where: 'Articles 6 and 7', status: 'law', url: LINK.ucpd,
+      ucpd_6_7: { short: 'UCPD Art. 6-7', act: 'Unfair Commercial Practices Directive 2005/29/EC', where: 'Articles 6 and 7', status: 'law', url: LINK.ucpd, directive: true,
         what: 'Misleading actions and misleading omissions: information that deceives, or material information that is hidden, unclear, ambiguous or given too late. A false claim about how many are left or how long stock lasts touches Art. 6(1)(b), on the availability of the product.' },
-      ucpd_8_9: { short: 'UCPD Art. 8-9', act: 'Unfair Commercial Practices Directive 2005/29/EC', where: 'Articles 8 and 9', status: 'law', url: LINK.ucpd,
+      ucpd_8_9: { short: 'UCPD Art. 8-9', act: 'Unfair Commercial Practices Directive 2005/29/EC', where: 'Articles 8 and 9', status: 'law', url: LINK.ucpd, directive: true,
         what: 'Aggressive practices: undue influence that significantly impairs the average consumer’s freedom of choice. Timing and persistence are part of the test.' },
-      crd_22: { short: 'CRD Art. 22', act: 'Consumer Rights Directive 2011/83/EU', where: 'Article 22', status: 'law', url: LINK.crd,
+      crd_22: { short: 'CRD Art. 22', act: 'Consumer Rights Directive 2011/83/EU', where: 'Article 22', status: 'law', url: LINK.crd, directive: true,
         what: 'Every extra payment needs the consumer’s express consent. Consent may not be inferred from default options the consumer has to reject, such as pre-ticked boxes; if it was, the consumer can get the money back.' },
-      crd_6_1_e: { short: 'CRD Art. 6(1)(e)', act: 'Consumer Rights Directive 2011/83/EU', where: 'Article 6(1)(e)', status: 'law', url: LINK.crd,
+      crd_6_1_e: { short: 'CRD Art. 6(1)(e)', act: 'Consumer Rights Directive 2011/83/EU', where: 'Article 6(1)(e)', status: 'law', url: LINK.crd, directive: true,
         what: 'Before the contract: the total price including taxes, and all additional delivery or other charges.' },
-      crd_6_1_op: { short: 'CRD Art. 6(1)(o)-(p)', act: 'Consumer Rights Directive 2011/83/EU', where: 'Article 6(1)(o) and (p)', status: 'law', url: LINK.crd,
+      crd_6_1_op: { short: 'CRD Art. 6(1)(o)-(p)', act: 'Consumer Rights Directive 2011/83/EU', where: 'Article 6(1)(o) and (p)', status: 'law', url: LINK.crd, directive: true,
         what: 'Before the contract: the duration, the conditions for ending an open-ended or auto-renewing contract, and any minimum duration of the consumer’s obligations.' },
       gdpr_consent: { short: 'GDPR Art. 7', act: 'General Data Protection Regulation (EU) 2016/679', where: 'Articles 4(11) and 7, Recital 32', status: 'law', url: LINK.gdpr,
         what: 'Consent must be freely given, specific, informed and unambiguous. Withdrawing must be as easy as giving it (Art. 7(3)). Pre-ticked boxes and inactivity are not consent (Recital 32).' },
@@ -58,12 +61,12 @@
         what: 'Online platforms may not design, organise or operate their interfaces in a way that deceives or manipulates users or otherwise materially distorts their free and informed decisions.',
         note: 'Applies to online platforms, not to every website, and not to practices already covered by the UCPD or the GDPR.', platformOnly: true },
       dfa: { short: 'Digital Fairness Act (proposal)', act: 'Digital Fairness Act', where: 'Proposal COM(2026) 1100, 11 Nov 2026', status: 'upcoming', url: LINK.dfa,
-        what: 'Proposed EU regulation that would replace the UCPD: bans manipulative interface design (Art. 10), requires real-money prices for in-game currency (Art. 14), opt-outs for addictive features (Art. 17). Not law yet.' },
+        what: 'Proposed EU regulation that would replace the UCPD: bans manipulative interface design (Art. 10), requires real-money prices for in-game currency and switches paid game currency off by default for minors (Art. 14), opt-outs for addictive features (Art. 17). Not law yet.' },
       cpc_vc: { short: 'CPC virtual-currency principles', act: 'CPC Network key principles on in-game virtual currencies', where: '21 March 2025', status: 'guidance', url: '',
         what: 'The EU consumer authorities’ joint position: show the price of in-game items in real money too, do not obscure the real cost, and take particular care with children.' },
       be_cel: { short: 'BE Code of Economic Law, Book VI', act: 'Belgian Code of Economic Law', where: 'Book VI (e.g. VI.97, VI.99, VI.100 7°, VI.41, VI.91)', status: 'law', url: '',
         what: 'Belgian rules on market practices and consumer protection, which transpose the UCPD and the CRD and add national detail. Check with counsel.' },
-      ecd_5: { short: 'e-Commerce Dir. Art. 5(1)(c)', act: 'e-Commerce Directive 2000/31/EC', where: 'Article 5(1)(c)', status: 'law', url: LINK.ecd,
+      ecd_5: { short: 'e-Commerce Dir. Art. 5(1)(c)', act: 'e-Commerce Directive 2000/31/EC', where: 'Article 5(1)(c)', status: 'law', url: LINK.ecd, directive: true,
         what: 'A provider must give contact details, including an email address, that allow rapid, direct and effective contact.' },
       ai_50: { short: 'AI Act Art. 50', act: 'AI Act (EU) 2024/1689', where: 'Article 50(1)', status: 'law', url: LINK.aiact,
         what: 'AI systems meant to interact with people must tell those people they are dealing with an AI system, unless that is obvious. Applies since 2 August 2026.' },
@@ -73,9 +76,17 @@
 
     const STATUS_LABEL = { law: 'In force', guidance: 'Guidance', upcoming: 'Not law yet', note: 'Note' };
 
+    // National law that puts the EU acts into effect, on top of them. Cited only for a country the person picked, never by default:
+    // one row per country (its rule in RULES, and the finding codes, fallback patterns and truth gaps it is cited for).
+    const NATIONAL = {
+      BE: { rule: 'be_cel', codes: { fake_urgency: 1, countdown: 1, cancel_friction: 1, contact_gated: 1 }, patterns: { P5: 1 },
+        gaps: { min_term: 1, cancel_fee: 1, auto_renew: 1, notice_period: 1, free_trial_converts: 1, cancel_channel: 1, price_change: 1 } }
+    };
+    function nationalFor(ctx) { const c = String((ctx && ctx.country) || '').toUpperCase(); return Object.prototype.hasOwnProperty.call(NATIONAL, c) ? NATIONAL[c] : null; }
+
     const CODE_RULES = {
-      fake_urgency: ['ucpd_a1_7', 'ucpd_6_7', 'be_cel'],
-      countdown: ['ucpd_a1_7', 'ucpd_6_7', 'be_cel'],
+      fake_urgency: ['ucpd_a1_7', 'ucpd_6_7'],
+      countdown: ['ucpd_a1_7', 'ucpd_6_7'],
       false_scarcity: ['ucpd_6_7'],
       social_pressure: ['ucpd_6_7', 'dfa'],
       preticked_addon: ['crd_22'],
@@ -90,8 +101,8 @@
       autoplay: ['dfa'],
       virtual_currency: ['cpc_vc', 'ucpd_6_7', 'dfa'],
       odd_bundles: ['cpc_vc', 'ucpd_6_7', 'dfa'],
-      cancel_friction: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'],
-      contact_gated: ['ecd_5', 'ucpd_6_7', 'be_cel'],
+      cancel_friction: ['ucpd_6_7', 'crd_6_1_op'],
+      contact_gated: ['ecd_5', 'ucpd_6_7'],
       hidden_bot: ['ai_50'],
       stacked_pressure: ['ucpd_8_9'],
       payment_pressure: ['scam'],
@@ -102,7 +113,7 @@
     // Fallback by pattern when the engine reports a code this map does not know yet.
     const PATTERN_RULES = {
       P1: ['ucpd_a1_7', 'ucpd_6_7'], P2: ['crd_22', 'crd_6_1_e'], P3: ['gdpr_consent', 'edpb_consent'], P4: ['cpc_vc', 'ucpd_6_7'],
-      P5: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'], P6: ['dfa'], P7: ['ai_50', 'ecd_5'], P8: ['ucpd_8_9']
+      P5: ['ucpd_6_7', 'crd_6_1_op'], P6: ['dfa'], P7: ['ai_50', 'ecd_5'], P8: ['ucpd_8_9']
     };
     // DSA Art. 25 binds online platforms only, and not where the UCPD or the GDPR already apply (Art. 25(2)).
     // It is added only when the scan says the page is part of a platform (marketplace, social network, app store).
@@ -111,14 +122,14 @@
     const CHILD_BUY_PRESSURE = { fake_urgency: 1, countdown: 1, false_scarcity: 1, virtual_currency: 1, odd_bundles: 1, stacked_pressure: 1, streak_pressure: 1 };
 
     const GAP_RULES = {
-      min_term: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'],
-      cancel_fee: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'],
-      auto_renew: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'],
-      notice_period: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'],
-      free_trial_converts: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'],
-      cancel_channel: ['ucpd_6_7', 'crd_6_1_op', 'be_cel'],
+      min_term: ['ucpd_6_7', 'crd_6_1_op'],
+      cancel_fee: ['ucpd_6_7', 'crd_6_1_op'],
+      auto_renew: ['ucpd_6_7', 'crd_6_1_op'],
+      notice_period: ['ucpd_6_7', 'crd_6_1_op'],
+      free_trial_converts: ['ucpd_6_7', 'crd_6_1_op'],
+      cancel_channel: ['ucpd_6_7', 'crd_6_1_op'],
       hidden_fee: ['ucpd_6_7', 'crd_6_1_e'],
-      price_change: ['ucpd_6_7', 'be_cel'],
+      price_change: ['ucpd_6_7'],
       billed_upfront: ['ucpd_6_7', 'crd_6_1_e']
     };
 
@@ -143,10 +154,10 @@
       contact_gated: 'Publish an email address or contact form that works without logging in.',
       hidden_bot: 'Say before the conversation starts that the person is talking to an automated system. Do not give a bot a human name and photo without saying so.',
       stacked_pressure: 'Clear the payment step: no timer, no scarcity claim and no guilt wording next to the pay button.',
-      payment_pressure: 'If this is your page: stop and take it down. If it imitates you: report it to Safeonweb and warn customers through your own channels.',
-      impersonation: 'If this imitates your brand: report it to your national cybersecurity centre or CERT (in Belgium suspicious@safeonweb.be), ask the host or registrar for a takedown, and warn customers.',
+      payment_pressure: 'If this is your page: stop and take it down. If it imitates you: report it to {desk} and warn customers through your own channels.',
+      impersonation: 'If this imitates your brand: report it to {desk}, ask the host or registrar for a takedown, and warn customers.',
       secrecy_request: 'Never ask customers to keep a payment or conversation secret. If someone imitating you does, report it.',
-      scam_signs: 'If this page imitates you: report it to your national cybersecurity centre or CERT, ask the host or registrar for a takedown, and tell customers you never ask for passwords, codes or commands.'
+      scam_signs: 'If this page imitates you: report it to {desk}, ask the host or registrar for a takedown, and tell customers you never ask for passwords, codes or commands.'
     };
     const PATTERN_FIX = {
       P1: 'Remove pressure claims that are not literally true and verifiable.',
@@ -194,13 +205,32 @@
       if (ctx && ctx.minor && CHILD_BUY_PRESSURE[finding.code] && ids.indexOf('ucpd_a1_28') < 0) ids.unshift('ucpd_a1_28');
       const platformCase = CODE_RULES[finding.code] ? PLATFORM_CODES[finding.code] : PLATFORM_PATTERNS[finding.pattern];
       if (ctx && ctx.platform && platformCase && ids.indexOf('dsa_25') < 0) ids.push('dsa_25');
+      const nat = nationalFor(ctx);
+      if (nat && (CODE_RULES[finding.code] ? nat.codes[finding.code] : nat.patterns[finding.pattern])) ids.push(nat.rule);
       return ids;
     }
-    function rulesFor(finding, ctx) { return ruleIdsFor(finding, ctx).map(function (id) { return Object.assign({ id: id }, RULES[id]); }); }
-    function gapRulesFor(gap) { return (GAP_RULES[gap.kind] || ['ucpd_6_7', 'be_cel']).map(function (id) { return Object.assign({ id: id }, RULES[id]); }); }
-    function fixFor(finding) { return FIXES[finding.code] || PATTERN_FIX[finding.pattern] || 'Remove the pressure cue, or make the claim literally true and easy to verify.'; }
+    // the scam note names the desk of the country in the context
+    function ruleFor(id, ctx) {
+      const r = Object.assign({ id: id }, RULES[id]);
+      if (id === 'scam' && ctx && ctx.country) {
+        const d = scamDesk(ctx.country);
+        r.short = 'Report to ' + d.name; r.url = d.url;
+        r.what = 'This reads like fraud, not like a design choice. If the page imitates your brand, report it to ' + d.name + ' (' + d.contact + ') and warn your customers.';
+      }
+      return r;
+    }
+    function rulesFor(finding, ctx) { return ruleIdsFor(finding, ctx).map(function (id) { return ruleFor(id, ctx); }); }
+    function gapRulesFor(gap, ctx) {
+      const ids = (GAP_RULES[gap.kind] || ['ucpd_6_7']).slice(), nat = nationalFor(ctx);
+      if (nat && (!GAP_RULES[gap.kind] || nat.gaps[gap.kind])) ids.push(nat.rule);
+      return ids.map(function (id) { return ruleFor(id, ctx); });
+    }
+    function fixFor(finding, ctx) {
+      const text = FIXES[finding.code] || PATTERN_FIX[finding.pattern] || 'Remove the pressure cue, or make the claim literally true and easy to verify.';
+      return text.replace('{desk}', function () { const d = scamDesk(ctx && ctx.country); return d.name + ' (' + d.contact + ')'; });
+    }
     function gapFixFor(gap) { return GAP_FIXES[gap.kind] || 'Say the same thing on the page as in the fine print.'; }
-    function ruleCite(r) { return r.act + (r.where ? ', ' + r.where : ''); }
+    function ruleCite(r) { return r.act + (r.where ? ', ' + r.where : '') + (r.directive ? ', ' + AS_TRANSPOSED : ''); }
     const PERIOD_WORD = { month: 'per month', year: 'per year', week: 'per week', day: 'per day' };
     // A commitment value in words. The price is an object; at the last step it is the amount due, with the first total kept.
     function commitValue(field, v) {
@@ -269,14 +299,58 @@
     function mdQuote(q) { return '> “' + mdEsc(q && q.quote) + '”' + (q && q.source ? ' _(' + mdEsc(q.source === 'page' ? 'on the page' : 'in the ' + q.source) + ')_' : ''); }
     function moneyStr(m) { if (!m || typeof m.amount !== 'number') return ''; return (m.currency === 'EUR' || !m.currency ? '€' : m.currency + ' ') + m.amount.toFixed(2); }
 
-    const FOOTER = '_Generated by Veto Scan ' + VERSION + ' on the device that ran it; nothing was uploaded. This is not legal advice: the rule references show where a finding may conflict with EU or Belgian law. Check with counsel._';
+    /* ---- Not readable: a third result, apart from "nothing found" and "something found" ---- */
+    const UNREADABLE = {
+      empty: 'The file or text is empty.',
+      binary: 'This is not readable text: it looks like a binary file, or text in a character set that could not be decoded.',
+      app_shell: 'This is an app shell: an empty container that scripts fill in later. The page a customer sees is not in this HTML.',
+      no_content: 'There is almost no visible text and no button or field here, so there was nothing to check.',
+      language: 'This page is in a language Veto cannot read yet. It reads English, Dutch, French and German. Boxes, buttons and prices were checked and gave nothing, which does not make the page fair.'
+    };
+    function hintFor(why) { return why === 'language' ? '' : COPY_HINT; }   // another copy of the page does not change its language
+    const COPY_HINT = 'To copy the page as your browser shows it: right-click the page, choose Inspect, right-click the <html> element, copy its outer HTML and use that instead.';
+    const RE_SHOWN_PRICE = /(?:[€$£]\s?\d|\d\s?(?:[€£]|(?:EUR|CHF|PLN|SEK|NOK|DKK|CZK|HUF|RON|kr|lei)(?![a-z])|zł|Kč|Ft(?![a-z])))/i;
+    // An element made to be filled by a script: one with an id that is empty or holds only a waiting line (ending in an ellipsis), or an empty custom element.
+    const RE_MOUNT = /<(div|main|section)\b[^>]*?\sid\s*=[^>]*>\s*(?:[^<]{0,80}(?:…|\.\.\.|&hellip;)\s*)?<\/\1\s*>|<([a-z][a-z0-9]*-[a-z0-9-]*)\b[^>]*>\s*<\/\2\s*>/i;
+    function isAppShell(html) {
+      if (!/<script\b(?![^>]*application\/(?:ld\+)?json)/i.test(html)) return false;
+      let body = html.replace(/<!--[\s\S]*?(?:-->|$)/g, '').replace(/<(script|style|noscript|template|svg)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi, '');
+      if (/<(h[1-6]|p)\b[^>]*>\s*(?:<[^>]*>\s*)*[^<\s]/i.test(body)) return false;   // words in a heading or paragraph: a page, however small
+      // spinners and other empty boxes inside the container do not fill it
+      for (let i = 0, before = ''; i < 5 && body !== before; i++) { before = body; body = body.replace(/<(div|span)\b(?![^>]*\sid\s*=)[^>]*>\s*<\/\1\s*>/gi, ''); }
+      return RE_MOUNT.test(body);
+    }
+    /** The page is in another language: what was found holds, but the wording of the page was not read. */
+    function foreign(report) { return !!(report && report.unread && report.unread.why === 'language'); }
+    const FOREIGN_NOTE = 'This page is in a language Veto cannot read yet: only boxes, buttons and prices were checked, not the wording. There may be more.';
+    /** Why this HTML could not be read as a page ('' when it could): a key of UNREADABLE. `snap` and `report` are the engine's reading of it. */
+    function unreadable(html, snap, report) {
+      const src = String(html == null ? '' : html);
+      if (!src.trim()) return 'empty';
+      const junk = src.match(/[\u0000-\u0008\u000b\u000e-\u001f\u007f-\u009f\ufffd]/g);
+      if (junk && junk.length > src.length * 0.05) return 'binary';
+      const s = snap || {}, els = s.elements || [];
+      const text = [s.text || ''].concat((s.examples || []).map(function (x) { return x.text; })).join(' ');
+      const letters = (text.match(/[\p{L}\p{N}]/gu) || []).length;
+      if (foreign(report) && !report.findings.length && !report.truthGaps.length) return 'language';
+      if (letters >= 200 || RE_SHOWN_PRICE.test(text) || els.some(function (e) { return e.price; })) return '';
+      const controls = els.filter(function (e) { return !/^(?:text|price|timer)$/.test(e.role); });
+      if (controls.every(function (e) { return e.role === 'link'; }) && isAppShell(src)) return 'app_shell';
+      const r = safeReport(report);
+      return letters < 20 && !controls.length && !r.findings.length && !r.truthGaps.length ? 'no_content' : '';
+    }
+
+    const AS_TRANSPOSED = 'as put into national law in your country';
+    const DIRECTIVE_NOTE = 'EU directives (UCPD, CRD, e-Commerce) apply ' + AS_TRANSPOSED + '.';
+
+    const FOOTER = '_Generated by Veto Scan ' + VERSION + ' on the device that ran it; nothing was uploaded. This is not legal advice: the rule references show where a finding may conflict with EU law. ' + DIRECTIVE_NOTE + ' Check with counsel._';
 
     function toMarkdown(report, opts) {
       const o = opts || {};
       const lang = o.lang || 'en';
       const r = safeReport(report);
       const s = summarize(r);
-      const ctx = { minor: !!o.minor, platform: !!o.platform };
+      const ctx = { minor: !!o.minor, platform: !!o.platform, country: o.country || '' };
       const L = [];
       const label = oneLine(o.label) || 'Pasted HTML';
       const lv = Math.max(1, Math.min(4, o.level || 1));
@@ -297,7 +371,7 @@
         'A person using Veto would see ' + ACTION_LABEL[s.action] + (s.action === 'pause' && s.pauseSeconds ? ' (' + s.pauseSeconds + ' s)' : '') + '.');
       L.push('');
       if (s.findings || s.truthGaps) {
-        const fair = fairByDesign(r);
+        const fair = fairByDesign(r, ctx);
         if (fair.fixes.length) {
           L.push('**Fix first** (impact for effort):');
           L.push('');
@@ -307,6 +381,7 @@
           L.push('');
         }
       }
+      if (foreign(report)) { L.push('**Partly read.** ' + FOREIGN_NOTE); L.push(''); }
       if (!s.findings && !s.truthGaps) {
         L.push('No dark pattern found on this page. A clean scan is not a compliance certificate: Veto reads the HTML you gave it, not your back end, your emails or your other pages.');
         L.push('');
@@ -335,7 +410,7 @@
               L.push('- ' + mdEsc(ruleCite(ru)) + stw + '. ' + mdEsc(ru.what) + (ru.note && ru.id !== 'ucpd_a1_28' ? ' ' + mdEsc(ru.note) : '') + (ru.url ? ' <' + ru.url + '>' : ''));
             });
             L.push('');
-            L.push('- [ ] **Fix:** ' + mdEsc(fixFor(f)));
+            L.push('- [ ] **Fix:** ' + mdEsc(fixFor(f, ctx)));
             L.push('');
           });
         });
@@ -349,7 +424,7 @@
           if (g.claim) { L.push('Page:'); L.push(''); L.push(mdQuote(g.claim)); L.push(''); }
           if (g.fact) { L.push('Fine print:'); L.push(''); L.push(mdQuote(g.fact)); L.push(''); }
           const ex = pick(g.explain, lang); if (ex) { L.push(mdEsc(ex)); L.push(''); }
-          L.push('**May conflict with:** ' + gapRulesFor(g).map(function (ru) { return mdEsc(ruleCite(ru)) + (ru.url ? ' <' + ru.url + '>' : ''); }).join('; '));
+          L.push('**May conflict with:** ' + gapRulesFor(g, ctx).map(function (ru) { return mdEsc(ruleCite(ru)) + (ru.url ? ' <' + ru.url + '>' : ''); }).join('; '));
           L.push('');
           L.push('- [ ] **Fix:** ' + mdEsc(gapFixFor(g)));
           L.push('');
@@ -432,7 +507,7 @@
     const GAP_PENALTY = 30;
     const FAIR_METHOD = 'Each stake starts at 100. Every finding on that stake takes off 30 (high), 15 (medium) or 5 (low); every truth gap takes off 30 from money. Floor 0. Fixes are ranked by impact (the severity they remove, a truth gap counts as high) divided by effort (wording 1, design 2, process 3).';
 
-    function fairByDesign(report) {
+    function fairByDesign(report, ctx) {
       const r = safeReport(report);
       const stakes = {};
       STAKES.forEach(function (st) { stakes[st] = { score: 100, findings: 0, gaps: 0 }; });
@@ -457,7 +532,7 @@
       };
       r.findings.forEach(function (f) {
         if (SCAM_CODES[f.code]) return;
-        addFix(fixFor(f), EFFORT[f.code] || 2, f.severity || 1, { type: 'finding', code: f.code, pattern: f.pattern, stake: f.stake, severity: f.severity || 1, title: f.title });
+        addFix(fixFor(f, ctx), EFFORT[f.code] || 2, f.severity || 1, { type: 'finding', code: f.code, pattern: f.pattern, stake: f.stake, severity: f.severity || 1, title: f.title });
       });
       r.truthGaps.forEach(function (g) {
         addFix(gapFixFor(g), GAP_EFFORT[g.kind] || 1, 3, { type: 'gap', code: g.kind, stake: 'money', severity: 3, title: GAP_LABEL[g.kind] || g.kind });
@@ -473,7 +548,7 @@
 
     return {
       trustedScene: trustedScene, EFFORT: EFFORT, GAP_EFFORT: GAP_EFFORT, EFFORT_LABEL: EFFORT_LABEL, fairByDesign: fairByDesign,
-      VERSION: VERSION, FOOTER: FOOTER, RULES: RULES, STATUS_LABEL: STATUS_LABEL, CODE_RULES: CODE_RULES, GAP_RULES: GAP_RULES, FIXES: FIXES, GAP_FIXES: GAP_FIXES,
+      VERSION: VERSION, FOOTER: FOOTER, RULES: RULES, STATUS_LABEL: STATUS_LABEL, CODE_RULES: CODE_RULES, GAP_RULES: GAP_RULES, NATIONAL: NATIONAL, UNREADABLE: UNREADABLE, COPY_HINT: COPY_HINT, hintFor: hintFor, foreign: foreign, FOREIGN_NOTE: FOREIGN_NOTE, DIRECTIVE_NOTE: DIRECTIVE_NOTE, unreadable: unreadable, FIXES: FIXES, GAP_FIXES: GAP_FIXES,
       GAP_LABEL: GAP_LABEL, STAKES: STAKES, STAKE_LABEL: STAKE_LABEL, SEVERITY_LABEL: SEVERITY_LABEL, LEVEL_LABEL: LEVEL_LABEL,
       ACTION_LABEL: ACTION_LABEL, COMMIT_FIELDS: COMMIT_FIELDS, FAIL_ON: FAIL_ON,
       scamDesk: scamDesk, pick: pick, commitValue: commitValue, stackedLine: stackedLine, trueCostLine: trueCostLine, rulesFor: rulesFor, gapRulesFor: gapRulesFor, fixFor: fixFor, gapFixFor: gapFixFor, ruleCite: ruleCite,
@@ -560,9 +635,15 @@
     '# fail the build (exit code 1) when any page reaches high pressure',
     'node cli/veto-scan.mjs ./dist --fail-on high',
     '',
-    '# exit codes: 0 below threshold, 1 threshold reached, 2 usage or read error'
+    '# online platform (adds DSA Art. 25) and, if you want them, one country\'s national articles',
+    'node cli/veto-scan.mjs ./dist --platform --country BE',
+    '',
+    '# exit codes: 0 below threshold, 1 threshold reached or a label does not match,',
+    '# 2 usage error, or a page could not be scanned or read, 3 label not fully confirmed'
   ].join('\n');
 
+  const REPO = 'https://github.com/SamimShafayiUCLL/veto-231';
+  const PINNED = '0bc99c21be8d3afd6bcf321da8271f2844be9b67';
   const CI_EXAMPLE = [
     'name: veto-scan',
     'on: pull_request',
@@ -577,18 +658,31 @@
     '        with:',
     '          node-version: 24',
     '      - run: npm ci && npm run build      # your own build, producing ./dist',
+    '      - name: Fetch Veto',
+    '        id: veto',
+    '        env:',
+    '          VETO_COMMIT: ' + PINNED,
+    '        run: |',
+    '          dir="$RUNNER_TEMP/veto"',
+    '          git init -q "$dir"',
+    '          git -C "$dir" fetch -q --depth 1 ' + REPO + '.git "$VETO_COMMIT" && git -C "$dir" checkout -q FETCH_HEAD && test -f "$dir/cli/veto-scan.mjs" ||',
+    '            { echo "::error::Veto could not be fetched, so no page was scanned. This is a setup failure, not a finding."; exit 2; }',
+    '          echo "VETO=$dir/cli/veto-scan.mjs" >> "$GITHUB_ENV"',
     '      - name: Veto scan',
-    '        run: node cli/veto-scan.mjs ./dist --fail-on high',
+    '        run: node "$VETO" ./dist --fail-on high',
     '      - name: Report in the job summary',
-    '        if: always()',
-    '        run: node cli/veto-scan.mjs ./dist --format md >> "$GITHUB_STEP_SUMMARY"'
+    "        if: always() && steps.veto.outcome == 'success'",
+    '        run: node "$VETO" ./dist --format md >> "$GITHUB_STEP_SUMMARY"'
   ].join('\n');
+
+  // National articles are cited only for a country chosen in the settings, never for the one read from the device.
+  function pickedCountry(s) { return s && s.country && s.country !== 'auto' ? s.country : ''; }
 
   function mount(el, app) {
     const settings = (app && app.settings) || {};
     const state = {
       html: '', label: '', lang: ['en', 'nl', 'fr', 'de'].indexOf(settings.lang) >= 0 ? settings.lang : 'en',
-      minor: !!settings.minor, platform: false, report: null, snapshot: null, error: '', bytes: 0, totalMs: 0, at: '', done: {},
+      minor: !!settings.minor, platform: false, country: pickedCountry(settings), report: null, snapshot: null, error: '', unreadable: '', bytes: 0, totalMs: 0, at: '', done: {},
       tab: 'report', business: '', labelOut: null, verifyRan: false
     };
     const scenes = ((app && app.scenes) || V.scenes || []).slice().sort(function (a, b) {
@@ -620,7 +714,7 @@
       <div><button type="button" class="btn secondary small" id="vs-load" ${scenes.length ? '' : 'disabled'}>Load example</button></div>
     </div>
     <div class="field">
-      <label class="lbl" for="vs-url">Page name or URL <span class="small">(a label only, never fetched)</span></label>
+      <label class="lbl" for="vs-url">Page name or URL <span class="small">(optional: a label only, never fetched)</span></label>
       <input type="text" id="vs-url" autocomplete="off" spellcheck="false" placeholder="https://shop.yourbrand.example/checkout">
     </div>
     <div class="field">
@@ -690,14 +784,14 @@
 </section>
 <section class="sec" aria-labelledby="vs-cli-h">
   <h2 id="vs-cli-h">Run the same check in your build</h2>
-  <p>A command-line tool with no dependencies, offline on your CI runner. It can fail a pull request when a page crosses a threshold.</p>
+  <p>A command-line tool with no dependencies, offline on your CI runner. It can fail a pull request when a page crosses a threshold. The code is in the <a href="${REPO}" target="_blank" rel="noopener noreferrer">public repository</a>.</p>
   <details class="vs-cli">
     <summary>Command line and GitHub Actions example</summary>
     <h3>Command line <button type="button" class="link" data-copy="cli">Copy</button></h3>
     <pre id="vs-cli" tabindex="0"><code>${esc(CLI_USAGE)}</code></pre>
     <h3>GitHub Actions <button type="button" class="link" data-copy="ci">Copy</button></h3>
     <pre id="vs-ci" tabindex="0"><code>${esc(CI_EXAMPLE)}</code></pre>
-    <p class="small">Thresholds: <code>--fail-on flag</code> fails on any finding or truth gap, <code>pause</code> when a person would get a pause before paying, <code>high</code> when the pressure level is high. Output: <code>--format text|json|md</code>. Finding texts: <code>--lang en|nl|fr</code>. All options are in <code>cli/README.md</code>.</p>
+    <p class="small">Thresholds: <code>--fail-on flag</code> fails on any finding or truth gap, <code>pause</code> when a person would get a pause before paying, <code>high</code> when the pressure level is high. Output: <code>--format text|json|md</code>. Finding texts: <code>--lang en|nl|fr|de</code>. Online platform (DSA Art. 25): <code>--platform</code>. Exit codes: 0 threshold not reached, 1 threshold reached or label mismatch, 2 usage error or a page not scanned or not readable, 3 label not fully confirmed. All options are in <code>cli/README.md</code>.</p>
   </details>
   <p class="small" id="vs-copy-status" role="status" aria-live="polite"></p>
 </section>
@@ -712,16 +806,17 @@
       <tr><td data-l="Who">People and non-profits<span class="small" style="display:block;font-weight:400">Schools, youth workers, consumer groups</span></td><td data-l="Price">Free</td>
         <td data-l="Includes">The extension and this web app, Veto Scan and the CLI for your own pages, the Commitment Label, Learn mode for classes.</td></tr>
       <tr><td data-l="Who">Companies</td><td data-l="Price">Per domain, monthly</td>
-        <td data-l="Includes">The CLI in your build, a Commitment Label on every build, Markdown reports with rules and fixes. <span class="small">Not built yet: an alert when your terms no longer match the label, support from a person in EN, NL and FR.</span></td></tr>
+        <td data-l="Includes">The CLI in your build, a Commitment Label on every build, Markdown reports with rules and fixes. <span class="small">Not built yet: an alert when your terms no longer match the label, support from a person in English, Dutch, French and German.</span></td></tr>
       <tr><td data-l="Who">Regulators and consumer bodies</td><td data-l="Price">Sweep licence, yearly</td>
-        <td data-l="Includes">The same rules on many sites, quote by quote; sector totals without brand names, like our audit of 51 Belgian sites; published labels checked against live pages. <span class="small">Not built yet: repeat sweeps compared over time.</span></td></tr>
+        <td data-l="Includes">The same rules on many sites, quote by quote; sector totals without brand names, like our audit of 51 sites; published labels checked against live pages. <span class="small">Not built yet: repeat sweeps compared over time.</span></td></tr>
     </tbody>
   </table></div>
 </section>
 <section class="sec" data-veto-ignore aria-labelledby="vs-map-h">
   <h2 id="vs-map-h">Each pattern points to the rules it may conflict with</h2>
   <p>Whether it does depends on facts a scanner cannot see, such as whether a timer is real. Not legal advice.</p>
-  <details class="vs-cli"><summary>Show the rule map</summary><div class="scroll">${mapTable()}</div>
+  <p class="small">${esc(kit.DIRECTIVE_NOTE)} National articles are added when you choose a country in the settings.</p>
+  <details class="vs-cli"><summary>Show the rule map</summary><div class="scroll" id="vs-map">${mapTable()}</div>
   <p class="src">Links open the official texts on EUR-Lex, the EDPB and the European Commission sites.</p></details>
 </section>
 </div>
@@ -748,13 +843,15 @@
         ['P2', 'Pre-ticked extras, fees added late', ['crd_22', 'crd_6_1_e', 'ucpd_6_7']],
         ['P3', 'Buried reject, uneven consent, guilt wording', ['gdpr_consent', 'edpb_consent', 'dsa_25']],
         ['P4', 'Virtual currency hiding the real price', ['cpc_vc', 'ucpd_6_7']],
-        ['P5', 'Hard to cancel, cancel claim contradicted by fine print', ['ucpd_6_7', 'crd_6_1_op', 'be_cel']],
+        ['P5', 'Hard to cancel, cancel claim contradicted by fine print', ['ucpd_6_7', 'crd_6_1_op']],
         ['P6', 'Streaks, autoplay and loops without an off switch', ['dsa_25', 'dfa']],
         ['P7', 'A bot presented as a person, contact behind a login', ['ai_50', 'ecd_5']],
         ['P8', 'Several pressure cues stacked at the moment of paying', ['ucpd_8_9', 'dsa_25']]
       ];
       return `<table class="stack vs-map"><thead><tr><th scope="col">Pattern</th><th scope="col">What it looks like</th><th scope="col">May conflict with</th></tr></thead><tbody>${rows.map(function (r) {
-        return `<tr><td data-l="Pattern">${r[0]}</td><td data-l="Looks like">${esc(r[1])}</td><td data-l="Rules">${r[2].map(function (id) {
+        const nat = kit.NATIONAL[state.country];
+        const ids = nat && nat.patterns[r[0]] ? r[2].concat(nat.rule) : r[2];
+        return `<tr><td data-l="Pattern">${r[0]}</td><td data-l="Looks like">${esc(r[1])}</td><td data-l="Rules">${ids.map(function (id) {
           const ru = Object.assign({ id: id }, kit.RULES[id]); return `<span class="ru">${ruleLink(ru, kit.ruleCite(ru))}${statusWord(ru, kit.ruleCite(ru))}</span>`;
         }).join('')}</td></tr>`;
       }).join('')}</tbody></table>`;
@@ -762,14 +859,25 @@
 
     function setStatus(msg) { status.textContent = msg; }
 
+    // the person pressed a button: bring the answer into view (the report's first line, or the open tab) and focus it
+    function showAnswer() {
+      V.showResult(state.tab === 'report' ? out.querySelector('.vs-sum, .callout') : $('#vs-out'), { focus: true });
+    }
+
     function runScan(announce) {
       clearTimeout(timer);
       state.html = ta.value;
       state.label = urlIn.value.trim();
-      state.error = ''; state.report = null; state.snapshot = null;
+      state.error = ''; state.unreadable = ''; state.addressOnly = false; state.report = null; state.snapshot = null;
       state.bytes = new Blob([state.html]).size;
-      if (!state.html.trim()) { render(); setStatus(''); return; }
-      if (!engineReady) { state.error = 'The Veto engine did not load, so this page cannot scan. Reload the page; if it persists, check that core/veto-core.js and core/veto-html.js are present.'; render(); return; }
+      if (!state.html.trim()) {
+        // only an address, and Scan was pressed: say in place that nothing is fetched
+        state.addressOnly = !!(announce && state.label);
+        render(); setStatus('');
+        if (state.addressOnly) showAnswer();
+        return;
+      }
+      if (!engineReady) { state.error = 'The Veto engine did not load, so this page cannot scan. Reload the page; if it persists, check that core/veto-core.js and core/veto-html.js are present.'; render(); if (announce) showAnswer(); return; }
       try {
         const t0 = performance.now();
         const url = state.label || 'pasted.html';
@@ -778,6 +886,8 @@
         const snap = V.htmlToSnapshot(state.html, { url: url, title: state.label || undefined, trusted: trusted });
         const report = V.analyze(snap, { useTiny: true, context: { minor: state.minor } });
         state.totalMs = performance.now() - t0;
+        state.unreadable = kit.unreadable(state.html, snap, report);
+        if (state.unreadable) { render(); setStatus('This page could not be read. This is not a clear result.'); if (announce) showAnswer(); return; }
         if (typeof V.verifyQuotes === 'function') {
           try { const vq = V.verifyQuotes(report, snap); if (vq && vq.ok === false) report.quotesVerified = false; } catch (e) { /* keep engine's own flag */ }
         }
@@ -786,10 +896,10 @@
         render();
         setStatus('Scanned ' + fmtBytes(state.bytes) + ' in ' + fmtMs(state.totalMs) + ' ms: ' + (s.findings + s.truthGaps === 0 ? 'nothing found.' :
           s.findings + ' finding' + (s.findings === 1 ? '' : 's') + ', ' + s.truthGaps + ' truth gap' + (s.truthGaps === 1 ? '' : 's') + ', ' + kit.LEVEL_LABEL[s.level].toLowerCase() + '.'));
-        if (announce) { const o = $('#vs-out'); if (o && o.getBoundingClientRect().top > (root.innerHeight || 800)) o.focus({ preventScroll: false }); }
+        if (announce) showAnswer();
       } catch (e) {
         state.error = 'Veto could not read this HTML: ' + (e && e.message ? e.message : String(e));
-        render(); setStatus('Scan failed.');
+        render(); setStatus('Scan failed.'); if (announce) showAnswer();
       }
     }
 
@@ -805,7 +915,7 @@
       clearTimeout(timer);
       if (ta.value.length > 1500000) {
         // The old report describes the old page: drop it now rather than leave it (and its exports) next to new text.
-        state.html = ta.value; state.report = null; state.snapshot = null; state.error = ''; state.done = {};
+        state.html = ta.value; state.report = null; state.snapshot = null; state.error = ''; state.unreadable = ''; state.done = {};
         render();
         setStatus('Large page: press Scan to run.');
         return;
@@ -848,12 +958,22 @@
         end.innerHTML = '';
         return;
       }
+      if (state.addressOnly) {
+        out.innerHTML = '<p class="verdict vs-sum">Veto does not fetch pages.</p><p>Paste the page’s HTML, or use the extension or the command line tool.</p>';
+        end.innerHTML = '';
+        return;
+      }
+      if (state.unreadable) {
+        out.innerHTML = `<p class="verdict vs-sum">Not readable: Veto could not read this page.</p><p>${esc(kit.UNREADABLE[state.unreadable])}</p>${kit.hintFor(state.unreadable) ? `<p class="small">${esc(kit.hintFor(state.unreadable))}</p>` : ''}`;
+        end.innerHTML = '';
+        return;
+      }
       if (!state.report) {
         out.innerHTML = `<p class="small">The report appears here as you type. Load an example or paste the HTML of a page.</p>${engineReady ? '' : '<p class="small">The engine has not loaded.</p>'}`;
         end.innerHTML = '';
         return;
       }
-      const r = kit.safeReport(state.report), s = kit.summarize(r), lang = state.lang, ctx = { minor: state.minor, platform: state.platform };
+      const r = kit.safeReport(state.report), s = kit.summarize(r), lang = state.lang, ctx = { minor: state.minor, platform: state.platform, country: state.country };
       const groups = kit.groupByStake(r.findings);
       const snap = state.snapshot || {};
       const nEl = (snap.elements || []).length, nTerms = (snap.terms || []).length;
@@ -861,7 +981,8 @@
       const total = s.findings + s.truthGaps;
       const action = kit.ACTION_LABEL[s.action] || s.action;
       const meta = `<p class="src">Pressure score ${s.score} of 100${s.stacked ? ', several cues stacked' : ''}. ${nEl} controls and ${plural(nTerms, 'fine-print block', 'fine-print blocks')} read in ${fmtMs(state.totalMs)} ms. ` +
-        (r.quotesVerified ? 'Every quote found word for word.' : '<span style="color:var(--find)">Some quotes could not be verified: check them by hand.</span>') + '</p>';
+        (r.quotesVerified ? 'Every quote found word for word.' : '<span style="color:var(--find)">Some quotes could not be verified: check them by hand.</span>') + '</p>' +
+        (kit.foreign(state.report) ? '<p><b>Partly read.</b> ' + esc(kit.FOREIGN_NOTE) + '</p>' : '');
       let html;
       if (!total) {
         html = `<p class="verdict good vs-sum">Veto checked ${esc(name)}. Nothing found.</p>${meta}
@@ -879,14 +1000,14 @@
               <td data-l="Finding"><span class="t">${esc(kit.pick(f.title, lang) || f.code)}</span></td>
               <td data-l="Quote">${quoteCell(f.evidence || [])}</td>
               <td data-l="May conflict with">${ruleCell(kit.rulesFor(f, ctx))}</td>
-              <td data-l="Fix">${fixCell('f' + n + ':' + f.code, kit.fixFor(f))}</td></tr>`;
+              <td data-l="Fix">${fixCell('f' + n + ':' + f.code, kit.fixFor(f, ctx))}</td></tr>`;
           });
         });
         r.truthGaps.forEach(function (g, i) {
           rows += `<tr><td class="st" data-l="Stake">Money<span class="sev high">contradiction</span></td>
             <td data-l="Finding"><span class="t">${esc(kit.GAP_LABEL[g.kind] || g.kind)}</span><span class="w">The page and the fine print disagree.</span></td>
             <td data-l="Quote">${g.claim && g.claim.quote ? `<span class="w">Page:</span>${gq(clip(g.claim.quote))}` : ''}${g.fact && g.fact.quote ? `<span class="w">Fine print:</span>${gq(clip(g.fact.quote))}` : ''}</td>
-            <td data-l="May conflict with">${ruleCell(kit.gapRulesFor(g))}</td>
+            <td data-l="May conflict with">${ruleCell(kit.gapRulesFor(g, ctx))}</td>
             <td data-l="Fix">${fixCell('g' + i + ':' + g.kind, kit.gapFixFor(g))}</td></tr>`;
         });
         html += `<table class="stack vs-ft"><caption class="sr">Findings, with the quote, the rules they may conflict with and a fix</caption>
@@ -916,7 +1037,7 @@
           <label class="sr" for="vs-md">Report as Markdown</label>
           <textarea id="vs-md" class="code" readonly spellcheck="false"></textarea>
         </details>
-        <p class="src">Not legal advice. Veto points to rules a finding may conflict with; whether it does depends on facts outside the HTML.</p>`;
+        <p class="src">Not legal advice. Veto points to rules a finding may conflict with; whether it does depends on facts outside the HTML. ${esc(kit.DIRECTIVE_NOTE)}</p>`;
       const md = $('#vs-md'); if (md) md.value = markdown();
     }
 
@@ -925,11 +1046,11 @@
     function renderFair() {
       const box = $('#vs-fair'); if (!box) return;
       if (!state.report || state.error) { box.innerHTML = ''; return; }
-      const fair = kit.fairByDesign(state.report), lang = state.lang;
+      const fair = kit.fairByDesign(state.report, { country: state.country }), lang = state.lang;
       if (fair.clean) { box.innerHTML = ''; return; }
       let h = '<div class="vs-sub">';
       if (fair.scam) {
-        h += `<div class="callout" role="note" style="margin-bottom:18px"><p style="margin:0"><b>This page reads like fraud, not like a design choice.</b> If it imitates your brand, report it to ${esc(kit.scamDesk().name)} (${esc(kit.scamDesk().contact)}), ask your host for a takedown and warn your customers.</p></div>`;
+        h += `<div class="callout" role="note" style="margin-bottom:18px"><p style="margin:0"><b>This page reads like fraud, not like a design choice.</b> If it imitates your brand, report it to ${esc(kit.scamDesk(state.country).name)} (${esc(kit.scamDesk(state.country).contact)}), ask your host for a takedown and warn your customers.</p></div>`;
       }
       if (fair.fixes.length) {
         h += `<h3>Fix these first</h3><p class="small">The most pressure removed for the least work. ${esc(kit.STAKE_LABEL[fair.lowest])} scores lowest: ${fair.stakes[fair.lowest].score} of 100 (100 = nothing found).</p><ol class="vs-fixes">${fair.fixes.map(function (fx) {
@@ -974,7 +1095,7 @@
       if (!L) { card.innerHTML = '<p class="small">Loading the label module…</p>'; ensureLabelApi(); return; }
       if (!state.report || !state.snapshot) {
         state.labelOut = null;
-        card.innerHTML = `<p class="small" style="margin-top:18px">Scan a page and its label appears here.</p>`;
+        card.innerHTML = `<p class="small" style="margin-top:18px">${state.unreadable ? 'No label: Veto could not read this page.' : 'Scan a page and its label appears here.'}</p>`;
         code.hidden = true;
       } else {
         try {
@@ -1018,7 +1139,7 @@
       const L = labelApi();
       const text = $('#vs-vl').value.trim();
       if (!L) { box.innerHTML = '<p class="small">Loading the label module…</p>'; ensureLabelApi(); return; }
-      if (!state.snapshot) { box.innerHTML = `<p class="small" style="margin-top:14px">Scan a page first, then check the label against it.</p>`; state.verifyRan = false; return; }
+      if (!state.snapshot) { box.innerHTML = `<p class="small" style="margin-top:14px">${state.unreadable ? 'Not checked: Veto could not read this page.' : 'Scan a page first, then check the label against it.'}</p>`; state.verifyRan = false; return; }
       if (!text) { box.innerHTML = `<p class="small" style="margin-top:14px">Paste a label first, or load the example.</p>`; state.verifyRan = false; return; }
       state.verifyRan = true;
       let res;
@@ -1064,7 +1185,7 @@
     }
 
     function markdown() {
-      return kit.toMarkdown(state.report, { label: state.label || 'Pasted HTML', lang: state.lang, date: state.at, minor: state.minor, platform: state.platform, bytes: state.bytes });
+      return kit.toMarkdown(state.report, { label: state.label || 'Pasted HTML', lang: state.lang, date: state.at, minor: state.minor, platform: state.platform, country: state.country, bytes: state.bytes });
     }
 
     function copyText(text, statusEl, fallbackEl, okMsg) {
@@ -1136,9 +1257,13 @@
     $('#vs-minor').addEventListener('change', function (e) { state.minor = e.target.checked; if (state.html.trim()) runScan(false); });
     $('#vs-platform').addEventListener('change', function (e) { state.platform = e.target.checked; if (state.report) render(); });
     $('#vs-lang').addEventListener('click', function (e) {
-      const b = e.target.closest('button[data-lang]'); if (!b) return;
-      setLang(b.getAttribute('data-lang'));
+      const b = e.target.closest('button[data-lang]'); if (b) chooseLang(b.getAttribute('data-lang'));
     });
+    // a language picked here is Veto's language everywhere; the settings listener below brings it back to this view
+    function chooseLang(l) {
+      setLang(l);
+      if (app && typeof app.set === 'function') app.set({ lang: l });
+    }
     function setLang(l) {
       if (['en', 'nl', 'fr', 'de'].indexOf(l) < 0 || l === state.lang) return;
       state.lang = l;
@@ -1171,7 +1296,7 @@
       selectTab(b.getAttribute('data-tab'), false);
     });
     $('#vs-llang').addEventListener('click', function (e) {
-      const b = e.target.closest('button[data-lang]'); if (b) setLang(b.getAttribute('data-lang'));
+      const b = e.target.closest('button[data-lang]'); if (b) chooseLang(b.getAttribute('data-lang'));
     });
     let bizTimer = 0;
     $('#vs-biz').addEventListener('input', function (e) {
@@ -1200,6 +1325,8 @@
         unsub = app.onSettings(function (s) {
           const next = (s && s.lang) || (app.settings && app.settings.lang);
           if (next) setLang(next);
+          const country = pickedCountry(s || app.settings);
+          if (country !== state.country) { state.country = country; $('#vs-map').innerHTML = mapTable(); render(); }
         });
       } catch (e) { unsub = null; }
     }

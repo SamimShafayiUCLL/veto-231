@@ -227,9 +227,11 @@
     if (!ev.length) return null;
     return ev.slice().sort(function (a, b) { return a.quote.length - b.quote.length; })[0];
   }
+  const NEXT = { en: ['then', 'then the price changes'], nl: ['daarna', 'daarna verandert de prijs'], fr: ['puis', 'puis le prix change'], de: ['dann', 'dann ändert sich der Preis'] };
   function valueWord(v, lang) {
     if (v == null) return '';
-    if (typeof v === 'object' && typeof v.amount === 'number') return money(v.amount, v.currency, lang) + (v.period ? ' / ' + (W[lang].value[v.period] || v.period) : '');
+    if (typeof v === 'object' && typeof v.amount === 'number') return money(v.amount, v.currency, lang) + (v.period ? ' / ' + (W[lang].value[v.period] || v.period) : '') +
+      (v.then ? ', ' + NEXT[lang][0] + ' ' + valueWord(v.then, lang) : v.otherPrice ? ', ' + NEXT[lang][1] : '');
     return W[lang].value[v] || String(v);
   }
   function unitWord(unit, n, lang) {
@@ -335,6 +337,11 @@
   /* ------------------------------------------------------------------ */
   /* Deterministic template                                              */
   /* ------------------------------------------------------------------ */
+  const MAX_SENTENCES = 8;
+  function countSentences(text) {
+    text = String(text || '').trim();
+    return text ? text.split(/[.!?…]+["”»)]?\s+|\n\s*\n/).filter(function (x) { return /[A-Za-zÀ-ÿ]/.test(x); }).length : 0;
+  }
   function template(report, lang, opts) {
     lang = norm(lang); opts = opts || {};
     const w = W[lang], T = w.t;
@@ -380,11 +387,15 @@
     const want = opts.minor ? ['childfocus', lang === 'fr' ? 'ecoute103' : 'awel', 'ecoute103', 'awel', 'child116111'] : ['safeonweb'];
     let helpFirst = null;
     for (let i = 0; i < want.length && !helpFirst; i++) helpFirst = help.filter(function (h) { return h.id === want[i]; })[0] || null;
+    if (!helpFirst && opts.minor) helpFirst = help.filter(function (h) { return h.role === 'youth'; })[0] || null;   // a country with its own child line
     if (!helpFirst && !opts.minor) helpFirst = help.filter(function (h) { return h.role === 'report'; })[0] || null;
     helpFirst = helpFirst || help[0];
     if (helpFirst) parts.push(fill(T.help, { name: helpFirst.name, contact: helpFirst.contact }));
-    if (opts.minor && (d.action === 'pause' || d.action === 'block') && !help.some(function (h) { return h.id === 'childfocus' || h.id === 'awel' || h.id === 'ecoute103' || h.id === 'child116111'; })) parts.push(T.adult);
-    if (f2 && parts.length < 4) parts.push(titled(f2, lang, colon(lang)));
+    if (opts.minor && (d.action === 'pause' || d.action === 'block') && !help.some(function (h) { return h.id === 'childfocus' || h.role === 'youth' || h.id === 'awel' || h.id === 'ecoute103' || h.id === 'child116111'; })) parts.push(T.adult);
+    // a second trick only when the text stays short enough to read (the same limit the check below keeps)
+    const second = f2 && parts.length < 4 ? titled(f2, lang, colon(lang)) : '';
+    const askNext = f1 && f1.ask ? ' ' + fill(T.ask, { ask: pick(f1.ask, lang) }) : '';
+    if (second && countSentences(parts.concat(second).join(' ') + askNext) <= MAX_SENTENCES) parts.push(second);
     // 5. what is missing on a calm page that still asks for money
     if (!findings.length && c.price && c.notFound && c.notFound.length && parts.length < 4) {
       const key = (c.recurring ? ['minTerm', 'cancelPath', 'humanContact'] : ['humanContact']).filter(function (k) { return c.notFound.indexOf(k) >= 0; })[0];
@@ -645,7 +656,7 @@
     return buildCorpus(report);
   }
   function safe(fn) { try { return fn(); } catch (e) { return ''; } }
-  const KRONA = ['SEK', 'NOK', 'DKK', 'ISK', 'KR'];
+  const KRONA = ['SEK', 'NOK', 'DKK', 'ISK', 'KR', 'XKR'];
   function buildCorpus(report) {
     const w = walkStrings(report || {});
     const sources = w.strings.slice();
@@ -785,8 +796,8 @@
     }
     const empty = !text.trim();
     // form: the model was asked for 3-5 short sentences; a long ramble is not an explanation, even if its numbers are right
-    const maxS = opts.maxSentences || 8, maxC = opts.maxChars || 900;
-    const nSent = text.trim() ? text.trim().split(/[.!?…]+["”»)]?\s+|\n\s*\n/).filter(function (x) { return /[A-Za-zÀ-ÿ]/.test(x); }).length : 0;
+    const maxS = opts.maxSentences || MAX_SENTENCES, maxC = opts.maxChars || 900;
+    const nSent = countSentences(text);
     const tooLong = nSent > maxS || text.trim().length > maxC;
     const counts = { numbers: 0, quotes: 0, contacts: 0 };
     items.forEach(function (i) { if (i.kind === 'quote') counts.quotes++; else if (i.kind === 'contact') counts.contacts++; else counts.numbers++; });

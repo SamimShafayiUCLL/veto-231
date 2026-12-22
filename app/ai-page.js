@@ -31,6 +31,14 @@
   function mbText(mb) { return '~' + Math.round(mb) + ' MB'; }
 
   /* Same settings as the main showcase (read only). */
+  // aria-disabled, not disabled: a button that was just pressed must keep the focus
+  function off(btn, on) { btn.disabled = false; btn.setAttribute('aria-disabled', String(!!on)); }
+  // language and "under 16" are settings of the whole site: written the way the main page stores them
+  function writeSetting(key, value) {
+    var s = readSettings();
+    s[key] = value;
+    try { root.localStorage.setItem('veto.settings', JSON.stringify(s)); } catch (e) { /* private mode: this page only */ }
+  }
   function readSettings() {
     try { var raw = root.localStorage && root.localStorage.getItem('veto.settings'); return raw ? (JSON.parse(raw) || {}) : {}; }
     catch (e) { return {}; }
@@ -110,11 +118,17 @@
     sceneSel.addEventListener('change', function () { state.sceneId = sceneSel.value; state.source = 'scene'; refreshReport(); });
     langSeg.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
-      state.lang = b.getAttribute('data-v'); refreshReport();
+      state.lang = b.getAttribute('data-v'); writeSetting('lang', state.lang); refreshReport();
     });
-    minorEl.addEventListener('change', function () { state.minor = minorEl.checked; refreshReport(); });
-    // the country picked on the main site in another tab
-    root.addEventListener('storage', function (e) { if (e.key !== 'veto.settings') return; applyCountry(readSettings()); try { refreshReport(); } catch (err) { /* nothing to redo yet */ } });
+    minorEl.addEventListener('change', function () { state.minor = minorEl.checked; writeSetting('minor', state.minor); refreshReport(); });
+    // the country, language or age switch changed on the main site in another tab
+    root.addEventListener('storage', function (e) {
+      if (e.key !== 'veto.settings') return;
+      var st = readSettings();
+      applyCountry(st);
+      if (LANGS.indexOf(st.lang) >= 0) state.lang = st.lang;
+      if (typeof st.minor === 'boolean') state.minor = st.minor;
+      try { refreshReport(); } catch (err) { /* nothing to redo yet */ } });
     $('ap-use').addEventListener('click', function () {
       var st = $('ap-paste-st');
       var obj = null;
@@ -173,9 +187,9 @@
       var d = state.dev;
       if (!d) return;
       state.plan = planFor(d, m);
-      if (d.file || !d.secure) { loadBtn.disabled = true; loadBtn.textContent = 'Model needs http(s)'; return; }
-      if (state.gen && state.gen.key === state.model) { loadBtn.disabled = true; loadBtn.textContent = 'Model ready'; removeBtn.hidden = false; return; }
-      loadBtn.disabled = state.loading;
+      if (d.file || !d.secure) { off(loadBtn, true); loadBtn.textContent = 'Model needs http(s)'; return; }
+      if (state.gen && state.gen.key === state.model) { off(loadBtn, true); loadBtn.textContent = 'Model ready'; removeBtn.hidden = false; return; }
+      off(loadBtn, state.loading);
       if (state.loading) return;
       cached(m, state.plan).then(function (c) {
         if (state.loading || (state.gen && state.gen.key === state.model)) return;
@@ -212,7 +226,7 @@
       inp.addEventListener('change', function () {
         if (!inp.checked || state.loading) return;
         state.model = inp.value;
-        if (state.gen && state.gen.key !== state.model) { disposeGen(); runBtn.disabled = true; }
+        if (state.gen && state.gen.key !== state.model) { disposeGen(); off(runBtn, true); }
         syncLoadButton(); syncModelNote();
       });
     });
@@ -259,10 +273,10 @@
     }
 
     function load() {
-      if (state.loading || !state.plan) return;
+      if (state.loading || !state.plan || loadBtn.getAttribute('aria-disabled') === 'true') return;
       var m = MODELS[state.model], plan = state.plan, key = state.model, seq = ++state.loadSeq;
       state.loading = true;
-      loadBtn.disabled = true;
+      off(loadBtn, true);
       loadBtn.textContent = 'Loading…';
       removeBtn.hidden = false;
       progBox.hidden = false; bar.value = 0; bar.removeAttribute('value');
@@ -311,7 +325,7 @@
         bar.value = 100;
         progT.textContent = 'Ready in ' + Math.round((Date.now() - t0) / 1000) + ' s.';
         modelSt.textContent = m.name + ' is loaded on ' + (plan.device === 'webgpu' ? 'the graphics chip (WebGPU, ' : 'the processor (WebAssembly, ') + plan.dtype + '). It stays in this tab until you close it.';
-        runBtn.disabled = false;
+        off(runBtn, false);
         syncLoadButton(); syncModelNote();
       }).catch(function (err) {
         if (seq !== state.loadSeq) return settleCancelled(null);
@@ -326,19 +340,21 @@
 
     removeBtn.addEventListener('click', function () {
       var m = MODELS[state.model];
-      if (state.gen && state.gen.key === state.model) { disposeGen(); runBtn.disabled = true; }
+      if (state.gen && state.gen.key === state.model) { disposeGen(); off(runBtn, true); }
       var pending = state.loading;
       if (pending) {
         // cancel the load in progress: its result is thrown away and its cache files are deleted when it stops
         state.loadSeq++; state.cancelling = true;
-        loadBtn.disabled = true; loadBtn.textContent = 'Cancelling…';
+        off(loadBtn, true); loadBtn.textContent = 'Cancelling…';
         progT.textContent = 'Cancelling…';
         modelSt.textContent = 'Cancelling the download. The library cannot stop a transfer already running, so its files are deleted as soon as it ends.';
       }
       purge(m).then(function (r) {
         if (state.cancelling && state.loading) return;   // the cancelled load reports when it has ended
         modelSt.textContent = removedText(m, r);
+        var had = doc.activeElement === removeBtn;
         removeBtn.hidden = r.remaining === 0; progBox.hidden = true;
+        if (had && removeBtn.hidden) loadBtn.focus();
         syncLoadButton();
       }).catch(function (e) { modelSt.textContent = 'Could not remove the files: ' + (e && e.message ? e.message : e); });
     });
@@ -374,7 +390,7 @@
       var snap = { report: state.report, lang: state.lang, minor: state.minor, modelKey: g.key };
       var tpl = V.aiKit && V.aiKit.template ? V.aiKit.template : V.explain.template;
       state.running = true;
-      runBtn.disabled = true; stopBtn.hidden = false; speakBtn.hidden = true;
+      off(runBtn, true); stopBtn.hidden = false; speakBtn.hidden = true;
       whyEl.textContent = '';
       textEl.textContent = '';
       if (root.Veto && root.Veto.gloss) root.Veto.gloss.clear(textEl);
@@ -418,12 +434,12 @@
       }).then(function () {
         state.running = false; if (state.stopper === stopper) state.stopper = null;
         if (my === state.epoch) textEl.removeAttribute('aria-busy');
-        runBtn.disabled = !state.gen; stopBtn.hidden = true;
-        if (state.forceCpu && !state.gen) runBtn.disabled = true;
+        off(runBtn, !state.gen); stopBtn.hidden = true;
+        if (state.forceCpu && !state.gen) off(runBtn, true);
       });
     }
     runBtn.addEventListener('click', run);
-    stopBtn.addEventListener('click', function () { if (state.stopper) state.stopper.interrupt(); });
+    stopBtn.addEventListener('click', function () { if (state.stopper) state.stopper.interrupt(); runBtn.focus(); });
     speakBtn.addEventListener('click', function () { if (V.voice && V.voice.speak) V.voice.speak(textEl.textContent, state.lang); });
 
     refreshReport();

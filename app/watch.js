@@ -5,7 +5,7 @@
    Reads: Veto.diffTerms + Veto.termsDiff (core/veto-diff.js), Veto.termsHistory (data/terms-history.js),
    Veto.audit (data/audit-agg.js) for the sector table. Nothing is sent anywhere; pasted text stays on this device.
    Showcase chrome is English; what Veto tells the user (the commitment table and its summary, the diff legend)
-   follows the language setting (EN/NL/FR). */
+   follows the language setting (EN/NL/FR/DE). */
 (function (root) {
   'use strict';
   var V = root.Veto = root.Veto || {};
@@ -37,6 +37,9 @@
     sumCommit1: ['1 of your commitments changed, {w} of them worse for you.', '1 van je verbintenissen veranderde, waarvan {w} slechter voor jou.', '1 de vos engagements a changé, dont {w} en votre défaveur.', '1 deiner Verpflichtungen hat sich geändert, {w} davon zu deinem Nachteil.'],
     sumClauses: ['Clauses: {c} changed, {a} added, {r} removed.', 'Clausules: {c} gewijzigd, {a} toegevoegd, {r} geschrapt.', 'Clauses modifiées : {c}, ajoutées : {a}, supprimées : {r}.', 'Klauseln: {c} geändert, {a} hinzugefügt, {r} entfernt.'],
     same: ['The two versions are the same, word for word.', 'De twee versies zijn woord voor woord dezelfde.', 'Les deux versions sont identiques, mot pour mot.', 'Die beiden Versionen sind Wort für Wort gleich.'],
+    // another language: the clauses are still compared word for word, what they do to you is not read
+    sumUnread: ['Veto cannot read this language yet, so it only compared the words.', 'Veto kan deze taal nog niet lezen en vergeleek dus alleen de woorden.', 'Veto ne lit pas encore cette langue\u00a0: il a seulement comparé les mots.', 'Veto kann diese Sprache noch nicht lesen und hat nur die Wörter verglichen.'],
+    unreadTable: ['Veto cannot say what this change does to you. Read the clause changes below.', 'Veto kan niet zeggen wat deze wijziging voor jou betekent. Lees de gewijzigde clausules hieronder.', 'Veto ne peut pas dire ce que ce changement signifie pour vous. Lisez les clauses modifiées ci-dessous.', 'Veto kann nicht sagen, was diese Änderung für dich bedeutet. Lies unten die geänderten Klauseln.'],
     noCommitTable: ['The clauses changed, but none of the seven commitments Veto reads moved. Read the clause changes below.',
       'De clausules veranderden, maar geen van de zeven verbintenissen die Veto leest. Lees de wijzigingen hieronder.',
       'Les clauses ont changé, mais aucun des sept engagements lus par Veto. Lisez les changements ci-dessous.',
@@ -368,7 +371,7 @@
       lines.push('- Compared with ' + r.engine + ' on this device. Clauses: ' + r.stats.changed + ' changed, ' + r.stats.added + ' added, ' + r.stats.removed + ' removed.');
       lines.push('');
       lines.push('## Commitment changes');
-      if (!r.commitmentChanges.length) lines.push('', 'None of the seven commitments Veto reads changed.');
+      if (!r.commitmentChanges.length) lines.push('', V.util && V.util.readable && V.util.readable(lastPair && lastPair.b, lastPair && lastPair.docLang).why === 'language' ? 'Not read: the text is in a language Veto does not support. Only the words were compared.' : 'None of the seven commitments Veto reads changed.');
       r.commitmentChanges.forEach(function (c) {
         lines.push('', '- ' + pick(c.say, l));
         lines.push('  - Old: ' + (c.quotes.old ? '"' + c.quotes.old + '"' : '(not stated)'));
@@ -415,9 +418,12 @@
       var n = r.commitmentChanges.length;
       var head = p.meta.oldDate ? tr('sumHead', l, { a: fmtDate(p.meta.oldDate, l), b: fmtDate(p.meta.newDate, l) }) + ', ' : '';
       var sum, sumPlain;
+      var rd = V.util && V.util.readable ? V.util.readable(p.b, p.docLang) : { ok: true };
+      var blind = !n && !r.identical && !rd.ok && rd.why === 'language';
       if (r.identical) sum = sumPlain = tr('same', l);
       else {
-        var commit = n === 0 ? tr('sumCommit0', l) : (n === 1 ? tr('sumCommit1', l, { w: worse }) : tr('sumCommit', l, { n: n, w: worse }));
+        var commit = blind ? tr('sumUnread', l) : n === 0 ? tr('sumCommit0', l) : (n === 1 ? tr('sumCommit1', l, { w: worse }) : tr('sumCommit', l, { n: n, w: worse }));
+        if (blind) head = '';
         if (!head) commit = commit.charAt(0).toUpperCase() + commit.slice(1);
         var clauses = tr('sumClauses', l, { c: r.stats.changed, a: r.stats.added, r: r.stats.removed });
         sum = esc(head) + '<b>' + esc(commit) + '</b> <span class="small">' + esc(clauses) + '</span>';
@@ -439,7 +445,7 @@
               '<td class="ch" data-l="' + esc(tr('now', l)) + '">' + esc(pick(c.toText, l)) + '</td>' +
               '<td data-l="' + esc(tr('forYou', l)) + '">' + forYou(c) + '</td></tr>';
           }).join('') + '</tbody></table></div>';
-      } else if (!r.identical) table = '<p class="wt-none">' + esc(tr('noCommitTable', l)) + '</p>';
+      } else if (!r.identical) table = '<p class="wt-none">' + esc(tr(blind ? 'unreadTable' : 'noCommitTable', l)) + '</p>';
 
       resEl.innerHTML =
         '<h2 id="wt-res-h">What this change does to you</h2>' +
@@ -482,7 +488,7 @@
         '<ul class="wt-steps2">' +
           '<li><span class="status built">Built</span> This diff engine: clauses aligned, the seven commitments read, quotes checked, fingerprints. EN, NL, FR and DE, on this device.</li>' +
           '<li><span class="status research">Roadmap</span> A crawler for public terms pages only (no login, robots.txt respected, once a day) that stores each new version with its fingerprint.</li>' +
-          '<li><span class="status research">Roadmap</span> Public commitment cards for Belgian sites and a change feed for consumer bodies and regulators.</li>' +
+          '<li><span class="status research">Roadmap</span> Public commitment cards for widely used sites and a change feed for consumer bodies and regulators.</li>' +
           '<li><span class="status research">Roadmap</span> For people: “tell me when the terms of a service I pay for change”.</li>' +
         '</ul>' +
         '<p class="src">No brand names in anything we publish until the crawler has had a legal review.</p>';
@@ -512,6 +518,9 @@
       setSinceHint(idx === state.to ? 'On ' + fmtDate(value, 'en') + ' the newest version was already in force: nothing changed since.' : hint);
       var inp = $('wt-since'); if (inp) inp.focus();
     }
+
+    // after Compare or an example: the answer sits above the boxes, so bring it into view and hand it the focus
+    function showAnswer() { V.showResult($('wt-res-h'), { focus: true }); }
 
     function onClick(e) {
       var t = e.target.closest ? e.target.closest('button,a') : null;
@@ -546,9 +555,11 @@
         state.pasteA = vs[0].text; state.pasteB = vs[vs.length - 1].text;
         renderSource(); renderResults();
         var st = $('wt-pstatus'); if (st) st.textContent = 'Filled in the oldest and newest ' + docs[0].name + ' terms. Edit either side and choose Compare.';
+        showAnswer();
       } else if (act === 'compare') {
         readPaste(); renderResults();
         var st2 = $('wt-pstatus'); if (st2) st2.textContent = lastResult ? 'Compared.' : 'Both boxes are empty.';
+        showAnswer();
       } else if (act === 'clear') {
         state.pasteA = ''; state.pasteB = '';
         renderSource(); renderResults();

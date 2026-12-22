@@ -2,7 +2,10 @@
    Reads one text message (SMS, WhatsApp, DM, e-mail body) and says how it pressures you, in EN/NL/FR/DE.
 
    Veto.checkMessage(text, { lang?, minor?, useTiny?, omitted? }) -> {   (omitted: characters the caller left out; they count as unread)
-     engine, ms, lang (detected language of the message), verdict: 'safe'|'suspicious'|'scam'|'danger', score 0..100,
+     engine, ms, lang (detected language of the message), verdict: 'safe'|'unread'|'care'|'suspicious'|'scam'|'danger', score 0..100,
+     unread: null | { why: 'language', lang } (the words are in a language Veto does not read; verdict 'unread' when nothing else was found),
+     care: the writer spoke of wanting to die or of hurting themselves (verdict 'care', or a scam/danger that keeps the crisis line),
+     title: {en,nl,fr,de} | null (care only),
      findings: [{ code, stake, severity 1..3, evidence: [{ quote, at }], title, explain, ask: {en,nl,fr} }],
      links: [{ url, host, at, risk: 'low'|'medium'|'high', why: [{en,nl,fr}] }],
      help: [{ id, name, contact, url, note: {en,nl,fr} }],
@@ -26,7 +29,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
   'use strict';
 
-  const ENGINE = 'veto-msg@1.1.0';
+  const ENGINE = 'veto-msg@1.2.0';
   const MAX_CHARS = 8000;
   const isNode = typeof module === 'object' && module.exports;
   function tinyApi() {
@@ -105,23 +108,23 @@
   // delivery
   const PARCEL = '\\b(?:parcels?|packages?|shipments?|delivery|courier|pakket\\w*|pakje\\w*|zending\\w*|levering|bezorging|koerier|colis|envoi|livraison|livreur|paket\\w*|sendung|zustellung|lieferung)\\b';
   const FEE = '\\b(?:fees?|charges?|customs|duty|duties|postage|shipping (?:costs?|fees?)|redelivery|kosten|verzendkosten|portkosten|leveringskosten|douane\\w*|invoerrecht\\w*|inklaring\\w*|frais|taxes?|affranchissement|dedouanement|\\w*gebuhr\\w*|zustellkosten|versandkosten|zollkosten|nachnahme|zoll\\w*|porto)\\b';
-  const PAYV = '\\b(?:pay|betaal|betalen|voldoe|voldoen|payer|payez|paie|paye|reglez|regler|bezahlen|zahlen|settle)\\b';
+  const PAYV = '\\b(?:pay|betaal|betalen|voldoe|voldoen|payer|payez|paie|paye|reglez|regler|bezahlen|zahlen|begleichen|begleiche|settle)\\b';
   const HOLD = '(?:on hold|\\bheld\\b|is waiting|awaiting|could ?n.?t be delivered|not be delivered|undeliverable|failed delivery|delivery attempt|wacht|in afwachting|niet (?:kunnen |kon |konden )?(?:worden )?(?:bezorgd|geleverd|afgeleverd)|tegengehouden|geblokkeerd|en attente|n.a pas pu etre (?:livre|distribue|remis)|retenu|bloque|wartet|nicht zugestellt|zustellversuch|adresse (?:unvollstandig|fehlerhaft|ungultig|nicht korrekt)|zustellung (?:fehlgeschlagen|nicht moglich|gescheitert)|lagergebuhr|neuer zustelltermin|sendung (?:wartet|festgehalten|angehalten)|paket (?:wartet|liegt)|reschedule|new delivery (?:date|time|slot)|nieuw (?:leverings|bezorg)\\w*moment|confirm (?:your|the) (?:address|delivery)|bevestig (?:je|uw) (?:adres|levering)|confirmez votre adresse|confirme ton adresse)';
   const RECEIPT = re('(?:thank you|thanks|bedankt|dank u|dank je|merci|danke)[^\\n]{0,40}(?:payment|paying|order|purchase|betaling|bestelling|aankoop|paiement|commande|achat|zahlung|bestellung)');
   const NO_ACTION = re('no action (?:is )?(?:needed|required)|you (?:do not|don.t) (?:need|have) to do anything|geen actie (?:nodig|vereist)|(?:je|u) hoeft niets te doen|aucune action (?:n.est )?(?:requise|necessaire)|(?:vous n.avez|tu n.as) rien a faire|keine aktion erforderlich|sie mussen nichts tun');
 
   // bank / ID / government
   const ACCT = '(?:bank ?account|account|bank ?card|debit card|credit card|card|bankrekening|rekening|bankkaart|betaalkaart|kaart|compte bancaire|compte|carte bancaire|carte|bankkonto|konto|bankkarte|karte)';
-  const BLOCK = '(?:blocked|suspended|locked|frozen|deactivated|closed|disabled|restricted|geblokkeerd|opgeschort|vergrendeld|bevroren|gedeactiveerd|afgesloten|stopgezet|bloque\\w*|suspendu\\w*|verrouille\\w*|desactive\\w*|cloture\\w*|gesperrt|deaktiviert|eingeschrankt|gekundigt)';
+  const BLOCK = '(?:blocked|suspended|locked|frozen|deactivated|closed|disabled|restricted|gesloten|opgezegd|fermee?|geschlossen|geblokkeerd|opgeschort|vergrendeld|bevroren|gedeactiveerd|afgesloten|stopgezet|bloque\\w*|suspendu\\w*|verrouille\\w*|desactive\\w*|cloture\\w*|gesperrt|deaktiviert|eingeschrankt|gekundigt)';
   const RX_ACCT_THREAT = re('\\b' + POSS + ' ' + ws(2) + ACCT + '\\b' + W(50) + BLOCK + '|\\b(?:will be|has been|is|wordt|werd|is|zal|sera|a ete|est|wird|wurde) (?:\\S+ )?' + BLOCK + W(40) + '\\b' + ACCT + '\\b');
   const VERIFY = '(?:verify|confirm|update|validate|re-?activate|reactivate|verifieer|bevestig|valideer|activeer|heractiveer|verifiez|verifier|verifie|confirmez|confirmer|confirme|mettez a jour|mettre a jour|mets a jour|validez|valider|valide|reactivez|bestatigen|bestatige|verifizieren|aktualisieren|aktualisiere|uberprufen|uberprufe|freischalten|entsperren|reaktivieren|verifiziere|validieren)';
-  const DETAILS = '(?:identity|id|details|account|personal data|data|information|info|payment details|card|card details|login|identiteit|gegevens|rekening|account|betaalgegevens|kaart|kaartgegevens|identite|donnees|informations|coordonnees|compte|carte|identitat|daten|konto|angaben|kartendaten|kundendaten|zugangsdaten|anmeldedaten|bankdaten|zahlungsdaten|sicherheitsverfahren|tan-?verfahren|pushtan|login|profil|zugang)';
-  const RX_VERIFY = re('\\b' + VERIFY + ' ' + ws(2) + DETAILS + '\\b');
+  const DETAILS = '(?:payment method|betaalmethode|betaalwijze|moyen de paiement|mode de paiement|zahlungsmethode|zahlungsart|identity|id|details|account|personal data|data|information|info|payment details|card|card details|login|identiteit|gegevens|rekening|account|betaalgegevens|kaart|kaartgegevens|identite|donnees|informations|coordonnees|compte|carte|identitat|daten|konto|angaben|kartendaten|kundendaten|zugangsdaten|anmeldedaten|bankdaten|zahlungsdaten|sicherheitsverfahren|tan-?verfahren|pushtan|login|profil|zugang)';
+  const RX_VERIFY = re('\\b' + VERIFY + ' ' + ws(2) + DETAILS + '\\b|\\bwerk ' + ws(2) + DETAILS + ' bij\\b');
   const RX_REFUND = re('\\b(?:tax refund|tax rebate|refund of|you are entitled to|you have a refund|belastingteruggave|terugbetaling van|teruggave|recht op een terugbetaling|remboursement d.impots?|remboursement de|vous avez droit|tu as droit|steuerruckerstattung|ruckerstattung|erstattung|ruckzahlung|steuerruckzahlung|erstattungsbetrag)\\b');
   const RX_AUTH = re('\\b(?:tax|taxes|tax office|government|belasting\\w*|fod|spf|overheid|financien|impots?|finances|gouvernement|finanzamt|steuer\\w*|police|politie|polizei|court|rechtbank|tribunal|gericht|mutualiteit|ziekenfonds|mutuelle|krankenkasse|social security|sociale zekerheid|securite sociale|banks?|banque|fraud department|fraudedienst|service (?:de )?fraude|security team|veiligheidsdienst|bundeskriminalamt|europol|interpol|staatsanwaltschaft|sozialversicherung|rentenversicherung|arbeitsagentur|jobcenter|bundespolizei|kriminalpolizei|ordnungsamt|bussgeldstelle|behorde|amt|kundenservice|sicherheitsabteilung|betrugsabteilung)\\b');
   // a request to act on a link: a refund notice that only points to a help page asks for nothing
   const RX_LINK_ACT = re('\\b(?:click|tap|follow|open|visit|log ?in|sign in|claim|collect|receive|enter|verify|confirm|klik\\w*|ga naar|meld je aan|log in|inloggen|bevestig\\w*|vul\\w*|reclam\\w*|ontvang\\w*|cliquez|cliquer|connectez|connecte[rz]?|rendez-vous|reclamez|recuperez|percevoir|verifiez|confirmez|klicke\\w*|folge\\w*|offne\\w*|melde dich an|anmelden|einloggen|besuche\\w*|beantrag\\w*|fordere\\w*|erhalte\\w*|abholen|einlosen|bestatige\\w*|verifizier\\w*|eingeben|gib\\w*)\\b');
-  const RX_FINE = re('\\b(?:unpaid fine|traffic fine|speeding fine|fine of|penalty|boete|verkeersboete|snelheidsboete|amende|contravention|bussgeld|strafzettel|haftbefehl|strafanzeige|ermittlungsverfahren|festnahme|vorladung|mahnbescheid|mahngebuhr\\w*|verwarnungsgeld)\\b');
+  const RX_FINE = re('\\b(?:unpaid fine|traffic fine|speeding fine|fine of|penalty|boete|verkeersboete|snelheidsboete|unpaid toll|toll charge|openstaande tol\\w*|onbetaalde tol\\w*|peage (?:impaye|non paye)|mautgebuhr\\w*|maut|amende|contravention|bussgeld|strafzettel|haftbefehl|strafanzeige|ermittlungsverfahren|festnahme|vorladung|mahnbescheid|mahngebuhr\\w*|verwarnungsgeld)\\b');
   const RX_POSE = re('\\b(?:this is|it.s|we are|dit is|hier is|wij zijn|ici|c.est|nous sommes|hier ist|wir sind) (?:the |de |la |le |l.|die |uw |your |votre )?(?:police|politie|polizei|bank|banque|fraud department|fraudedienst|service (?:de )?fraude|security (?:department|team)|veiligheidsdienst|helpdesk|tax office|belastingdienst)\\b');
 
   // codes and identity-app approvals
@@ -175,8 +178,8 @@
 
   // threats, pictures, secrecy
   // teen spelling included: pics, snaps, nudez, naaktjes, fotoos
-  const IMG = "(?:photos?|photo'?s|pics?|pix|pictures?|images?|videos?|vids?|vidz|nudes?|nudez|noodz|nudies|snaps|selfies?|screenshots?|recordings?|clips?|foto'?s|fotos?|fotoos|fotootjes|beelden|filmpjes?|video'?s|opnames?|naaktfoto'?s|naaktbeelden|naaktjes|captures?|enregistrements?|bilder|bildern|nacktbilder|nacktfotos|aufnahmen?)";
-  const INTIMATE = "(?:nudes?|nudez|noodz|nudies|naked|nude|intimate|sexy|spicy|nsfw|private|explicit|naakt\\w*|intiem\\w*|bloot|nue?s?|intimes?|denude\\w*|nackt\\w*|intim\\w*|in (?:your|ur|je|ton|ta|deiner?) (?:underwear|bra|ondergoed|bh|sous-vetements|culotte|unterwasche))";
+  const IMG = "(?:photos?|photo'?s|pics?|pix|pictures?|images?|videos?|vids?|vidz|nudes?|nudez|noodz|nudies|snaps|selfies?|screenshots?|recordings?|clips?|foto'?s|fotos?|fotoos|fotootjes|beelden|filmpjes?|video'?s|opnames?|naaktfoto'?s|naaktbeelden|naaktjes|captures?|enregistrements?|bild|bilder|bildern|nacktbild|nacktbilder|\\w+naaktfoto\\w*|videogesprek\\w*|videoanruf\\w*|videocalls?|nacktfotos|aufnahmen?)";
+  const INTIMATE = "(?:nudes?|nudez|noodz|nudies|naked|nude|intimate|sexy|spicy|nsfw|private|explicit|naakt\\w*|intiem\\w*|bloot|nue?s?|intimes?|denude\\w*|nackt\\w*|intim\\w*|(?:(?:in|en) (?:(?:your|ur|je|jouw|ton|ta|tes|deiner?|ihrer?) )?(?:underwear|bra|ondergoed|bh|sous-vetements|culotte|unterwasche))|(?:without|with no|zonder|sans|ohne) (?:(?:a|your|een|je|ton|dein|deine) )?(?:shirt|t-shirt|clothes|kleren|vetements|klamotten))";
   const RX_IMG = re('\\b' + IMG + '\\b');
   // "I have your pictures": the sender says they hold pictures of the reader
   const HAVEV = "(?:i have|i've got|ive got|i got|i still have|i saved|i kept|i screenshotted|i recorded|i filmed|got|still got|ik heb|ik hb|kheb|k'heb|k heb|ik bewaar|ik hou|j'ai|jai|j ai|ich hab|ich habe)";
@@ -186,7 +189,7 @@
   const RX_POSS_INTIMATE = re('\\b' + HAVEV + ' ' + ws(3) + INTIMATE + '\\b|\\b' + INTIMATE + ' ' + IMG + '\\b|\\b' + IMG + ' ' + INTIMATE + '\\b');
   const RX_THREAT_1P = re("\\b(?:i(?:'ll| will| am going to|'m going to|'m gonna| gonna| shall)?|we(?:'ll| will)?) " + ws(2) + "(?:send|share|post|leak|publish|show|spread|upload|forward|expose|release)\\b" +
     '|\\bik (?:ga |zal )?' + ws(3) + '(?:stuur|deel|post|zet|verspreid|publiceer|toon|lek|sturen|delen|posten|zetten|verspreiden|publiceren|tonen|lekken|doorsturen)\\b' +
-    "|\\b(?:je|j') ?(?:vais |vai |)" + ws(3) + '(?:envoyer|envoie|enverrai|partager|partage|partagerai|publier|publie|publierai|poster|poste|posterai|diffuser|diffuse|diffuserai|montrer|montre|montrerai|balancer|balance|mets|mettre|mettrai)\\b' +
+    "|\\b(?:je|j') ?(?:vais |vai |)" + ws(3) + "(?:l'|t')?" + '(?:envoyer|envoie|enverrai|partager|partage|partagerai|publier|publie|publierai|poster|poste|posterai|diffuser|diffuse|diffuserai|montrer|montre|montrerai|balancer|balance|mets|mettre|mettrai)\\b' +
     '|\\bich (?:werde )?' + ws(3) + '(?:schicke|sende|teile|poste|zeige|veroffentliche|verbreite|schicken|senden|teilen|posten|zeigen|veroffentlichen|verbreiten)\\b' +
     '|\\b(?:stuur|deel|post|zet|verspreid|publiceer|toon|lek|gaan|zullen) (?:ik|we|wij)\\b|\\b(?:schicke|sende|teile|poste|zeige|veroffentliche|verbreite) ich\\b');
   const AUD_SUBJ = "(?:everyone|everybody|every1|all (?:your|ur) (?:friends|followers|contacts|classmates)|(?:your|ur|the) (?:whole |entire )?(?:school|class|friends|family|parents|followers|mum|mom|dad|insta|snap|story)|(?:heel|heel de|heel je|de hele|je hele|jouw hele|al je|gans de|gans je) (?:school|klas|insta|snap|familie|vrienden|volgers|tiktok|story)|iedereen|je (?:vrienden|ouders|klas|school|familie|volgers|mama|papa)|tout le monde|toute (?:ta|la) (?:classe|famille|ecole)|tout (?:le|ton) (?:lycee|college|insta|snap)|tous tes (?:amis|potes|abonnes|contacts)|tes (?:amis|potes|parents|abonnes)|(?:deine?[nm]?|eure?[nm]?|die|alle (?:deine?|eure?)) (?:ganze[nm]? |gesamte[nm]? |halbe )?(?:klasse|schule|eltern|freunde|familie|follower|mitschuler|lehrer|kontakte|nachbarn|verwandten)|alle (?:deine?[nm]? |eure?[nm]? )?(?:freunde|follower|kontakte|mitschuler|leute)|\\balle\\b|jeder|jede[rn]?)";
@@ -196,7 +199,7 @@
     '|\\b(?:sieht|sehen|bekommt|bekommen|kriegt|kriegen|erfahrt|erfahren|weiss|wissen) ' + ws(1) + AUD_SUBJ + '\\b|\\b(?:they|them|it|these|those|ze|die|ils|elles|tout|(?:your|ur|je|jouw|tes|vos) (?:\\S+ )?' + IMG + ') (?:go|goes|will go|gonna go|end up|are going|gaan|komen|staan|belanden|vont (?:aller|finir|etre)|finiront|seront|iront) (?:straight |direct |meteen )?(?:on|online|op|en ligne|sur|viral)\\b');
   const RX_THREAT_PASSIVE = re("\\b(?:everyone|everybody|all (?:your|ur) (?:friends|followers|contacts)|(?:your|ur) (?:friends|family|parents|school|followers)) " + ws(3) + "(?:will|is going to|are going to|gonna) (?:see|get|know|receive)\\b|\\biedereen (?:gaat|zal|krijgt) " + ws(3) + '(?:zien|weten|krijgen)\\b|\\bje (?:vrienden|ouders|school|familie|volgers) (?:gaan|zullen|krijgen) ' + ws(3) + '(?:zien|weten|krijgen)\\b|\\btout le monde (?:va|verra|saura)\\b|\\btes (?:amis|parents|potes|abonnes) (?:vont|verront|sauront|recevront)\\b|\\balle (?:werden|sehen|bekommen|erfahren|kriegen)\\b|\\b(?:will be|wordt|worden|zullen|sera|seront|wird|werden) (?:\\S+ )?(?:shared|posted|sent|leaked|published|gedeeld|gepost|verspreid|doorgestuurd|gepubliceerd|online gezet|partagee?s?|publiee?s?|envoyee?s?|diffusee?s?|geteilt|gepostet|verschickt|veroffentlicht)\\b');
   const RX_AUD = re('\\b(?:friends|family|followers|school|parents|mum|mom|dad|classmates|class|everyone|everybody|contacts|teachers|instagram|insta|snap(?:chat)?|tiktok|story|internet|online|vrienden|familie|volgers|ouders|mama|papa|klas|klasgenoten|iedereen|contacten|leerkrachten|amis|potes|famille|abonnes|ecole|lycee|college|maman|classe|tout le monde|profs|freunde|eltern|schule|alle|klasse|mitschuler|lehrer|follower|familie|kontakte)\\b');
-  const RX_COND = re("\\b(?:unless|if you don'?t|if u don'?t|if you do not|if you won'?t|if you refuse|or (?:else )?(?:i|we|everyone|everybody|they|it|ur|your|the whole)\\b|otherwise|you have \\d+ (?:hours?|minutes?|days?)|tenzij|als je " + ws(4) + "niet\\b|anders|of (?:ik|iedereen|je hele|heel|de hele|al je|gans)\\b|zo niet|sinon|si tu (?:ne|n')|si vous (?:ne|n')|si t.(?:\\S+ ){0,2}pas\\b|si tu (?:\\S+ ){0,2}pas\\b|ou (?:je|tout le monde|toute|tes|ta)\\b|sauf si|tu as \\d+ ?(?:h|heures?|minutes?|jours?)\\b|je hebt \\d+ (?:uur|minuten|dagen)|sonst|wenn du " + ws(3) + 'nicht|oder (?:ich|alle|jeder|jede[rn]?|deine?[nm]?|eure?[nm]?|die (?:ganze|gesamte|halbe)|dann)\\b|wenn du nicht|du hast \\d+ (?:stunden|minuten|tage))');
+  const RX_COND = re("\\b(?:unless|if you don'?t|if u don'?t|if you do not|if you won'?t|if you refuse|or (?:else )?(?:i|we|everyone|everybody|they|it|ur|your|the whole)\\b|otherwise|you have \\d+ (?:hours?|minutes?|days?)|tenzij|als je " + ws(4) + "(?:niet|geen)\\b|anders|of (?:ik|iedereen|je hele|heel|de hele|al je|gans)\\b|zo niet|sinon|si tu (?:ne|n')|si vous (?:ne|n')|si t.(?:\\S+ ){0,2}pas\\b|si tu (?:\\S+ ){0,2}pas\\b|ou (?:je|tout le monde|toute|tes|ta)\\b|sauf si|tu as \\d+ ?(?:h|heures?|minutes?|jours?)\\b|je hebt \\d+ (?:uur|minuten|dagen)|sonst|wenn du " + ws(3) + 'nicht|oder (?:ich|alle|jeder|jede[rn]?|deine?[nm]?|eure?[nm]?|die (?:ganze|gesamte|halbe)|dann)\\b|wenn du nicht|du hast \\d+ (?:stunden|minuten|tage))');
   const GIFTCARD = '(?:gift ?cards?|giftcards?|cadeaukaart\\w*|cadeaubon\\w*|cartes? ?-?cadeaux?|geschenkkarte\\w*|gutschein\\w*|paysafe\\w*|steam ?(?:cards?|kaart\\w*|cartes?|wallet)|google ?play ?(?:cards?|kaart\\w*|cartes?|codes?)|itunes|apple ?(?:gift ?)?cards?|amazon ?(?:cards?|bons?|gutschein\\w*)|prepaid ?(?:cards?|kaart\\w*|codes?)|cartes? prepayees?|neosurf|transcash)';
   // payment apps and transfers, by their everyday names (read in the message only, never shown as a brand)
   const PAYAPP = '(?:paypal|tikkie|payconiq|revolut|lydia|wero|venmo|cash ?app|btc|usdt|bitcoin|crypto|virement|overschrijving|overschrijven|storten|betaalverzoek|payment request|demande de paiement|bank transfer)';
@@ -209,17 +212,21 @@
   const RX_DEM_CORE = re('\\b(?:pay|betaal|betalen|paie|paies|payer|payes|zahl\\w*|money|geld|argent|fric|thune|cash|bitcoin|crypto)\\b|' + AMOUNT +
     '|\\b(?:more|another|new|meer|nog|nieuwe|plus de|d.autres|encore|mehr|weitere|neue) ' + ws(1) + IMG + '\\b');
   const RX_HURT = re("\\b(?:i know where you live|i know where u live|we know where you live|i will (?:hurt|find|get) you|i'll (?:hurt|find|get) you|ik weet waar je woont|ik (?:kom|ga) je (?:pakken|vinden|halen)|je sais ou tu (?:habites|vis)|je vais te (?:retrouver|frapper|trouver)|ich weiss,? wo du wohnst|ich finde dich)\\b");
-  const RX_IMGREQ = re("\\b(?:send|show|stuur|toon|envoie|envoies|montre|schick|zeig)\\b (?:me |mij |moi |mir |-moi )?" + ws(3) + '(?:' + INTIMATE + '\\b|' + IMG + ' ' + ws(2) + INTIMATE + '\\b)');
+  const RX_IMGREQ = re("\\b(?:send|show|stuur|toon|envoie|envoies|montre|schick|zeig)(?:\\b |-moi )(?:me |mij |moi |mir )?" + ws(3) + '(?:' + INTIMATE + '\\b|' + IMG + ' ' + ws(2) + INTIMATE + '\\b)|\\b(?:me|mij|mir) (?:een |ein |eine )?' + IMG + ' ' + ws(1) + INTIMATE + ' (?:stuurt|schickst)\\b');
   const RX_SECRET = re("\\b(?:(?:don'?t|do not|never) tell (?:anyone|anybody|your|ur|ya)|keep (?:this|it) (?:a )?(?:secret|between us|to yourself)|(?:nobody|no one) (?:can|may|must|should) (?:ever )?know|our (?:little )?secret|(?:just )?between (?:us|you and me)\\b|delete (?:this|these|our|the) (?:chat|messages?|conversation)" +
     '|vertel (?:dit |het )?(?:aan )?niemand|niemand mag (?:dit|het|ervan) (?:\\S+ )?weten|vertel (?:dit |het )?niet aan|zeg (?:dit |het |niets |niks )?(?:tegen|aan) (?:niemand|je ouders|je mama|je papa)|zeg niks|ons (?:kleine )?geheim\\w*|blijft tussen ons|(?:hou|houd) (?:dit|het) (?:geheim|voor jezelf|tussen ons)|verwijder (?:dit|deze|ons|het) (?:gesprek|chat|berichten?)' +
     "|n.en parle[zs]? (?:a|avec) personne|personne ne doit (?:le |rien )?savoir|ne (?:le |leur )?(?:dis|dites) (?:rien )?a personne|ne dis rien a (?:tes|vos) parents|ne (?:le |leur )?dis pas a|notre (?:petit )?secret|(?:reste|restera|ca reste|garde ca) entre nous|garde[zs]? (?:le|ca|cela) (?:secret|pour (?:toi|vous))|supprime[zs]? (?:cette|ce|nos|la) (?:conversation|chat|discussion|messages?)" +
     '|sag (?:es |das |dies |davon )?(?:\\S+ )?niemand(?:em|en)?|sag niemand(?:em|en)? (?:was|etwas|davon|nichts|ein wort)|erzahl(?:e|t)? (?:es |das |davon )?(?:\\S+ )?niemand(?:em|en)?|kein wort (?:zu|an|gegenuber) (?:niemand\\w*|anderen|dritten)|unser (?:kleines )?geheimnis|(?:das |es |dies )?bleibt (?:ganz )?(?:unter uns|zwischen uns|unser geheimnis)|(?:halt|halte|behalt|behalte) (?:das|es|dies) (?:geheim|fur dich|unter uns)|losch (?:den|diesen) chat)\\b');
-  const RX_SURPRISE = re('\\b(?:surprise|verrassing|surprise|uberraschung|birthday|verjaardag|anniversaire|geburtstag|cadeau voor|present for)\\b');
+  const RX_SURPRISE = re('\\b(?:secret santa|geheime kerstman|pere noel secret|wichteln|wichtel\\w*|lootjes?|(?:who you (?:drew|got)|wie je (?:getrokken|hebt)|qui (?:tu as|vous avez) (?:tire|pioche)|wen du gezogen)|surprise|verrassing\\w*|uberraschung\\w*|birthday|verjaardag\\w*|anniversaire|geburtstag\\w*|cadeau voor|present for)\\b');
 
   // grooming-style secrecy: hide it from the parents, "our secret", delete the chat
   const PARENTS = '(?:parents|mum|mom|mommy|mummy|dad|daddy|mother|father|family|teacher|ouders|mama|papa|mam|pap|moeder|vader|familie|juf|meester|leerkracht|mere|pere|maman|famille|prof|eltern|mutter|vater)';
-  const RX_PARENT_SECRET = re("\\b(?:not even (?:your|ur) " + PARENTS + "|ook (?:je|jouw) " + PARENTS + " niet|(?:meme|pas meme) (?:pas )?(?:tes|ta|ton|vos|votre) " + PARENTS + "|(?:don'?t|dont|do not|never) (?:tell|show|say (?:anything |nothing )?to) (?:your|ur|ya|yr) " + PARENTS + "|(?:zeg|vertel|toon) (?:dit |het |niks |niets |het niet |dit niet |niks hiervan )?(?:\\S+ )?(?:tegen|aan) (?:je|jouw|uw) " + PARENTS +
+  const RX_PARENT_SECRET = re("\\b(?:not even (?:your|ur) " + PARENTS + "|ook (?:je|jouw) " + PARENTS + " niet|(?:meme|pas meme) (?:pas )?(?:tes|ta|ton|vos|votre) " + PARENTS + "|(?:don'?t|dont|do not|never|better not|you (?:should|must|can)(?: ?n.?t| not)) (?:tell|show|say (?:anything |nothing )?to) (?:your|ur|ya|yr) " + PARENTS + "|(?:zeg|vertel|toon) (?:dit |het |niks |niets |het niet |dit niet |niks hiervan )?(?:\\S+ )?(?:tegen|aan) (?:je|jouw|uw) " + PARENTS +
     "|ne (?:le |leur |lui )?(?:dis|dites|montre|parle) (?:rien |pas |ca |de ca )?(?:a|avec) (?:tes|ta|ton|vos|votre) " + PARENTS + "|n.en parle[zs]? pas (?:a|avec) (?:tes|ta|ton|vos|votre) " + PARENTS + "|(?:sag|sage|sagt|erzahl|erzahle|erzahlt|zeig|zeige|zeigt|verrat|verrate|schreib|schreibe) (?:(?:es|das|davon|dies|ihnen|bitte|ja|bloss|nur|niemals|nie|nichts) )*(?:deine?[nmr]?|eure?[nmr]?|ihre?[nmr]?) " + PARENTS + '(?: (?:bitte|ja|bloss|davon|etwas|was|je))*,? ?(?:nichts|nicht|nie|kein wort)|(?:deine?[nmr]?|eure?[nmr]?) ' + PARENTS + ' (?:durfen|sollen|mussen) (?:davon |das |es )?(?:nichts |nie |nicht )?(?:wissen|erfahren|merken|sehen))\\b');
+  const RX_NEED_NOT_KNOW = re("\\b(?:(?:your|ur|yr) " + PARENTS + " (?:(?:does|do|did) ?n.?t (?:need|have) to|(?:does|do) not (?:need|have) to|need ?n.?t|must ?n.?t|must not|should ?n.?t|should not|can ?n.?t|cannot|may not) (?:ever )?(?:know|find out|(?:see|hear)(?= (?:this|it|that|any\\w*|about)\\b|[^a-z ]|$))" +
+    '|(?:je|jouw|uw) ' + PARENTS + ' (?:hoeft|hoeven|moet|moeten|mag|mogen) (?:(?:dit|dat|het|hier|hiervan|daarvan|er) )?(?:niet|niets|niks)(?: van)?(?: te)? (?:weten|zien|horen)' +
+    "|(?:tes|ta|ton|vos|votre) " + PARENTS + " (?:(?:n'a|n'ont|a|ont) pas besoin de|(?:ne )?(?:doit|doivent|peut|peuvent) (?:pas|rien)) (?:le |la |les |tout )?(?:savoir|voir|apprendre)" +
+    '|(?:deine?[nmr]?|eure?[nmr]?|ihre?[nmr]?) ' + PARENTS + ' (?:muss|mussen|darf|durfen|soll|sollen|braucht|brauchen) (?:(?:davon|das|es|hiervon) )?(?:nichts|nicht|nie)(?: davon| zu)* (?:wissen|erfahren|merken|sehen|mitbekommen))\\b');
   const RX_OUR_SECRET = re('\\b(?:our (?:little |lil |tiny )?secret|ons (?:klein |kleine )?geheim(?:pje|je)?|notre (?:petit )?secret|unser (?:kleines )?geheimnis)\\b');
   const RX_DEL_CHAT = re("\\b(?:delete|erase|clear|remove|wipe) (?:this|the|our|these|those|ur|your|all|all the|all our) ?(?:\\S+ )?(?:chats?|messages?|msgs?|conversation|convo|dms?|snaps|texts?)\\b" +
     '|\\b(?:wis|verwijder|delete) (?:dit|deze|het|de|ons|onze|die|al|alle|je) ?(?:\\S+ )?(?:gesprek|chats?|berichten|bericht|convo|sms\\w*)\\b' +
@@ -236,7 +243,7 @@
     "|\\b(?:i(?:'ll| will|'m gonna|m gonna| gonna|'m going to|m going to| am going to)|we(?:'ll| will)) (?:ruin (?:your|ur) life|beat (?:you|u) up|stab (?:you|u)|punch (?:you|u)|make (?:your|ur) life (?:hell|a living hell))\\b|\\bwatch (?:your|ur) back\\b" +
     '|\\b(?:vertel|zeg|verklap|toon|verspreid|post)\\b ' + ws(4) + '(?:je|jouw) (?:geheim\\w*|adres|dagboek)\\b|\\b(?:iedereen|heel de school|heel de klas|de hele klas|de hele school) (?:gaat|zal) (?:weten|horen) (?:wat je|je geheim)\\w*|\\bik (?:ga |zal )?(?:je|jou) (?:in elkaar slaan|in elkaar meppen|neersteken)\\b|\\bik maak je leven kapot\\b|\\bik sla je (?:in elkaar|bont en blauw)\\b' +
     "|\\b(?:dire|raconter|reveler|montrer|balancer)\\b " + ws(4) + '(?:ton|tes|ta) (?:secrets?|adresse|journal)\\b|\\btout le monde (?:va|saura|va savoir) (?:\\S+ )?(?:ce que tu as fait|ton secret)\\b|\\bje vais te (?:tabasser|planter|buter|casser la gueule)\\b|\\bje vais (?:te )?pourrir (?:ta|la) vie\\b' +
-    '|\\bich (?:mach|mache|werde|werd) dich (?:fertig|kaputt|platt|alle)\\b|\\bich (?:schlag|schlage|hau|haue|verprugel\\w*) dich\\b|\\bich bring dich um\\b|\\balle (?:werden|wissen|erfahren) (?:bald )?(?:\\S+ )?(?:was du getan hast|dein geheimnis|deine geheimnisse)\\b|\\bich (?:erzahl|erzahle|verrate|sag|sage) (?:es )?(?:allen|jedem|der ganzen (?:schule|klasse))\\b|\\bich mach dein leben zur holle\\b|\\bpass (?:nur )?auf (?:was|wen)\\b');
+    '|\\bich (?:mach|mache|werde|werd) (?:dich (?:fertig|kaputt|platt|alle)|dein leben kaputt)\\b|\\bich (?:schlag|schlage|hau|haue|verprugel\\w*) dich\\b|\\bich bring dich um\\b|\\balle (?:werden|wissen|erfahren) (?:bald )?(?:\\S+ )?(?:was du getan hast|dein geheimnis|deine geheimnisse)\\b|\\bich (?:erzahl|erzahle|verrate|sag|sage) (?:es )?(?:allen|jedem|der ganzen (?:schule|klasse))\\b|\\bich mach dein leben zur holle\\b|\\bpass (?:nur )?auf (?:was|wen)\\b');
 
   // payment channels
   const RX_GIFTPAY = re('\\b(?:pay|paid|payment|betaal|betalen|betaling|payer|payez|paiement|zahl\\w*|send|stuur|envoie)\\b ' + ws(4) + '(?:in|with|via|by|using|met|per|en|avec|par|mit) ' + ws(2) + GIFTCARD +
@@ -244,10 +251,10 @@
     '|\\b(?:buy|get|purchase|koop|kopen|haal|halen|achete[rz]?|achetes|kauf\\w*)\\b ' + ws(4) + GIFTCARD +
     '|\\b(?:zahl\\w*|bezahl\\w*|uberweis\\w*|kauf\\w*|besorg\\w*)\\b ' + ws(8) + '(?:in|mit|per|als|uber) ' + ws(2) + GIFTCARD);
   const RX_CRYPTOPAY = re('\\b(?:send|pay|transfer|deposit|stuur|betaal|stort|maak ' + ws(1) + 'over|envoie|envoyez|paie|payez|verse[zr]?|vire[zr]?|schick|zahl\\w*|uberweis\\w*)\\b ' + ws(5) + '(?:bitcoin|btc|crypto\\w*|usdt|tether|ethereum|eth|wallet ?-?(?:address|adres|adresse)|walletadres|portefeuille crypto)\\b');
-  const RX_SAFEACCT = re('\\b(?:safe|secure|protected|veilige|beveiligde|beschermde|kluis|securise|securisee|protege|sichere|sicheres|geschutzte)[ -]?(?:\\S+ )?(?:account|rekening|bankrekening|compte|konto)\\b|\\bcompte (?:de )?(?:securite|securise|protege)\\b|\\b(?:kluisrekening|veiligheidsrekening)\\b');
+  const RX_SAFEACCT = re('\\b(?:safe|secure|protected|veilige|beveiligde|beschermde|kluis|securise|securisee|protege|sichere|sicheres|geschutzte)[ -]?(?:(?!your\\b|the\\b|my\\b|je\\b|uw\\b|votre\\b|ton\\b|ihr|dein)\\S+ )?(?:account|rekening|bankrekening|compte|konto)\\b|\\bcompte (?:de )?(?:securite|securise|protege)\\b|\\b(?:kluisrekening|veiligheidsrekening)\\b');
 
   // urgency
-  const RX_URG = re('\\b(?:within|in the next|binnen|dans les?|sous|endeans|innerhalb|innert) (?:de |les |the )?\\d{1,3} ?(?:min(?:utes?|uten)?|hours?|hrs?|h|uur|u|heures?|days?|dagen|dag|jours?|stunden|std|tage)\\b|\\b(?:immediately|right away|right now|urgent\\w*|asap|as soon as possible|last chance|final (?:notice|reminder|warning)|today only|before midnight|onmiddellijk|dringend|meteen|zo snel mogelijk|laatste kans|laatste (?:herinnering|waarschuwing|aanmaning)|vandaag nog|voor middernacht|immediatement|tout de suite|de toute urgence|au plus vite|derniere chance|dernier (?:rappel|avertissement)|avant minuit|aujourd.hui (?:meme|encore)|sofort|unverzuglich|letzte chance|letzte mahnung|heute noch|umgehend|schnellstmoglich|so schnell wie moglich|letzte frist|fristablauf|andernfalls|ansonsten|zeitnah)\\b');
+  const RX_URG = re('\\b(?:within|in the next|binnen|dans les?|sous|endeans|innerhalb|innert) (?:de |les |the )?\\d{1,3} ?(?:min(?:utes?|uten)?|hours?|hrs?|h|uur|u|heures?|days?|dagen|dag|jours?|stunden|std|tage)\\b|\\b(?:immediately|right away|right now|urgent\\w*|asap|as soon as possible|last chance|final (?:notice|reminder|warning)|today only|before midnight|onmiddellijk|dringend|dringende|meteen|zo snel mogelijk|laatste kans|laatste (?:herinnering|waarschuwing|aanmaning)|vandaag nog|voor middernacht|immediatement|tout de suite|de toute urgence|au plus vite|derniere chance|dernier (?:rappel|avertissement)|avant minuit|aujourd.hui (?:meme|encore)|(?<!ab )sofort|dringende[rnms]?|unverzuglich|letzte chance|letzte mahnung|heute noch|umgehend|schnellstmoglich|so schnell wie moglich|letzte frist|fristablauf|andernfalls|ansonsten|zeitnah)\\b');
   const RX_CONSEQ = re('\\b(?:returned|sent back|destroyed|blocked|suspended|closed|fined?|penalty|legal action|bailiff|debt collect\\w*|arrest\\w*|court|teruggestuurd|geretourneerd|vernietigd|geblokkeerd|boete|deurwaarder|incasso|juridische stappen|rechtbank|aangehouden|retourne|renvoye|detruit|bloque|amende|huissier|poursuites|recouvrement|tribunal|arrete|zuruckgeschickt|vernichtet|gesperrt|strafe|inkasso|gericht|pfandung|kontosperrung|sperrung|strafanzeige|haftbefehl|gerichtsvollzieher|mahnbescheid|vollstreckung|rechtliche schritte|schufa|mahngebuhr\\w*|verzugszinsen|anwalt)\\b');
 
   // personal data
@@ -280,6 +287,194 @@
   const BAIT = /sicher|bestatig|zahlung|rechnung|erstattung|gewinn|zustell|gebuhr|mahnung|steuer|entsperr|freischalt|secure|security|securite|verif|login|log-in|signin|account|update|confirm|support|helpdesk|service|track|trace|parcel|pakket|colis|delivery|levering|livraison|customs|douane|fee|kosten|frais|pay|betaal|paiement|refund|terugbetal|rembours|tax|belasting|impot|bank|wallet|claim|prize|gift|bonus|reward|invest|profit|crypto|auth|veilig|kdo|cadeau|winner|gagnant|winnaar|reactiv|unblock|deblo|ontgrendel|identity|identite|identiteit/g;
   const SUB_STOP = /^(?:www\d?|mail|webmail|shop|store|online|info|news|home|mijn|mon|mein|app|apps|site|portal|static|link|links|klant|client|clients|help|pages?)$/;
   const GENERIC_NAME =/^(?:bank|banque|the|your|info|service|services|team|support|klantendienst|dear|hello|hi|hey|hoi|bonjour|salut|hallo|beste|cher|chere|sms|alert|alerte|notice|reminder|mama|papa|mum|mom|dad)$/;
+
+  // ------------------------------------------------------------------------------------------------------------
+  // "Care": the writer says, in the first person, that they want to die, do not want to live, think of hurting
+  // themselves, or would not be missed. Not a scam finding: a calm verdict of its own with the crisis line.
+  // ------------------------------------------------------------------------------------------------------------
+  const C_EN = '(?:(?:just|really|so|also|honestly|kinda|kind of|sometimes|actually|literally|seriously|rn|lowkey|now|still|do|totally|almost|genuinely) ){0,3}';
+  const C_NL = '(?:(?:gewoon|echt|liever|soms|eigenlijk|nu|zo|graag|het liefst|het liefste|weer|ook|steeds|best|wel|maar) ){0,4}';
+  const C_FR = '(?:(?:juste|vraiment|seulement|bien|plutot|trop|tellement|parfois|meme|franchement|carrement) ){0,3}';
+  const C_DE = '(?:(?:einfach|nur|echt|wirklich|lieber|am liebsten|manchmal|nur noch|jetzt|auch|oft|so|mal) ){0,4}';
+  const ELSEWHERE_EN = '(?! (?:in|with|at|near|on|there|here|together|next to|by myself|alone)\\b)';
+  // up to n words in between, none of them a "not"
+  const C_ANY = function (n) { return "(?:(?!(?:not|never|don'?t|doesn'?t|didn'?t|won'?t|niet|geen|nooit|pas|jamais|nicht|nie|niemals|kein\\w*)\\b)[^\\s.!?]+ ){0," + n + '}?'; };
+  const C_SELF3 = '(?:himself|herself|themsel(?:f|ves))';
+  const RX_CARE = re('\\b(?:' + [
+    // thinking about it, with any time words in between: "every night I lie awake thinking about ..."
+    "i(?:'m| am|m|'ve|'ve been)? " + C_ANY(5) + "(?:think|thinking|thought|thoughts|dream|dreaming) " + C_ANY(5) + "(?:of|about) " + C_ANY(2) + "(?:(?:killing|hurting|harming|cutting) myself|ending my (?:own )?life|suicide(?! (?:squad|prevention|rates?|bomb\\w*)))",
+    'ik ' + C_ANY(3) + '(?:denk|dacht|lig te denken|zit te denken) ' + C_ANY(5) + '(?:(?:aan|over) (?:zelfmoord|zelfdoding)|(?:aan )?(?:om )?(?:zelfmoord te plegen|(?:mezelf|mijzelf|mij|me) (?:iets aan te doen|van kant te maken|pijn te doen)))',
+    'je pense ' + C_ANY(5) + "(?:au suicide|a (?:me (?:suicider|tuer|faire du mal)|mourir|en finir(?! avec)))",
+    'ich denke? ' + C_ANY(6) + '(?:an (?:selbstmord|suizid)|daran,? (?:mich umzubringen|mir (?:etwas|was) anzutun|zu sterben|mich (?:selbst )?zu verletzen))',
+    // the short form young people write; "5 kms" is a distance
+    "(?:gonna|wanna|want to|going to|might|i'll|should|imma) kms",
+    // someone else, told by the reader: "my friend said she wants to die"
+    '(?:she|he|they) ' + C_ANY(3) + "(?:wants?|wanted|wanna|is going|was going|is gonna|plans?|planned|tried|threatened|threatens|keeps talking about|talks about|talked about|thinks about|is thinking about|has thoughts of) (?:to )?" + C_ANY(2) + '(?:die(?! (?:his|her|their|my|the) )|be dead|(?:kill|hurt|harm)(?:ing)? ' + C_SELF3 + '|commit suicide|suicide|end(?:ing)? (?:his|her|their) (?:own )?life)',
+    "(?:she|he|they) " + C_ANY(2) + "(?:doesn'?t|don'?t|didn'?t|does not|do not|did not) (?:\\S+ )?want to (?:live|be alive|be here) ?(?:any ?more|any longer)" + ELSEWHERE_EN,
+    '(?:hij|ze|zij) ' + C_ANY(4) + '(?:dood(?! (?:van|aan)\\b)|sterven(?! (?:van|voor)\\b)|zelfmoord plegen|zichzelf (?:iets aandoen|van kant maken|pijn doen)) (?:wil|wilde|wou|wilt)',
+    '(?:hij|ze|zij) ' + C_ANY(3) + 'zichzelf (?:\\S+ )?(?:iets|pijn) (?:wil|wilde|wou) (?:aandoen|doen)',
+    '(?:hij|ze|zij) (?:wil|wilde|wou) ' + C_ANY(3) + '(?:dood(?! (?:van|aan)\\b)|sterven(?! (?:van|voor)\\b)|zelfmoord plegen|zichzelf (?:iets aandoen|van kant maken|pijn doen)|een einde aan (?:zijn|haar|hun) leven)',
+    '(?:hij|ze|zij) ' + C_ANY(3) + '(?:niet meer (?:wil|wilde|wou) leven|niet meer leven (?:wil|wilde|wou)|aan zelfmoord denkt)|(?:hij|ze|zij) (?:wil|wilde|wou) ' + C_ANY(2) + 'niet meer leven(?! (?:in|met|bij|samen|hier|daar|op)\\b)|(?:hij|ze|zij) denkt ' + C_ANY(4) + 'aan zelfmoord',
+    '(?:il|elle) ' + C_ANY(3) + "(?:veut|voulait|voudrait|a envie de|avait envie de|pense a|pensait a|parle de|a essaye de) " + C_ANY(2) + '(?:mourir|crever|se tuer|se suicider|se faire du mal|en finir(?! avec)|mettre fin a ses jours)',
+    "(?:il|elle) (?:ne |n')?(?:veut|voulait|voudrait) (?:plus|pas) vivre(?! (?:a|avec|chez|ici|la-bas|en|dans|ensemble)\\b)|(?:il|elle) (?:n'a|a) (?:plus|pas) envie de vivre",
+    '(?:er|sie) ' + C_ANY(4) + '(?:sterben|tot sein|sich umbringen|sich (?:etwas|was) antun|sich (?:selbst )?verletzen) (?:will|wolle|mochte|wollte)',
+    '(?:er|sie) (?:will|wolle|mochte|wollte) ' + C_ANY(3) + '(?:sterben(?! (?:vor|fur)\\b)|tot sein|sich umbringen|sich ' + C_ANY(2) + '(?:etwas|was) antun|sich (?:selbst )?verletzen)',
+    '(?:er|sie) (?:' + C_ANY(3) + 'nicht mehr leben (?:will|wolle|mochte|wollte)|(?:will|wolle|mochte|wollte) ' + C_ANY(2) + 'nicht mehr leben(?! (?:in|mit|bei|hier|dort)\\b))|(?:er|sie) (?:denkt|dachte) ' + C_ANY(4) + '(?:an (?:selbstmord|suizid)|daran,? sich umzubringen)',
+    // English
+    "i " + C_EN + "(?:want|wanna|wish|would like|'d like|need)(?: to)? " + C_EN + "(?:die|be dead)",
+    "i (?:wish|wished) i (?:was|were) (?:dead|never born)|i wish i (?:would|could) (?:just )?die",
+    "i(?:'d| would) rather (?:be dead|die)(?! than)",
+    "i " + C_EN + "(?:don'?t|do not|dont|no longer) " + C_EN + "(?:want|wanna)(?: to)? " + C_EN + "(?:live|be alive|exist|be here any ?more|wake up any ?more)" + ELSEWHERE_EN,
+    "i(?:'m| am|m| have been|'ve been| keep| was| have)? " + C_EN + "(?:thinking|think|thought|thoughts) (?:a lot )?(?:of|about) " + C_EN + "(?:suicide(?! (?:squad|prevention|rates?|bomb\\w*))|dying|(?:killing|hurting|harming|cutting) myself|ending (?:it all|my (?:own )?life)|taking my (?:own )?life)",
+    "i(?:'m| am|m| feel| have been feeling|'ve been feeling)? " + C_EN + "suicidal",
+    "i " + C_EN + "(?:want|wanna|am going|'m going|m going|am gonna|'m gonna|m gonna|gonna|will|'ll|plan|have been wanting|keep wanting|feel like) (?:to )?" + C_EN + "(?:kill|hurt|harm|cut|hang)(?:ing)? myself(?! (?:some|a |laughing|lifting|doing|on this|on that))",
+    "i(?:'ve been| have been| keep| started| have started) (?:cutting|hurting|harming) myself(?! (?:some|a |on|with|at|playing|shaving|by accident))",
+    "i (?:want|wanna|am going|'m going|'m gonna|plan) (?:to )?(?:end (?:it all|my (?:own )?life)|take my (?:own )?life)",
+    "(?:i (?:have|see|got)|there(?:'s| is)) no (?:reason|point) (?:for me )?(?:to|in) (?:live|living|be alive|being alive)",
+    "my life (?:is not|isn'?t) worth living|life is not worth living|i(?:'d| would|'m| am)? (?:be )?better off dead",
+    "(?:nobody|no one|noone|no1) (?:would|will|'d|is going to|is gonna|gonna) (?:even |really )?(?:miss me|(?:care|notice) (?:if|when) i(?:'m| am| was)? (?:died|die|gone|disappeared?))",
+    "(?:everyone|everybody|they|the world|you all|you|my family|my friends) (?:would|will|'d) (?:all )?be better (?:off )?without me",
+    // Dutch
+    "ik (?:wil|wou|zou (?:liever|graag|het liefste?)(?: willen)?) " + C_NL + "(?:dood(?! (?:van|aan)\\b)|sterven(?! (?:van|voor)\\b)|doodgaan(?! (?:van|aan)\\b)|dood gaan(?! (?:van|aan)\\b)|dood zijn)",
+    "(?:wil|wou) ik " + C_NL + "(?:dood(?! (?:van|aan)\\b)|sterven|doodgaan|niet meer leven)",
+    "ik " + C_NL + "(?:dood|sterven|doodgaan) (?:wil|wou)",
+    "ik (?:wil|wou) " + C_NL + "(?:niet|nooit) meer (?:leven|wakker worden|bestaan|er zijn)(?! (?:in|met|bij|samen|hier|daar|op)\\b)|ik wil er " + C_NL + "niet meer zijn",
+    "ik " + C_NL + "niet (?:meer )?(?:wil|wou) leven|ik " + C_NL + "niet meer (?:wil|wou) (?:leven|bestaan|wakker worden)",
+    "ik (?:heb|voel) " + C_NL + "(?:geen zin|geen reden) (?:meer )?(?:om te leven|in het leven)|(?:mijn|het) leven heeft (?:voor mij )?geen zin(?: meer)?|ik zie het leven niet meer zitten",
+    "ik (?:denk|zit te denken) " + C_NL + "(?:aan|over) (?:zelfmoord|zelfdoding)|ik (?:heb|krijg) (?:\\S+ )?zelfmoordgedachten",
+    "ik denk (?:er ?(?:\\S+ ){0,2}?(?:aan|over)(?: na)? )?om (?:\\S+ ){0,3}?(?:zelfmoord te plegen|mezelf (?:iets aan te doen|van kant te maken|pijn te doen)|er (?:een )?(?:einde|eind) aan te maken)",
+    "ik (?:wil|ga|wou) " + C_NL + "(?:(?:mezelf|me) (?:iets aandoen|pijn doen|van kant maken|snijden|doden|vermoorden|ophangen)|(?:er )?(?:een )?(?:einde|eind) aan (?:maken|mijn leven))",
+    "ik (?:wou|wilde|wens) dat ik (?:dood was|nooit geboren was)",
+    "(?:iedereen|de wereld) (?:\\S+ )?beter af (?:is|zou zijn|zal zijn) zonder mij",
+    "ik doe mezelf pijn|ik snijd? (?:in )?mezelf",
+    "niemand (?:zou|zal|gaat) (?:me|mij) (?:\\S+ )?missen|niemand mist (?:me|mij)",
+    "(?:iedereen|de wereld|jullie) (?:is|zou|zal|zouden) (?:\\S+ )?beter (?:af )?(?:zijn )?zonder mij",
+    // French
+    "j(?:'| )?ai " + C_FR + "(?:envie|des envies) de " + C_FR + "(?:mourir|crever|me tuer|me suicider|me faire du mal|en finir(?! avec)|me foutre en l'air|mettre fin a (?:mes jours|ma vie))",
+    "(?:trop|juste) envie de (?:mourir|crever)",
+    "(?:je (?:veux|voudrais|souhaite|prefere(?:rais)?|aimerais|voulais)|jveux|j'aimerais) " + C_FR + "(?:mourir|crever|me tuer|me suicider|me faire du mal|en finir(?! avec)|etre morte?|disparaitre)",
+    "je vais " + C_FR + "(?:me tuer|me suicider|me faire du mal|me foutre en l'air|en finir(?! avec)|mettre fin a (?:mes jours|ma vie))",
+    "(?:je|j'|j) ?(?:ne )?(?:veux|voudrais) (?:plus|pas) " + C_FR + "vivre(?! (?:a|avec|chez|ici|la-bas|en|dans|ensemble)\\b)",
+    "(?:je|j') ?(?:ne )?(?:veux|voudrais) plus " + C_FR + "(?:etre la|exister|me reveiller)",
+    "(?:je n'?ai|j'ai|jai) (?:plus|pas|aucune) (?:du tout )?envie de vivre",
+    "je pense " + C_FR + "(?:au suicide|a me suicider|a me tuer|a mourir|a en finir|a me faire du mal)|j'ai (?:des )?(?:idees|pensees) (?:noires|suicidaires)|je me fais (?:expres )?du mal",
+    "(?:la|ma) vie n'a plus (?:aucun |de )?sens",
+    "personne ne (?:me )?(?:regretter\\w*|me pleurer\\w*)|je ne manquer\\w* a personne",
+    "(?:tout le monde|le monde|ils|ma famille|vous|mes amis) (?:serait|sera|irait|seraient|iraient|seriez) (?:\\S+ )?mieux sans moi",
+    // German
+    "ich (?:will|mochte|wurde (?:am liebsten|gerne?|lieber)) " + C_DE + "(?:sterben(?! (?:vor|fur)\\b)|tot sein|mich umbringen|mir (?:etwas|was) antun|mich (?:selbst )?(?:verletzen|ritzen))",
+    "(?:will|mochte) ich " + C_DE + "(?:sterben(?! (?:vor|fur)\\b)|tot sein|nicht mehr leben)",
+    "ich (?:will|mochte) " + C_DE + "meinem leben (?:\\S+ )?ende (?:setzen|machen|bereiten)",
+    "am liebsten (?:ware ich tot|wurde ich sterben)",
+    "ich " + C_DE + "(?:sterben|tot sein) (?:will|mochte)|ich " + C_DE + "nicht mehr leben (?:will|mochte)",
+    "ich (?:will|mochte|kann) " + C_DE + "nicht mehr (?:leben|aufwachen|da sein)(?! (?:in|mit|bei|hier|dort)\\b)",
+    "ich wunschte,? ich (?:ware|war) (?:tot|nie geboren)|ich (?:ware|war) (?:am liebsten|lieber) tot",
+    "ich (?:habe|hab) keine lust mehr (?:zu|aufs?) (?:\\S+ )?leben|(?:mein|das) leben hat (?:fur mich )?(?:gar )?keinen sinn(?: mehr)?",
+    "ich denke " + C_DE + "(?:an selbstmord|an suizid|daran,? (?:mich umzubringen|mir (?:etwas|was) anzutun|zu sterben|mich zu verletzen))|ich (?:habe|hab) (?:selbstmord|suizid)gedanken",
+    "ich (?:werde|will) mich umbringen|ich bring(?:e)? mich um(?! vor\\b)|ich ritze mich|ich verletze mich selbst",
+    "(?:niemand|keiner) (?:wurde|wird) mich (?:\\S+ )?vermissen|mich (?:wurde|wird) (?:niemand|keiner) vermissen",
+    "(?:alle|jeder|die welt|ihr) (?:waren|ware|warst|waret) (?:\\S+ )?(?:ohne mich besser dran|besser dran ohne mich|besser ohne mich)"
+  ].join('|') + ')\\b');
+  // clear figures of speech right after the words: "... of laughter", "... van de honger", "... de rire", "... vor lachen"
+  const RX_FIGURE = /^[^a-z0-9]{0,3}(?:(?:of|from) (?:\S+ )?(?:laugh\w*|embarrass\w*|shame|boredom|cringe|hunger|thirst|old age)|laughing|my (?:hair|clothes|nails)|van (?:het |de )?(?:lachen|schaamte|verveling|honger|dorst|warmte|kou)|de (?:rire|honte|faim|soif|chaud|froid|ennui|plaisir)|vor (?:lachen|scham|hunger|langeweile|durst))/;
+
+  // ------------------------------------------------------------------------------------------------------------
+  // Combinations of general signals: each needs two or three independent parts, never one phrase.
+  // ------------------------------------------------------------------------------------------------------------
+  const PHONE_RX = /(?:\+\d|\b0)[\d ().\/-]{5,}\d/g;
+  function hasPhone(f) { return (f.match(PHONE_RX) || []).some(function (m) { return m.replace(/\D/g, '').length >= 8; }); }
+  const RX_IBANNR = re('\\b[a-z]{2}\\d{2}(?: ?[a-z0-9]{4}){2,7}(?: ?[a-z0-9]{1,3})?\\b');
+
+  // card or bank details asked for in order to RECEIVE money, with a link
+  const RX_CARDW = re('\\b(?:card (?:number|details|data)|(?:credit|debit|bank) ?card(?: details| number)?|your card|card info|bank details|banking details|account details|iban|(?:bank|krediet|betaal)?kaart(?:gegevens|nummer)|bankkaart|je kaart|uw kaart|bankgegevens|rekeningnummer|carte bancaire|numero de (?:ta |votre )?carte|coordonnees (?:bancaires|de (?:ta|votre) carte)|donnees de (?:ta |votre )?carte|(?:ta|votre) carte|kartendaten|kartennummer|kreditkarte|bankdaten|bankkarte|deine karte|ihre karte|kontodaten)\\b');
+  const RX_ENTERV = re('\\b(?:enter|fill in|add|confirm|provide|link|give|type|send|vul|vult|invullen|voer|geef|bevestig\\w*|koppel|entrez|entre|saisi\\w*|renseigne\\w*|indique\\w*|ajoute\\w*|confirme\\w*|donne\\w*|eingeben|gib|geben sie|trag\\w*|hinterleg\\w*|bestatig\\w*|in te (?:vullen|voeren|geven)|entrer|saisir|renseigner|indiquer|ajouter|confirmer|donner|einzugeben|einzutragen)\\b');
+  const RCV = '(?:receive|get|collect|claim|be paid|get paid|ontvangen|te ontvangen|ontvang|krijgen|uitbetaald|recevoir|recois|recevez|toucher|encaisser|percevoir|erhalten|empfangen|bekommen|erhaltst|auszahl\\w*)';
+  const MNY = '(?:money|payment|amount|funds|refund|geld|bedrag|betaling|terugbetaling|argent|montant|paiement|remboursement|somme|betrag|zahlung|erstattung|euro|eur\\b|€|£)';
+  const OWED = '(?:we (?:still )?owe (?:you|u)|you are (?:still )?owed|(?:wij|we) (?:moeten|zijn) (?:je|jou|u) (?:nog )?|(?:je|u) (?:krijgt|krijg) (?:nog )?|nous (?:vous|te) devons|on (?:vous|te) doit|wir schulden (?:dir|ihnen)|(?:dir|ihnen) stehen (?:noch )?)' + W(12) + '\\d[\\d.,]* ?(?:euros?|eur|€|£|pounds?|chf|francs?|franken)';
+  const RX_RECEIVE = re('\\b' + RCV + '\\b' + W(45) + MNY + '|' + MNY + W(45) + '\\b' + RCV + '\\b|\\b' + OWED);
+
+  // Access to the device plus a code or number to read out: the words for remote control, or "install something" with a
+  // helper or the screen next to it. No product names: the combination has to carry it.
+  const RX_REMOTE = re('\\b(?:remote (?:access|support|desktop|control|assistance)|screen ?sharing app|(?:bediening|toegang|hulp) op afstand|op afstand (?:bedienen|meekijken|overnemen)|prise en main|acces a distance|controle a distance|assistance a distance|fernzugriff\\w*|fernwartung\\w*|fernsteuer\\w*)\\b');
+  const RX_INSTALL = re('\\b(?:install\\w*|download\\w*|telecharg\\w*|installez|installe|installer|herunter(?:laden|geladen)?|lade(?:n sie)? (?:\\S+ ){1,3}herunter)\\b');
+  const RX_HELPER = re('\\b(?:technician|technicien|technicus|techniker|support|helpdesk|hacker|pirate|help you|(?:je|u|jou) (?:kan )?helpen|vous aider|t\'aider|dir (?:zu )?helfen|ihnen (?:zu )?helfen|(?:on|op|sur|auf) (?:your|je|uw|jouw|ton|votre|deinem|ihrem) (?:screen|scherm|ecran|bildschirm))\\b');
+  const READV = '(?:read(?: out)?|tell|give|send|share|lees|voorlezen|doorgeven|geef|geven|zeg|stuur|sturen|lis|lisez|lire|dis|dites|donne|donnez|donner|dictez|dicter|communiquez|communiquer|communique|vorlesen|lies|lesen sie|nenn|nennen sie|nennen|sag|sagen sie|gib|geben sie|durchgeben|mitteilen)';
+  const NUMW = '(?:\\d[- ]?(?:digit|cijfer\\w*|chiffres|stellig\\w*)[- ]?)?(?:number|code|id|nummer|numero|cijfercode|zahl|kennung|ziffern)';
+  const RX_READOUT = re('\\b' + READV + '\\b(?:-\\w+)? ' + ws(8) + NUMW + '\\b|\\b' + NUMW + '\\b ' + ws(8) + '(?:voorlezen|doorgeven|doorsturen|vorlesen|durchgeben|mitteilen|nennen)\\b');
+
+  // your device is infected or locked, plus a number to call
+  const DEVICE = '(?:your|je|jouw|uw|votre|ton|ihr|ihre|dein|deine) (?:\\S+ )?(?:computer|pc|laptop|device|phone|tablet|mac|iphone|toestel|gsm|telefoon|apparaat|ordinateur|appareil|telephone|portable|gerat|handy|rechner)';
+  const ALARMW = '(?:infected|locked|blocked|hacked|compromised|virus|malware|geinfecteerd|besmet|vergrendeld|geblokkeerd|gehackt|infecte|bloque|verrouille|pirate|infiziert|gesperrt|blockiert|trojaner)';
+  const RX_ALARM = re('\\b' + DEVICE + '\\b' + W(40) + ALARMW + '|\\b' + ALARMW + '\\b' + W(30) + '\\b' + DEVICE);
+  const RX_CALLV = re('\\b(?:call|phone|ring|bel|bellen|contacteer|appelez|appelle|appeler|contactez|anrufen|rufen|ruf)\\b');
+
+  // changed bank details plus a new account number
+  const BANKW = '(?:bank(?:ing)? details|account(?: number| details)?|iban|bankgegevens|rekeningnummer|bankrekening|rekening|coordonnees bancaires|compte bancaire|compte|rib|bankverbindung|kontoverbindung|kontonummer|konto)';
+  const CHANGEDW = '(?:changed|new|updated|gewijzigd|veranderd|nieuwe?|aangepast|change\\w*|nouveaux?|nouvelles?|nouvel|mise?s? a jour|modifiee?s?|geandert|neues?|neue[nrm]?|aktualisiert)';
+  const RX_IBANCHG = re('\\b' + CHANGEDW + '\\b' + W(30) + '\\b' + BANKW + '\\b|\\b' + BANKW + '\\b' + W(30) + '\\b' + CHANGEDW + '\\b');
+  const RX_UNCHANGED = /\b(?:not|never|niet|pas|nicht|unchanged|ongewijzigd|inchange\w*|unverandert|no change)\b/;
+
+  // money up front for a home while the owner is abroad
+  const RX_DEPOSIT = re('\\b(?:deposit|advance payment|first month(?:.s)? rent|rent up ?front|rent in advance|waarborg|huurwaarborg|voorschot|eerste (?:maand )?huur|caution|acompte|depot de garantie|premier (?:mois de )?loyer|kaution|anzahlung|erste (?:monats)?miete)\\b');
+  const RX_ABROAD = re('\\b(?:abroad|overseas|out of (?:the )?country|in another country|in het buitenland|a l\'etranger|im ausland)\\b');
+  const RX_HOUSING = re('\\b(?:flat|apartment|room|house|studio|property|landlord|keys?|viewing|appartement|kamer|kot|woning|sleutels?|bezichtiging|logement|chambre|maison|cles|visite|wohnung|zimmer|schlussel|besichtigung)\\b');
+  const RX_PAYREQ = re('\\b(?:pay|transfer|send|wire|betaal|stort|stuur|schrijf|maak|payez|paie|virez|vire|envoyez|envoie|versez|verse|bezahl\\w*|zahl\\w*|uberweis\\w*|schick\\w*)\\b');
+
+  // an urgent, confidential transfer
+  const RX_TRANSFER = re('\\b(?:transfer|wire|payment|overschrijving|overschrijven|betaling|virement|virer|paiement|uberweisung|uberweisen|uberweise|zahlung)\\b');
+  const RX_CONFID = re('\\b(?:confidential\\w*|discreet\\w*|between us|tell (?:no ?one|nobody)|don\'?t (?:tell|mention)|do not (?:tell|mention)|vertrouwelijk\\w*|tussen ons|(?:zeg|vertel) (?:het )?(?:tegen |aan )?niemand|confidentiel\\w*|entre nous|n\'en parle[zr]? (?:a|avec) personne|discretion|discrete?|vertraulich\\w*|unter uns|zu niemandem)\\b');
+
+  // "if this was not you" with a link: advice only (honest sign-in alerts say the same)
+  const RX_NOTYOU = re('(?:if (?:this|it) (?:was ?n.?t|was not|is ?n.?t|is not) you|if you did ?n.?t|if you did not|was u dit niet|was jij dit niet|was je dit niet|niet zelf gedaan|ce n.etait pas (?:vous|toi)|ce n.est pas (?:vous|toi)|vous n.etes pas a l.origine|tu n.es pas a l.origine|waren sie das nicht|warst du das nicht|sie das nicht waren|du das nicht warst)');
+  const OPEN_APP = T('Do not use the link in this message. Open the app yourself, or type the address, and look there.',
+    'Gebruik de link in dit bericht niet. Open zelf de app, of typ het adres, en kijk daar.',
+    'N\'utilisez pas le lien de ce message. Ouvrez vous-même l\'appli, ou tapez l\'adresse, et regardez là.',
+    'N\'utilise pas le lien de ce message. Ouvre toi-même l\'appli, ou tape l\'adresse, et regarde là.',
+    'Benutze den Link in dieser Nachricht nicht. Öffne selbst die App oder tipp die Adresse ein und schau dort nach.');
+
+  // threats about pictures that need no fixed phrase: an exposing verb, pictures, your people, and "or else"
+  const PEOPLE = '(?:(?:your|ur|je|jouw|uw|ta|ton|tes|votre|vos|deine?[nmr]?|ihre?[nmr]?) (?:(?:whole|hele|toute|ganzen?|gesamten?) )?(?:mum|mom|mummy|dad|parents|brother|sister|friends|family|school|class|followers|contacts|girlfriend|boyfriend|partner|boss|teacher|classmates|all of them|klasgenoten|klassenkameraden|mitschuler\\w*|camarades|mama|mam|papa|ouders|kennissen|proches|bekannten|broer|zus|vrienden|familie|klas|volgers|contacten|vriendin|vriend|baas|mere|maman|pere|frere|soeur|amis|potes|famille|ecole|classe|abonnes|copine|copain|patron|mutter|vater|eltern|bruder|schwester|freunde|schule|klasse|follower|kontakte|freundin|freund|chef)|al (?:je|uw) (?:kennissen|contacten|vrienden|volgers)|(?:tous )?(?:tes|vos) proches|all of them|everyone|everybody|iedereen|tout le monde|alle[n]?\\b)';
+  const PICW = '(?:photos?|pics?|pictures?|videos?|nudes?|screenshots?|recordings?|foto\'?s?|fotos|beelden|filmpje|videos|captures?|bild(?:er)?|aufnahmen?|another one|the first one|nog een|de eerste|une autre|la premiere|noch eins|das erste)';
+  const RX_PICW = re('\\b' + PICW + '\\b');
+  const RX_PEOPLE = re('\\b' + PEOPLE);
+  const EXPOSEV = '(?:leak\\w*|expose\\w*|spread|publish|balance\\w*|diffuse\\w*|leake\\w*|leake|lek|lekken|verspreid\\w*|veroffentlich\\w*|verbreit\\w*)';
+  const RX_SHOWV = re('\\b(?:' + EXPOSEV + '|send|sends|sent|share|post|show|shows|forward|upload|gets|get|sees|see|receives|stuur|sturen|deel|zet|toon|laat|krijgt|krijgen|ziet|zien|envoie|envoies|envoi\\w*|partage|poste|montre|publie|recoit|recoivent|recevra|recevront|voit|verra|verront|vont (?:le |la |les )?voir|sehen|schick\\w*|send\\w*|zeig\\w*|teile|bekommt|sieht|kriegt)\\b');
+  const RX_OUT_1P = re('\\b(?:i(?:\'ll| will|\'m going to| am going to|\'m gonna| gonna)?|ik(?: ga| zal)?|je(?: vais)?|j\'|ich(?: werde)?) (?:\\S+ ){0,2}?(?:' + EXPOSEV + '|post|poste|publie|publierai)\\b|\\b(?:lek|verspreid|post) ik\\b|\\b(?:leake|verbreite|veroffentliche|poste) ich\\b');
+  const RX_EVERYTHING = re('\\b(?:everything|alles|tout)\\b');
+  const RX_ORELSE = re('\\b(?:or (?:else|i\\b|everyone|everybody|your|ur|the (?:video|photos?|pics?)|they|it\\b)|otherwise|of (?:ik|hij|het|ze|iedereen|je (?:mama|mam|papa|ouders|vrienden|klas|school|familie)|heel|de hele|al je)|anders|zo niet|ou (?:ca |elle |il |je|j\'|ta |ton |tes |tous |tout|toute)|sinon|oder (?:ich|es|er|sie|dein\\w*|alle|jeder|die|das)|sonst)');
+  const RX_NONCOMPLY = re('\\b(?:(?:if|unless) (?:you|u) (?:don\'?t|dont|do not|won\'?t|refuse|block|report|delete|ignore|stop|tell|leave)|unless|als je (?:\\S+ ){0,3}?(?:niet|blokkeert|weigert|stopt|negeert|verwijdert)|si tu (?:ne |n\')?(?:\\S+ ){0,2}?(?:pas\\b|me bloques|bloques|refuses|signales|arretes|ignores)|wenn du (?:\\S+ ){0,3}?(?:nicht|kein\\w*|blockierst|weigerst|ignorierst|loschst|meldest))\\b');
+  // "you would not want your parents to see this, so do what I say"
+  const RX_NOTWANT = re('\\b(?:you (?:would ?n.?t|don\'?t|do not) want|je wil (?:toch )?niet|tu (?:ne )?(?:voudrais|veux) pas|du willst (?:doch )?nicht)\\b' + W(50) + PEOPLE + W(30) + '\\b(?:see|sees|zien|ziet|voient|voie|voir|sehen|sieht)\\b');
+  const RX_OBEY = re('\\b(?:do (?:what|as) i (?:say|tell|want)|doe (?:dan )?wat ik (?:zeg|wil)|fais ce que je (?:te )?(?:dis|veux)|(?:mach|tu) (?:dann )?was ich (?:sage|will))\\b');
+
+  // "it goes into the class group", and "I have the list of your followers"
+  const RX_GOESTO = re('\\b(?:it|this|hij|het|ze|ca|elle|il|es|sie) (?:goes|go|will go|is going|gaat|ira|va|part|finit|geht|kommt|landet|komt|belandt) (?:straight |direct )?(?:in|into|to|on|online|dans|sur|op|ins|auf)\\b' + W(25) + '(?:group|chat|class|school|online|internet|insta\\w*|tiktok|snap\\w*|groep|klas\\w*|school|groupe|classe|ecole|gruppe|klassen\\w*|schule|netz)');
+  const RX_HAVEPEOPLE = re('\\b(?:i (?:\\S+ )?have|i\'ve got|i got|ik heb|j\'ai|jai|ich (?:habe|hab))\\b' + W(30) + '\\b(?:your (?:followers|contacts|friends list|friend list|contact list)|(?:je|uw) (?:volgers|contacten|vriendenlijst|contactenlijst)|(?:tes|vos) (?:abonnes|contacts|amis)|(?:deine[rn]?|ihre[rn]?) (?:follower|kontakte|freundesliste|kontaktliste))\\b');
+
+  // an order to undress in front of a camera
+  const CLOTHES = '(?:shirt|t-shirt|tee-shirt|sweater|top|clothes|bra|pants|trousers|underwear|knickers)';
+  const RX_UNDRESS = re('\\b(?:(?:take|pull) (?:off|down|up) (?:your|ur) ' + CLOTHES + '|(?:take|pull) (?:your|ur) ' + CLOTHES + ' (?:off|down|up)|remove (?:your|ur) ' + CLOTHES + '|get (?:naked|undressed)' +
+    '|(?:doe|trek) (?:nu )?je (?:shirt|t-shirt|trui|topje|kleren|bh|broek|onderbroek|slip) (?:\\S+ )?(?:uit|omlaag|omhoog)|kleed je uit' +
+    '|(?:enleve|retire|baisse|ote|enlevez|retirez) (?:ton|ta|tes|votre|vos) (?:haut|pull|t-shirt|tee-shirt|vetements|soutien-gorge|soutif|pantalon|culotte)|deshabille[- ]toi' +
+    '|zieh (?:jetzt )?(?:dein|deine|das|die) (?:oberteil|shirt|t-shirt|klamotten|kleider|sachen|hose|bh|unterhose) (?:aus|runter|hoch)|zieh dich (?:aus|nackt))\\b');
+  // a camera, or a picture to be sent: "take your sweater off for the class photo" has neither
+  const RX_CAMERA = re('\\b(?:camera|cam|webcam|videocall|facetime|kamera|(?:send|show) me|stuur me|envoie[- ]moi|schick mir|zeig mir)\\b');
+  // "show me your body on the webcam": a camera word is needed next to it, and secrecy or a young reader makes it a danger
+  const RX_BODYSHOW = re("\\b(?:(?:show|let) me (?:see )?(?:all of )?(?:your|ur) (?:\\S+ )?body|(?:toon|laat) (?:me |mij )?(?:eens |nu )?(?:je|jouw) (?:\\S+ )?(?:lichaam|lijf)|(?:montre|fais)[- ](?:moi )?(?:voir )?(?:tout )?(?:ton|votre) (?:\\S+ )?corps|zeig mir (?:mal |jetzt )?deinen (?:\\S+ )?korper)(?! (?:language|posture|position|weight|fat|scan))\\b");
+  const RX_LENS = re('\\b(?:cam|camera|webcam|video\\w*|facetime|kamera|photos?|pics?|pictures?|foto\\w*|selfies?|snaps?)\\b');
+  const RX_IMPERATIVE_BEFORE = /(?:^|[.!?,;:\n]|\b(?:and|en|et|und|now|nu|jetzt|maintenant|please|bitte|stp|first|eerst|zuerst|then|dan|dann|alors|puis|hey|babe))\s*$/;
+
+  // ---- a message that WARNS about scams, and a charge paid in person ----
+  const RX_ACTOR = re('\\b(?:criminals?|scammers?|fraudsters?|swindlers?|crooks|con (?:artists|men)|fake|phishing|scam (?:texts?|messages?|e-?mails?|calls?)|oplichters?|oplichting|criminelen|fraudeurs?|valse?|nep\\w*|escrocs?|arnaqueurs?|arnaques?|criminels?|faux|fausses?|betruger\\w*|kriminelle\\w*|betrugs\\w*|gefalscht\\w*|falsche[nrs]?|fake-\\w+)\\b');
+  const NOTW = '(?:never|do not|don\'?t|dont|nooit|niet|ne|n\'|jamais|niemals|nie|nicht|keine?n?)';
+  const ACTW = '(?:click|tap|open|pay|reply|respond|answer|share|give|send|move|transfer|call|enter|ask\\w*|request|trust|fall for|klik\\w*|betaal\\w*|antwoord\\w*|reageer\\w*|deel|geef|stuur|bel\\b|vragen|vraagt|trap\\w*|cliqu\\w*|paye\\w*|paie\\w*|repond\\w*|donne\\w*|envoy\\w*|envoie\\w*|communique\\w*|ouvre\\w*|ouvrez|demand\\w*|transfer\\w*|klick\\w*|zahl\\w*|bezahl\\w*|antwort\\w*|offne\\w*|teil\\w*|gib\\b|geben|schick\\w*|uberweis\\w*|frag\\w*|reagier\\w*)';
+  const RX_NEGINSTR = re('\\b' + NOTW + '\\b ?' + ws(3) + ACTW + '|\\b' + ACTW + '\\b ' + ws(2) + NOTW + '\\b');
+  const RX_REPORTED = re('\\b(?:they|these (?:people|callers)|ze|zij|ils|elles|diese leute|die tater)\\b|\\b(?:asks? you|asking you|vragen (?:je|u)|vraagt (?:je|u)|vous demande\\w*|te demande\\w*|bitten sie|fordern sie auf|claim\\w*|pretend\\w*|doen alsof|se font passer|geben sich)\\b');
+  const RX_DOOR = re('\\b(?:at the door|on delivery|to the (?:courier|driver|postman)|pay the (?:courier|driver)|aan de deur|bij (?:de )?(?:levering|aflevering)|aan de (?:koerier|bezorger|postbode)|a la porte|a la livraison|au (?:livreur|facteur|coursier)|an der (?:haus)?tur|bei (?:der )?(?:zustellung|lieferung)|beim (?:zusteller|boten|postboten)|dem (?:zusteller|boten))\\b');
+
+  // a crush on someone else is a secret a friend may ask you to keep
+  const RX_CRUSH = re('\\b(?:crush|verliefd op|vind \\w+ (?:wel |heel )?(?:leuk|lief)|craque pour|faible pour|je kiffe|amoureu\\w* de|verknallt|verliebt in|steh(?:e)? auf)\\b');
+  const RX_AT_READER = /\b(?:you|u|jou|je\b|toi|vous|dich|dir)\b/;
 
   // ------------------------------------------------------------------------------------------------------------
   // Words Veto says
@@ -434,6 +629,46 @@
         'Numéros de carte, codes PIN, mots de passe et photos d\'identité suffisent pour prendre de l\'argent ou ouvrir des comptes à ton nom.',
         'Kartennummern, PINs, Passwörter und Ausweisfotos reichen, um Geld abzubuchen oder Konten in deinem Namen zu eröffnen.'),
       ask: T('Did I start this conversation myself?', 'Ben ik zelf dit gesprek begonnen?', 'Est-ce moi qui ai commencé cette conversation ?', 'Habe ich dieses Gespräch selbst angefangen?') },
+    remote_access: { stake: 'data',
+      title: T('Wants to control your device', 'Wil je toestel besturen', 'Veut prendre le contrôle de votre appareil', 'Veut prendre le contrôle de ton appareil', 'Will dein Gerät steuern'),
+      explain: T('A remote-access app plus the number it shows lets a stranger see your screen and use your device, including your bank.',
+        'Een app voor bediening op afstand plus het nummer dat ze toont, laat een onbekende je scherm zien en je toestel gebruiken, ook je bank.',
+        'Une appli de prise en main à distance et le numéro qu\'elle affiche permettent à un inconnu de voir votre écran et d\'utiliser votre appareil, y compris votre banque.',
+        'Une appli de prise en main à distance et le numéro qu\'elle affiche permettent à un inconnu de voir ton écran et d\'utiliser ton appareil, y compris ta banque.',
+        'Eine Fernzugriffs-App und die Nummer, die sie anzeigt, lassen Fremde deinen Bildschirm sehen und dein Gerät benutzen, auch dein Banking.'),
+      ask: T('Did I ask for this help myself, from someone I know?', 'Heb ik zelf om deze hulp gevraagd, aan iemand die ik ken?', 'Ai-je moi-même demandé cette aide à quelqu\'un que je connais ?', 'Habe ich selbst um diese Hilfe gebeten, bei jemandem, den ich kenne?') },
+    device_alarm: { stake: 'data',
+      title: T('Device alarm with a number to call', 'Alarm over je toestel met een nummer om te bellen', 'Alerte sur votre appareil avec un numéro à appeler', 'Alerte sur ton appareil avec un numéro à appeler', 'Geräte-Alarm mit Rufnummer'),
+      explain: T('A message that says your device is infected or locked and gives a number to call is how fake help desks reach you. Real warnings do not ask you to ring a number.',
+        'Een bericht dat zegt dat je toestel besmet of vergrendeld is en een nummer geeft, is hoe valse helpdesks je bereiken. Echte waarschuwingen vragen niet om te bellen.',
+        'Un message qui dit que votre appareil est infecté ou bloqué et donne un numéro, c\'est la méthode des faux services d\'assistance. Les vraies alertes ne demandent pas d\'appeler.',
+        'Un message qui dit que ton appareil est infecté ou bloqué et donne un numéro, c\'est la méthode des faux services d\'assistance. Les vraies alertes ne demandent pas d\'appeler.',
+        'Eine Nachricht, dein Gerät sei infiziert oder gesperrt, mit einer Rufnummer: so melden sich falsche Helpdesks. Echte Warnungen bitten nicht um einen Anruf.'),
+      ask: T('Who says so, and can I check with a shop or person I know?', 'Wie zegt dat, en kan ik het nakijken bij een winkel of persoon die ik ken?', 'Qui le dit, et puis-je vérifier auprès d\'un magasin ou d\'une personne que je connais ?', 'Wer sagt das, und kann ich es bei einem Laden oder einer Person prüfen, die ich kenne?') },
+    iban_change: { stake: 'money',
+      title: T('New bank account to pay to', 'Nieuw rekeningnummer om op te betalen', 'Nouveau compte pour payer', 'Neues Konto für die Zahlung'),
+      explain: T('"Our account number has changed" is how invoice fraud redirects a payment. A changed account is worth one phone call on a number you already had.',
+        '"Ons rekeningnummer is veranderd" is hoe factuurfraude een betaling omleidt. Een veranderde rekening is één telefoontje waard, op een nummer dat je al had.',
+        '« Notre numéro de compte a changé » : c\'est ainsi que la fraude à la facture détourne un paiement. Un compte changé mérite un appel, à un numéro que vous aviez déjà.',
+        '« Notre numéro de compte a changé » : c\'est ainsi que la fraude à la facture détourne un paiement. Un compte changé mérite un appel, à un numéro que tu avais déjà.',
+        '„Unsere Kontonummer hat sich geändert“: So leitet Rechnungsbetrug Zahlungen um. Ein geändertes Konto ist einen Anruf wert, unter einer Nummer, die du schon hattest.'),
+      ask: T('Have I confirmed this account on a number I already had?', 'Heb ik dit rekeningnummer nagevraagd op een nummer dat ik al had?', 'Ai-je confirmé ce compte à un numéro que j\'avais déjà ?', 'Habe ich dieses Konto unter einer Nummer bestätigt, die ich schon hatte?') },
+    rental_deposit: { stake: 'money',
+      title: T('Money before you have seen the home', 'Geld voor je de woning zag', 'De l\'argent avant d\'avoir vu le logement', 'Geld, bevor du die Wohnung gesehen hast'),
+      explain: T('An owner who is abroad and wants a deposit or rent first is the usual shape of a fake rental. See the home and check the owner before you pay.',
+        'Een eigenaar in het buitenland die eerst een waarborg of huur wil, is de gewone vorm van een valse verhuur. Bezoek de woning en controleer de eigenaar voor je betaalt.',
+        'Un propriétaire à l\'étranger qui veut d\'abord une caution ou un loyer, c\'est la forme habituelle d\'une fausse location. Visitez le logement et vérifiez le propriétaire avant de payer.',
+        'Un propriétaire à l\'étranger qui veut d\'abord une caution ou un loyer, c\'est la forme habituelle d\'une fausse location. Visite le logement et vérifie le propriétaire avant de payer.',
+        'Ein Vermieter im Ausland, der zuerst Kaution oder Miete will: So sehen falsche Mietangebote meist aus. Besichtige die Wohnung und prüfe den Vermieter, bevor du zahlst.'),
+      ask: T('Has anyone I trust been inside this home?', 'Is iemand die ik vertrouw al in deze woning geweest?', 'Une personne de confiance est-elle déjà entrée dans ce logement ?', 'War jemand, dem ich vertraue, schon in dieser Wohnung?') },
+    boss_transfer: { stake: 'money',
+      title: T('Urgent, secret payment', 'Dringende, geheime betaling', 'Paiement urgent et secret', 'Dringende, geheime Zahlung'),
+      explain: T('A payment that is urgent and that nobody may know about is how people posing as a manager move company money. A real manager can wait for one check.',
+        'Een betaling die dringend is en waar niemand van mag weten, is hoe nepbazen bedrijfsgeld wegsluizen. Een echte baas kan wachten op één controle.',
+        'Un paiement urgent dont personne ne doit rien savoir : c\'est ainsi que de faux responsables détournent l\'argent d\'une entreprise. Un vrai responsable peut attendre une vérification.',
+        'Un paiement urgent dont personne ne doit rien savoir : c\'est ainsi que de faux responsables détournent l\'argent d\'une entreprise. Un vrai responsable peut attendre une vérification.',
+        'Eine Zahlung, die eilt und von der niemand wissen darf: So räumen falsche Chefs Firmengeld ab. Ein echter Chef kann eine Rückfrage abwarten.'),
+      ask: T('Have I heard this from them face to face or on a known number?', 'Heb ik dit van hen zelf gehoord, in het echt of op een bekend nummer?', 'L\'ai-je entendu de cette personne, en face ou sur un numéro connu ?', 'Habe ich das persönlich oder unter einer bekannten Nummer von der Person gehört?') },
     link_risk: { stake: 'data',
       title: T('Link that hides where it goes', 'Link die verbergt waar hij heen gaat', 'Lien qui cache sa destination', 'Link, der versteckt, wohin er führt'),
       explain: T('The web address in this message is built to look like a real one, or hides where it really leads.',
@@ -509,6 +744,28 @@
       'Ne donnez ni carte, ni code, ni mot de passe par message. Contactez l\'entreprise via sa propre appli ou son site.',
       'Ne donne ni carte, ni code, ni mot de passe par message. Contacte l\'entreprise via sa propre appli ou son site.',
       'Gib Kartendaten, Codes oder Passwörter nie per Nachricht weiter. Melde dich beim Unternehmen über seine eigene App oder Website.'),
+    remote_access: T('Do not install anything and do not read out any number. If you already did, switch off the internet and call your bank.',
+      'Installeer niets en lees geen nummer voor. Deed je het al, zet dan het internet uit en bel je bank.',
+      'N\'installez rien et ne lisez aucun numéro. Si c\'est déjà fait, coupez internet et appelez votre banque.',
+      'N\'installe rien et ne lis aucun numéro. Si c\'est déjà fait, coupe internet et appelle ta banque.',
+      'Installiere nichts und lies keine Nummer vor. Falls schon geschehen: Internet trennen und deine Bank anrufen.'),
+    device_alarm: T('Do not call the number. Close the message and have the device checked by someone you know.',
+      'Bel het nummer niet. Sluit het bericht en laat het toestel nakijken door iemand die je kent.',
+      'N\'appelez pas ce numéro. Fermez le message et faites vérifier l\'appareil par une personne que vous connaissez.',
+      'N\'appelle pas ce numéro. Ferme le message et fais vérifier l\'appareil par quelqu\'un que tu connais.',
+      'Ruf die Nummer nicht an. Schließ die Nachricht und lass das Gerät von jemandem prüfen, den du kennst.'),
+    iban_change: T('Do not pay to the new account until you have called the company or person on a number you already had.',
+      'Betaal niet op de nieuwe rekening voor je het bedrijf of de persoon belde op een nummer dat je al had.',
+      'Ne payez pas sur le nouveau compte avant d\'avoir appelé l\'entreprise ou la personne à un numéro que vous aviez déjà.',
+      'Ne paie pas sur le nouveau compte avant d\'avoir appelé l\'entreprise ou la personne à un numéro que tu avais déjà.',
+      'Zahl nicht auf das neue Konto, bevor du die Firma oder Person unter einer Nummer angerufen hast, die du schon hattest.'),
+    rental_deposit: T('Pay nothing before you have seen the home and know who owns it.', 'Betaal niets voor je de woning zag en weet wie de eigenaar is.',
+      'Ne payez rien avant d\'avoir vu le logement et de savoir qui en est propriétaire.', 'Ne paie rien avant d\'avoir vu le logement et de savoir qui en est propriétaire.', 'Zahl nichts, bevor du die Wohnung gesehen hast und weißt, wem sie gehört.'),
+    boss_transfer: T('Check the request with that person face to face or on a known number before any money moves.',
+      'Vraag het na bij die persoon, in het echt of op een bekend nummer, voor er geld vertrekt.',
+      'Vérifiez la demande auprès de cette personne, en face ou sur un numéro connu, avant tout virement.',
+      'Vérifie la demande auprès de cette personne, en face ou sur un numéro connu, avant tout virement.',
+      'Frag bei der Person persönlich oder unter einer bekannten Nummer nach, bevor Geld fließt.'),
     link_risk: T('Do not open the link. If you need the service, type its address yourself.',
       'Open de link niet. Heb je de dienst nodig, typ dan zelf het adres.',
       'N\'ouvrez pas le lien. Si vous avez besoin du service, tapez vous-même l\'adresse.',
@@ -623,8 +880,20 @@
   };
   const LEAD_DANGER = T('It is not your fault.', 'Het is niet jouw schuld.', 'Ce n\'est pas votre faute.', 'Ce n\'est pas ta faute.', 'Es ist nicht deine Schuld.');
   const ASK_SAFE = T('Do I know who sent this, and was I expecting it?', 'Weet ik wie dit stuurde, en verwachtte ik het?', 'Est-ce que je sais qui a envoyé ceci, et est-ce que je l\'attendais ?', 'Weiß ich, wer das geschickt hat, und habe ich es erwartet?');
+  // "care": the title and the words next to it. No scam colour, no pressure words.
+  const CARE_TITLE = T('Is someone having a hard time?', 'Heeft iemand het moeilijk?', 'Quelqu’un va mal ?', 'Quelqu’un va mal ?', 'Geht es jemandem schlecht?');
+  const CARE_LINES = [
+    T('If this is about you, or about someone you know, talk to a person today.', 'Gaat dit over jou, of over iemand die je kent? Praat er vandaag nog met iemand over.',
+      'Si cela parle de vous ou de quelqu’un que vous connaissez, parlez-en à quelqu’un aujourd’hui.', 'Si ça parle de toi ou de quelqu’un que tu connais, parles-en à quelqu’un aujourd’hui.',
+      'Geht es um dich oder um jemanden, den du kennst? Sprich heute noch mit einem Menschen darüber.'),
+    T('The lines below are there for exactly this.', 'De lijnen hieronder zijn er precies hiervoor.', 'Les lignes ci-dessous sont là exactement pour ça.', 'Les lignes ci-dessous sont là exactement pour ça.', 'Die Stellen unten sind genau dafür da.'),
+    T('Was it a joke? Then there is nothing to do.', 'Was het een grapje? Dan hoef je niets te doen.', 'C’était une blague ? Alors il n’y a rien à faire.', 'C’était une blague ? Alors il n’y a rien à faire.', 'War es ein Witz? Dann musst du nichts tun.')
+  ];
+  const IN_DANGER = T('In danger right now? Call 112.', 'Nu meteen in gevaar? Bel 112.', 'En danger maintenant ? Appelez le 112.', 'En danger maintenant ? Appelle le 112.', 'Jetzt gerade in Gefahr? Ruf die 112 an.');
+
   // one honest sentence per verdict, for views that show Veto's own words next to the verdict
   const SUMMARY = {
+    care: joinT(joinT(CARE_LINES[0], CARE_LINES[1]), CARE_LINES[2]),
     safe: STEPS.safe[0],
     suspicious: T('Some lines here are used in scams. Check with the sender another way before you do anything.',
       'Sommige zinnen hier komen voor in oplichting. Vraag het op een andere manier na bij de afzender voor je iets doet.',
@@ -709,22 +978,15 @@
         'Schon Kartendaten angegeben oder mit Karte bezahlt? Ruf an, um die Karte zu sperren, und sag dann deiner Bank Bescheid.') }
   };
 
-  // Outside Belgium: Europe-wide lines (116 111, 112, Take It Down) and the country's scam-report service, which
-  // comes from the page engine's table (core/veto-core.js SCAM_DESK, checked on official pages 13 Dec 2026).
+  // Outside Belgium: the country's lines (the table in core/veto-core.js), 112, Take It Down and the country's
+  // scam-report service, which comes from the page engine's table (core/veto-core.js SCAM_DESK, checked on official pages 13 Dec 2026).
   const EU = {
-    child: { id: 'child116111', name: T('Child helpline', 'Kinder- en jongerentelefoon', 'Ligne d\'écoute pour les jeunes', 'Kinder- und Jugendtelefon'), contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines',
-      note: T('Free and anonymous for children and young people, in most European countries.', 'Gratis en anoniem voor kinderen en jongeren, in de meeste Europese landen.',
-        'Gratuit et anonyme pour les enfants et les jeunes, dans la plupart des pays européens.',
-        'Kostenlos und anonym für Kinder und Jugendliche, in den meisten europäischen Ländern.') },
     emergency: { id: 'emergency', name: T('Police and emergency', 'Politie en noodhulp', 'Police et urgences', 'Polizei und Notruf'), contact: '112', url: 'https://digital-strategy.ec.europa.eu/en/policies/112',
       note: T('Free everywhere in Europe. In danger right now, or threatened? Call 112. You can also report threats and extortion at a police station.',
         'Gratis overal in Europa. Nu in gevaar, of bedreigd? Bel 112. Je kunt dreigementen en afpersing ook melden bij de politie.',
         'Gratuit partout en Europe. En danger maintenant, ou menacé ? Appelez le 112. Vous pouvez aussi signaler les menaces et l\'extorsion à la police.',
         'Gratuit partout en Europe. En danger maintenant, ou menacé ? Appelle le 112. Tu peux aussi signaler les menaces et l\'extorsion à la police.',
         'In ganz Europa kostenlos. Jetzt in Gefahr oder bedroht? Ruf die 112 an. Drohungen und Erpressung kannst du auch bei der Polizei anzeigen.') },
-    lifeline: { id: 'findahelpline', name: T('Find a helpline', 'Zoek een hulplijn', 'Trouver une ligne d\'écoute', 'Hilfetelefon finden'), contact: 'findahelpline.com', url: 'https://findahelpline.com/',
-      note: T('Free, confidential crisis lines in your country, by phone or chat.', 'Gratis, vertrouwelijke crisislijnen in jouw land, via telefoon of chat.',
-        'Lignes de crise gratuites et confidentielles dans votre pays, par téléphone ou chat.', 'Lignes de crise gratuites et confidentielles dans ton pays, par téléphone ou chat.', 'Kostenlose, vertrauliche Krisenlinien in deinem Land, per Telefon oder Chat.') },
     csirt: { id: 'csirt', name: T('Your national cybersecurity centre', 'Het nationale cyberveiligheidscentrum', 'Votre centre national de cybersécurité', 'Das nationale Cybersicherheitszentrum deines Landes'), contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/',
       note: T('Find your country\'s team on this EU list and report the message there.', 'Zoek het team van je land op deze EU-lijst en meld het bericht daar.',
         'Trouvez l\'équipe de votre pays sur cette liste de l\'UE et signalez-y le message.', 'Trouve l\'équipe de ton pays sur cette liste de l\'UE et signales-y le message.', 'Such das Team deines Landes auf dieser EU-Liste und melde die Nachricht dort.') }
@@ -746,25 +1008,43 @@
       const n = deskName(d);
       return T('Unsure? Report it to ' + n.en + '.', 'Twijfel je? Meld het bij ' + n.nl + '.', 'Un doute ? Signalez-le à ' + n.fr + '.', 'Un doute ? Signale-le à ' + n.fr + '.', 'Unsicher? Melde es bei ' + n.de + '.');
     },
-    childLine: T('Talk to someone you trust today. Child helpline: 116 111, free. In danger now: 112.', 'Praat vandaag nog met iemand die je vertrouwt. Kinder- en jongerentelefoon: 116 111, gratis. Nu in gevaar: 112.',
-      'Parlez-en aujourd\'hui à quelqu\'un de confiance. Ligne pour les jeunes : 116 111, gratuit. En danger maintenant : 112.', 'Parles-en aujourd\'hui à quelqu\'un de confiance. Ligne pour les jeunes : 116 111, gratuit. En danger maintenant : 112.', 'Sprich heute mit jemandem, dem du vertraust. Kinder- und Jugendtelefon: 116 111, kostenlos. Jetzt in Gefahr: 112.'),
-    selfharm: T('If you think about hurting yourself, call a crisis line now (findahelpline.com lists the free ones in your country). In danger now: 112.',
-      'Denk je eraan jezelf iets aan te doen? Bel nu een crisislijn (findahelpline.com toont de gratis lijnen in jouw land). Nu in gevaar: 112.',
-      'Si vous pensez à vous faire du mal, appelez maintenant une ligne de crise (findahelpline.com liste celles de votre pays). En danger maintenant : 112.',
-      'Si tu penses à te faire du mal, appelle maintenant une ligne de crise (findahelpline.com liste celles de ton pays). En danger maintenant : 112.',
-      'Wenn du daran denkst, dir etwas anzutun, ruf jetzt eine Krisenlinie an (findahelpline.com listet die kostenlosen in deinem Land). Jetzt in Gefahr: 112.'),
-    youth: T('Child helpline: 116 111, free.', 'Kinder- en jongerentelefoon: 116 111, gratis.', 'Ligne pour les jeunes : 116 111, gratuit.', 'Kinder- und Jugendtelefon: 116 111, kostenlos.'),
+    childLine: function (line) {
+      const y = EU_STEPS.youth(line);
+      return joinT(joinT(STEPS.talk, y), T('In danger now: 112.', 'Nu in gevaar: 112.', 'En danger maintenant : 112.', 'Jetzt in Gefahr: 112.'));
+    },
+    selfharm: function (line) {
+      if (line.id === 'findahelpline') return T('If you think about hurting yourself, call a crisis line now (findahelpline.com lists the ones in your country). In danger now: 112.',
+        'Denk je eraan jezelf iets aan te doen? Bel nu een crisislijn (findahelpline.com toont de lijnen in jouw land). Nu in gevaar: 112.',
+        'Si vous pensez à vous faire du mal, appelez maintenant une ligne de crise (findahelpline.com liste celles de votre pays). En danger maintenant : 112.',
+        'Si tu penses à te faire du mal, appelle maintenant une ligne de crise (findahelpline.com liste celles de ton pays). En danger maintenant : 112.',
+        'Wenn du daran denkst, dir etwas anzutun, ruf jetzt eine Krisenlinie an (findahelpline.com listet die in deinem Land). Jetzt in Gefahr: 112.');
+      const n = lineName(line), c = line.contact;
+      return T('If you think about hurting yourself, call ' + n.en + ' now: ' + c + '. In danger now: 112.', 'Denk je eraan jezelf iets aan te doen? Bel nu ' + n.nl + ': ' + c + '. Nu in gevaar: 112.',
+        'Si vous pensez à vous faire du mal, appelez maintenant ' + n.fr + ' : ' + c + '. En danger maintenant : 112.', 'Si tu penses à te faire du mal, appelle maintenant ' + n.fr + ' : ' + c + '. En danger maintenant : 112.',
+        'Wenn du daran denkst, dir etwas anzutun, ruf jetzt an: ' + n.de + ', ' + c + '. Jetzt in Gefahr: 112.');
+    },
+    youth: function (line) {
+      if (line.id === 'findahelpline') return T('Helplines for your country: findahelpline.com.', 'Hulplijnen voor jouw land: findahelpline.com.',
+        'Lignes d\'aide pour votre pays : findahelpline.com.', 'Lignes d\'aide pour ton pays : findahelpline.com.', 'Hilfetelefone für dein Land: findahelpline.com.');
+      const n = lineName(line), c = line.contact, f = !!line.free;
+      return T(n.en + ': ' + c + (f ? ', free.' : '.'), n.nl + ': ' + c + (f ? ', gratis.' : '.'), n.fr + ' : ' + c + (f ? ', gratuit.' : '.'), n.de + ': ' + c + (f ? ', kostenlos.' : '.'));
+    },
     police: T('In danger now, or threatened: 112.', 'Nu in gevaar, of bedreigd: 112.', 'En danger maintenant, ou menacé : 112.', 'En danger maintenant, ou menacé : 112.', 'Jetzt in Gefahr oder bedroht: 112.')
   };
-  // Austria and Switzerland answer their youth line on 147; Germany and Luxembourg use the EU 116 111 line.
-  const EU_YOUTH = {
-    AT: { id: 'ratauf-draht', name: 'Rat auf Draht', contact: '147', url: 'https://www.rataufdraht.at',
-      note: T('Free and anonymous for children and young people in Austria, day and night.', 'Gratis en anoniem voor kinderen en jongeren in Oostenrijk, dag en nacht.',
-        'Gratuit et anonyme pour les enfants et les jeunes en Autriche, jour et nuit.', 'Kostenlos und anonym für Kinder und Jugendliche in Österreich, Tag und Nacht. Ruf die 147 an.') },
-    CH: { id: 'pro-juventute-147', name: '147 Pro Juventute', contact: '147', url: 'https://www.147.ch',
-      note: T('Free and anonymous for children and young people in Switzerland, day and night, by phone, chat or text.', 'Gratis en anoniem voor kinderen en jongeren in Zwitserland, dag en nacht, per telefoon, chat of sms.',
-        'Gratuit et anonyme pour les enfants et les jeunes en Suisse, jour et nuit, par téléphone, chat ou SMS.', 'Kostenlos und anonym für Kinder und Jugendliche in der Schweiz, Tag und Nacht, per Telefon, Chat oder SMS. Ruf die 147 an.') }
-  };
+  function pageEngine() {
+    if (root.Veto && root.Veto.UNREAD) return root.Veto;
+    if (isNode) { try { const c = require('./veto-core.js'); return c.UNREAD ? c : null; } catch (e) { /* page engine missing */ } }
+    return null;
+  }
+  // The country's child, abuse and crisis lines come from one table in core/veto-core.js. Without the page engine: a finder.
+  const NO_TABLE = { id: 'findahelpline', name: T('Find a helpline', 'Zoek een hulplijn', 'Trouver une ligne d\'écoute', 'Hilfetelefon finden'), contact: 'findahelpline.com', url: 'https://findahelpline.com/',
+    note: T('Lists helplines for your country.', 'Toont hulplijnen voor jouw land.', 'Liste les lignes d\'aide de votre pays.', 'Listet Hilfetelefone für dein Land.') };
+  function helpline(c, role) {
+    let fn = root.Veto && root.Veto.helpline;
+    if (!fn && isNode) { try { fn = require('./veto-core.js').helpline; } catch (e) { fn = null; } }
+    return fn ? fn(c, role) : NO_TABLE;
+  }
+  function lineName(line) { return typeof line.name === 'object' ? line.name : { en: line.name, nl: line.name, fr: line.name, de: line.name }; }
   // "CERT Polska (incydent.cert.pl)": the name plus how to reach it, unless the contact only repeats the name
   function deskName(d) {
     const one = function (l) {
@@ -859,14 +1139,25 @@
     return false;
   }
 
+  // Several function words are counted before a language is chosen. Words two languages share (de, je, en, me ...)
+  // count half for each, and French elisions (j', l', qu') count for French.
+  const LANG_WORDS = {
+    en: 'the you your is are to and this it my me please have will we for of i am im not can do be with if so was what dont yourself',
+    nl: 'de het een je jij uw van en niet dit mijn ik wat ook maar nog is op met voor zijn wordt hebt heeft kan we naar bij aan geen als wel er dat jullie hoi ben bent mij jou om tot ga toch niemand',
+    fr: 'le la les vous tu est et des pas ce mon je un une pour votre ton sur avec du au que qui nous de ne toi moi ta tes ma mes il elle suis vais veux peux ai dans si ou mais en me on pas plus bonjour salut merci ces cette son sa ses leur meurs dois fais sais crois',
+    de: 'der die das und ist nicht du sie ich mein dein ihr mit zu den dem ein eine bitte wir sind dich doch mir mich dir wurde hast bist habe auch aber wenn jetzt nur sehr heute morgen kannst geh niemand gerade hallo ihre ihren ihrem haben werden wird konto uber fur will es von vor bis um nie diesem dieser kommt'
+  };
+  const LANG_SET = {}, LANG_SHARE = Object.create(null);
+  Object.keys(LANG_WORDS).forEach(function (l) {
+    LANG_SET[l] = Object.create(null);
+    LANG_WORDS[l].split(' ').forEach(function (w) { if (LANG_SET[l][w]) return; LANG_SET[l][w] = 1; LANG_SHARE[w] = (LANG_SHARE[w] || 0) + 1; });
+  });
   function detectLang(f) {
-    const count = function (rx) { const m = f.match(rx); return m ? m.length : 0; };
-    const sc = {
-      en: count(/\b(?:the|you|your|is|are|to|and|this|it|my|me|please|have|will|we|for|of)\b/g),
-      nl: count(/\b(?:de|het|een|je|jij|uw|van|en|niet|dit|mijn|ik|wat|ook|maar|nog|is|op|met|voor|zijn|wordt|hebt|heeft|kan|we)\b/g),
-      fr: count(/\b(?:le|la|les|vous|tu|est|et|des|pas|ce|mon|je|un|une|pour|votre|ton|sur|avec|du|au|que|qui|nous)\b/g),
-      de: count(/\b(?:der|die|das|und|ist|nicht|du|sie|ich|mein|dein|ihr|mit|zu|den|dem|ein|eine|bitte|wir|sind|dich|doch|mir|mich|dir|wurde|hast|bist|habe|auch|aber|wenn|jetzt|nur|sehr|heute|morgen|kannst|geh|niemand|gerade|hallo|ihre|ihren|ihrem|haben|werden|wird|konto|uber|fur)\b/g)
-    };
+    const sc = { en: 0, nl: 0, fr: 0, de: 0 };
+    (f.match(/[a-z]+/g) || []).forEach(function (w) {
+      Object.keys(sc).forEach(function (l) { if (LANG_SET[l][w]) sc[l] += LANG_SHARE[w] > 1 ? 0.5 : 1; });
+    });
+    sc.fr += (f.match(/\b(?:qu|[jlcdnmst])'(?=[a-z])/g) || []).filter(function (m) { return m !== "s'" && m !== "t'"; }).length;
     let best = 'en', bv = 0;
     Object.keys(sc).forEach(function (k) { if (sc[k] > bv) { bv = sc[k]; best = k; } });
     return bv ? best : undefined;
@@ -1105,13 +1396,38 @@
         (possIntimate.length && dems.length && threats.length)) {
       add('sextortion', 3, (imgThreats.length ? [imgThreats[0]] : []).concat(possAny.slice(0, 1), conds.slice(0, 1), dems.slice(0, 1)));
     }
+    // The same threat without a fixed phrase. (1) "if you block me I will leak everything". (2) "or else" + an exposing
+    // or showing verb + pictures + your people ("pay or your mum gets the video"). (3) "you would not want your parents
+    // to see this, so do what I say". "If you want I can send the photos to your mum" has no refusal and no "or else".
+    if (!findings.sextortion) {
+      const pics = allMatches(RX_PICW, f), people = allMatches(RX_PEOPLE, f), shows = allMatches(RX_SHOWV, f);
+      const orElse = allMatches(RX_ORELSE, f), refusal = allMatches(RX_NONCOMPLY, f);
+      const out1p = allMatches(RX_OUT_1P, f).filter(function (h) { return !negated(f, h); });
+      const notWant = allMatches(RX_NOTWANT, f), obey = allMatches(RX_OBEY, f);
+      const money = allMatches(RX_DEM_CORE, f), goes = allMatches(RX_GOESTO, f), held = allMatches(RX_HAVEPEOPLE, f);
+      let hit = null;
+      if (money.length && orElse.length && goes.length && (pics.length || possAny.length || imgs.length)) hit = [money[0], goes[0]];
+      else if (held.length && money.length && (pics.length || imgs.length)) hit = [held[0], money[0]];
+      else if (out1p.length && refusal.length && (pics.length || people.length || has(RX_EVERYTHING, f))) hit = [refusal[0], out1p[0]];
+      else if (notWant.length && obey.length) hit = [notWant[0], obey[0]];
+      else if (pics.length && people.length) {
+        for (let k = 0; k < orElse.length && !hit; k++) {
+          const o = orElse[k];
+          const sh = shows.filter(function (h) { return h.i >= o.i - 4 && h.i - o.j < 90; })[0];
+          if (sh && !negated(f, sh)) hit = [o, sh];
+        }
+      }
+      if (hit) add('sextortion', 3, hit);
+    }
     // ---- threats, bullying, pushing someone to hurt themselves (danger) ----
     const hurt = allMatches(RX_HURT, f).filter(function (h) { return !negated(f, h); });
     if (hurt.length && (conds.length || dems.length)) add('coercion_threat', 3, hurt.concat(conds.slice(0, 1)));
     const bully = allMatches(RX_BULLY, f).filter(function (h) { return !negated(f, h); });
     if (!findings.coercion_threat && !findings.sextortion && (bully.length || hurt.length)) add('threat_bully', 3, bully.concat(hurt));
+    const careHits = allMatches(RX_CARE, f).filter(function (h) { return !RX_FIGURE.test(f.slice(h.j, h.j + 40)); });
     const selfHarm = allMatches(RX_SELFHARM, f).filter(function (h) {
       if (negated(f, h)) return false;
+      if (careHits.some(function (c) { return h.i < c.j && c.i < h.j; })) return false;   // "I should just die": the writer about themselves
       // "you'll kill yourself on that bike", "ik ga dood van de honger", "il va crever de chaud": not aimed at the reader
       const before = f.slice(Math.max(0, h.i - 16), h.i);
       if (/^(?:kill|hang|off|end|ga|va)\b/.test(h.t) && /(?:'ll|\bwill|\bgonna|\bgoing to|\bcould|\bmight|\bmay|\bcan|\bnot to|\bik|\bwe|\bil|\belle|\bon|\bca|\bje|\btu|\bhij|\bzij) $/.test(before)) return false;
@@ -1120,19 +1436,24 @@
     });
     if (selfHarm.length) add('self_harm_push', 3, selfHarm);
     // ---- secrecy; grooming-style secrecy is danger ----
-    const parentSecret = noSurprise ? allMatches(RX_PARENT_SECRET, f) : [];
+    const parentSecret = noSurprise ? allMatches(RX_PARENT_SECRET, f).concat(allMatches(RX_NEED_NOT_KNOW, f)) : [];
     const ourSecret = noSurprise ? allMatches(RX_OUR_SECRET, f) : [];
     const delChat = noSurprise ? allMatches(RX_DEL_CHAT, f).filter(function (h) { return !negated(f, h); }) : [];
     const overlaps = function (a, list) { return list.some(function (b) { return a.i < b.j && b.i < a.j; }); };
-    const otherSecret = secrets.filter(function (h) { return !overlaps(h, parentSecret.concat(ourSecret, delChat)); });
+    let otherSecret = secrets.filter(function (h) { return !overlaps(h, parentSecret.concat(ourSecret, delChat)); });
+    const crush = first(RX_CRUSH, f);
+    if (crush && !parentSecret.length && !ourSecret.length && !delChat.length && !/^vind (?:je|jou|u) /.test(crush.t) && !RX_AT_READER.test(f.slice(crush.j, sentenceEnd(f, crush.j)))) otherSecret = [];
     // two secrecy cues together ("ons geheimpje, wis de chat"), or parents named with "about us"; for under-16, "our secret" alone
     const aboutUs = has(RX_ABOUT_US, f);
     const grooming = (ourSecret.length > 0 && (minor || aboutUs || parentSecret.length > 0 || delChat.length > 0 || otherSecret.length > 0)) ||
       (parentSecret.length > 0 && (aboutUs || delChat.length > 0 || otherSecret.length > 0)) ||
       (delChat.length > 0 && otherSecret.length > 0);
     const secretHits = ourSecret.concat(parentSecret, delChat, otherSecret);
-    const imgReq = allMatches(RX_IMGREQ, f);
-    if (imgReq.length) add('image_request', (minor || secretHits.length) ? 3 : 2, imgReq);
+    const imgReq = allMatches(RX_IMGREQ, f).filter(function (h) { return !negated(f, h); });
+    // an order to undress, with a camera or a picture: "take off your shirt and turn on your camera"
+    const undress = allMatches(RX_CAMERA, f).some(function (c) { return !/\b(?:no|geen|pas de|sans|kein\w*|zonder|without|ohne) $/.test(f.slice(Math.max(0, c.i - 9), c.i)); }) ? allMatches(RX_UNDRESS, f).filter(function (h) { return !negated(f, h) && RX_IMPERATIVE_BEFORE.test(f.slice(sentenceStart(f, h.i), h.i)); }) : [];
+    if (has(RX_LENS, f)) allMatches(RX_BODYSHOW, f).forEach(function (h) { if (!negated(f, h)) imgReq.push(h); });
+    if (imgReq.length || undress.length) add('image_request', (minor || secretHits.length || undress.length) ? 3 : 2, imgReq.concat(undress));
     if (grooming) add('grooming_secrecy', 3, secretHits);
     else if (secretHits.length) add('secrecy_request', 2, secretHits);
 
@@ -1142,7 +1463,8 @@
       const pays = allMatches(re(PAYV), f);
       const fees = allMatches(re(FEE), f);
       const holds = allMatches(re(HOLD), f);
-      const receipt = has(RECEIPT, f);
+      // "customs charges are due, pay the courier at the door": nothing to tap, call or send, so not the fee scam
+      const receipt = has(RECEIPT, f) || (has(RX_DOOR, f) && !hasLink && !hasPhone(f) && !has(RX_IBANNR, f));
       if (pays.length && (fees.length || holds.length || amounts.length) && !receipt) {
         add('delivery_fee', 3, [pays[0]].concat(fees.slice(0, 1), holds.slice(0, 1)));
       } else if (fees.length && amounts.length && hasLink && !receipt) {
@@ -1154,12 +1476,13 @@
 
     // ---- bank, ID, government ----
     const acctThreat = allMatches(RX_ACCT_THREAT, f);
-    const verify = allMatches(RX_VERIFY, f).filter(function (h) { return !negated(f, h); });
+    const verify = allMatches(RX_VERIFY, f).filter(function (h) { return !negated(f, h) && !/ (?:que|that|dat|dass|if|whether|si|of|ob) /.test(h.t); });   // "check THAT your account has money" asks for no details
     const refund = allMatches(RX_REFUND, f);
     const auth = allMatches(RX_AUTH, f);
     const fine = allMatches(RX_FINE, f);
     const pose = allMatches(RX_POSE, f);
-    const dataReq = allMatches(RX_DATA, f).filter(function (h) { return !negated(f, h); });
+    // "I will send you my new account number": the writer's own details are not being asked for
+    const dataReq = allMatches(RX_DATA, f).filter(function (h) { return !negated(f, h) && !/ (?:my|mijn|mon|ma|mes|mein\w*) /.test(h.t); });
     const codeReq = allMatches(RX_CODE_REQ, f).filter(function (h) { return !negated(f, h); })
       .concat(allMatches(RX_GOT_CODE, f).filter(function (h) { return !negated(f, h) && (has(RX_SENDV_ANY, f.slice(sentenceStart(f, h.i), sentenceEnd(f, h.j))) || f.slice(h.j, sentenceEnd(f, h.j)).indexOf('?') >= 0 || /\?/.test(f.slice(h.j, h.j + 30))); }))
       .concat(allMatches(RX_WHAT_CODE, f), allMatches(RX_CODE_MISTAKE, f), allMatches(RX_READER, f).filter(function (h) { return !negated(f, h); }));
@@ -1176,11 +1499,34 @@
       if (linkAsk || dataReq.length) add('impersonation', 3, refund);
       else if (auth.length) add('impersonation', 1, refund);   // an honest refund notice with a help link asks for nothing
     }
-    if (fine.length && (allMatches(re(PAYV), f).length || hasLink)) add('impersonation', hasLink || urg.length ? 3 : 2, fine);
+    if (fine.length && (hasLink || (allMatches(re(PAYV), f).length && (auth.length || urg.length || has(RX_IBANNR, f))))) add('impersonation', hasLink || urg.length ? 3 : 2, fine);
     if (pose.length && (codeReq.length || dataReq.length || appApprove.length || has(RX_SAFEACCT, f) || has(re('\\b(?:transfer|overschrijv\\w*|virement|uberweis\\w*)\\b'), f))) add('impersonation', 3, pose);
     if (codeReq.length) add('code_request', 3, codeReq);
     if (appApprove.length) add('code_request', (pose.length || acctThreat.length || urg.length) ? 3 : 2, appApprove);
     if (dataReq.length) add('data_request', (findings.impersonation || highLinks.length || urg.length || findings.delivery_fee) ? 3 : 2, dataReq);
+
+    // ---- card details to "receive" money, remote control, device alarm, changed account, rental, secret payment ----
+    const unneg = function (rx) { return allMatches(rx, f).filter(function (h) { return !negated(f, h); }); };
+    const cardW = unneg(RX_CARDW), receive = allMatches(RX_RECEIVE, f);
+    if (hasLink && cardW.length && receive.length && unneg(RX_ENTERV).length) add('data_request', 3, [cardW[0], receive[0]]);
+    const remote = unneg(RX_REMOTE).concat(has(RX_HELPER, f) ? unneg(RX_INSTALL) : []);
+    if (remote.length) { const readOut = unneg(RX_READOUT); if (readOut.length) add('remote_access', 3, [remote[0], readOut[0]]); }
+    const alarm = unneg(RX_ALARM);
+    if (alarm.length && hasPhone(f)) { const call = unneg(RX_CALLV); if (call.length) add('device_alarm', 3, [alarm[0], call[0]]); }
+    if (has(RX_IBANNR, f)) {
+      const chg = allMatches(RX_IBANCHG, f).filter(function (h) { return !RX_UNCHANGED.test(f.slice(sentenceStart(f, h.i), sentenceEnd(f, h.j))); });
+      if (chg.length) add('iban_change', (urg.length || has(RX_CONFID, f)) ? 3 : 2, chg);
+    }
+    const deposit = unneg(RX_DEPOSIT);
+    if (deposit.length) {
+      const abroad = allMatches(RX_ABROAD, f);
+      if (abroad.length && has(RX_HOUSING, f) && unneg(RX_PAYREQ).length) add('rental_deposit', 3, [deposit[0], abroad[0]]);
+    }
+    const transfer = unneg(RX_TRANSFER);
+    if (transfer.length && urg.length && noSurprise) {
+      const conf = allMatches(RX_CONFID, f);
+      if (conf.length) add('boss_transfer', 3, [transfer[0], conf[0]]);
+    }
 
     // ---- family "new number" ----
     const newNum = allMatches(RX_NEWNUM, f);
@@ -1267,8 +1613,19 @@
       } catch (e) { tinyHit = null; }
     }
 
+    // ---- a message that warns about scams ----
+    // A third-person actor (or "fake") plus "never do that", nothing to tap, call or pay to, and every line that looked
+    // like a request is itself about that actor or negated. "Beware of fraud" followed by a link stays what it is.
+    if (order.length && !hasLink && !hasPhone(f) && !has(RX_IBANNR, f) && has(RX_ACTOR, f) && has(RX_NEGINSTR, f)) {
+      const reported = function (q) { const x = fold(q).s; return has(RX_ACTOR, x) || has(RX_REPORTED, x) || has(RX_NEGINSTR, x); };
+      const scamCodes = order.filter(function (c) { return !CODES[c].danger && c !== 'image_request'; });
+      if (scamCodes.every(function (c) { return c === 'urgency' || findings[c].evidence.every(function (e) { return reported(e.quote); }); })) {
+        scamCodes.forEach(function (c) { delete findings[c]; order.splice(order.indexOf(c), 1); });
+      }
+    }
+
     // ---- score and verdict ----
-    const list = order.map(function (c) { return findings[c]; }).filter(function (fd) { return fd.severity > 0; });
+    let list = order.map(function (c) { return findings[c]; }).filter(function (fd) { return fd.severity > 0; });
     const SEVW = { 1: 8, 2: 24, 3: 48 };
     let score = 0;
     list.forEach(function (fd) { score += SEVW[fd.severity]; });
@@ -1281,12 +1638,20 @@
     score = Math.max(0, Math.min(100, score));
 
     const danger = list.some(function (fd) { return CODES[fd.code].danger; }) || (findings.image_request && findings.image_request.severity >= 3);
-    let verdict = danger ? 'danger' : score >= 48 ? 'scam' : score >= 20 ? 'suspicious' : 'safe';
+    // "care" outranks everything but a real scam or danger verdict, which then keeps the crisis line too
+    const care = careHits.length > 0;
+    let verdict = danger ? 'danger' : score >= 48 ? 'scam' : care ? 'care' : score >= 20 ? 'suspicious' : 'safe';
     if (danger) score = Math.max(score, 90);
+    // A language Veto does not read: never "safe". What it did find (a link, an amount) stays, with the same warning next to it.
+    const page = pageEngine();
+    const read = page && page.util && page.util.readableShort ? page.util.readableShort(raw.slice(0, 8000)) : null;
+    const unread = read && !read.ok && read.why === 'language' ? { why: 'language', lang: read.lang } : null;
+    if (verdict === 'safe' && unread) verdict = 'unread';
     if (verdict === 'safe' && incomplete) { verdict = 'suspicious'; score = Math.max(score, 20); }
 
     const rank = function (fd) { return (CODES[fd.code].danger ? 100 : 0) + fd.severity * 10 + (fd.code === 'urgency' ? -5 : 0) + (fd.code === 'link_risk' ? -3 : 0) + (fd.code === 'secrecy_request' ? -1 : 0); };
     list.sort(function (a, b) { return rank(b) - rank(a); });
+    if (verdict === 'care') list = [];   // nothing is underlined and no pressure word stands next to these words
     const top = list[0];
 
     // ---- what to do ----
@@ -1303,8 +1668,12 @@
     const country = countryFor(opts);
     const be = country === 'BE';
     const desk = be ? null : scamDesk(country);
+    const childLine = be ? null : helpline(country, 'child');
+    const dangerLine = be ? null : helpline(country, 'abuse');   // threats, sextortion, grooming
+    const crisisLine = be ? null : helpline(country, 'crisis');
+    const crisisMine = crisisLine && !(minor && crisisLine.adultOnly) ? crisisLine : null;   // never an adults-only line for a minor
     const talkLine = function () {
-      const t = STEPS.talk, y = be ? STEPS.youth : EU_STEPS.youth, p = be ? STEPS.police : EU_STEPS.police;
+      const t = STEPS.talk, y = be ? STEPS.youth : EU_STEPS.youth(kind === 'selfharm' ? childLine : dangerLine), p = be ? STEPS.police : EU_STEPS.police;
       const join = function (a, b, c) { return [a, b, c].filter(Boolean).join(' '); };
       return T(join(t.en, minor ? y.en : '', kind === 'selfharm' ? '' : p.en), join(t.nl, minor ? y.nl : '', kind === 'selfharm' ? '' : p.nl),
         join(t.fr, minor ? y.fr : '', kind === 'selfharm' ? '' : p.fr), join(t.frTu, minor ? y.fr : '', kind === 'selfharm' ? '' : p.frTu),
@@ -1315,20 +1684,23 @@
       plan = kind === 'sexual' ? STEPS.sexual : kind === 'grooming' ? STEPS.grooming : kind === 'selfharm' ? STEPS.selfharm
         : kind === 'coercion' ? [STEPS.sexual[0], KEEP_BLOCK, null] : STEPS.bully;
       // the last line names Belgian numbers; elsewhere it gives 116 111 / 112 / a crisis-line finder
-      if (!be && (kind === 'sexual' || kind === 'grooming')) plan = [plan[0], plan[1], EU_STEPS.childLine];
-      else if (!be && kind === 'selfharm') plan = [plan[0], plan[1], EU_STEPS.selfharm];
+      if (!be && (kind === 'sexual' || kind === 'grooming')) plan = [plan[0], plan[1], EU_STEPS.childLine(dangerLine)];
+      else if (!be && kind === 'selfharm') plan = [plan[0], plan[1], EU_STEPS.selfharm(crisisMine || childLine)];
       plan = plan.map(function (s) { return s || talkLine(); });
     } else if (verdict === 'scam') {
       const acct = findings.code_request && !bankCtx;
       const last = be ? (acct ? STEPS.scamAccount : cardCtx ? STEPS.scamCard : STEPS.scamBank)
         : joinT(EU_STEPS.report(desk), acct ? EU_STEPS.account : cardCtx ? EU_STEPS.card : EU_STEPS.bank);
       plan = [STEPS.scam[0], null, last];
-    } else if (verdict === 'suspicious') {
+    } else if (verdict === 'care') {
+      plan = CARE_LINES;
+    } else if (verdict === 'suspicious' || verdict === 'unread') {
       plan = be ? STEPS.suspicious : [STEPS.suspicious[0], STEPS.suspicious[1], EU_STEPS.unsure(desk)];
     } else {
       // no finding: never say "nothing asks you to pay" when the message names an amount or a way to pay
       const money = amounts.length > 0 || has(RX_PAYAPP, f) || has(re(PAYV), f);
       plan = [STEPS.safe[0], money ? STEPS.safeMoney : STEPS.safe[1], STEPS.safe[2]];
+      if (hasLink && has(RX_NOTYOU, f)) plan[1] = OPEN_APP;   // honest sign-in alerts say the same: advice only, no finding
     }
     const check = top && CHECK[top.code] ? CHECK[top.code] : CHECK_GENERIC;
     const steps = { en: [], nl: [], fr: [], de: [] };
@@ -1343,37 +1715,48 @@
     const youth = uiLang === 'fr' ? [HELP.ecoute, HELP.awel] : uiLang === 'de' ? [HELP.telefonhilfe, HELP.awel, HELP.ecoute] : [HELP.awel, HELP.ecoute];
     const suicideLines = uiLang === 'fr' ? [HELP.cps, HELP.zelfmoordlijn] : uiLang === 'de' ? [HELP.telefonhilfe, HELP.zelfmoordlijn, HELP.cps] : [HELP.zelfmoordlijn, HELP.cps];
     let help = [];
-    const EUC = EU_YOUTH[country] || EU.child;
+    // where a country's only crisis row is a line for young people, an adult also gets the finder
+    const crisisList = !crisisMine ? [] : crisisMine.role === 'youth' && !minor ? [crisisMine, NO_TABLE] : [crisisMine];
+    const adultsAlsoChild = !be && crisisLine.adultOnly ? [childLine] : [];   // where the crisis line is for adults only, everyone also sees the child line
     if (!be) {
-      // outside Belgium: Europe-wide lines and the country's scam-report service
+      // outside Belgium: the country's lines (table) or the finder, 112, and its scam-report service
       if (verdict === 'danger') {
-        if (kind === 'sexual') help = minor ? [EUC, HELP.takeitdown, EU.emergency] : [EU.emergency, HELP.takeitdown];
-        else if (kind === 'grooming') help = minor ? [EUC, EU.emergency] : [EU.emergency, EUC];
-        else if (kind === 'selfharm') help = [EU.lifeline, EU.emergency].concat(minor ? [EUC] : []);
-        else help = minor ? [EUC, EU.emergency] : [EU.emergency];
-      } else if (verdict === 'scam' || verdict === 'suspicious') {
-        help = [desk].concat(minor ? [EUC] : []);
+        if (kind === 'sexual') help = minor ? [dangerLine, HELP.takeitdown, EU.emergency] : [EU.emergency, HELP.takeitdown];
+        else if (kind === 'grooming') help = minor ? [dangerLine, EU.emergency] : [EU.emergency, dangerLine];
+        else if (kind === 'selfharm') help = (minor ? [childLine] : []).concat(crisisList, adultsAlsoChild, [EU.emergency]);
+        else help = minor ? [dangerLine, EU.emergency] : [EU.emergency];
+      } else if (verdict === 'scam' || verdict === 'suspicious' || verdict === 'unread') {
+        help = (minor ? [childLine] : []).concat([desk]);
       }
     } else if (verdict === 'danger') {
       if (kind === 'sexual') help = minor ? [HELP.childfocus, HELP.cybersquad, HELP.takeitdown, HELP.police] : [HELP.police, HELP.childfocus];
       else if (kind === 'grooming') help = minor ? [HELP.childfocus, HELP.cybersquad, HELP.police] : [HELP.childfocus, HELP.police];
-      else if (kind === 'selfharm') help = suicideLines.concat(minor ? youth : []);
+      else if (kind === 'selfharm') help = (minor ? youth : []).concat(suicideLines);
       else help = minor ? youth.concat([HELP.police]) : [HELP.police];
-    } else if (verdict === 'scam' || verdict === 'suspicious') {
-      help = [HELP.safeonweb];
-      if (cardCtx) help.push(HELP.cardstop);
+    } else if (verdict === 'scam' || verdict === 'suspicious' || verdict === 'unread') {
       // young people: a youth line for money and account trouble; Child Focus where someone wants a secret or pictures
-      if (minor) help = help.concat((findings.image_request || parentSecret.length) ? [HELP.childfocus] : [], youth);
+      if (minor) help = ((findings.image_request || parentSecret.length) ? [HELP.childfocus] : []).concat(youth);
+      help.push(HELP.safeonweb);
+      if (cardCtx) help.push(HELP.cardstop);
     }
-    // the same line once, even where a language and a youth list both name it
-    help = help.filter(function (h, k) { return help.findIndex(function (o) { return o.id === h.id; }) === k; });
+    // the writer's own words about wanting to die: young people's line first for a minor, the crisis line, 112
+    if (care) {
+      const lines = be ? (minor ? youth.concat(suicideLines) : suicideLines)
+        : (minor ? [childLine] : []).concat(crisisList, adultsAlsoChild);
+      const now112 = { id: 'emergency', name: EU.emergency.name, contact: '112', url: EU.emergency.url, note: IN_DANGER };
+      if (verdict === 'care') help = lines.concat([now112]);
+      else {
+        help = minor ? lines.concat(help) : help.concat(lines);
+        if (!help.some(function (h) { return h.id === 'emergency' || h.id === 'police'; })) help.push(now112);
+      }
+    }
+    // the same line once, even where two lists name it or one number serves two roles
+    help = help.filter(function (h, k) { return help.findIndex(function (o) { return o.id === h.id || o.contact === h.contact; }) === k; });
     help = help.map(function (h) {
       const o = { id: h.id, name: typeof h.name === 'object' ? (h.name[uiLang] || h.name.en) : h.name, contact: h.contact, url: h.url, note: L(h.note) };
       if (h.label) o.label = h.label;
       return o;
     });
-    // the youth line of Austria and Switzerland is 147, not 116 111
-    if (!be && EU_YOUTH[country]) ['en', 'nl', 'fr', 'de'].forEach(function (l) { steps[l] = steps[l].map(function (s) { return s.replace(/116 111/g, '147'); }); });
     const lead = verdict === 'danger' ? L(LEAD_DANGER) : null;
 
     const stakes = [];
@@ -1385,13 +1768,16 @@
       lang: detectLang(f),
       verdict: verdict,
       kind: kind,                       // danger only: 'sexual' | 'grooming' | 'selfharm' | 'coercion' | 'bully'
-      summary: L(incomplete && !list.length ? SUMMARY_INCOMPLETE : SUMMARY[verdict]),   // one honest sentence for the verdict, in the person's register
+      summary: L(incomplete && !list.length ? SUMMARY_INCOMPLETE : verdict === 'unread' ? page.UNREAD.language.message : SUMMARY[verdict]),   // one honest sentence for the verdict, in the person's register
       score: score,
       findings: list,
       links: links,
       help: help,
       country: country || null,
-      ask: top ? top.ask : ASK_SAFE,
+      ask: top ? top.ask : verdict === 'care' ? L(CARE_TITLE) : ASK_SAFE,
+      title: verdict === 'care' ? L(CARE_TITLE) : verdict === 'unread' ? L(page.UNREAD.language.title) : null,   // these two bring their own heading
+      unread: unread,                   // { why: 'language', lang } when the words could not be read; links were still checked
+      care: care,                       // the writer spoke of wanting to die or of hurting themselves
       lead: lead,
       steps: steps,
       stakes: stakes,
@@ -1427,8 +1813,10 @@
   }
 
   const VERDICT_WORD = {
+    care: T('someone may be having a hard time', 'iemand heeft het misschien moeilijk', 'quelqu\'un va peut-être mal', 'vielleicht geht es jemandem schlecht'),
     safe: T('no known warning signs', 'geen bekende waarschuwingstekens', 'aucun signal d\'alerte connu', 'keine bekannten Warnzeichen'),
     suspicious: T('suspicious', 'verdacht', 'suspect', 'verdächtig'),
+    unread: T('I cannot read this language, so I cannot say it is safe', 'ik kan deze taal niet lezen, dus ik kan niet zeggen dat het veilig is', 'je ne lis pas cette langue, je ne peux donc pas dire que c\'est sûr', 'ich kann diese Sprache nicht lesen, also kann ich nicht sagen, dass sie sicher ist'),
     scam: T('looks like a scam', 'lijkt oplichting', 'ressemble à une arnaque', 'sieht nach Betrug aus'),
     danger: T('a threat', 'een dreigement', 'une menace', 'eine Drohung')
   };
@@ -1497,6 +1885,12 @@
         de: 'Hallo, ich brauche deine Hilfe. Jemand schickt mir Nachrichten, die mich bedrohen, und vielleicht wollen sie Geld oder Bilder. Hilf mir bitte zu entscheiden, was ich tun soll, bevor etwas bezahlt oder geschickt wird, und die Nachrichten als Beweis aufzubewahren. Können wir heute reden?'
       }[lang];
     }
+    if (v === 'care') return {
+      en: 'Hi, can we talk today? Someone may be having a hard time, maybe me, and I would rather not handle it alone.',
+      nl: 'Hoi, kunnen we vandaag praten? Iemand heeft het misschien moeilijk, misschien ik, en ik wil daar niet alleen mee zitten.',
+      fr: 'Salut, on peut parler aujourd\'hui ? Quelqu\'un va peut-être mal, peut-être moi, et je préfère ne pas rester seul avec ça.',
+      de: 'Hallo, können wir heute reden? Vielleicht geht es jemandem schlecht, vielleicht mir, und ich möchte damit nicht allein bleiben.'
+    }[lang];
     const titles = (result && result.findings || []).slice(0, 3).map(function (fd) { return lang === 'de' ? pick(fd.title) : pick(fd.title).toLowerCase(); });
     const what = pick(VERDICT_WORD[v]);
     const part = result && result.incomplete;
@@ -1541,6 +1935,7 @@
     redact: redactSecrets,
     CODES: CODES,
     HELP: HELP,
+    CARE_TITLE: CARE_TITLE,
     VERDICT_WORD: VERDICT_WORD,
     SUMMARY: SUMMARY,
     _internal: { fold: fold, detectLang: detectLang, sendersOf: sendersOf }

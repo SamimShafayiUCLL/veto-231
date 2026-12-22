@@ -14,6 +14,7 @@
   var HONEST_WORD = 'no tricks (for comparison)';
   var LEVEL_WORD = { clear: 'low', caution: 'some', high: 'high' };
   var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French', de: 'German' };
+  var CONTROL_WHAT = { 'control-bakery': 'Bread order', 'control-library': 'Library card', 'control-news': 'News, cookie choice' };
   var LANG_OWN = { en: 'English', nl: 'Nederlands', fr: 'Français', de: 'Deutsch' };
   var DECISION = {
     allow: { word: 'Veto checked this page. Nothing found.', cls: 'good' },
@@ -89,7 +90,10 @@
     '.pg-side p{margin:0 0 8px}',
     '.pg-reasons{margin:0 0 8px;padding-left:1.2em}',
     '.pg-press{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:12px 0 4px}',
-    '.pg-press .bar{height:6px}',
+    '.pg-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;max-width:240px;margin-top:8px}',
+    '.pg-steps i{height:6px;background:var(--rule)}',
+    '.pg-steps i.on{background:var(--ink)}',
+    '.pg-steps.find i.on{background:var(--find)}',
     '.pg-f .q{display:block;margin-top:4px}',
     '.pg-side td .q{display:block;margin-top:2px}',
     '.pg-f .ask{font-style:italic;color:var(--mute)}',
@@ -110,6 +114,7 @@
     '.pg-raw>summary::marker,.pg-raw>summary::-webkit-details-marker{content:"";display:none}',
     '.pg-stacked{margin:0 0 8px}',
     '.pg-raw pre{max-height:420px;overflow:auto;margin:10px 0 0;font-size:13px;white-space:pre}',
+    '.pg-own{margin:0 0 12px;font-size:15px;max-width:none}','.pg-own button{min-height:32px}',
     '.pg-log{margin-top:6px}',
     '.pg-log ul{margin:6px 0 0;padding-left:1.2em;font-size:15px;color:var(--mute)}',
     '.pg-empty{padding:40px 20px;text-align:center;color:#575757}',
@@ -254,7 +259,14 @@
     var sensor = !!(V.sensor && typeof V.sensor.snapshot === 'function' && typeof V.sensor.mount === 'function');
     var htmlReader = typeof V.htmlToSnapshot === 'function';
 
-    function sceneById(id) { for (var i = 0; i < scenes.length; i++) if (scenes[i].id === id) return scenes[i]; return null; }
+    /* the scene as it is shown: its English version, or the original (app/scene-en.js decides) */
+    function shown(s) { return V.sceneEn ? V.sceneEn.view(s, V.sceneEn.isOn(s, state.lang)) : s; }
+    function sceneById(id) { for (var i = 0; i < scenes.length; i++) if (scenes[i].id === id) return shown(scenes[i]); return null; }
+    /* a new notes language can change which version of the page is shown */
+    function pageChanged() {
+      var scene = sceneById(state.sceneId);
+      return !!(scene && siteEl && siteEl.getAttribute('lang') !== (scene.lang || ''));
+    }
 
     /* ----- skeleton ----- */
     el.innerHTML =
@@ -282,8 +294,10 @@
         '<div class="pg-main">' +
           '<div class="pg-stage-wrap">' +
             '<p class="pg-cap" data-veto-ignore></p>' +
+            '<p class="pg-own" data-veto-ignore hidden></p>' +
             '<p class="pg-jump" data-veto-ignore hidden><span class="pg-jump-t"></span><button type="button" data-act="jump">See what and why</button></p>' +
             '<div class="pg-stage"></div>' +
+            '<p class="pg-note small" data-veto-ignore role="status"></p>' +
           '</div>' +
           '<aside class="pg-side" aria-label="What Veto saw" data-veto-ignore>' +
             '<h2>What Veto saw</h2>' +
@@ -315,7 +329,7 @@
       }
       var item = function (s) {
         var stakes = stakesOf(s);
-        var what = stakes.length ? 'At stake: ' + stakes.map(function (k) { return STAKE_OWN[k]; }).join(', ') : (LANG_NAME[s.lang] ? 'In ' + LANG_NAME[s.lang] : '');
+        var what = stakes.length ? 'At stake: ' + stakes.map(function (k) { return STAKE_OWN[k]; }).join(', ') : (CONTROL_WHAT[s.id] || 'Nothing to find');
         return '<li><button type="button" class="pg-scene" data-scene="' + esc(s.id) + '" aria-pressed="' + (s.id === state.sceneId) + '">' +
           '<span class="nm">' + esc(s.name || s.id) + '</span><span class="dm">' + esc(s.domain || '') + '</span><span class="st">' + esc(what) + '</span>' +
         '</button></li>';
@@ -344,12 +358,12 @@
       if (vs) { vs.textContent = state.veto ? 'Veto on' : 'Veto off'; vs.classList.toggle('on', state.veto); }
     }
 
-    function persist() { savePrefs({ scene: state.sceneId, veto: state.veto, mode: state.mode, frame: state.frame }); }
+    function persist() { savePrefs({ scene: state.sceneId, veto: live || state.veto, mode: state.mode, frame: state.frame }); }
     /* Keep the address shareable without re-routing: replaceState does not fire hashchange. */
     function syncHash() {
       try {
         var want = '#playground:' + encodeURIComponent(state.sceneId);
-        if (root.location.hash !== want && root.history && typeof history.replaceState === 'function') history.replaceState(null, '', want);
+        if (root.location.hash !== want && root.history && typeof history.replaceState === 'function') history.replaceState(history.state, '', want);
       } catch (e) { /* sandboxed frame may refuse: the localStorage memory still works */ }
     }
 
@@ -499,6 +513,7 @@
           '<div class="site" lang="' + esc(scene.lang || '') + '"></div>' +
         '</div>';
       siteEl = stageEl.querySelector('.site');
+      markStage();
       var ctx = { lang: scene.lang || 'en' };
       try {
         siteEl.innerHTML = scene.html(ctx);
@@ -515,6 +530,55 @@
       renderTiming();
       waitForLayout(startVeto);
     }
+
+    /* ----- the visitor's own Veto extension (app/companion.js) ----- */
+    /* This site marks the page itself, so an extension stays off it: the stage carries data-veto-ignore. One that says hello can keep
+       still by itself, so for that one the attribute goes and it may read the page. After a hand-over it shows everything itself. */
+    var own = V.companion || null, ownEl = $('.pg-own'), live = false;
+    function markStage() {
+      var s = own && own.state();
+      if (s && s.state === 'on') stageEl.removeAttribute('data-veto-ignore'); else stageEl.setAttribute('data-veto-ignore', '');
+      stageEl.setAttribute('data-veto-stage', '');
+    }
+    function handOver(on) {
+      if (!own || on === live) return;
+      live = on;
+      if (on) { state.veto = false; stopVeto(); } else { state.veto = true; startVeto(); }
+      own.ask(on ? 'show' : 'quiet');
+      syncControls();
+      renderOwn();
+    }
+    function sameCodes(a, b) { return a.slice().sort().join('|') === b.slice().sort().join('|'); }
+    function renderOwn() {
+      var s = own && own.state();
+      if (!ownEl) return;
+      ownEl.hidden = !s;
+      if (!s) return;
+      var had = ownEl.contains(document.activeElement), h, act = '';
+      if (s.state !== 'on') h = 'Your own Veto is switched off' + (s.state === 'paused' ? ' for this site' : '') + '. Switch it on from your toolbar to let it try this page.';
+      else if (live) {
+        h = '<b>Your own Veto has this page now.</b> ' + (s.found.length ? 'This is what you get on a real site' + (s.pause ? ': press the button that costs money to see its pause.' : '.')
+          : s.kind ? 'It found no tricks, so all you get is a small note.' : s.chars ? 'It found no tricks, so it stays out of sight, as on a real site.' : 'It is looking.');
+        act = 'Back to this site’s marks';
+      } else {
+        var n = s.found.length, codes = report ? (report.findings || []).map(function (f) { return f.code; }) : [], tricks = n === 1 ? 'one trick' : n + ' tricks';
+        h = state.veto && report && n && sameCodes(s.found, codes) ? 'Your own Veto read this page too and found the same ' + (n === 1 ? 'trick' : tricks) + '.'
+          : n ? 'Your own Veto read this page too and found ' + tricks + '.' : s.chars ? 'Your own Veto read this page too and found no tricks.' : 'Your own Veto is looking at this page.';
+        act = 'Let it take over the page';
+      }
+      if (act) h += ' <button type="button" class="link" data-act="own">' + act + '</button>';
+      if (ownEl.innerHTML !== h) { ownEl.innerHTML = h; if (had) { var b = ownEl.querySelector('button'); if (b) b.focus(); } }
+    }
+    var ownOff = own ? own.on(function (s) {
+      var had = stageEl.hasAttribute('data-veto-ignore');
+      markStage();
+      if (had && !stageEl.hasAttribute('data-veto-ignore')) own.ask('hello');
+      if (live && s.state !== 'on') { handOver(false); return; }
+      if (s.live && !live) { handOver(true); return; }   // asked for from the toolbar
+      if (own.wantShow && s.state === 'on') { own.wantShow = false; handOver(true); return; }
+      renderOwn();
+    }) : null;
+    ownEl.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-act=own]')) handOver(!live); });
 
     /* The view may be attached to the document a frame after mount: wait until it is laid out. */
     function waitForLayout(fn) {
@@ -569,8 +633,15 @@
 
     function renderPanel() {
       updateJump();
+      renderOwn();
       var scene = sceneById(state.sceneId);
       if (!scene) { liveEl.innerHTML = ''; bodyEl.innerHTML = '<p class="small">No site selected.</p>'; jsonEl.textContent = 'No report yet.'; return; }
+      if (live) {
+        liveEl.innerHTML = '<p class="pg-verdict off">Your extension has this page now.</p>';
+        bodyEl.innerHTML = '';
+        jsonEl.textContent = 'This site is not reading the page: no report.';
+        return;
+      }
       if (!state.veto) {
         liveEl.innerHTML = '<p class="pg-verdict off">Veto is off.</p>';
         bodyEl.innerHTML = '<p>This is the page as anyone without Veto sees it. Would you have spotted the trick? Then switch Veto on.</p>';
@@ -594,13 +665,12 @@
 
       /* pressure, as a sentence with a thin bar */
       if (r.pressure && typeof r.pressure.score === 'number' && r.pressure.level !== 'clear') {
-        var outOf = r.pressure.outOf || 100;
-        var sc = Math.max(0, Math.min(outOf, Math.round(r.pressure.score)));
-        var lvl = LEVEL_WORD[r.pressure.level] || r.pressure.level || '';
+        var high = r.pressure.level === 'high';
         var stakes = (r.pressure.stakes || []).map(function (k) { return STAKE_OWN[k] || k; });
-        h.push('<div class="pg-press"><span>How hard this page pushes you: <b>' + esc(lvl) + '</b> (' + sc + ' on a scale of 0 to ' + outOf + ').' +
+        // the level is the message: a score of 38 can already be "high", so a bar out of 100 would contradict the word
+        h.push('<div class="pg-press"><span>How hard this page pushes you: <b>' + esc(LEVEL_WORD[r.pressure.level] || r.pressure.level || '') + '</b>.' +
           (stakes.length ? ' At stake: ' + esc(stakes.join(', ')) + '.' : '') + '</span>' +
-          '<span class="bar" role="img" aria-label="Push ' + sc + ' on a scale of 0 to ' + outOf + '"><i class="' + (r.pressure.level === 'high' ? 'find' : '') + '" style="width:' + Math.round(sc / outOf * 100) + '%"></i></span></div>');
+          '<span class="pg-steps' + (high ? ' find' : '') + '" role="img" aria-label="Level ' + (high ? 3 : 2) + ' of 3"><i class="on"></i><i class="on"></i><i' + (high ? ' class="on"' : '') + '></i></span></div>');
       }
 
       /* stacking is a summary, not a numbered trick: several pushes land on the same button */
@@ -728,12 +798,38 @@
     }
 
     /* ----- events ----- */
+    /* Buttons on the fictional pages that lead nowhere say so here; "Privacy settings" reopens the page's choices, so
+       those are brought into view. The pages themselves are test fixtures and stay as they are. */
+    function onSceneButton(e) {
+      var b = siteEl && siteEl.contains(e.target) && e.target.closest ? e.target.closest('button') : null;
+      var note = el.querySelector('.pg-note');
+      if (!b) return;
+      note.textContent = b.getAttribute('data-veto-id') === 'ml-subscribe' ? 'This is a demo page: the Subscribe button does nothing here.' : '';
+      if (b.getAttribute('data-act') !== 'reopen') return;
+      later(function () {
+        var choice = Array.prototype.filter.call(siteEl.querySelectorAll('[data-veto-group="consent"]'), function (n) { return n.getClientRects().length; })[0];
+        var box = choice, head = null;
+        while (box && box !== siteEl && !head) {
+          head = Array.prototype.filter.call(box.querySelectorAll('h2'), function (n) { return n.getClientRects().length; })[0] || null;
+          box = box.parentElement;
+        }
+        V.showResult(head || choice, { focus: true });
+      }, 0);
+    }
+
     function onClick(e) {
       var t = e.target.closest ? e.target.closest('button') : null;
       if (!t || !el.contains(t) || (siteEl && siteEl.contains(t))) return;
+      if (t.getAttribute('data-act') === 'page-en') {
+        V.sceneEn.set(!sceneById(state.sceneId).original);
+        renderScene();
+        var again = capEl.querySelector('[data-act=page-en]');
+        if (again) again.focus({ preventScroll: true });
+        return;
+      }
       var sceneBtn = t.getAttribute('data-scene');
       if (sceneBtn) {
-        if (sceneBtn !== state.sceneId) { state.sceneId = sceneBtn; persist(); syncHash(); renderScene(); }
+        if (sceneBtn !== state.sceneId) { state.sceneId = sceneBtn; persist(); syncHash(); el.querySelector('.pg-note').textContent = ''; renderScene(); }
         return;
       }
       if (t.getAttribute('data-act') === 'jump') {
@@ -750,6 +846,8 @@
       var group = t.parentNode && t.parentNode.getAttribute && t.parentNode.getAttribute('data-ctl');
       var v = t.getAttribute('data-v');
       if (!group || !v || state[group] === v) return;
+      // Veto's language is one setting for the whole site: write it, and the settings listener redraws this view
+      if (group === 'lang' && typeof app.set === 'function') { app.set({ lang: v }); return; }
       state[group] = v;
       persist();
       syncControls();
@@ -758,6 +856,8 @@
         var fr = stageEl.querySelector('.frame');
         if (fr) fr.classList.toggle('phone', v === 'phone');
         if (state.veto && report) waitForLayout(function () { analyseNow(false); mountOverlay(); });
+      } else if (group === 'lang' && pageChanged()) {
+        renderScene();
       } else if (group === 'lang' || group === 'mode') {
         mountOverlay();
         renderPanel(false);
@@ -771,7 +871,7 @@
       if (!scene) { capEl.innerHTML = ''; return; }
       capEl.innerHTML =
         (scene.who ? 'Picture ' + esc(scene.who.charAt(0).toLowerCase() + scene.who.slice(1)) + '. ' : '') +
-        'The page is in ' + esc(LANG_NAME[scene.lang] || scene.lang || 'an unknown language') + '.';
+        ((V.sceneEn && V.sceneEn.caption(scene)) || 'The page is in ' + esc(LANG_NAME[scene.lang] || scene.lang || 'an unknown language') + '.');
     }
     function renderCaptionGoal() { renderCaption(); }
 
@@ -789,11 +889,13 @@
       if (!t || (siteEl && siteEl.contains(t))) return;
       var k = t.getAttribute && t.getAttribute('data-ctl');
       if (k === 'veto') {
+        if (live) { handOver(false); return; }   // ticking the site's own switch takes the page back from the extension
         state.veto = t.checked;
         persist();
         syncControls();
         if (state.veto) { renderPanel(false); waitForLayout(startVeto); } else stopVeto();
       } else if (k === 'minor') {
+        if (typeof app.set === 'function') { app.set({ minor: t.checked }); return; }   // the global setting, followed below
         state.minor = t.checked;
         syncControls();
         if (state.veto && siteEl) { lastSig = ''; destroyOverlay(); analyseNow(false); }
@@ -801,6 +903,7 @@
     }
 
     el.addEventListener('click', onClick);
+    el.addEventListener('click', onSceneButton);
     el.addEventListener('change', onChange);
 
     var optsEl = el.querySelector('.pg-opts'), wideMq = root.matchMedia ? root.matchMedia('(min-width: 641px)') : null;
@@ -818,7 +921,8 @@
           if (LANGS.indexOf(s.lang) >= 0 && s.lang !== state.lang) { state.lang = s.lang; redo = true; }
           if (typeof s.minor === 'boolean' && s.minor !== state.minor) { state.minor = s.minor; lastSig = ''; destroyOverlay(); if (state.veto) analyseNow(false); }
           syncControls();
-          if (redo) { mountOverlay(); renderPanel(false); renderCaptionGoal(); }
+          if (redo && pageChanged()) renderScene();
+          else if (redo) { mountOverlay(); renderPanel(false); renderCaptionGoal(); }
         });
       } catch (e) { unsub = null; }
     }
@@ -831,10 +935,13 @@
     return function cleanup() {
       alive = false;
       el.removeEventListener('click', onClick);
+      el.removeEventListener('click', onSceneButton);
       el.removeEventListener('change', onChange);
       if (wideMq && wideMq.removeEventListener) wideMq.removeEventListener('change', onWide);
       if (sideMq && sideMq.removeEventListener) sideMq.removeEventListener('change', onSideMq);
       if (typeof unsub === 'function') { try { unsub(); } catch (e) { /* ignore */ } }
+      if (ownOff) ownOff();
+      if (live) { live = false; own.ask('quiet'); }
       timers.forEach(clearTimeout); timers = [];
       if (typeof cancelAnimationFrame === 'function') rafIds.forEach(cancelAnimationFrame);
       rafIds = [];

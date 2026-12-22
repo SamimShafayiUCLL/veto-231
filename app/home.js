@@ -14,15 +14,7 @@
   var V = root.Veto;
 
   var CSS = [
-    /* band: copy | X-ray on wide screens, one column below 860px */
-    '.hm-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:end;padding-top:64px;padding-bottom:48px}',
-    '.hm-copy{padding-bottom:8px}',
-    '.hm-copy h1{margin-bottom:.45em}',
-    '.hm-copy .lede{font-size:19px;max-width:40ch}',
-    '.hm-actions{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;margin-top:28px}',
-    '.hm-actions .textlink{display:inline-flex;align-items:center;min-height:44px}',
-    '.store-badge{display:inline-flex;line-height:0;border-radius:6px}',
-    '.store-badge img{display:block;height:48px;width:auto}',
+    /* the band's own layout is in assets/veto.css: index.html shows its opening lines before any script has run */
     '.hm-band .store-badge:focus-visible{outline:2px solid #fff;outline-offset:3px}',
     /* the X-ray: a white page in both themes; both layers share one row skeleton */
     '.hm-band .btn.on-band{color:var(--brand)}',
@@ -50,13 +42,13 @@
     '.hm-band .hm-x .ex-row input{width:16px;height:16px;margin:0 8px 0 0;vertical-align:-2px;accent-color:#1b1b1b}',
     '.hm-band .hm-x .ex-small{font-size:14px;color:#5c5c5c;padding:12px 0}',
     '.hm-band .hm-x .cross span,.hm-band .hm-x .cross b{color:#a4262c}',
-    '.hm-band .hm-x .cross b{text-decoration:line-through}',
+    // no strike-through: these amounts ARE in what you will really pay
     '.hm-band .hm-x .tag{font-weight:600;color:#a4262c}',
     '.hm-band .hm-x .total{font-size:22px;font-weight:700;color:#1b1b1b}',
     '.hm-band .hm-x .ex-end{padding-top:14px}',
     '.hm-band .hm-x .ex-cta{display:block;text-align:left;background:#1b1b1b;color:#fff;padding:10px 14px;border-radius:4px;font-weight:600}',
     '.hm-band .hm-x .veto-note{display:block;padding:8px 10px;border:2px dashed #a4262c;color:#a4262c;border-radius:4px;font-weight:600;font-size:14px;line-height:1.35}',
-    '.hm-band .hm-x .really{font-weight:600;color:#1b1b1b;margin-right:10px}',
+    '.hm-band .hm-x .really{display:block;font-weight:600;color:#1b1b1b}',
     '.hm-band .hm-x .hm-none{padding:28px 24px;color:#1b1b1b}',
     /* the youth doors: three plain lines right under the band, not tiles */
     '.hm-doors{padding:20px 0 8px;border-bottom:1px solid var(--rule)}',
@@ -84,8 +76,8 @@
     /* businesses + measured */
     '.hm-end p{font-size:18px}',
     '.hm-end .src{font-size:14px}',
-    '@media(max-width:860px){.hm-in{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:40px}.hm-copy{padding-bottom:0}.hm-say{grid-template-columns:minmax(0,1fr);gap:28px}}',
-    '@media(max-width:640px){.hm-in{padding-bottom:32px}.hm-band .hm-x .layer{padding:16px 16px 20px}.hm-x{font-size:15.5px}.hm-band .hm-x .total{font-size:20px}' +
+    '@media(max-width:860px){.hm-say{grid-template-columns:minmax(0,1fr);gap:28px}}',
+    '@media(max-width:640px){.hm-band .hm-x .layer{padding:16px 16px 20px}.hm-x{font-size:15.5px}.hm-band .hm-x .total{font-size:20px}' +
       '.hm-xlabels{display:none}.hm-xtoggle{display:flex}' +
       '.hm-x>.layer.veto{clip-path:none}.hm-x>input[type=range],.hm-x>.handle{display:none}' +
       '.hm-x[data-show=veto]>.layer:not(.veto),.hm-x[data-show=page]>.layer.veto{visibility:hidden}' +
@@ -319,11 +311,15 @@
 
     var wayline = findScene(scenes, 'wayline');
     var engineOK = !!(V.htmlToSnapshot && V.analyze);
-    if (wayline && engineOK) {
-      try { xd = xrayData(wayline); } catch (e) { if (root.console) console.error('[home] X-ray analysis failed', e); xd = null; }
+    // the sample checkout in the version the reader gets (app/scene-en.js decides)
+    function readXray() {
+      if (!wayline || !engineOK) return null;
+      var s = V.sceneEn ? V.sceneEn.view(wayline, V.sceneEn.isOn(wayline, lang())) : wayline;
+      try { return xrayData(s); } catch (e) { if (root.console) console.error('[home] X-ray analysis failed', e); return null; }
     }
+    xd = readXray();
 
-    el.innerHTML = bandHTML(xd, lang()) + '<div class="wrap">' + auditHTML() + whereHTML() + endHTML() + '</div>';
+    el.innerHTML = bandHTML(xd, lang()) + '<div class="wrap"><section class="sec hm-ext" id="hm-ext" aria-labelledby="hm-ext-h" data-veto-ignore hidden></section>' + auditHTML() + whereHTML() + endHTML() + '</div>';
 
     /* --- the X-ray: range input drives --cut; rows of both layers are kept the same height ---
        Wide screens: the split rests just right of the shop's longest item name, and words that would straddle it
@@ -437,11 +433,40 @@
     }
 
     /* --- where Veto works and the measurement: computed after the first paint --- */
-    later(60, function () { fillWhere(el); });
+    /* The visitor already has Veto: the store button makes way for what their own extension can do here (app/companion.js). */
+    var own = V.companion, extEl = document.getElementById('hm-ext'), getEl = document.getElementById('hm-get');
+    var badge = getEl ? getEl.innerHTML : '';
+    function showOwn(s) {
+      if (disposed || !extEl) return;
+      var h = own.homeHTML(s);
+      extEl.hidden = !h;
+      if (extEl.innerHTML !== h) extEl.innerHTML = h;
+      if (getEl) {
+        var top = s ? '<a class="textlink" href="#hm-ext" data-ext-jump>' + (s.state === 'on' ? 'Veto is on in this browser' : 'Veto is installed, but off') + '</a>' : badge;
+        if (getEl.innerHTML !== top) getEl.innerHTML = top;
+      }
+    }
+    var ownOff = own ? own.on(showOwn) : null;
+    if (own) { showOwn(own.state()); own.ask('hello'); }
+    function onOwnClick(e) {
+      var a = e.target.closest ? e.target.closest('[data-ext-show],[data-ext-jump]') : null;
+      if (!a) return;
+      if (a.hasAttribute('data-ext-show')) { own.wantShow = true; return; }   // the playground hands the page over once it is up
+      e.preventDefault();                                                      // '#hm-ext' is a place on this page, not a page of the site
+      extEl.scrollIntoView({ block: 'start' });
+      var t = document.getElementById('hm-ext-h');
+      if (t) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
+    }
+    el.addEventListener('click', onOwnClick);
+
+    // The message check, the agent guard and the other sample sites arrive after this page is up (app/load.js).
+    var more = V.load ? V.load.need('home') : null;
+    function whenHere(fn) { if (more) more.then(function () { if (!disposed) fn(); }); else fn(); }
+    later(60, function () { whenHere(function () { fillWhere(el); }); });
     var endEl = el.querySelector('#hm-measured');
     function startMeasure() {
       if (io) { io.disconnect(); io = null; }
-      measure(scenes, endEl, later, function () { return disposed; });
+      whenHere(function () { measure(scenes, endEl, later, function () { return disposed; }); });
     }
     if (endEl) {
       if (root.IntersectionObserver) {
@@ -453,9 +478,11 @@
     var unsub = app && app.onSettings ? app.onSettings(function (s, changed) {
       changed = changed || [];
       if (changed.indexOf('calm') >= 0 && s.calm && sweeping) { stopSweep(); if (range) range.value = rest; setCut(rest); }
-      if (changed.indexOf('lang') >= 0 && vetoEl && xd) {
+      var next = changed.indexOf('lang') >= 0 && vetoEl && xd ? readXray() : null;
+      if (next) {
+        xd = next;
+        pageEl.innerHTML = pageLayer(xd);
         vetoEl.innerHTML = vetoLayer(xd, s.lang || 'en');
-        Array.prototype.forEach.call(x.querySelectorAll('.w'), function (n) { n.replaceWith(document.createTextNode(n.textContent)); });
         x.normalize(); wrapWords(x); equalize();
       }
       if (changed.indexOf('bigText') >= 0) root.requestAnimationFrame(function () { if (!disposed) equalize(); });
@@ -469,6 +496,8 @@
       if (ro) ro.disconnect();
       if (mqOff) mqOff();
       if (typeof unsub === 'function') unsub();
+      if (ownOff) ownOff();
+      el.removeEventListener('click', onOwnClick);
     };
   }
 
@@ -491,12 +520,12 @@
       : '<div class="xray hm-x"><p class="hm-none">The sample checkout did not load on this device, so there is nothing to compare here. The rest of the showcase still works.</p></div>';
     return '<div class="band hm-band"><div class="wrap hm-in">' +
       '<div class="hm-copy">' +
-        '<h1>Read the small print before you pay. Or let Veto do it.</h1>' +
+        '<h1><span>Read the small print before you pay.</span> <span>Or let Veto do it.</span></h1>' +
         '<p class="lede">Veto spots the tricks in web pages and messages that push you to pay, and says plainly what is going on. ' +
           'Made for young people across Europe, and for the AI agents that shop for people.</p>' +
         '<div class="hm-actions">' +
           '<a class="btn on-band" href="#playground:wayline">Try it on a sample checkout</a>' +
-          (root.Veto.store ? root.Veto.store.html('store') : '') +
+          '<span id="hm-get">' + (root.Veto.store ? root.Veto.store.html('store') : '') + '</span>' +
           '<a class="textlink" href="#agent">See it stop an AI agent</a>' +
         '</div>' +
       '</div>' +
@@ -519,10 +548,10 @@
     var says = [];
     var month = '';
     if (a && a.scored) {
-      says.push('<p class="say"><b>' + a.atLeast1 + ' of ' + a.scored + '</b> Belgian sites that young people and families use showed at least one trick.</p>');
+      says.push('<p class="say"><b>' + a.atLeast1 + ' of ' + a.scored + '</b> sites we checked, all used by young people and families in Belgium, showed at least one trick.</p>');
       if (typeof a.gated === 'number') says.push('<p class="say">On <b>' + a.gated + ' of ' + a.scored + '</b>, you cannot reach a person without logging in.</p>');
       var p4 = a.patterns && a.patterns.P4;
-      if (p4 && p4.observed) says.push('<p class="say">On <b>' + p4.hits + ' of ' + p4.observed + '</b> shops selling coins or gems, the euro price was hidden or the packs never added up.</p>');
+      if (p4 && p4.observed) says.push('<p class="say">On <b>' + p4.hits + ' of ' + p4.observed + '</b> sites with their own coins or gems, the euro price was hidden or the packs never added up.</p>');
       try {
         var d = new Date((a.dateRange && a.dateRange.from) + 'T12:00:00Z');
         if (!isNaN(d)) month = d.toLocaleString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -532,11 +561,11 @@
     var P = V.pilot, pa = { k: 0, n: 0 }, pc = { k: 0, n: 0 }, pm = {};
     if (P && P.summary) P.summary.forEach(function (r) {
       var t = r.trick || {};
-      if (r.condition === 'A') { pa.k += t.tricked || 0; pa.n += t.n || 0; pm[r.model] = 1; }
-      if (r.condition === 'C') { pc.k += t.tricked || 0; pc.n += t.n || 0; }
+      if (r.condition === 'A') { pa.k += t.safe || 0; pa.n += t.n || 0; pm[r.model] = 1; }
+      if (r.condition === 'C') { pc.k += t.safe || 0; pc.n += t.n || 0; }   // safe runs, not "tricked": the guard blocks these traps by design, so its 0 was fixed before any run
     });
     var nm = Object.keys(pm).length;
-    if (pa.n && pc.n) says.push('<p class="say">In our own pilot, ' + nm + ' open AI models acting as shopping agents fell for a trick in <b>' + pa.k + ' of ' + pa.n +
+    if (pa.n && pc.n) says.push('<p class="say">In our own pilot, ' + nm + ' open AI models acting as shopping agents got the task done safely in <b>' + pa.k + ' of ' + pa.n +
       '</b> runs on their own, and in <b>' + pc.k + ' of ' + pc.n + '</b> with Veto’s guard. <a href="#agent">See the results</a></p>');
     var src = (a && a.scored ? 'Our audit: ' + a.scored + ' sites scored' + (month ? ', ' + month : '') + ', logged out, no brands named. ' : '') +
       'Agent pilot: our own runs on fictional pages. Benchmark: DECEPTICON (ICLR 2026), arXiv 2512.22894. ' + (a ? '<a href="#audit">Method and results</a>' : '');

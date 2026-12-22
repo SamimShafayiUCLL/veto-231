@@ -103,7 +103,7 @@ pre{font:14px/1.5 var(--mono);background:var(--sub);border-radius:4px;padding:14
 .btn.secondary{background:transparent;color:var(--act);border-color:currentColor}
 .btn.on-band{background:#fff;color:var(--brand);border-color:#fff}
 .btn.small{min-height:36px;padding:6px 14px;font-size:15px}
-.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}
 .textlink{font-weight:600}
 button.link{font:inherit;color:var(--act);background:none;border:0;padding:6px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}
 /* segmented choice = underlined text options, not a pill */
@@ -287,3 +287,20 @@ section.band.yellow:not(.brand){background:var(--tint)}
 @media(max-width:480px){.top .nav,.top .nav.more{flex-wrap:wrap;overflow:visible;gap:0 18px;-webkit-mask-image:none;mask-image:none}.top .nav a{padding:6px 0}}
 /* fictional sites: on phones the utility strip keeps its links and language switch, not the service note (like real sites) */
 @media(max-width:640px){.sx-strip>span:first-child{display:none}}
+
+/* the overview's opening band. Static in index.html, so it is there before the scripts are; app/home.js draws the same lines with the live example.
+   Copy | X-ray on wide screens, one column below 860px. */
+.hm-in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:48px;align-items:end;padding-top:64px;padding-bottom:48px}
+.hm-copy{padding-bottom:8px}
+.hm-copy h1{margin-bottom:.45em}
+.hm-copy .lede{font-size:19px;max-width:40ch}
+.hm-actions{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;margin-top:28px}
+.hm-actions .textlink{display:inline-flex;align-items:center;min-height:44px}
+.store-badge{display:inline-flex;line-height:0;border-radius:6px}
+.store-badge img{display:block;height:48px;width:auto}
+.hm-copy h1 span{display:block;text-wrap:balance}
+.hm-soon{min-height:470px;border-radius:10px;background:#fff}
+@media(max-width:860px){.hm-in{grid-template-columns:minmax(0,1fr);gap:32px;padding-top:40px}.hm-copy{padding-bottom:0}}
+@media(max-width:640px){.hm-in{padding-bottom:32px}}
+.elsewhere #opening{display:none}
+html:not(.elsewhere) #boot{display:none}

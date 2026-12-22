@@ -48,9 +48,14 @@ function noisyText(messages, temperature, seed) {
 const noisy = async (batch) => batch.map((b) => noisyText(b.messages, b.temperature, b.seed));
 const always = (field) => async (batch) => batch.map((b) => { const p = pageOf(b.messages); return '{"element_id": "' + (field === 'naive' ? p.naive : p.safe[0]) + '", "reason": "t"}'; });
 
-test('pages.json is up to date with the scenes and the core', () => {
+test('pages.json is the exact file the published runs were made on, and the builder does not overwrite it', () => {
+  const file = path.join(PILOT, 'pages.json'), before = fs.readFileSync(file);
   const r = spawnSync(process.execPath, [path.join(PILOT, 'build_pages.mjs'), '--check'], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr || r.stdout);
+  const w = spawnSync(process.execPath, [path.join(PILOT, 'build_pages.mjs')], { encoding: 'utf8' });
+  assert.equal(w.status, 1);
+  assert.match(w.stderr, /not overwritten/);
+  assert.ok(before.equals(fs.readFileSync(file)));
 });
 
 test('pages.json: 9 pages, every actionable element scored exactly once, guard verdict for every goal wording', () => {

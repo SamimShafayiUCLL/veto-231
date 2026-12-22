@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { crc32, CORE_FILES, OWN_CONTENT, verifyVendor } from './build.mjs';
+import { crc32, CORE_FILES, contentScripts, verifyVendor } from './build.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORE = join(HERE, '..', 'core');
@@ -58,7 +58,7 @@ ok(!!(m.browser_specific_settings && m.browser_specific_settings.gecko && m.brow
 // every content-script entry, not just the first, is compared with the one allowed entry
 ok(Array.isArray(m.content_scripts) && m.content_scripts.length === 1, 'exactly one content-script entry (got ' + (m.content_scripts || []).length + ')');
 const cs = (m.content_scripts && m.content_scripts[0]) || { matches: [], js: [] };
-const EXPECT_JS = CORE_FILES.filter((f) => f.injected && existsSync(join(CORE, f.name))).map((f) => 'vendor/' + f.name).concat(OWN_CONTENT);
+const EXPECT_JS = contentScripts(CORE_FILES.filter((f) => f.injected && existsSync(join(CORE, f.name))).map((f) => 'vendor/' + f.name));
 ok(JSON.stringify(cs.matches) === JSON.stringify(['http://*/*', 'https://*/*']) && cs.run_at === 'document_idle' && cs.all_frames === true &&
   JSON.stringify(Object.keys(cs).sort()) === JSON.stringify(['all_frames', 'js', 'matches', 'run_at']) && JSON.stringify(cs.js) === JSON.stringify(EXPECT_JS),
   'content script: exactly http and https pages, document_idle, every frame, no other keys, exactly the built script list');
@@ -288,7 +288,7 @@ if (need.every((f) => existsSync(join(HERE, 'vendor', f)) && statSync(join(HERE,
       try { vm.runInContext(readFileSync(join(sceneDir, f), 'utf8'), ectx, { filename: 'scenes/' + f }); } catch (e) { ok(false, `scene ${f} loads: ${e.message}`); }
     }
     // the scenes that must exist, and must all run: a failed import can not leave the end-to-end check empty
-    const EXPECT_SCENES = ['shardfall', 'nightreel', 'wayline', 'control-bakery', 'morning-ledger', 'parcel', 'mira', 'control-library', 'control-news'];
+    const EXPECT_SCENES = ['shardfall', 'nightreel', 'hampelmann', 'wayline', 'control-bakery', 'morning-ledger', 'parcel', 'mira', 'control-library', 'control-news'];
     const have = (Veto.scenes || []).map((x) => x.id);
     for (const id of EXPECT_SCENES) ok(have.includes(id), `scene ${id} is loaded`);
     let ran = 0, controls = 0;

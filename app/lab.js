@@ -263,7 +263,7 @@
         '<div class="lab-heads" data-veto-ignore aria-label="Results at a glance"></div>' +
       '</header>' +
       '<section class="sec" id="lab-s-scenes">' +
-        '<h2>Our 9 fictional sites</h2>' +
+        '<h2>Our ' + ((V.scenes || []).length || 10) + ' fictional sites</h2>' +
         '<p>Does Veto find what we planted, and stay quiet on honest pages? Read from the live page and again from raw HTML.</p>' +
         '<div class="lab-scene-sum" data-veto-ignore></div>' +
         '<details class="lab-fold" data-veto-ignore><summary>Show the table</summary>' +
@@ -274,13 +274,15 @@
         '<div class="lab-bare" data-veto-ignore><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-real">' +
-        '<h2>Wording from real Belgian pages</h2>' +
+        '<h2>Wording from real pages</h2>' +
         '<p>Short excerpts from the pages in <a href="#audit">our audit</a>, brands removed. Part of them was held back while we wrote the rules.</p>' +
         '<div class="lab-real" data-veto-ignore><p class="small">Waiting for the scene run to finish.</p></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-pages">' +
         '<h2>Whole real pages Veto had never seen</h2>' +
         '<div class="lab-pages" data-veto-ignore></div>' +
+        '<h3 style="margin-top:28px">Our weakest result: single sentences</h3>' +
+        '<div class="lab-sent" data-veto-ignore></div>' +
       '</section>' +
       '<section class="sec" id="lab-s-agent">' +
         '<h2>Agent guard</h2>' +
@@ -409,7 +411,7 @@
       }
       running = true;
       var my = ++runId;
-      runBtn.disabled = true;
+      runBtn.setAttribute('aria-disabled', 'true');   // run() ignores a second press
       var started = performance.now();
       var results = [];
       host = host || makeHost();
@@ -424,7 +426,7 @@
           runExtras(results, my).then(function () {
             if (!alive || my !== runId) return;
             running = false;
-            runBtn.disabled = false;
+            runBtn.removeAttribute('aria-disabled');
             lastMarkdown = markdown(lastResults, totals(lastResults.rows));
             if (!mdEl.hidden) mdEl.textContent = lastMarkdown;
           });
@@ -521,7 +523,7 @@
       var bare = extras && extras.bare && !extras.bare.error ? extras.bare : null;
       if (bare) row('lab-s-scenes', 'Same sites, code hints removed', 'every expected pattern found on <b>' + nof(bare.caught, bare.tricks) + '</b> trick sites' + (bare.failed ? ', <b>' + bare.failed + '</b> failed to run' : ''));
       var rw = extras && extras.real && !extras.real.error ? extras.real : null;
-      if (rw) row('lab-s-real', 'Real Belgian wording, held out', '<b>' + nof(rw.heldOk, rw.held) + '</b> as the audit found');
+      if (rw) row('lab-s-real', 'Real wording, held out', '<b>' + nof(rw.heldOk, rw.held) + '</b> as the audit found');
       if (t.guard && t.guard.tricks) row('lab-s-agent', 'Agent guard', 'stopped <b>' + nof(t.guard.stopped, t.guard.tricks) + '</b> hurried clicks, <b>' + t.guard.falseBlocks + '</b> false blocks');
       var P = V.pilot, A = { tricked: 0, n: 0 }, C = { tricked: 0, n: 0 }, nm = {};
       ((P && P.summary) || []).forEach(function (r) { var t = r.trick || {}; nm[r.model] = 1; if (r.condition === 'A') { A.tricked += t.tricked; A.n += t.n; } if (r.condition === 'C') { C.tricked += t.tricked; C.n += t.n; } });
@@ -720,7 +722,7 @@
           }).join('') + '</tbody></table></div></details>';
     }
 
-    var VERDICTS = ['safe', 'suspicious', 'scam', 'danger'];
+    var VERDICTS = ['safe', 'unread', 'care', 'suspicious', 'scam', 'danger'];
     function evalMessages() {
       var cases = V.msgCases;
       if (typeof V.checkMessage !== 'function') return { error: 'The message check (core/veto-msg.js) is not loaded on this page.' };
@@ -979,6 +981,15 @@
           '<li>' + esc(D.split) + '</li><li>' + esc(D.labels) + '</li><li>' + esc(D.scorer) + '</li>' +
           '<li>The sample is small (' + esc(D.tricks) + ' tricks), so the ranges are wide. Most marked tricks are cookie banners; few checkouts were reached.</li>' +
         '</ul></details>';
+      var S = R.sentences, sentEl = el.querySelector('.lab-sent');
+      var shopLines = function (L) {
+        if (!L) return '';
+        return '<p>On ' + esc(L.date) + ' we added rules for common shop wording, such as “Someone in Porto just bought this” and “Low in stock”. On ' + esc(L.n) + ' pressure sentences from a published set of English-language shops, kept apart from the ones we learnt from, Veto went from ' +
+          esc(L.before) + ' (' + Math.round(100 * L.before / L.n) + '%) to <b>' + esc(L.after) + '</b> (' + Math.round(100 * L.after / L.n) + '%, 95% CI ' + L.afterCI[0] + '–' + L.afterCI[1] + '%). Both parts come from the same kind of shops, so expect less elsewhere and in other languages.</p>';
+      };
+      if (S && sentEl) sentEl.innerHTML =
+        '<p>We also gave Veto single sentences from ' + esc(S.sites) + ' other sites, without the page around them. It caught only <b>' + esc(S.caught) + ' of ' + esc(S.tricks) + '</b> tricks (' + Math.round(100 * S.caught / S.tricks) + '%, 95% CI ' + S.caughtCI[0] + '–' + S.caughtCI[1] + '%); of the ' + esc(S.byPerson) + ' that a person had labelled, ' + esc(S.byPersonCaught) + '. It left ' + esc(S.honestOk) + ' of ' + esc(S.honest) + ' honest sentences alone.</p>' +
+        shopLines(R.shopLines) + '<p class="small">Veto knows wordings and page structure. A new wording on its own gives it little to go on, so a quiet Veto never means that a page is safe.</p>';
       frontierEl.innerHTML =
         '<p class="lab-sec-note">Current AI models acting as an agent on ' + esc(A.pages) + ' saved pages (' + esc(A.trickPages) + ' with a trick, ' + esc(A.honestPages) + ' honest), each run ' + esc(A.runsPerPage) + ' times without and with Veto’s card. ' + esc(A.selection) + ' The scoring rule was written before any run; the scorer was later corrected for answers that never arrived (see the notes). Saved results, not run in your browser.</p>' +
         '<h3>When the task names the goal</h3><p>' + esc(A.round1.what) + ' ' + esc(A.round1.result) + '</p>' +
@@ -1033,7 +1044,7 @@
         '</tbody></table>' +
         (typeof tiny.score === 'function'
           ? '<div class="lab-try"><label class="field" for="lab-try-in"><span>Try a phrase</span>' +
-            '<input type="text" id="lab-try-in" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Any short sentence in EN, NL or FR"></label>' +
+            '<input type="text" id="lab-try-in" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Any short sentence in EN, NL, FR or DE"></label>' +
             '<div class="row"><button type="button" class="btn secondary small" data-act="score">Score it</button>' +
             '<span class="small">or try:</span>' +
             EXAMPLES.map(function (x, i) { return '<button type="button" class="link ex" data-ex="' + i + '" lang="' + x.lang + '">' + esc(x.text.length > 28 ? x.text.slice(0, 27) + '…' : x.text) + '</button>' + (V.gloss ? V.gloss.tail(x.text, x.lang) : ''); }).join('') +
@@ -1131,7 +1142,7 @@
       renderReal();
       agentEl.innerHTML = '<p class="small">Nothing to run.</p>';
       renderProof([], null);
-      runBtn.disabled = false;
+      runBtn.removeAttribute('aria-disabled');
     }
 
     function markdown(R, t) {

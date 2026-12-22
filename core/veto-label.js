@@ -116,6 +116,18 @@
       fr: function (total, n, per) { return 'au moins ' + total + ' (' + n + ' × ' + per + ')'; },
       de: function (total, n, per) { return 'mindestens ' + total + ' (' + n + ' × ' + per + ')'; }
     },
+    // a term with two prices is a sum, not one multiplication
+    atLeastSum: {
+      en: function (total, sum) { return 'at least ' + total + ' (' + sum + ')'; },
+      nl: function (total, sum) { return 'minstens ' + total + ' (' + sum + ')'; },
+      fr: function (total, sum) { return 'au moins ' + total + ' (' + sum + ')'; },
+      de: function (total, sum) { return 'mindestens ' + total + ' (' + sum + ')'; }
+    },
+    later: {
+      en: function (price) { return 'then ' + price; }, nl: function (price) { return 'daarna ' + price; },
+      fr: function (price) { return 'puis ' + price; }, de: function (price) { return 'dann ' + price; }
+    },
+    priceChanges: { en: 'then the price changes', nl: 'daarna verandert de prijs', fr: 'puis le prix change', de: 'dann ändert sich der Preis' },
     atLeastPrepaid: {
       en: function (total) { return 'at least ' + total + ' (billed up front)'; },
       nl: function (total) { return 'minstens ' + total + ' (vooraf aangerekend)'; },
@@ -201,6 +213,7 @@
     const dec = Math.abs(amount - Math.round(amount)) < 1e-9 && amount >= 10 ? 0 : (amount < 0.1 ? 4 : 2);
     let n = amount.toFixed(dec);
     const cur = currency || 'EUR';
+    if (cur === 'XKR') return (lang === 'en' ? n : n.replace('.', ',')) + ' kr';
     if (lang === 'en') return (cur === 'EUR' ? '€' : cur + ' ') + n;
     n = n.replace('.', ',');
     if (lang === 'fr' || lang === 'de') return n + (cur === 'EUR' ? ' €' : ' ' + cur);
@@ -408,6 +421,9 @@
       const period = cp.value.period && T.per[cp.value.period] ? cp.value.period : null;
       set('price', { amount: cp.value.amount, currency: cp.value.currency || 'EUR', period: period, includesEverything: cp.value.atLastStep ? true : null }, cp.quote, cp.source || 'page');
       if (cp.shown && typeof cp.shown.amount === 'number') L.price.value.shown = { amount: cp.shown.amount, currency: cp.shown.currency || 'EUR' };
+      // an introductory price: what follows it, or only that something else follows
+      if (cp.value.then && typeof cp.value.then.amount === 'number') L.price.value.later = { amount: cp.value.then.amount, currency: cp.value.then.currency || 'EUR' };
+      else if (cp.value.otherPrice) L.price.value.changes = true;
       // Tax wording ("incl. VAT", "TTC", "btw inbegrepen") says the tax is in the price; it says nothing of mandatory fees (booking, service,
       // delivery). Only a plain "everything included" says everything.
       const RE_ALL_IN = /tout compris|all[- ]in\b|everything (?:is )?included|all (?:fees|charges|costs|taxes and fees) included|alles inbegrepen|alle kosten inbegrepen|alles inklusive|all-?inclusive price|inklusive aller (?:gebühren|kosten)/i;
@@ -459,6 +475,7 @@
       L.price.value.minimum = { count: mc.count, total: mc.total.amount, currency: mc.total.currency || L.price.value.currency };
       if (mc.prepaid) L.price.value.minimum.prepaid = true;
       if (mc.estimate) L.price.value.minimum.estimate = true;
+      if (mc.phases) L.price.value.minimum.phases = mc.phases.map(function (x) { return { count: x.count, amount: x.amount }; });
     }
 
     // 5. Notice period
@@ -594,7 +611,8 @@
     if (!v) return id === 'virtualCurrency' && ln.status === 'not_stated' ? pick(T.vcNoRate, lang) : pick(T.notStated, lang);
     switch (id) {
       case 'price': return money(v.amount, v.currency, lang) + (v.period && T.per[v.period] ? ' ' + pick(T.per[v.period], lang) : '') +
-        (v.minimum ? ', ' + (v.minimum.prepaid ? T.atLeastPrepaid[lang](money(v.minimum.total, v.minimum.currency, lang)) : (v.minimum.estimate ? T.atLeastAbout : T.atLeast)[lang](money(v.minimum.total, v.minimum.currency, lang), v.minimum.count, money(v.amount, v.currency, lang))) : '');
+        (v.later ? ', ' + T.later[lang](money(v.later.amount, v.later.currency, lang)) : v.changes ? ', ' + pick(T.priceChanges, lang) : '') +
+        (v.minimum ? ', ' + (v.minimum.phases ? T.atLeastSum[lang](money(v.minimum.total, v.minimum.currency, lang), v.minimum.phases.map(function (x) { return x.count + ' × ' + money(x.amount, v.currency, lang); }).join(' + ')) : v.minimum.prepaid ? T.atLeastPrepaid[lang](money(v.minimum.total, v.minimum.currency, lang)) : (v.minimum.estimate ? T.atLeastAbout : T.atLeast)[lang](money(v.minimum.total, v.minimum.currency, lang), v.minimum.count, money(v.amount, v.currency, lang))) : '');
       case 'billingPeriod': return pick(T.every[v.every], lang) || String(v.every);
       case 'minimumTerm': return v.months === 0 ? pick(T.none, lang) : (typeof v.months === 'number' ? T.months[lang](v.months) : pick(T.yes, lang));
       case 'noticePeriod': return v.days === 0 ? pick(T.none, lang) : T.days[lang](v.days);

@@ -64,7 +64,7 @@ test('signs: a credit or discount is negative, a plain amount and a range are no
 });
 
 test('not a price: no currency, a cut-off number, a year or a code in a word', () => {
-  for (const t of ['19,99', 'Version 12.5', 'in 2026', 'SEKRET 12', 'a ft of 5', 'I need 5 kr']) assert.equal(U.parsePrice(t), null, t);
+  for (const t of ['19,99', 'Version 12.5', 'in 2026', 'SEKRET 12', 'a ft of 5', 'I need 5 krants', 'the kr. abbreviation']) assert.equal(U.parsePrice(t), null, t);
   assert.equal(U.parsePrice('€1.234.567').amount, 1234567, 'groups of three, however many');
   assert.equal(U.parsePrice('€12.345,6789').amount, 12345, 'a numeral is never cut in the middle of a digit run: the decimals stay out');
 });

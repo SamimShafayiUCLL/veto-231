@@ -50,7 +50,12 @@ class Cdp {
   }
   send(method, params) {
     const id = ++this.id;
-    return new Promise((res, rej) => { this.pending.set(id, { res, rej }); this.ws.send(JSON.stringify({ id, method, params: params || {} })); });
+    return new Promise((res, rej) => {
+      this.pending.set(id, { res, rej });
+      // a browser that stays silent fails the test instead of holding it for ever
+      setTimeout(() => { if (this.pending.delete(id)) rej(new Error('the browser gave no answer to ' + method + ' within 2 minutes')); }, 120000).unref();
+      this.ws.send(JSON.stringify({ id, method, params: params || {} }));
+    });
   }
   async evaluate(expression) {
     const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });

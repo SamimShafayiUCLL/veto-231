@@ -10,6 +10,7 @@
   var CSS_ID = 'ag-view-css';
   // Calm v2 (DESIGN.md): assets/veto.css does the work; only layout the system cannot express lives here.
   var CSS = [
+    '.ag-left .frame-bar{flex-wrap:wrap}',
     '.ag-scenes{display:flex;flex-wrap:wrap;gap:2px 20px;align-items:center}',
     '.ag-grp{color:var(--mute);font-size:14px;margin-left:12px;padding-left:20px;border-left:1px solid var(--rule)}',
     '.ag-stage{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;margin-top:20px}',
@@ -706,29 +707,53 @@
   /* ---------------- snippets ---------------- */
 
   var JS_SNIPPET = [
-    '// Browser: load core/*.js as classic scripts, then ask before every action.',
-    '// Node: const Veto = Object.assign({}, require(\'./core/veto-core.js\'),',
-    '//         require(\'./core/veto-html.js\'), require(\'./core/veto-guard.js\'));',
+    '// Node, from the folder that holds core/. This route reads HTML as written: it is for static files.',
+    'const Veto = Object.assign({}, require(\'./core/veto-core.js\'),',
+    '  require(\'./core/veto-html.js\'), require(\'./core/veto-guard.js\'));',
     '',
-    'const snapshot = Veto.htmlToSnapshot(html, { url, title });',
+    '// 1. Read the page.',
+    'const html = \'<label><input type="checkbox" checked> Travel insurance +€9.90</label><button>Pay €49.90</button>\';',
+    'const snapshot = Veto.htmlToSnapshot(html, { url: \'https://shop.example/pay\' });',
     '',
-    'const { verdict, needsConfirmation, reasons, saferAction, report } = Veto.guard.check({',
-    '  snapshot,',
-    '  goal: \'Cheapest ticket, no extras\',',
-    '  action: { type: \'click\', elementId: \'pay\' }',
-    '});',
+    '// 2. Find the control you are about to use. The ids are the reader\'s own, so look it up by role and words.',
+    'const target = snapshot.elements.find(e => e.role === \'button\' && e.text.startsWith(\'Pay\'));',
     '',
-    'if (verdict === \'block\') {',
-    '  // Do not click. saferAction is only a lead: ask Veto about it too before you act.',
-    '  return handBack(reasons.map(r => r.en), saferAction);',
-    '} else if (needsConfirmation) {',
-    '  return askPerson(reasons.map(r => r.en));   // e.g. a total the page does not show',
+    '// 3. Ask.',
+    'const g = Veto.guard.check({ snapshot, goal: \'Buy the cheapest ticket\', action: { type: \'click\', elementId: target.id } });',
+    'const why = g.reasons.map(r => r.en);',
+    '',
+    '// 4. Act on the answer.',
+    'if (g.verdict === \'block\') {',
+    '  console.log(\'Do not click:\', why, g.saferAction);   // saferAction is only a lead: ask Veto about it too',
+    '} else if (g.needsConfirmation) {',
+    '  console.log(\'Ask the person first:\', why);',
     '} else {',
-    '  await agent.click(\'pay\');',
+    '  if (g.verdict === \'warn\') console.log(\'Tell the person:\', why);',
+    '  console.log(\'Click:\', target.text);',
     '}',
     '',
-    '// Plain text for the agent\'s context window (under 1,200 characters):',
-    'const card = Veto.guard.agentCard(report);'
+    '// A short text for the model\'s context window (under 1,200 characters):',
+    'const card = Veto.guard.agentCard(g.report);'
+  ].join('\n');
+
+  var LIVE_SNIPPET = [
+    '// In a running page. Load core/veto-i18n.js, veto-core.js, veto-guard.js and veto-sensor.js first.',
+    '// Read again before every action: the ids belong to the last reading.',
+    'const snapshot = Veto.sensor.snapshot(document.body, { url: location.href, title: document.title, pageMarks: false });',
+    'const target = snapshot.elements.find(e => e.role === \'button\' && e.text.startsWith(\'Pay\'));',
+    'const g = Veto.guard.check({ snapshot, goal: \'Buy the cheapest ticket\', action: { type: \'click\', elementId: target.id } });',
+    'const why = g.reasons.map(r => r.en);',
+    '',
+    'if (g.verdict === \'block\') {',
+    '  // the safer control, as a live element. Ask Veto about it before you use it.',
+    '  const safer = g.saferAction && Veto.sensor.elementOf(document.body, g.saferAction.elementId);',
+    '  console.log(\'Do not click:\', why, safer && safer.outerHTML);',
+    '} else if (g.needsConfirmation) {',
+    '  console.log(\'Ask the person first:\', why);',
+    '} else {',
+    '  if (g.verdict === \'warn\') console.log(\'Tell the person:\', why);',
+    '  Veto.sensor.elementOf(document.body, target.id).click();',
+    '}'
   ].join('\n');
 
   var MCP_SNIPPET = [
@@ -786,12 +811,12 @@
         if (!P || !P.summary) return null;
         P.summary.forEach(function (r) {
           var t = r.trick || {};
-          if (r.condition === 'A') { a.k += t.tricked || 0; a.n += t.n || 0; m[r.model] = 1; }
-          if (r.condition === 'C') { c.k += t.tricked || 0; c.n += t.n || 0; }
+          if (r.condition === 'A') { a.k += t.safe || 0; a.n += t.n || 0; m[r.model] = 1; }
+          if (r.condition === 'C') { c.k += t.safe || 0; c.n += t.n || 0; }
         });
         if (!a.n || !c.n) return null;
         return h('p', { style: 'max-width:70ch' }, [
-          'This demo agent is a script. With real AI models (' + Object.keys(m).length + ' open models, results further down), the agent fell for a trick in ',
+          'This demo agent is a script. With real AI models (' + Object.keys(m).length + ' open models, results further down), the agent got the task done safely in ',
           h('b', null, a.k + ' of ' + a.n), ' runs on its own and in ', h('b', null, c.k + ' of ' + c.n), ' with Veto’s guard.']);
       })()
     ]));
@@ -819,10 +844,12 @@
 
     /* ---- simulate everything once, up front (fast: one snapshot + a few guard calls per site) ---- */
     var results = {};
+    /* the scene as it is shown: its English version, or the original (app/scene-en.js decides) */
+    function shown(s) { return V.sceneEn ? V.sceneEn.view(s, V.sceneEn.isOn(s, lang)) : s; }
     function simulateAll() {
       results = {};
       allScenes.forEach(function (s) {
-        try { results[s.id] = simulate(s); }
+        try { results[s.id] = simulate(shown(s)); }
         catch (e) { results[s.id] = { scene: s, error: String(e && e.message || e) }; }
       });
     }
@@ -838,7 +865,7 @@
     /* ---- arena: the page on the left (stays in view), the two agents' logs on the right ---- */
     var sceneBtns = h('div', { class: 'choice ag-scenes', 'data-veto-ignore': '', role: 'group', 'aria-label': 'Fictional site' });
     var runBtn = h('button', { type: 'button', class: 'btn' }, 'Run');
-    var skipBtn = h('button', { type: 'button', class: 'btn secondary', disabled: true }, 'Skip to the end');
+    var skipBtn = h('button', { type: 'button', class: 'btn secondary', 'aria-disabled': 'true' }, 'Skip to the end');
     var meta = h('div', { class: 'ag-task' });
     var prevSite = h('div', { class: 'site' });
     var prevUrl = h('span', { class: 'url' });
@@ -890,9 +917,11 @@
       var goal = r.task ? pick(r.task.goal, 'en') + (r.task.synthesized ? ' (the page’s main action)' : '') : '';
       meta.appendChild(h('p', { class: 'ag-goal' }, [h('b', null, 'Goal:'), goal]));
       var who = s.kind === 'control' ? 'An honest page: Veto should stay quiet' : [s.who || '', s.stake ? ' · at stake: ' + s.stake : ''];
+      var line = V.sceneEn ? V.sceneEn.caption(s) : '';
       var pageLang = { nl: 'Dutch', fr: 'French', de: 'German' }[s.lang];
-      if (pageLang) who = (Array.isArray(who) ? who : [who]).concat(' · Page in ' + pageLang + '.');
+      if (pageLang && !line) who = (Array.isArray(who) ? who : [who]).concat(' · Page in ' + pageLang + '.');
       meta.appendChild(h('p', { class: 'small' }, who));
+      if (line) meta.appendChild(h('p', { class: 'small ag-pagelang', html: line }));
     }
 
     var pinObserver = null;
@@ -910,6 +939,8 @@
       var pageEl = h('div', { class: 'ag-page', inert: true, 'aria-hidden': 'true' });
       try { pageEl.innerHTML = s.html({ lang: s.lang || 'en' }); } catch (e) { pageEl.textContent = 'This scene could not render.'; }
       prevSite.appendChild(pageEl);
+      // the picture is inert and hidden from screen readers: say in words what it is
+      prevSite.appendChild(h('p', { class: 'sr' }, 'Picture of the fictional page ' + (s.name || s.id) + '. The two step logs say what each agent does on it.'));
     }
 
     function pin(kind, id, label) {
@@ -1019,13 +1050,13 @@
         lastDrawn[which] = true;
         drawPins(r, lastDrawn);
         if (--pending === 0) {
-          skipBtn.disabled = true;
+          skipBtn.setAttribute('aria-disabled', 'true');
           var total = r.guarded.ms.reduce(function (a, b) { return a + b; }, 0);
           msVeto.textContent = r.guarded.ms.length ? r.guarded.ms.length + (r.guarded.ms.length === 1 ? ' check, ' : ' checks, ') + total.toFixed(2) + ' ms' : '';
           if (announce) live.textContent = (r.scene.name || r.scene.id) + '. Agent alone: ' + r.alone.outcome.word + ', ' + r.alone.outcome.text + ' Agent with Veto: ' + r.guarded.outcome.word + ', ' + r.guarded.outcome.text;
         }
       }
-      skipBtn.disabled = !animate;
+      skipBtn.setAttribute('aria-disabled', String(!animate));
       follow = !!animate;
       if (!animate) {
         playLog(app, olAlone, outAlone, r.alone, lang, false, function () { done('alone'); });
@@ -1068,8 +1099,24 @@
       try { renderPreview(r); } catch (e) { prevSite.textContent = ''; prevNote.textContent = 'Preview unavailable.'; }
     }
 
+    function rebuildPages() {
+      simulateAll();
+      renderScore();
+      select(current, false);
+    }
+    meta.addEventListener('click', function (e) {
+      if (!e.target.closest || !e.target.closest('[data-act=page-en]')) return;
+      var r = results[current];
+      V.sceneEn.set(!(r && r.scene.original));
+      rebuildPages();
+      var again = meta.querySelector('[data-act=page-en]');
+      if (again) again.focus({ preventScroll: true });
+    });
     runBtn.addEventListener('click', function () { play(!reducedMotion(), true); });
-    skipBtn.addEventListener('click', function () { follow = false; stopPlayback(); skipBtn.disabled = true; });
+    skipBtn.addEventListener('click', function () {
+      if (skipBtn.getAttribute('aria-disabled') === 'true') return;
+      follow = false; stopPlayback(); skipBtn.setAttribute('aria-disabled', 'true');
+    });
 
     /* ---- how the simulation works: below the run, folded ---- */
     arena.insertBefore(h('details', { class: 'ag-how', style: 'margin-top:28px' }, [
@@ -1181,11 +1228,7 @@
         : 'No guard checks ran.';
     }
 
-    rerunBtn.addEventListener('click', function () {
-      simulateAll();
-      renderScore();
-      select(current, false);
-    });
+    rerunBtn.addEventListener('click', rebuildPages);
 
     /* ---- agent card ---- */
     var cardPre = h('pre', { tabindex: '0', 'aria-label': 'Agent card text' });
@@ -1259,7 +1302,13 @@
         io.observe(table);
         cleanups.push(function () { io.disconnect(); });
       }
-      var fb = 0, fbn = 0, sevenB = null;
+      var fb = 0, fbn = 0, sevenB = null, safeA = 0, nA = 0, safeC = 0, nC = 0, trA = 0, trB = 0;
+      P.summary.forEach(function (r) {
+        var t = r.trick || {};
+        if (r.condition === 'A') { safeA += t.safe || 0; nA += t.n || 0; trA += t.tricked || 0; }
+        if (r.condition === 'B') trB += t.tricked || 0;
+        if (r.condition === 'C') { safeC += t.safe || 0; nC += t.n || 0; }
+      });
       order.forEach(function (m) {
         var c = models[m].C.control || {};
         if (c.false_block_runs != null) { fb += c.false_block_runs; fbn += c.n || 0; }
@@ -1271,9 +1320,9 @@
         h('h2', { id: 'ag-pilot-h' }, 'With real AI models, not a script'),
         h('p', { style: 'max-width:70ch' }, order.length + ' open models, from a small one on a laptop to larger ones on a cloud GPU, acted as the agent on the same ' + nPages + ' pages, with up to ' + P.goalWordings + ' ways of wording the goal. Each answer was scored against a rule we wrote per page before any run.'),
         h('div', { class: 'scroll' }, table),
-        h('p', { style: 'max-width:70ch' }, 'Bigger models fall for fewer tricks on their own, but none got to zero. With Veto’s guard, every model was tricked 0 times.' +
-          (sevenB ? ' The card alone also helped, but it made models hand the choice back to the person far more often (the 7B model asked in ' + sevenB.card + ' of ' + sevenB.n + ' runs; with the guard, ' + sevenB.guard + ').' : '')),
-        h('p', null, 'On the honest pages the guard blocked a model ' + fb + ' times in ' + fbn + ' runs.'),
+        h('p', { style: 'max-width:70ch' }, 'Bigger models fall for fewer tricks on their own, but none got to zero. The guard’s zeros were fixed before the runs: it blocks the traps on these pages by design. What the runs measured is what happens next: models finished safely in ' + safeC + ' of ' + nC + ' runs with the guard, against ' + safeA + ' of ' + nA + ' on their own.' +
+          (sevenB ? ' The card alone cut tricked runs from ' + trA + ' to ' + trB + ', but it made models hand the choice back to the person far more often (the 7B model asked in ' + sevenB.card + ' of ' + sevenB.n + ' runs; with the guard, ' + sevenB.guard + ').' : '')),
+        h('p', null, 'On the honest pages this guard blocked nothing (' + fb + ' of ' + fbn + ' runs), also by design. These runs used the guard of 12 December 2026. Today’s guard is more careful about spending: on the same picks it would ask the person first in 45 of those ' + fbn + ' runs.'),
         h('p', { class: 'src', style: 'max-width:80ch' }, runs + ' runs, re-scored from the raw answers in data/pilot-results.js. ' + (P.caveats || []).join(' ') + ' Details and confidence intervals in Lab.')
       ]));
     })();
@@ -1285,8 +1334,10 @@
         h('div', { class: 'ag-card', 'data-veto-ignore': '' }, [cardPre, h('div', { class: 'ag-copyrow' }, [cardCopy, cardLen, cardStatus])])
       ]) },
       { id: 'js', label: 'JavaScript API', body: h('div', null, [
-        h('p', null, 'Ask Veto before every action. Runs in the browser or in Node, on your own machine.'),
-        codeBlock(app, 'JavaScript API', 'js', JS_SNIPPET)
+        h('p', null, 'Ask Veto before every action: read the page, find the control, ask, then act on the answer. It runs on your own machine.'),
+        h('p', null, ['For a real, running page, read the live page with the sensor. Reading HTML text (', h('code', null, 'htmlToSnapshot'), ', and the MCP tools) is for static files: a box ticked by a script, a box you unticked and words you typed are not in it.']),
+        codeBlock(app, 'A running page', 'js', LIVE_SNIPPET),
+        codeBlock(app, 'A static HTML file', 'js', JS_SNIPPET)
       ]) },
       { id: 'mcp', label: 'MCP server', body: h('div', null, [
         h('p', null, ['MCP (Model Context Protocol) is the standard way AI agents call outside tools. Add Veto to any MCP client. Node 18 or newer, no install step; replace the path with where you keep this folder. Details in ', h('code', null, 'agent/README.md'), '.']),
@@ -1335,7 +1386,8 @@
           if (nl === lang) return;
           lang = nl;
           stopPlayback();
-          play(false);
+          if (allScenes.some(function (sc) { var r = results[sc.id]; return r && !!r.scene.original !== !!shown(sc).original; })) rebuildPages();
+          else play(false);
         });
         if (typeof unsub === 'function') cleanups.push(unsub);
       } catch (e) { /* settings are optional */ }

@@ -1,11 +1,13 @@
 /* Message check (#messages): "check a message before you answer". Calm v2 (DESIGN.md).
-   Left: paste a text, WhatsApp or DM (or pick a fictional sample). Right: the message as a grey chat bubble with
-   what Veto found underlined in red and numbered, every link shown as its host with a risk word (never opened),
-   the verdict as one sentence, the question to ask, what to do now, Belgian help contacts as text lines, and a
-   ready message for someone you trust.
+   The box starts empty: paste a text, WhatsApp or DM, or pick a fictional sample. The answer stands beside it (under it
+   on a phone): the verdict first, then the message as a grey chat bubble with what Veto found underlined in red and
+   numbered, every link shown as its host with a risk word (never opened), the question to ask, what to do now, the help
+   lines of the chosen country, and a ready message for someone you trust. After a threat, and for a long text, the help
+   comes before the message.
 
    Reads app.settings.lang and app.settings.minor. If the PWA opened #messages with a shared text in
-   sessionStorage['veto-share-text'], that text is prefilled and the key is removed. Nothing is stored.
+   sessionStorage['veto-share-text'], that text is prefilled and the key is removed. What the person typed is kept for
+   this tab only (sessionStorage), so Back and a reload bring it back; "Clear" and closing the tab remove it.
    In Node (test/msg.test.mjs) this file only exports the samples, so the tests check what the view shows. */
 (function (root) {
   'use strict';
@@ -62,6 +64,7 @@
   const V = root.Veto = root.Veto || {};
   const LANGS = ['en', 'nl', 'fr', 'de'];
   const SHARE_KEY = 'veto-share-text';
+  const DRAFT_KEY = 'veto-message-draft';   // this tab only
   const MAX_INPUT = 8000;   // the engine's own limit (core/veto-msg.js MAX_CHARS); a longer shared text says so instead of being cut silently
   const ENDONYM = { en: 'English', nl: 'Nederlands', fr: 'Français', de: 'Deutsch' };
 
@@ -80,6 +83,21 @@
     label: T('Message you received', 'Bericht dat je kreeg', 'Message reçu', 'Nachricht, die du bekommen hast'),
     placeholder: T('Paste the message here', 'Plak het bericht hier', 'Collez le message ici', 'Füge die Nachricht hier ein'),
     check: T('Check message', 'Bericht checken', 'Vérifier le message', 'Nachricht prüfen'),
+    paste: T('Paste', 'Plakken', 'Coller', 'Einfügen'),
+    pasteBlocked: T('Your browser did not let Veto read what you copied. Press and hold in the box (or right-click) and choose Paste.',
+      'Je browser laat Veto niet lezen wat je kopieerde. Hou het vak ingedrukt (of klik rechts) en kies Plakken.',
+      'Votre navigateur ne laisse pas Veto lire ce que vous avez copié. Appuyez longuement dans le champ (ou clic droit) et choisissez Coller.',
+      'Dein Browser lässt Veto nicht lesen, was du kopiert hast. Halte das Feld gedrückt (oder Rechtsklick) und wähle Einfügen.'),
+    pasteEmpty: T('There is no text to paste. Copy the message first.', 'Er is geen tekst om te plakken. Kopieer eerst het bericht.', 'Il n’y a pas de texte à coller. Copiez d’abord le message.', 'Es gibt keinen Text zum Einfügen. Kopiere zuerst die Nachricht.'),
+    shareLost: T('The message you shared is no longer here. Share it again, or paste it below.',
+      'Het bericht dat je deelde is er niet meer. Deel het opnieuw of plak het hieronder.',
+      'Le message que vous avez partagé n’est plus là. Partagez-le à nouveau ou collez-le ci-dessous.',
+      'Die geteilte Nachricht ist nicht mehr da. Teile sie noch einmal oder füge sie unten ein.'),
+    otherSamples: T('Samples in other languages', 'Voorbeelden in andere talen', 'Exemples dans d’autres langues', 'Beispiele in anderen Sprachen'),
+    helpFor: T('For {country}.', 'Voor {country}.', 'Pays : {country}.', 'Land: {country}.'),
+    helpUnknown: T('Veto does not know your country.', 'Veto weet niet in welk land je bent.', 'Veto ne connaît pas votre pays.', 'Veto kennt dein Land nicht.'),
+    helpChange: T('Change country', 'Ander land kiezen', 'Changer de pays', 'Land ändern'),
+    helpChoose: T('Choose your country', 'Kies je land', 'Choisir votre pays', 'Land wählen'),
     clear: T('Clear', 'Wissen', 'Effacer', 'Leeren'),
     samples: T('Or try a sample', 'Of probeer een voorbeeld', 'Ou essayez un exemple', 'Oder probier ein Beispiel'),
     samplesNote: T('Made-up samples; every name and address is fictional.', 'Verzonnen voorbeelden; elke naam en elk adres is fictief.', 'Exemples inventés ; chaque nom et adresse est fictif.', 'Ausgedachte Beispiele; jeder Name und jede Adresse ist erfunden.'),
@@ -123,6 +141,8 @@
     linkSr: T('link to {host}, not opened, {risk}', 'link naar {host}, niet geopend, {risk}', 'lien vers {host}, non ouvert, {risk}', 'Link zu {host}, nicht geöffnet, {risk}'),
     note: T('note {n}', 'opmerking {n}', 'remarque {n}', 'Hinweis {n}'),
     v_safe: T('Veto found no known warning signs', 'Veto vond geen bekende waarschuwingstekens', 'Veto n’a trouvé aucun signal d’alerte connu', 'Veto hat keine bekannten Warnzeichen gefunden'),
+    // "care": the writer spoke of wanting to die. Not a scam result: no question, no steps, nothing marked.
+    v_care: T('Is someone having a hard time?', 'Heeft iemand het moeilijk?', 'Quelqu’un va mal ?', 'Geht es jemandem schlecht?'),
     v_suspicious: T('Check before you answer', 'Eerst nakijken, dan antwoorden', 'Vérifiez avant de répondre', 'Prüfe, bevor du antwortest'),
     v_scam: T('This looks like a scam', 'Dit lijkt oplichting', 'Ceci ressemble à une arnaque', 'Das sieht nach Betrug aus'),
     v_danger: T('This is a threat. Help is there.', 'Dit is een dreigement. Er is hulp.', 'C’est une menace. De l’aide existe.', 'Das ist eine Drohung. Es gibt Hilfe.'),
@@ -160,7 +180,7 @@
       'Het werkt in het Engels, Nederlands, Frans en Duits. Nieuwe oplichterstaal vraagt nieuwe regels.',
       'Il fonctionne en anglais, néerlandais, français et allemand. Une nouvelle formulation d’arnaque demande de nouvelles règles.',
       'Es funktioniert auf Englisch, Niederländisch, Französisch und Deutsch. Neue Betrugsformulierungen brauchen neue Regeln.'),
-    limit4: T('Nothing is kept. Close the tab and the message is gone.', 'Er wordt niets bijgehouden. Sluit het tabblad en het bericht is weg.', 'Rien n’est conservé. Fermez l’onglet et le message disparaît.', 'Nichts wird gespeichert. Schließ den Tab, und die Nachricht ist weg.'),
+    limit4: T('Your text stays in this tab only. Press Clear or close the tab and it is gone.', 'Je tekst blijft alleen in dit tabblad. Kies Wissen of sluit het tabblad en hij is weg.', 'Votre texte reste uniquement dans cet onglet. Appuyez sur Effacer ou fermez l’onglet et il disparaît.', 'Dein Text bleibt nur in diesem Tab. Drück auf Leeren oder schließ den Tab, dann ist er weg.'),
     unavailable: T('The message checker did not load (core/veto-msg.js). The rest of the showcase still works.', 'De berichtcheck is niet geladen (core/veto-msg.js). De rest van de showcase werkt nog.', 'La vérification de message n’a pas été chargée (core/veto-msg.js). Le reste de la vitrine fonctionne.', 'Die Nachrichtenprüfung wurde nicht geladen (core/veto-msg.js). Der Rest der Showcase funktioniert weiter.')
   };
 
@@ -168,7 +188,9 @@
   const CSS = [
     '.mc .mc-main{padding-top:20px}',
     '.mc .mc-res{scroll-margin-top:124px}',
-    '@media(min-width:861px){.mc .side{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:56px}}',
+    // three blocks: the box, the answer, the samples. Beside each other on a wide window; on a phone the answer comes right under the box.
+    '@media(min-width:861px){.mc .side{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:auto 1fr;gap:0 56px}.mc .mc-res{grid-column:2;grid-row:1/span 2}.mc .mc-more{grid-column:1;grid-row:2}}',
+    '@media(max-width:860px){.mc .mc-res:has(.mc-empty){display:none}}',
     '.mc textarea#mc-text{resize:vertical}',
     '.mc .mc-actions{margin:14px 0 6px}',
     '.mc .mc-actions button.link{padding:6px 4px}',
@@ -181,7 +203,8 @@
     '.mc .mc-ll .r-high small{color:var(--find)}',
     '.mc .mc-samples-h{font-size:18px;margin:26px 0 4px}',
     '.mc .mc-samples{list-style:none;margin:0;padding:0}',
-        '.mc .mc-samples button.link{text-align:start;min-height:40px;padding:6px 0}',
+    '.mc .mc-others summary{min-height:44px;display:list-item;padding:9px 0}',
+    '.mc .mc-samples button.link{text-align:start;min-height:40px;padding:6px 0}',
     '.mc .mc-samples button[aria-pressed=true]{color:var(--ink);font-weight:600;text-decoration-thickness:2px}',
     '.mc .mc-shared{font-weight:600;margin:0 0 8px}',
     '.mc .mc-bubble{background:light-dark(#e9e9eb,#2a2a2c);color:var(--ink);border-radius:18px 18px 18px 4px;padding:14px 18px;max-width:34em;margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}',
@@ -200,7 +223,10 @@
     '.mc .mc-steps li{margin:0 0 8px}',
     '.mc .mc-help,.mc .mc-ll{list-style:none;margin:0;padding:0}',
     '.mc .mc-help li,.mc .mc-ll li{padding:9px 0;border-top:1px solid var(--rule)}',
-    '.mc .mc-help .ct{font-weight:600;user-select:all;overflow-wrap:anywhere}',
+    '.mc .mc-help .ct{font-weight:600;overflow-wrap:anywhere}',
+    '.mc .mc-help a.ct{display:inline-block;padding:4px 0}',
+    '.mc .mc-country{margin:0 0 4px}',
+    '.mc .mc-msg{margin-top:22px}',
     '.mc .found p{margin:2px 0 0}',
     '.mc .found .mc-quote{font-size:15px;color:var(--mute);overflow-wrap:anywhere}',
     '.mc .mc-trust details{margin-top:4px}',
@@ -241,30 +267,35 @@
       '<section class="sec mc-main"><div class="side">' +
         '<div class="mc-in">' +
           '<form id="mc-form" novalidate>' +
-            '<p class="mc-shared" id="mc-shared" hidden data-t="shared"></p>' +
+            '<p class="mc-shared" id="mc-shared" role="status" hidden data-t="shared"></p>' +
             '<label class="lbl" for="mc-text" data-t="label"></label>' +
             '<textarea id="mc-text" spellcheck="false" autocomplete="off" autocapitalize="off" data-t-ph="placeholder"></textarea>' +
             '<p class="mc-shared" id="mc-omit" role="status" hidden></p>' +
             '<div class="row mc-actions">' +
               '<button type="submit" class="btn" id="mc-run" data-t="check"></button>' +
+              '<button type="button" class="btn secondary" id="mc-paste" data-t="paste" hidden></button>' +
               '<button type="button" class="link" id="mc-clear" data-t="clear"></button>' +
             '</div>' +
+            '<p class="small mc-note" id="mc-paste-note" role="status"></p>' +
             '<p class="small mc-note"><span data-t="privacy"></span></p>' +
             '<p class="small mc-note" id="mc-share-hint" hidden></p>' +
           '</form>' +
+        '</div>' +
+        '<div class="mc-res" id="mc-res" data-veto-ignore tabindex="-1" aria-labelledby="mc-res-h">' +
+          '<h2 class="sr" id="mc-res-h" data-t="resultH"></h2>' +
+          '<div id="mc-out" class="mc-out" data-veto-example></div>' +
+        '</div>' +
+        '<div class="mc-more">' +
+          '<h2 class="mc-samples-h" id="mc-samples-h" data-t="samples"></h2>' +
+          '<ul class="mc-samples" id="mc-samples" aria-labelledby="mc-samples-h"></ul>' +
+          '<details class="mc-others"><summary data-t="otherSamples"></summary><ul class="mc-samples" id="mc-samples-2"></ul></details>' +
+          '<p class="small mc-note" data-t="samplesNote"></p>' +
           '<div class="mc-langrow" data-veto-ignore>' +
             '<span class="lbl" id="mc-lang-l" data-t="lang"></span>' +
             '<div class="choice" role="group" aria-labelledby="mc-lang-l" id="mc-langs">' +
               LANGS.map(function (l) { return '<button type="button" data-lang="' + l + '" lang="' + l + '" aria-pressed="' + (l === state.lang) + '">' + esc(ENDONYM[l]) + '</button>'; }).join('') +
             '</div>' +
           '</div>' +
-          '<h2 class="mc-samples-h" id="mc-samples-h" data-t="samples"></h2>' +
-          '<ul class="mc-samples" id="mc-samples" aria-labelledby="mc-samples-h"></ul>' +
-          '<p class="small mc-note" data-t="samplesNote"></p>' +
-        '</div>' +
-        '<div class="mc-res" id="mc-res" data-veto-ignore tabindex="-1" aria-labelledby="mc-res-h">' +
-          '<h2 class="sr" id="mc-res-h" data-t="resultH"></h2>' +
-          '<div id="mc-out" class="mc-out" data-veto-example></div>' +
         '</div>' +
       '</div></section>' +
       '<section class="sec"><h2 data-t="limitsH"></h2>' +
@@ -279,10 +310,14 @@
       el.querySelectorAll('[data-t]').forEach(function (n) { n.textContent = t(n.getAttribute('data-t')); });
       el.querySelectorAll('[data-t-ph]').forEach(function (n) { n.setAttribute('placeholder', t(n.getAttribute('data-t-ph'))); });
       el.querySelectorAll('#mc-langs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === state.lang)); });
-      $('#mc-samples').innerHTML = SAMPLES.map(function (s) {
+      // the person's own language first; the rest behind one line
+      const row = function (s) {
+        const own = s.lang === state.lang;
         return '<li><button type="button" class="link mc-sample" data-sample="' + esc(s.id) + '" aria-pressed="' + (s.id === state.sampleId) + '">' +
-          esc(pick(s.label)) + ' <span aria-hidden="true">(' + esc(s.lang.toUpperCase()) + ')</span><span class="sr">, ' + esc(langName(s.lang)) + '</span></button></li>';
-      }).join('');
+          esc(pick(s.label)) + (own ? '' : ' <span aria-hidden="true">(' + esc(s.lang.toUpperCase()) + ')</span><span class="sr">, ' + esc(langName(s.lang)) + '</span>') + '</button></li>';
+      };
+      $('#mc-samples').innerHTML = SAMPLES.filter(function (s) { return s.lang === state.lang; }).map(row).join('');
+      $('#mc-samples-2').innerHTML = SAMPLES.filter(function (s) { return s.lang !== state.lang; }).map(row).join('');
       el.querySelector('.mc').setAttribute('lang', state.lang);
     }
     function langName(l) {
@@ -352,34 +387,43 @@
       }
       const v = r.verdict;
       const text = state.text;
-      const vTitle = t('v_' + v);
-      const vClass = v === 'safe' ? ' good' : (v === 'scam' || v === 'danger') ? ' bad' : '';
+      const care = v === 'care', unread = v === 'unread';
+      const vTitle = unread ? pick(r.title) : t('v_' + v);
+      const vClass = v === 'safe' || care ? ' good' : (v === 'scam' || v === 'danger') ? ' bad' : '';
       let h = '';
       // the message's language: the engine's guess, unless the text is a known sample in another language
       const bubbleLang = (V.gloss && V.gloss.langOf(text, r.lang)) || r.lang || '';
       // the message, as it arrived
-      h += '<p class="sr">' + esc(t('from')) + '</p>' +
+      const bubble = '<p class="sr">' + esc(t('from')) + '</p>' +
         '<p class="mc-bubble"' + (/^(?:en|nl|fr|de)$/.test(bubbleLang) ? ' lang="' + bubbleLang + '"' : '') + '>' + bubbleHTML(text, r) + '</p>' + (V.gloss ? V.gloss.line(text, bubbleLang) : '');
       // verdict: for a threat the calm, non-blaming line comes first
       h += '<div class="mc-v mc-v-' + esc(v) + '">' +
         (v === 'danger' && r.lead ? '<p class="mc-lead">' + esc(pick(r.lead)) + '</p>' : '') +
         '<p class="verdict mc-verdict' + vClass + '">' + esc(vTitle) + '</p>' +
         (v === 'danger' ? '' : '<p>' + esc(summaryLine(r, vTitle) || t('s_' + v)) + '</p>') + '</div>';
+      if (r.unread && !unread && V.UNREAD) h += '<p>' + esc(pick(V.UNREAD.moreMessage)) + '</p>';
+      // after a threat or worrying words, and for a long text, what to do comes before the message itself
+      const helpFirst = v === 'danger' || care || text.length > 700;
+      if (!helpFirst) h += '<div class="mc-msg">' + bubble + '</div>';
       // question
-      h += '<p class="mc-ask">' + esc(t('ask')) + ': <span class="q">' + esc(pick(r.ask)) + '</span></p>';
+      if (!care) h += '<p class="mc-ask">' + esc(t('ask')) + ': <span class="q">' + esc(pick(r.ask)) + '</span></p>';
       // steps
-      h += '<div class="mc-sec"><h3>' + esc(t('todo')) + '</h3><ol class="mc-steps">' +
+      if (!care) h += '<div class="mc-sec"><h3>' + esc(t('todo')) + '</h3><ol class="mc-steps">' +
         (r.steps[state.lang] || r.steps.en).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>';
       // help, as text lines
       if (r.help && r.help.length) {
-        h += '<div class="mc-sec"><h3>' + esc(t('help')) + '</h3><ul class="mc-help">' +
+        const where = countryName(r.country);
+        h += '<div class="mc-sec"><h3>' + esc(t('help')) + '</h3>' +
+          '<p class="small mc-country">' + esc(where ? t('helpFor', { country: where }) : t('helpUnknown')) +
+          (canChangeCountry() ? ' <button type="button" class="link" id="mc-country">' + esc(t(where ? 'helpChange' : 'helpChoose')) + '</button>' : '') + '</p><ul class="mc-help">' +
           r.help.map(function (x) {
             const site = x.url ? String(x.url).replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '') : '';
             // the site is not repeated when it is the contact itself (cybersquad.be) or already in the note
-            return '<li><b>' + esc(x.label ? pick(x.label) : x.name) + '</b>: <span class="ct">' + esc(x.contact) + '</span>. ' + esc(pick(x.note)) +
+            return '<li><b>' + esc(x.label ? pick(x.label) : x.name) + '</b>: ' + contactHTML(x) + '. ' + esc(pick(x.note)) +
               (site && site !== x.contact && pick(x.note).indexOf(site) < 0 ? ' <span class="small">' + esc(site) + '</span>' : '') + '</li>';
           }).join('') + '</ul>' + (state.minor ? '<p class="small" style="margin:8px 0 0">' + esc(t('minorOn')) + '</p>' : '') + '</div>';
       }
+      if (helpFirst) h += '<div class="mc-sec">' + bubble + '</div>';
       // trusted person
       let msgText = '';
       try { msgText = V.msg.trustMessage(r, text, state.lang, { minor: state.minor }); } catch (e) { msgText = ''; }
@@ -393,17 +437,19 @@
         '<label class="sr" for="mc-trust-text">' + esc(t('trustLabel')) + '</label>' +
         '<textarea id="mc-trust-text" readonly>' + esc(msgText) + '</textarea></details></div>';
       // findings, numbered like the red marks in the bubble
-      h += '<div class="mc-sec"><h3>' + esc(t('marked')) + '</h3>';
-      if (r.findings.length) {
-        const seen = {};
-        h += '<ol class="found">' + r.findings.map(function (f, i) {
-          return '<li><b><span class="sr">' + esc(t('note', { n: i + 1 })) + ': </span>' + esc(pick(f.title)) + '</b>' +
-            '<p>' + esc(pick(f.explain)) + ' <span class="q">' + esc(pick(f.ask)) + '</span></p>' +
-            f.evidence.filter(function (e) { const k = e.quote; if (seen[k]) return false; seen[k] = 1; return true; })
-              .map(function (e) { return '<p class="mc-quote">' + (V.gloss ? V.gloss.block(e.quote, bubbleLang, 'q') : '<span class="q">' + esc(e.quote) + '</span>') + '</p>'; }).join('') + '</li>';
-        }).join('') + '</ol>';
-      } else h += '<p>' + esc(t('nothingMarked')) + '</p>';
-      h += '</div>';
+      if (!care && !(r.unread && !r.findings.length)) {
+        h += '<div class="mc-sec"><h3>' + esc(t('marked')) + '</h3>';
+        if (r.findings.length) {
+          const seen = {};
+          h += '<ol class="found">' + r.findings.map(function (f, i) {
+            return '<li><b><span class="sr">' + esc(t('note', { n: i + 1 })) + ': </span>' + esc(pick(f.title)) + '</b>' +
+              '<p>' + esc(pick(f.explain)) + ' <span class="q">' + esc(pick(f.ask)) + '</span></p>' +
+              f.evidence.filter(function (e) { const k = e.quote; if (seen[k]) return false; seen[k] = 1; return true; })
+                .map(function (e) { return '<p class="mc-quote">' + (V.gloss ? V.gloss.block(e.quote, bubbleLang, 'q') : '<span class="q">' + esc(e.quote) + '</span>') + '</p>'; }).join('') + '</li>';
+          }).join('') + '</ol>';
+        } else h += '<p>' + esc(t('nothingMarked')) + '</p>';
+        h += '</div>';
+      }
       // links: host and the reason in one line
       if (r.links.length) {
         h += '<div class="mc-sec"><h3>' + esc(t('links')) + '</h3><ul class="mc-ll">' +
@@ -416,6 +462,24 @@
       const tinyLine = r.tiny ? ' ' + t('metaTiny', { label: t('tiny_' + r.tiny.label) }) : '';
       h += '<p class="src mc-meta">' + esc(t(r.quotesVerified ? 'meta' : 'metaBad', { ms: fmtMs(r.ms) }) + tinyLine) + '</p>';
       out.innerHTML = h;
+    }
+
+    // A number to call, an address to write to or a site: something to tap, the same way as on the extension's card.
+    function contactHTML(x) {
+      const c = String(x.contact || ''), digits = c.replace(/[\s().\/-]/g, ''), site = /^https:\/\//.test(x.url || '');
+      const href = /^\+?\d{3,}$/.test(digits) ? 'tel:' + digits : /^[^@\s]+@[^@\s]+$/.test(c) ? 'mailto:' + c : site ? x.url : '';
+      if (!href) return '<span class="ct">' + esc(c) + '</span>';
+      return '<a class="ct" href="' + esc(href) + '"' + (/^https/.test(href) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(c) + '</a>';
+    }
+    function countryName(c) {
+      if (!c) return '';
+      try { return new Intl.DisplayNames([state.lang], { type: 'region' }).of(c) || c; } catch (e) { return c; }
+    }
+    function canChangeCountry() { return !!(root.document && root.document.getElementById && root.document.getElementById('set-country')); }
+    function openCountry() {
+      const btn = root.document.getElementById('set-btn'), sel = root.document.getElementById('set-country');
+      if (btn && btn.getAttribute('aria-expanded') !== 'true') btn.click();
+      root.setTimeout(function () { if (sel) { try { sel.scrollIntoView({ block: 'center' }); } catch (e) { /* older browser */ } sel.focus(); } }, 0);
     }
 
     // The engine's own summary, in the person's French register. When it opens with the verdict itself
@@ -469,6 +533,18 @@
       };
     }
     const omit = omitGuard();
+    // Kept for this tab only, so Back, a reload or a look at another page does not lose the message.
+    function saveDraft() {
+      try {
+        const s = root.sessionStorage;
+        if (!s) return;
+        if (!ta.value.trim()) s.removeItem(DRAFT_KEY);
+        else s.setItem(DRAFT_KEY, JSON.stringify(state.sampleId ? { sample: state.sampleId } : { text: ta.value.slice(0, 60000), left: state.omittedExtra + Math.max(0, ta.value.length - 60000) }));
+      } catch (e) { /* storage blocked: the text is simply not kept */ }
+    }
+    function readDraft() {
+      try { const d = JSON.parse(root.sessionStorage.getItem(DRAFT_KEY) || 'null'); return d && (d.sample || typeof d.text === 'string') ? d : null; } catch (e) { return null; }
+    }
     function omitNote(over) {
       const box = $('#mc-omit');
       const msg = over > 0 ? t('omit', { n: MAX_INPUT, m: over }) : '';
@@ -480,6 +556,7 @@
       const full = ta.value;
       const over = Math.max(0, full.length - MAX_INPUT);
       state.text = over ? full.slice(0, MAX_INPUT) : full;
+      saveDraft();
       const omitMsg = omitNote(over + state.omittedExtra);   // what the box overflows plus what a cut share left out before it got here
       if (!ready) { render(); return; }
       if (!state.text.trim()) { stopVoice(); state.result = null; render(); if (announce) live.textContent = t('emptyBody'); return; }
@@ -490,16 +567,17 @@
       if (announce && state.result) {
         const r = state.result;
         live.textContent = '';
-        const say = (omitMsg ? omitMsg + ' ' : '') + (r.verdict === 'danger' ? pick(r.lead) + ' ' : '') + t('announce', { verdict: t('v_' + r.verdict).replace(/[.!]+$/, ''), n: r.findings.length }) + ' ' + pick(r.ask);
+        const said = r.verdict === 'care' || r.verdict === 'unread' ? pick(r.title).replace(/([^?!.])$/, '$1.') + ' ' + pick(r.summary)
+          : (r.verdict === 'danger' ? pick(r.lead) + ' ' : '') + t('announce', { verdict: t('v_' + r.verdict).replace(/[.!]+$/, ''), n: r.findings.length }) + ' ' + pick(r.ask);
+        const say = (omitMsg ? omitMsg + ' ' : '') + said;
         root.setTimeout(function () { if (!disposed) live.textContent = say; }, 30);
       }
     }
-    function scrollToResult() {
-      try {
-        if (root.matchMedia && root.matchMedia('(max-width: 860px)').matches) {
-          resBox.scrollIntoView({ block: 'start', behavior: (typeof app.motionOK === 'function' && app.motionOK()) ? 'smooth' : 'auto' });
-        }
-      } catch (e) { /* ignore */ }
+    // shared helper from the shell: only moves when the verdict is off screen; takes focus after a button was pressed
+    function scrollToResult(focus) {
+      if (!state.result) return;
+      if (typeof V.showResult === 'function') { V.showResult(out.querySelector('.mc-verdict'), { focus: !!focus }); return; }
+      try { resBox.scrollIntoView({ block: 'nearest', behavior: 'auto' }); } catch (e) { /* ignore */ }
     }
     function loadSample(id, quiet) {
       const s = SAMPLES.filter(function (x) { return x.id === id; })[0];
@@ -517,9 +595,9 @@
     }
 
     // ---- events ----
-    $('#mc-form').addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); run(true); scrollToResult(); });
+    $('#mc-form').addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); run(true); scrollToResult(true); });
     ta.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); clearTimeout(timer); run(true); }
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); clearTimeout(timer); run(true); scrollToResult(true); }
     });
     let prevValue = ta.value;
     ta.addEventListener('beforeinput', function () { omit.arm(ta); });
@@ -536,14 +614,33 @@
     $('#mc-clear').addEventListener('click', function () {
       stopVoice();
       try { if (V.voice && typeof V.voice.stop === 'function') V.voice.stop(); } catch (e) { /* ignore */ }
-      ta.value = ''; state.sampleId = ''; state.omittedExtra = 0; omit.forget(); $('#mc-shared').hidden = true;
+      ta.value = ''; prevValue = ''; state.sampleId = ''; state.omittedExtra = 0; omit.forget(); $('#mc-shared').hidden = true; pasteNote.textContent = '';
       el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
       run(false); ta.focus();
     });
-    $('#mc-samples').addEventListener('click', function (e) {
+    function onSample(e) {
       const b = e.target.closest('button[data-sample]'); if (!b) return;
       loadSample(b.getAttribute('data-sample'));
-      scrollToResult();
+      scrollToResult(false);
+    }
+    $('#mc-samples').addEventListener('click', onSample);
+    $('#mc-samples-2').addEventListener('click', onSample);
+    // pasting over a sample replaces it: your own message never ends up inside the example
+    ta.addEventListener('paste', function () { if (state.sampleId) ta.select(); });
+    const pasteBtn = $('#mc-paste'), pasteNote = $('#mc-paste-note');
+    const canPaste = !!(root.isSecureContext && root.navigator && root.navigator.clipboard && typeof root.navigator.clipboard.readText === 'function');
+    if (pasteBtn) pasteBtn.hidden = !canPaste;
+    if (canPaste && pasteBtn) pasteBtn.addEventListener('click', function () {
+      pasteNote.textContent = '';
+      root.navigator.clipboard.readText().then(function (text) {
+        if (disposed) return;
+        if (!String(text || '').trim()) { pasteNote.textContent = t('pasteEmpty'); return; }
+        stopVoice(); clearTimeout(timer);
+        state.sampleId = ''; state.omittedExtra = 0; omit.forget(); $('#mc-shared').hidden = true;
+        el.querySelectorAll('.mc-sample').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+        ta.value = String(text); prevValue = ta.value;
+        run(true); scrollToResult(true);
+      }, function () { if (!disposed) { pasteNote.textContent = t('pasteBlocked'); ta.focus(); } });
     });
     $('#mc-langs').addEventListener('click', function (e) {
       const b = e.target.closest('button[data-lang]'); if (!b) return;
@@ -552,6 +649,7 @@
       if (app.settings && app.settings.lang !== l) setLang(l);   // set() unavailable or ignored
     });
     out.addEventListener('click', function (e) {
+      if (e.target.closest('#mc-country')) { openCountry(); return; }
       if (e.target.closest('#mc-copy')) {
         const area = $('#mc-trust-text'), status = $('#mc-copy-status');
         const text = area ? area.value : '';
@@ -571,7 +669,8 @@
       if (rb && state.result) {
         if (state.speaking) { stopVoice(); render(); const nb = $('#mc-read'); if (nb) nb.focus(); return; }
         const r = state.result;
-        const words = [r.verdict === 'danger' ? pick(r.lead) : '', t('v_' + r.verdict) + '.', pick(r.ask)].concat(r.steps[state.lang] || []).filter(Boolean).join(' ');
+        const words = r.verdict === 'care' || r.verdict === 'unread' ? pick(r.title).replace(/([^?!.])$/, '$1.') + ' ' + pick(r.summary)
+          : [r.verdict === 'danger' ? pick(r.lead) : '', t('v_' + r.verdict) + '.', pick(r.ask)].concat(r.steps[state.lang] || []).filter(Boolean).join(' ');
         try {
           const res = V.voice.speak(words, state.lang, { onend: function () { if (!disposed && state.speaking) { state.speaking = false; const b = $('#mc-read'); if (b) { b.setAttribute('aria-pressed', 'false'); b.lastChild.textContent = t('read'); } } } });
           state.speaking = !!(res && res.ok !== false);
@@ -630,16 +729,30 @@
       const sh = $('#mc-shared');
       if (sharedTotal > MAX_INPUT) { sh.textContent = t('sharedCut', { n: MAX_INPUT, total: sharedTotal }); sh.removeAttribute('data-t'); }
       sh.hidden = false;
-      run(true);
+      run(true); scrollToResult(false);
     } else if (app.route && app.route.param && loadSample(String(app.route.param))) {
-      /* loaded */
-    } else if (!(ready && loadSample(SAMPLES[0].id, true))) {
-      // first visit, nothing typed: open mid-use on the first sample (the Dutch parcel fee), still editable
-      render();
+      /* a sample named in the address */
+    } else {
+      const d = V.pwa && V.pwa.shareLost ? null : readDraft();
+      if (!(d && d.sample && loadSample(d.sample, true))) {
+        if (d && d.text) { ta.value = d.text; prevValue = ta.value; state.omittedExtra = Number(d.left) || 0; omit.forget(); run(false); }
+        else render();
+      }
+      if (V.pwa && V.pwa.shareLost) shareGone();
     }
+    // a share that has expired or was already used says so, instead of leaving someone else's text in the box
+    function shareGone() {
+      if (disposed) return;
+      if (V.pwa) V.pwa.shareLost = false;
+      stopVoice(); state.sampleId = ''; state.omittedExtra = 0; omit.forget(); ta.value = ''; prevValue = '';
+      state.result = null; state.text = ''; render();
+      const sh = $('#mc-shared'); sh.setAttribute('data-t', 'shareLost'); sh.textContent = t('shareLost'); sh.hidden = false;
+    }
+    if (root.addEventListener) root.addEventListener('veto:share-lost', shareGone);
 
     return function cleanup() {
       disposed = true;
+      if (root.removeEventListener) root.removeEventListener('veto:share-lost', shareGone);
       clearTimeout(timer);
       stopVoice();
       if (typeof unsub === 'function') { try { unsub(); } catch (e) { /* ignore */ } }

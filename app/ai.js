@@ -275,6 +275,8 @@
     } catch (e) { /* not here */ }
     return null;
   }
+  // Chrome's Prompt API logs an error when asked about a language outside this list (Dutch).
+  var BUILTIN_LANGS = ['en', 'de', 'es', 'fr', 'ja'];
   function langOpts(lang) {
     return { expectedInputs: [{ type: 'text', languages: ['en', lang] }], expectedOutputs: [{ type: 'text', languages: [lang] }] };
   }
@@ -287,7 +289,8 @@
         return Promise.resolve().then(function () { return typeof b.api.availability === 'function' ? b.api.availability(o) : 'unavailable'; })
           .catch(function () { return 'unavailable'; });
       };
-      return ask(langOpts(lang)).then(function (a) {
+      var known = BUILTIN_LANGS.indexOf(lang) >= 0;
+      return (known ? ask(langOpts(lang)) : Promise.resolve('unavailable')).then(function (a) {
         if (a !== 'unavailable' || lang === 'en') return { state: a, kind: b.kind };
         return ask(langOpts('en')).then(function (en) { return { state: en === 'unavailable' ? 'unavailable' : 'no-lang', kind: b.kind, en: en }; });
       });
@@ -387,6 +390,7 @@
           '</div></div>' +
           '<label class="check"><input type="checkbox" data-ctl="minor" name="ai-minor"> Reader is under 16</label>' +
         '</div>' +
+        '<p class="small ai-pagelang" data-veto-ignore hidden></p>' +
         '<div class="ai-cols" data-veto-example>' +
           '<section class="ai-col" aria-labelledby="ai-c1"><h3 id="ai-c1">What the rules found</h3><div class="ai-rep"></div>' +
             '<details><summary>Raw report (JSON)</summary><pre tabindex="0" class="ai-json" data-gloss-exempt></pre></details></section>' +
@@ -444,7 +448,12 @@
       ranEl = $('.ai-ran'), textEl = $('.ai-text'), whyEl = $('.ai-why'), bBtn = $('[data-act=builtin]'), stopBtn = $('[data-act=stop]'),
       bSt = $('.p-builtin .st'), tryEl = $('#ai-try-text'), tryOut = $('.ai-try-out'), dlLink = $('.ai-dl-link'), voiceRow = $('.ai-voice');
 
-    function scene() { for (var i = 0; i < scenes.length; i++) if (scenes[i].id === state.sceneId) return scenes[i]; return scenes[0]; }
+    /* the scene as it is read: its English version, or the original (app/scene-en.js decides) */
+    function scene() {
+      var s = scenes[0];
+      for (var i = 0; i < scenes.length; i++) if (scenes[i].id === state.sceneId) s = scenes[i];
+      return s && V.sceneEn ? V.sceneEn.view(s, V.sceneEn.isOn(s, state.lang)) : s;
+    }
 
     function syncControls() {
       var sel = $('[data-ctl=scene]'); if (sel) sel.value = state.sceneId;
@@ -455,7 +464,7 @@
     function syncHash() {
       try {
         var want = '#ai:' + encodeURIComponent(state.sceneId);
-        if (root.location.hash !== want && root.history && history.replaceState) history.replaceState(null, '', want);
+        if (root.location.hash !== want && root.history && history.replaceState) history.replaceState(history.state, '', want);
       } catch (e) { /* sandboxed: fine */ }
     }
 
@@ -474,6 +483,9 @@
       stop();
       syncControls();
       if (!ready || !scene()) return;
+      var pl = $('.ai-pagelang'), w = V.sceneEn ? V.sceneEn.words(scene()) : null;
+      fill(pl, w ? [w.text + ' ', h('button', { type: 'button', class: 'link', 'data-act': 'page-en', text: w.label })] : []);
+      pl.hidden = !w;
       var r = analyzeScene(scene(), state.minor);
       report = r.report;
       prompt = V.explain.buildPrompt(report, { lang: state.lang, minor: state.minor });
@@ -590,10 +602,23 @@
       var b = e.target.closest ? e.target.closest('button') : null;
       if (!b || !el.contains(b)) return;
       var act = b.getAttribute('data-act');
-      if (b.parentNode && b.parentNode.getAttribute('data-ctl') === 'lang') { state.lang = b.getAttribute('data-v'); refresh(); return; }
-      if (act === 'builtin') runBuiltin();
+      if (b.parentNode && b.parentNode.getAttribute('data-ctl') === 'lang') {
+        state.lang = b.getAttribute('data-v'); refresh();
+        if (typeof app.set === 'function') app.set({ lang: state.lang });   // one setting for the whole site
+        return;
+      }
+      if (act === 'page-en') {
+        V.sceneEn.set(!scene().original);
+        refresh();
+        var again = el.querySelector('[data-act=page-en]');
+        if (again) again.focus({ preventScroll: true });
+      }
+      else if (act === 'builtin') runBuiltin();
       else if (act === 'tpl') { stop(); whyEl.textContent = ''; showTemplate(''); }
-      else if (act === 'stop') { var was = !!ctrl; stop(); if (was) { whyEl.textContent = ''; showTemplate('Stopped. Showing the rules-only explanation.'); } }
+      else if (act === 'stop') {
+        var was = !!ctrl; stop(); if (was) { whyEl.textContent = ''; showTemplate('Stopped. Showing the rules-only explanation.'); }
+        if (bBtn) bBtn.focus();   // Stop is hidden now
+      }
       else if (act === 'check') runCheck();
       else if (act === 'madeup') { tryEl.value = tryEl.value.replace(/\s+$/, '') + madeUp(state.lang); runCheck(); }
       else if (act === 'reset') { tryEl.value = template(report, state.lang, { minor: state.minor }); tryOut.textContent = ''; }
@@ -603,7 +628,7 @@
     function onChange(e) {
       var t = e.target;
       if (t.getAttribute('data-ctl') === 'scene') { state.sceneId = t.value; syncHash(); refresh(); }
-      else if (t.getAttribute('data-ctl') === 'minor') { state.minor = t.checked; refresh(); }
+      else if (t.getAttribute('data-ctl') === 'minor') { state.minor = t.checked; refresh(); if (typeof app.set === 'function') app.set({ minor: state.minor }); }
     }
     el.addEventListener('click', onClick);
     el.addEventListener('change', onChange);

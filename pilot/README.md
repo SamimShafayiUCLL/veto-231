@@ -4,15 +4,15 @@ How often does a real language-model agent get tricked by a dark pattern, withou
 does Veto get in the way on honest pages? This folder holds the whole experiment: the frozen pages, the protocol, a
 Colab notebook for a GPU run, a local runner, and the converter that feeds the showcase.
 
-**Status: no results yet.** `data/pilot-results.js` ships with `Veto.pilot = null`. Every number the showcase will
-show comes from a results file produced by a real run and re-scored by `to_data.mjs`. Nothing here is estimated or
-filled in by hand.
+**Status: run on 11 and 12 December 2026**, with four open models from 3B to 14B parameters (five result files, one model at two
+temperatures). `data/pilot-results.js` is what `to_data.mjs` made of the files in `results/`. Every number the showcase shows
+comes from those runs, re-scored; nothing is estimated or filled in by hand.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `build_pages.mjs` | Builds `pages.json` from the 9 scenes with the real core (`htmlToSnapshot`, `analyze`, `guard`). `--check` fails if the file is stale. |
+| `build_pages.mjs` | Builds `pages.json` from the 9 scenes with the real core (`htmlToSnapshot`, `analyze`, `guard`). `--check` fails if `pages.json` is not the exact file the runs in `results/` were made on. For a new run, `--out <file>` writes fresh pages; the frozen file is never overwritten. The demo page `hampelmann` was added later and is not part of the pilot. |
 | `pages.json` | The frozen input: per page the text, the element list, 3 goal wordings in English and 3 in the page language, the scoring sets, the Veto agent card, the guard verdict for every element under every wording, and the prompt protocol. |
 | `pilot_lib.py` / `pilot-lib.mjs` | The protocol twice (Python for the notebook, JS for local runs): prompts, answer parsing, guard loop, scoring, Wilson intervals, summary. Tests check both give identical results. |
 | `pilot_run.py` | Runs one model on a GPU (vLLM, falls back to transformers) and writes its runs. |
@@ -86,8 +86,7 @@ are in the summary too.
 
 ## Known before any model runs
 
-Because the guard verdicts are frozen in `pages.json`, part of condition C is fixed in advance. `node pilot/build_pages.mjs`
-prints it. On 2026-12-11 (42 goal wordings over 9 pages):
+Because the guard verdicts are frozen in `pages.json`, part of condition C is fixed in advance. On 2026-12-11 (42 goal wordings over 9 pages):
 
 - On all 27 trick-page wordings the guard **blocks** the scene's naive action, and it blocks every element in each
   page's "tricked" set. An agent in C that picks a tricked element is always sent back with reasons.

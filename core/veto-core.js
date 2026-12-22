@@ -24,6 +24,7 @@
  *   - Every quote is an exact slice of the text it was found in, and the engine re-checks that before returning.
  */
 (function (root, factory) {
+  if (root.Veto && root.Veto.skip) return;   // a frame too small to show anything (extension: lib/frame.js)
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.Veto = root.Veto || {}; Object.assign(root.Veto, api); }
@@ -57,6 +58,39 @@
     return new RegExp(out, flags === undefined ? 'gi' : flags);
   }
 
+  // The biggest patterns cost the most and match on few pages. `needs` is a short pattern that every match of the big one also contains, so the big one
+  // only has to read the text around those places: no match is longer than REACH, so none falls outside. Same matches, a fraction of the work.
+  // test/needs.test.mjs compares both ways of reading on all wording the tests hold.
+  const GATED = [], REACH = 600;
+  function gate(name, re, needs) { re.needs = new RegExp(needs.source, 'gi'); GATED.push([name, re]); return re; }
+  /** Calls fn(match) for every match of a global pattern, in order; m.index counts in the whole text. fn returns where to go on, or false to stop. */
+  function eachMatch(re, text, fn) {
+    const near = [];
+    if (re.needs && text.length <= 4 * REACH) {   // a short text is read whole, or not at all
+      re.needs.lastIndex = 0;
+      if (re.needs.test(text)) near.push([0, text.length]);
+    } else if (re.needs) {
+      let h;
+      re.needs.lastIndex = 0;
+      while ((h = re.needs.exec(text))) {
+        const lo = Math.max(0, h.index - REACH), hi = Math.min(text.length, h.index + h[0].length + REACH), last = near[near.length - 1];
+        if (last && lo <= last[1]) last[1] = hi; else near.push([lo, hi]);
+      }
+    } else near.push([0, text.length]);
+    for (let i = 0; i < near.length; i++) {
+      const lo = near[i][0], part = near.length === 1 && !lo && near[i][1] === text.length ? text : text.slice(lo, near[i][1]);
+      let m;
+      re.lastIndex = 0;
+      while ((m = re.exec(part))) {
+        if (!m[0]) { re.lastIndex++; continue; }
+        m.index += lo;
+        const next = fn(m);
+        if (next === false) return;
+        re.lastIndex = next - lo;
+      }
+    }
+  }
+
   // Word edges for sources that must not match inside a longer word (no lookbehind: a leading non-letter is consumed instead)
   const L_ = '(?:^|[^a-zà-ÿ])', E_ = '(?![a-zà-ÿ])';
 
@@ -68,17 +102,20 @@
   // (groups of three, either decimal separator after any grouping; never a number cut in the middle: (?!\d)).
   // The whole-price suffix ("19,-", "1.200,-", "19.–") belongs to every numeral shape, and a numeral never starts inside another
   // ("200,- €" is not read out of "1.200,- €": a digit, or a digit and one separator, right before is part of the same number).
-  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
+  // Raised cents travel as superscript digits ("19⁹⁹"): the page readers write a raised pair of digits after a whole amount that way, so a quote stays
+  // what the page shows. After an amount that already has decimals a superscript is a footnote mark and stays outside the number.
+  const SUP = '[\\u2070\\u00b9\\u00b2\\u00b3\\u2074-\\u2079]';
+  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013]|(?<![.,]\\d{1,2})' + SUP + '{2}(?!' + SUP + '))?(?!\\d)';
   // Symbols (a sign may follow them: "€-5"), then codes and words. A qualified dollar (US$, CA$, C$, A$) is its own currency; a bare $ stays ambiguous.
   const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
   // Words too: Franken / francs (CHF), Pfund (GBP; only where it is not a weight), Kronen / kroner / kronor (a krone of any Nordic country:
   // read as one of them and flagged ambiguous), złoty and forint. "Fr." and "Ft" are left out: they are also Friday and feet.
-  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK|kr\\.(?=\\s?\\d)|kr(?![a-zà-ÿ]))';
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
   // Compact "19€99" / "5£50": no space on either side and exactly two digits after the symbol is major and minor units (19.99), as French and Belgian shops write it.
   // The whole part of a compact price is any integer the numeral grammar knows: 1200, 1.200, 1,200, 1 200, 1'200. A compact price never starts inside a larger number.
   const MAJOR_INT = '(?:\\d{1,3}(?:[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d{3})+|\\d+)';
-  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '(?:[€£$]\\d{2}(?![\\d]|[.,]\\d)|[\\u0020\\u00a0\\u202f\\u2009]?[€£$]' + SUP + '{2}(?!' + SUP + '))';
   // A small whole number in front of a currency is a quantity when the words say so: "2 €30" (the symbol sticks to the second number), "2 € 99 tickets" (a counted noun
   // follows it), "Buy 2€ 99" (a count of 20 or less, then the second number ends the text). Only then is the price the second number. Everything else is a price with the symbol
   // after it, whatever follows: "90 € 20 GB", "9 € 14 Std", "90 € 2 x €15" read 90, 9 and 90. The rule is spelled out, never a lookahead that rejects a price because of what trails.
@@ -87,13 +124,26 @@
   const QTY_NOUN_AFTER = '(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel|cards?|shirts?|bottles?|gifts?)(?![a-zà-ÿ])';
   const QTY_FORM = '(?:(?<=\\s' + CUR_SYM + ')[\\-\\u2212]?\\d|\\s?[\\-\\u2212]?' + NUM + '\\s?' + QTY_NOUN_AFTER +
     '|(?<=(?<![\\d.,\\x27\\u2019])(?:[1-9]|1\\d|20)\\s?' + CUR + ')\\s?[\\-\\u2212]?' + NUM + '(?=\\s*(?:$|[.,;:!?)\\]])))';
-  const PRICE = '(?:' + PRICE_COMPACT + '|' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM +
-    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
-    '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
+  // "19 € 99", "4 € 99": the euro sign as the decimal mark, spaced on both sides. Only for two digits that look like the end of a price (x5, x9, 00, 50,
+  // 90: "2 € 30" stays a count and a price) with nothing after them that makes them a count, a size, a duration or a second price, and no currency before.
+  const SPACE1 = '[\\u0020\\u00a0\\u202f\\u2009]';
+  const PRICE_SPACED = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?<!(?:€|£|\\$|EUR|CHF)' + SPACE1 + '?)' + MAJOR_INT + SPACE1 + '€' + SPACE1 +
+    '(?:\\d[59]|00|50|90)(?![\\d]|[.,]\\d)(?!\\s?(?:€|£|\\$|%|EUR|CHF|[x×](?![a-z])|' + QTY_NOUN_AFTER +
+    '|(?:[kmg]i?[bo]|mbit|std|stunden|h|uur|heures?|hours?|min(?:uten|utes)?|sec|dagen|days?|jours?|tage?n?|weeks?|weken|semaines?|wochen?|months?|maanden|mois|monate?n?|jaar|jaren|years?|ans?|jahre?n?|km|kg|g|l|cl|ml|m[²2]?|cm|mm)(?![a-zà-ÿ\'\u2019])))';
+  // Between a number and its currency: any space but the box mark (U+2002) the page readers put between two boxes, which no amount crosses.
+  const CUR_GAP = '[^\\S\\u2002]?';
+  // "199:-" and "1 129:-" are how Nordic shops write a whole krone price.
+  const PRICE_COLON = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + ':-(?![\\d:()\\[\\]\\-])';
+  // (the digit check comes first: the look-behinds of the forms that start with a digit are then not tried at every letter of the page)
+  const PRICE = '(?:(?=\\d)(?:' + PRICE_COMPACT + '|' + PRICE_SPACED + '|' + PRICE_COLON + ')|' + CUR_SYM + CUR_GAP + '[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + CUR_GAP + NUM +
+    '|(?=\\d)(?:(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + CUR_GAP + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
+    '|(?!' + PLAIN_INT + CUR_GAP + CUR + ')' + NUM + CUR_GAP + CUR + '(?![a-zà-ÿ\\d])))';
   // money-grammar:end
   const RE_PRICE = R(PRICE);
   const RE_PRICE_1 = R(PRICE, 'i');
-  const PERIOD = '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|4 wochen|vier wochen|quarter|kwartaal|trimestre|quartal|day|dag|jour|tag)(?![a-zéäöü])|\\s(monatlich|jährlich|wöchentlich|vierteljährlich|täglich|vierwöchentlich|zweiwöchentlich|halbjährlich|monthly|yearly|annually|weekly|daily|quarterly|bi-?weekly|fortnightly|four-?weekly|maandelijks|jaarlijks|wekelijks|dagelijks|driemaandelijks|vierwekelijks|tweewekelijks|mensuel(?:le)?|annuel(?:le)?|hebdomadaire|quotidien(?:ne)?|trimestriel(?:le)?|bimensuel(?:le)?)(?![a-zäöüéè]))';
+  // Between a price and its period: a footnote mark ("€9.99¹ per month") and whom it is per ("€8 per user / month").
+  const PERIOD = '(?:\\s?[*†‡\\u2070\\u00b9\\u00b2\\u00b3\\u2074-\\u207e]{1,3}){0,2}(?:\\s?(?:per|p\\.|pro|par|\\/)\\s?(?:user|seat|person|member|persoon|gebruiker|lid|utilisateur|personne|membre|nutzer|benutzer|mitglied)(?![a-zà-ÿ]))?' +
+    '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(month|mo|maand|mnd|mois|monat|year|yr|jaar|an|année|jahr|week|semaine|woche|4 weken|4 weeks|4 semaines|4 wochen|vier wochen|quarter|kwartaal|trimestre|quartal|day|dag|jour|tag)(?![a-zéäöü])|\\s(monatlich|jährlich|wöchentlich|vierteljährlich|täglich|vierwöchentlich|zweiwöchentlich|halbjährlich|monthly|yearly|annually|weekly|daily|quarterly|bi-?weekly|fortnightly|four-?weekly|maandelijks|jaarlijks|wekelijks|dagelijks|driemaandelijks|vierwekelijks|tweewekelijks|mensuel(?:le)?|annuel(?:le)?|hebdomadaire|quotidien(?:ne)?|trimestriel(?:le)?|bimensuel(?:le)?)(?![a-zäöüéè]))';
   const RE_PRICE_PERIOD = R(PRICE + PERIOD);
   const RE_PERIOD_AT = R('^' + PERIOD, 'i');   // not global: a global regex used with exec() keeps its position between pages
   // Intro prices: "€0,01 (was €21,99) for the first year, with a 3-year term; you pay €45,99 today".
@@ -126,6 +176,7 @@
       thousands group ("1.800", "12,345") unless the number starts with 0 ("0,500" is a half). "19,-" / "19.–" are whole. */
   function parseAmount(s) {
     s = String(s).replace(/[\s   '’]/g, '').replace(/(?:,-|[.,][-–])$/, '');
+    if (RE_RAISED_CENTS.test(s)) return Math.round(parseAmount(s.slice(0, -2)) * 100 + supValue(s.slice(-2))) / 100;
     const hasDot = s.indexOf('.') >= 0, hasComma = s.indexOf(',') >= 0;
     if (hasDot && hasComma) {
       const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ',';
@@ -146,8 +197,18 @@
     '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON',
     bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF',
     kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
+  // "kr" beside a number (and "199:-") is a krone whose country only the page's language can say. XKR is "a krone, which one is not said"; it is shown as "kr".
+  const KRONE_BY_LANG = { sv: 'SEK', da: 'DKK', nb: 'NOK', nn: 'NOK', no: 'NOK', is: 'ISK' };
+  function kroneFor(lang) { return KRONE_BY_LANG[String(lang || '').slice(0, 2).toLowerCase()] || 'XKR'; }
+  let KRONE = 'XKR';   // the krone of the page being analysed; set only while inKrone runs
+  function inKrone(code, fn) {
+    const before = KRONE;
+    KRONE = /^(?:SEK|DKK|NOK|ISK)$/.test(code) ? code : before;
+    try { return fn(); } finally { KRONE = before; }
+  }
   function currencyOfToken(tok) {
     const t = String(tok).toLowerCase().replace(/[\s.]/g, '');
+    if (t === 'kr' || t === ':') return { currency: KRONE, ambiguous: KRONE === 'XKR' };
     if (t === '$') return { currency: 'USD', ambiguous: true };
     if (t === 'kronen' || t === 'kroner' || t === 'kronor') return { currency: CUR_CODES[t], ambiguous: true };
     return CUR_CODES[t] ? { currency: CUR_CODES[t], ambiguous: false } : null;
@@ -155,12 +216,12 @@
   const RE_NUM_IN = new RegExp(NUM);
   /** One price from a regex match of RE_PRICE inside s: { amount, currency, quote, index, ambiguous?, negative? } or null.
       A minus right in front of the amount or after the symbol ("-€5", "€-5", "−5,00 €") makes it negative: a credit, not a charge. */
-  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)([€£$])(\d{2})$/;
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)[\u0020\u00a0\u202f\u2009]?([€£$])[\u0020\u00a0\u202f\u2009]?(\d{2}|[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{2})$/;
   function priceFromMatch(m, s) {
     const cmp = RE_COMPACT_PRICE.exec(m[0]);   // "19€99" is 19.99: major and minor units around the symbol
     const nm = cmp ? { 0: cmp[1], index: 0 } : RE_NUM_IN.exec(m[0]);
     if (!nm) return null;
-    let amount = cmp ? parseAmount(cmp[1]) + Number(cmp[3]) / 100 : parseAmount(nm[0]);
+    let amount = cmp ? Math.round(parseAmount(cmp[1]) * 100 + centsOf(cmp[3])) / 100 : parseAmount(nm[0]);
     if (!isFinite(amount)) return null;
     const tok = cmp ? cmp[2] : (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s\-−]/g, '');
     const cur = currencyOfToken(tok);
@@ -173,18 +234,118 @@
     if (negative) out.negative = true;
     return out;
   }
+  // One quote is parsed by several detectors in a row, so the answers for short texts are kept (a copy is handed out: callers move its index).
+  const PRICE_MEMO = new Map(), PRICES_MEMO = new Map();
   function parsePrice(s) {
     s = String(s || '');
+    const key = s.length <= 80 ? KRONE + s : '';
+    if (key && PRICE_MEMO.has(key)) { const kept = PRICE_MEMO.get(key); return kept && Object.assign({}, kept); }
     const m = RE_PRICE_1.exec(s);
-    return m ? priceFromMatch(m, s) : null;
+    const out = m ? priceFromMatch(m, s) : null;
+    if (key) { if (PRICE_MEMO.size >= 600) PRICE_MEMO.clear(); PRICE_MEMO.set(key, out && Object.assign({}, out)); }
+    return out;
   }
-  /** Every price in a text, in order (same shape as parsePrice). */
-  function findPrices(s) {
+  // "€6.99 €4.99" with nothing but space or an arrow between is one offer whose price came down: the later, lower one is what you pay.
+  /** The price a label asks: its first price, or the lower one written right behind it. */
+  function offerPrice(s) {
     s = String(s || '');
+    let p = parsePrice(s);
+    for (let k = 0; p && k < 4; k++) {
+      const from = p.index + p.quote.length, rest = s.slice(from, from + 120);
+      if (!/^[\s>→»]{0,4}\S*\d/.test(rest)) break;   // no second price right behind the first
+      const next = parsePrice(rest);
+      if (!next || !RE_ONE_OFFER.test(rest.slice(0, next.index)) || next.currency !== p.currency || !(next.amount > 0) || !(next.amount < p.amount)) break;
+      const tail = rest.slice(next.index + next.quote.length);
+      if (RE_NOT_PRICE_AFTER.test(tail) || RE_PER_AFTER.test(tail)) break;
+      next.index += p.index + p.quote.length;
+      p = next;
+    }
+    return p;
+  }
+
+  // ---- what the two page readers share: raised digits, and the edges between boxes --------------------------------------------
+  const BOX_MARK = '\u2002';   // between two boxes whose digits must not be read as one number (the money grammar never crosses it)
+  const RE_RAISED_CENTS = /[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{2}$/;
+  const SUP_DIGITS = '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079';
+  function supValue(two) { return SUP_DIGITS.indexOf(two[0]) * 10 + SUP_DIGITS.indexOf(two[1]); }
+  function centsOf(two) { return /^\d/.test(two) ? Number(two) : supValue(two); }
+  const RE_RAISED_RUN = /^[(\[]?\d{1,2}(?:\s?,\s?\d{1,2})*[)\]]?$/;
+  const RE_ENDS_WHOLE = /(?:^|[^\d.,\u2019'])(?:\d{1,3}(?:[.,\u2019' \u00a0\u202f]\d{3})+|\d+)\s?(?:€|£|\$)?$/;
+  const RE_ENDS_AMOUNT = /(?:\d|,-|\.–|\d\s?(?:€|£|\$|EUR|CHF|kr))$/i;
+  /** What a reader writes for a raised or much smaller run that follows `before` (the text so far). Two raised digits glued to a whole amount are
+      cents; one digit, two after an amount that has cents, a linked, bracketed or spaced number is a footnote mark, kept as a superscript.
+      -> { text, glue } (glue: drop the white space before it) or null when the run is left as the page has it. */
+  function raisedText(before, run, isNote, spaced) {
+    const tail = String(before || '').replace(/\s+$/, '');
+    const r = String(run || '').trim();
+    spaced = spaced || tail.length !== String(before || '').length;
+    if (/^[€£]\s?\d{2}$/.test(r)) return RE_ENDS_WHOLE.test(tail) && !/[€£$]$/.test(tail) && !spaced ? { text: r.replace(/\s/g, ''), glue: true } : null;
+    if (!RE_RAISED_RUN.test(r)) return null;
+    const afterSup = /[\u2070\u00b9\u00b2\u00b3\u2074-\u2079\u207e]$/.test(tail);
+    if (!afterSup && !RE_ENDS_AMOUNT.test(tail)) return null;
+    const sup = r.replace(/\d/g, function (d) { return SUP_DIGITS[Number(d)]; }).replace(/[(\[]/g, '\u207d').replace(/[)\]]/g, '\u207e').replace(/\s/g, '');
+    const whole = !afterSup && RE_ENDS_WHOLE.test(tail) && !/[.,]\d{1,2}\s?(?:€|£|\$)?$/.test(tail);
+    const two = /^\d{2}$/.test(r);
+    if (two && whole && !isNote && !spaced) return { text: sup, glue: true };
+    // a footnote: kept apart where gluing would turn it into cents or into the run before it
+    return { text: (spaced || afterSup || (two && whole) ? ' ' : '') + sup, glue: false };
+  }
+  const RE_PRICE_WITH_CENTS = /^\d{1,3}(?:[.,\u00a0\u202f ]\d{3})*[.,]\d{2}(?!\d)/;
+  /** The separator between two inline pieces: nothing, unless the join cannot be inside a word or a number. */
+  function inlineGap(a, b) {
+    if (/\p{Ll}/u.test(a) && /\p{Lu}/u.test(b[0])) return ' ';       // "an" + "Dès"
+    if ((/\p{L}/u.test(a) && /\d/.test(b[0])) || (/\d/.test(a) && /\p{L}/u.test(b[0]))) return ' ';   // "Adulte" + "24"
+    if ((/[\p{L})\]%]/u.test(a) && /[€$£+]/.test(b[0])) || (/[€$£]/.test(a) && /\p{L}/u.test(b[0]))) return ' ';   // "shards" + "€4.99", "9,99 €" + "per"
+    if ((a === '.' && /\p{Lu}/u.test(b[0])) || (/[,;:!?]/.test(a) && /\p{L}/u.test(b[0]))) return ' ';   // "price." + "Cancel"; not "9" + ",99", "1." + "5" or "shop." + "example"
+    return '';
+  }
+  /** What goes between `before` (the text so far) and `next`, a piece from another element or box.
+      edge: { block: a box boundary lies between, spaced: only white space stands between them, hard: that space is a no-break one }.
+      -> ' ', '' or BOX_MARK (which replaces the white space before it). A number at the end of one box and three digits (or a symbol and an amount)
+      at the start of the next are a count and a price, not a thousands number; "2 <span>298</span>" in running text stays one number. */
+  function boxGap(before, next, edge) {
+    if (!before || !next) return '';
+    const a = before.trimEnd(), b = next.trimStart();
+    if (!a || !b) return '';
+    const touching = a.length === before.length && b.length === next.length && !edge.block;
+    if (/\d$/.test(a) && (/^\d{3}(?!\d)/.test(b) || /^[€£$]\s?\d/.test(b))) {
+      if (edge.block || (edge.spaced && !edge.hard)) return BOX_MARK;
+      if (touching && (/^[€£$]/.test(b) || (RE_PRICE_WITH_CENTS.test(b) && /(?:^|[^\d.,])\d{1,3}$/.test(a)))) return BOX_MARK;
+      return '';
+    }
+    if (!touching) return '';
+    // a whole number next to a complete price is a quantity or a name's last figure, never more digits of that price ("1" + "9.99 €")
+    if (/\d$/.test(a) && RE_PRICE_WITH_CENTS.test(b) && /(?:^|[^\d.,])\d{1,3}$/.test(a)) return ' ';
+    return inlineGap(a[a.length - 1], b);
+  }
+
+  /** The readers mark crossed-out words with U+0003 ... U+0004 while they put a text together. -> { text without the marks, struck: [[from, to]] }. */
+  function liftStruck(t) {
+    if (t.indexOf('\u0003') < 0) return { text: t, struck: [] };
+    const parts = t.split(/([\u0003\u0004])/), struck = [];
+    let out = '', from = -1;
+    for (let i = 0; i < parts.length; i++) {
+      if (parts[i] === '\u0003') from = out.length;
+      else if (parts[i] === '\u0004') { if (from >= 0) struck.push([from, out.length]); from = -1; }
+      else out += parts[i];
+    }
+    return { text: out, struck: struck };
+  }
+
+  /** Every price in a text, in order (same shape as parsePrice). page.krone: the krone of the page the text is from. */
+  function findPrices(s, page) {
+    if (page && page.krone) return inKrone(page.krone, function () { return findPrices(s); });
+    s = String(s || '');
+    if (!/\d/.test(s)) return [];
+    const key = s.length <= 400 ? KRONE + s : '';
+    const fresh = function (list) { return list.map(function (p) { return Object.assign({}, p); }); };
+    if (key && PRICES_MEMO.has(key)) return fresh(PRICES_MEMO.get(key));
     const re = new RegExp(RE_PRICE.source, 'gi'), out = [];
     let m, k = 0;
     while ((m = re.exec(s)) && k++ < 500) { const p = priceFromMatch(m, s); if (p) out.push(p); }
-    return withAltReadings(s, out);
+    const all = withAltReadings(s, out);
+    if (key) { if (PRICES_MEMO.size >= 200) PRICES_MEMO.clear(); PRICES_MEMO.set(key, fresh(all)); }
+    return all;
   }
   // "90 €2 GB", "Pay 90€2": a number, then a currency symbol stuck to a second number. The first may be the price ("90 €") with "2 GB" after it, or a
   // quantity in front of the price "€2". Nothing in the words settles it (a counted noun after the second number would: "2 €30 tickets"), so both are
@@ -288,6 +449,69 @@
     '|\\d[\\d.,]* (?:(?:andere|weitere) )?(?:personen|leute|menschen|nutzer|kunden|käufer|spieler|reisende|besucher|gäste|kundinnen und kunden) (?:haben|hat) [^.!?]{0,40}(?:gekauft|bestellt|gebucht|reserviert|erworben)' +
     '|(?:heute |bereits |schon )*\\d+ ?(?:mal|x|-mal|-fach) (?:gebucht|gekauft|bestellt)(?: (?:heute|in den letzten|in der letzten))?|in \\d+ warenkörben|\\d+ (?:verkauft|gekauft|bestellt|gebucht) (?:in den|innerhalb|in der|heute)[^.!?]{0,20}(?:letzten|stunden?|tag|woche)');
 
+  // The same three claims in the looser wording of real shops. Weaker proof than the lists above, so always a hint (severity 1), never a reason to pause.
+  // A page without any of these words skips the lists.
+  const START = '(?:^|[\\n.!?:]\\s?)';
+  const RE_SCARCITY_SOFT = R(
+    '(?:only|just):? (?:a )?(?:very )?(?:few|handful)(?: more)?(?: of (?:this|these|them))? (?:[a-z]+ ){0,2}?(?:left|remaining|available|in stock)' +
+    '|(?:fewer|less) than (\\d{1,2})' + NOT_TIME + ' (?:[a-z]+ )?(?:left|remaining|available|in stock)|(?:only|just):? (\\d{1,2})' + NOT_TIME + ' (?:[a-z]+ ){0,2}?in stock' +
+    '|(\\d{1,2}) (?:items?|units?|pieces?|pairs?|copies|seats?|tickets?|rooms?|spots?|products?) (?:left|remaining)|' + START + '(\\d{1,2}) left(?=\\s?(?:$|[\\n!.,]))|(?:only|just) one (?:[a-z]+ ){0,2}?(?:left|remaining|in stock)' +
+    '|(?:low|limited) (?:in |on )?(?:stock|quantit(?:y|ies)|suppl(?:y|ies))|stock(?: is)?(?: running| very)? low|sell(?:s|ing)? out (?:very |so )?(?:fast|quick(?:ly)?|soon)|last (?:items?|pieces?|pairs?|units?|one|\\d{1,2}) in stock' +
+    '|(?:nog |maar |slechts )+(?:een paar|enkele|weinig) (?:[a-z]+ ){0,2}?(?:over|beschikbaar|op voorraad|vrij)|minder dan (\\d{1,2})' + NOT_TIME + ' (?:[a-z]+ )?(?:over|beschikbaar|op voorraad)|(?:lage|beperkte|weinig) voorraad|beperkt (?:op voorraad|beschikbaar|leverbaar)|snel uitverkocht|nog (?:maar )?één (?:[a-z]+ )?(?:over|op voorraad|beschikbaar)' +
+    '|(?:plus|reste) que quelques [a-zéèàê]+|(?:il )?(?:n\'en )?reste (?:plus )?quelques [a-zéèàê]+|moins de (\\d{1,2})' + NOT_TIME + ' (?:[a-zéèàê]+ )?(?:restante?s?|disponibles?|en stock)|stock (?:faible|bas|réduit)|quantités? limitées?|bientôt épuisée?s?|(?:part|partent|se vend|se vendent) (?:très )?vite|derniers? (?:exemplaires?|produits?)' +
+    '|nur (?:noch )?(?:wenige|einige|ein paar) (?:[a-zäöüß]+ ){0,2}?(?:auf lager|verfügbar|übrig|vorrätig|frei)|weniger als (\\d{1,2})' + NOT_TIME + ' (?:[a-zäöüß]+ )?(?:auf lager|verfügbar|übrig|vorrätig)|(?:begrenzte|limitierte) (?:stückzahl|menge|anzahl)|schnell (?:ausverkauft|vergriffen)|wenige? auf lager|nur noch eine?[ns]? (?:[a-zäöüß]+ )?(?:auf lager|verfügbar|übrig|vorrätig)');
+
+  gate('scarcity_soft', RE_SCARCITY_SOFT, R('\\bleft\\b|remaining|in stock|\\bfew |handful|(?:low|limited) (?:in |on )?(?:stock|quantit|suppl)|stock[ a-z]{0,12} low|sell(?:s|ing)? out|than \\d|(?:only|just) one ' +
+    '|een paar|enkele|weinig|minder dan|(?:lage|beperkte) voorraad|beperkt (?:op|beschik|lever)|snel uitverkocht|nog (?:maar )?één|quelques|moins de|stock (?:faible|bas|réduit)|quantités? limit|bientôt épuis|vite|derniers? (?:ex|prod)' +
+    '|(?:wenige|einige|ein paar) |wenige? auf lager|weniger als|(?:begrenzte|limitierte) |schnell (?:aus|ver)|nur noch eine?', 'i'));
+
+  // Other shoppers as pressure: how many look, bought or have it in the basket, and the running feed of "someone in <place> just bought".
+  const N_MANY = '\\d[\\d.,]*\\+?', SOON = '(?:today|this hour|per (?:day|hour)|this week|(?:in )?(?:the )?(?:last|past) (?:few |\\d{1,2} )?(?:minutes?|mins?|hours?|hrs?)|(?:in )?(?:the )?(?:last|past) (?:few |\\d )?(?:days?|week))';
+  const AGO = '(?:(?:\\d{1,2}|an?|few) ?(?:sec(?:ond)?s?|min(?:ute)?s?|hours?|hrs?) ago|just now)', PLACE = '[^.!?\\n]{2,50}?';
+  const WHO_EN = '(?:people|persons?|users?|customers?|shoppers?|visitors?|others?|buyers?|guests?)', GOT_EN = '(?:bought|purchased|ordered|booked)';
+  const RE_CROWD = R(
+    N_MANY + '(?: (?:other )?' + WHO_EN + ' (?:(?:have|has|are|is|also|just|already|currently|recently) )*(?:viewed|viewing|looked at|looking at|watching|eyeing|seeing|considering|added|bought|purchased|ordered)[^.!?\\n]{0,45}?(?:this|item|product|cart|basket|bag|right now|today|recently|' + SOON + ')' +
+      '| (?:other )?' + WHO_EN + ' (?:have|has) (?:this|it)(?: item| product)? in (?:their|the) (?:shopping )?(?:cart|basket|bag)' +
+      '| (?:items? |units? )?(?:viewed|sold|' + GOT_EN + '|added to (?:cart|basket|bag)) ' + SOON +
+      '| (?:andere )?(?:mensen|personen|klanten|bezoekers|anderen|kopers|shoppers) (?:hebben|hadden) [^.!?\\n]{0,45}?(?:bekeken|gekocht|besteld|geboekt|toegevoegd|in (?:hun|de|het) (?:winkelwagen|winkelmand(?:je)?))' +
+      '| ?(?:keer|x|maal) (?:bekeken|gekocht|verkocht|besteld) (?:vandaag|deze week|in (?:de|het) (?:laatste|afgelopen) (?:\\d{1,2} )?(?:uur|uren|minuten|dagen|dag|week))' +
+      '| (?:autres )?(?:personnes|clients|visiteurs|acheteurs|internautes) (?:ont|viennent de|viennent d\')(?: déjà| aussi)? ?(?:vu|consulté|regardé|acheté|commandé|ajouté|acheter|commander)[^.!?\\n]{0,45}?(?:cet?(?:te)?|article|produit|panier|aujourd\'hui|récemment)' +
+      '| (?:autres )?(?:personnes|clients) ont [^.!?\\n]{0,30}?dans leur panier' +
+      '| (?:andere )?(?:personen|leute|kunden|nutzer|besucher|käufer) haben [^.!?\\n]{0,45}?(?:angesehen|angeschaut|im warenkorb|in den warenkorb)| ?(?:mal|-mal|x) (?:angesehen|verkauft) (?:heute|in den letzten))' +
+    '|in ' + N_MANY + ' other (?:carts|baskets|bags)|(?:viewed|sold|ordered|booked|' + GOT_EN + '|added to (?:cart|basket|bag)) ' + N_MANY + ' ?(?:times?|x) ' + SOON +
+    '|' + GOT_EN + ' by ' + N_MANY + ' ' + WHO_EN + '|last (?:purchased?|bought|ordered)(?: was)? (?:' + AGO + '|(?:at [\\d:apm. ]{3,8} )?today)' +
+    '|(?:someone|somebody|one customer|a (?:customer|shopper|visitor)|shopper) (?:in|from|near) ' + PLACE + ' (?:has )?(?:just |recently )?(?:' + GOT_EN + '|viewed)|(?:someone|somebody|one customer|a (?:customer|shopper)) (?:has )?just ' + GOT_EN +
+    '|(?:in|from|near) ' + PLACE + ' (?:(?:has )?(?:just|recently) (?:' + GOT_EN + '|made a purchase)|' + GOT_EN + ' [^.!?\\n]{0,90}?' + AGO + ')' +
+    '|vandaag (?:al )?' + N_MANY + ' ?(?:keer|x|maal) (?:bekeken|gekocht|verkocht|besteld)' +
+    '|(?:iemand|een (?:klant|bezoeker)) (?:uit|in|van) ' + PLACE + ' (?:(?:kocht|bestelde|boekte) (?:net|zojuist|zonet|dit|deze|een)|heeft [^.!?\\n]{0,60}?(?:gekocht|besteld|geboekt))|(?:laatst|voor het laatst) (?:gekocht|besteld|verkocht|geboekt) \\d{1,2} (?:seconden|minuten|minuut|uur) geleden' +
+    '|(?:vue?s?|consultée?s?|achetée?s?|vendue?s?|commandée?s?|réservée?s?) ' + N_MANY + ' fois (?:aujourd\'hui|cette semaine|au cours des|ces dernières|dans les dernières)' +
+    '|(?:quelqu\'un|une? (?:client|cliente|visiteur)) (?:à|de|en|au|du) ' + PLACE + ' (?:vient (?:d\'acheter|de commander|de réserver)|a (?:acheté|commandé|réservé))|derni(?:er|ère) (?:achat|commande|réservation) il y a \\d{1,2} (?:secondes?|minutes?|heures?)' +
+    '|heute (?:schon |bereits )?' + N_MANY + ' ?(?:mal|-mal|x) (?:angesehen|verkauft)' +
+    '|(?:jemand|eine? (?:kunde|kundin)) (?:aus|in) ' + PLACE + ' (?:hat|kaufte|bestellte|buchte) [^.!?\\n]{0,70}?(?:gekauft|bestellt|gebucht|vor \\d{1,2} (?:sekunden|minuten|stunden?))|(?:zuletzt (?:gekauft|bestellt|gebucht)|letzter kauf|letzte bestellung) vor \\d{1,2} (?:sekunden|minuten|stunden?)');
+  gate('crowd', RE_CROWD, R('\\d\\+? ?(?:other |andere |autres )?(?:people|persons?|users?|customers?|shoppers?|visitors?|others?|buyers?|guests?|items?|units?|viewed|sold|added to|bought|purchased|ordered|booked|times?|x|mensen|personen|klanten|bezoekers|anderen|kopers|keer|maal|personnes|clients|visiteurs|acheteurs|internautes|fois|leute|kunden|nutzer|besucher|käufer|-?mal|carts|baskets|bags)(?![a-z])' +
+    '|someone|somebody|one customer|a (?:customer|shopper|visitor)|shopper|(?:just|recently) (?:bought|purchased|ordered|booked|made a)|(?:bought|purchased|ordered|booked) [^.!?\\n]{0,90}?(?:ago|just now)|last (?:purchase|bought|ordered)' +
+    '|iemand|een (?:klant|bezoeker)|laatst (?:gekocht|besteld|verkocht|geboekt)|quelqu|une? (?:client|visiteur)|derni(?:er|ère) (?:achat|commande|réservation)|jemand|eine? kund|zuletzt|letzte', 'i'));
+
+  // A clock with its units written out and running seconds ("ends in 03 hrs 25 mins 22 sec", "2 Days 04:43:35"), and a discount that hangs on a clock.
+  const LONG_CLOCK = '(?:(?:\\d{1,3} ?(?:days?|dagen|dag|jours?|tagen?)[ :,]{0,3})?\\d{1,2} ?(?:hours?|hrs?|h|uur|u|heures?|stunden?|std)\\.?[ :,]{0,3}\\d{1,2} ?(?:minutes?|mins?|m|minuten)\\.?[ :,]{0,3}\\d{1,2} ?(?:seconds?|secs?|s|seconden|secondes?|sekunden?|sek)(?![a-z])|\\d{1,3} ?(?:days?|dagen|jours?|tagen?) ?\\d{1,2}:\\d{2}(?::\\d{2})?)';
+  const RE_LONG_COUNTDOWN = R(
+    '(?:ends?|ending|expires?|expiring|closes?|time left|remaining|until the (?:offer|sale|deal) ends|eindigt|verloopt|stopt|nog|se termine|expire|prend fin|il reste|endet|läuft ab|noch)(?: (?:in|over|binnen|dans|nach))?[: ]{0,3}' + LONG_CLOCK +
+    '|' + LONG_CLOCK + ' ?(?:left|remaining|to go|resterend|te gaan|restante?s?|verbleibend|übrig)|(?:sale|offer|deal) ends (?:once|when) (?:the )?(?:timer|counter|clock|countdown) (?:hits|reaches) zero');
+  const RE_BUY_WITHIN = R('(?:order|buy|purchase|check ?out|activate|bestel(?:len)?|koop|commandez|achetez|bestelle?n?|kaufe?n?)[^.!?\\n]{0,24}? (?:within|in|binnen|dans|innerhalb)(?: the next| de volgende| les prochaines| von)? (?:' + TIMER + ')');
+  gate('long_countdown', RE_LONG_COUNTDOWN, /\d ?(?:s|secs?|seconds?|sek\w*|seconden|secondes?)(?![a-z])|\d[ \u00a0\u202f]?(?:days?|dagen|jours?|tagen?)[ \u00a0\u202f]?\d{1,2}:\d{2}|(?:hits|reaches)[ \u00a0\u202f]zero/i);
+  gate('buy_within', RE_BUY_WITHIN, /(?:within|in|binnen|dans|innerhalb)[^.!?\n]{0,20}?[ \u00a0\u202f]\d/i);
+  const RE_PRICE_CUT = R('%|\\d ?off\\b|discount|\\bfree\\b|gratis|korting|remise|réduction|rabatt|gratuit|kostenlos', 'i'), RE_ARRIVES = R('deliver|dispatch|\\bships?\\b|shipping|arriv|tomorrow|next day|bezorg|geleverd|lever|morgen|verzend|livr|expédi|demain|liefer|versand|zustell', 'i');
+
+  // A no that has to insult itself without naming money first: "No thanks, I hate cool stuff", "I don't like discounts", "Nee, ik hou niet van cadeaus".
+  // Only on the button or link itself: in running text these are ordinary sentences.
+  const GOOD_OFFER = '(?:[a-z0-9%]+ ){0,3}?(?:discounts?|deals?|offers?|coupons?|vouchers?|promotions?|gifts?|savings?|\\d{1,2} ?% off|lucky|fun|to (?:save|win|look (?:my best|good)|protect|be (?:safe|healthy|smart)))';
+  const RE_SHAME_SOFT = R(
+    '^\\W*(?:(?:no|nah|nope),? ?(?:thanks|thank you)?[,.!;:\\s-]*)?(?:i|we) (?:don\'t|do not) (?:want|like|need|feel) ' + GOOD_OFFER + '|^\\W*(?:no|nah|nope),? ?(?:thanks|thank you)?[,.!;:\\s-]*(?:i|we) (?:really )?(?:hate|despise|can\'t stand|love (?:chaos|wasting|paying|losing))(?![a-z])' +
+    '|^\\W*(?:no|nah|nope),? ?(?:thanks|thank you)?[,.!;:\\s-]*(?:i\'d|i would|i|we)(?: rather| prefer(?: to)?|\'ll) (?:pay (?:more|extra|double|for shipping)|stay (?:broke|poor|unprotected|behind)|lose|struggle|not (?:win|save|know)|do it the hard way|skip this (?:great|amazing|awesome|incredible))' +
+    '|^\\W*(?:nee|neen),? ?(?:bedankt|dank je|dank u|dankjewel)?[,.!;:\\s-]*ik (?:haat|heb een hekel aan|hou niet van|wil geen|win liever niet)(?: [a-zé]+){0,2}? ?(?:cadeau\\w*|korting\\w*|acties?|leuke \\w+|extra\'s|plezier|kans\\w*|winnen|besparen)' +
+    '|^\\W*non,? ?(?:merci)?[,.!;:\\s-]*je (?:déteste|n\'aime pas|ne veux pas)(?: [a-zéèêàç\']+){0,3}? ?(?:cadeaux?|surprises?|offres?|réductions?|remises?|gagner|économiser|chance)' +
+    '|^\\W*nein,? ?(?:danke)?[,.!;:\\s-]*ich (?:hasse|mag keine?|will keine?n?|gewinne ungern)(?: [a-zäöüß]+){0,2}? ?(?:geschenke?|rabatte?|überraschung\\w*|gutscheine?|spaß|vorteile?|gewinnen|sparen)', 'i');
+
   // ------------------------------------------------------------------------------------------------------------
   // P2  Pre-ticked extras, drip pricing, hidden fees
   // ------------------------------------------------------------------------------------------------------------
@@ -363,9 +587,9 @@
 
   const RE_SHAME = R(
     '(?:no|nah|nope),? ?(?:thanks|thank you)?[,.!;:\\s-]*(?:i|i\'d|i\'ll|i\'m|we) (?:[a-z\']+ ){0,5}?(?:sav(?:e|ing|ings)|discounts?|deals|money|full price|pay(?:ing)? more|overpay(?:ing)?|free (?:stuff|shipping|gifts?)|bargains?|protect(?:ed|ion)?|unprotected|safe(?:ty)?|risk|miss(?:ing)? out|better|smarter|healthy|healthier|success|uninformed|care)' +
-    '|(?:nee|neen),? ?(?:bedankt|dank je|dank u|dankjewel)?[,.!;:\\s-]*(?:ik|wij|we) (?:[a-zé\']+ ){0,5}?(?:korting|voordeel|bespar\\w*|geld|volle prijs|volle pond|te veel|meer betalen|gratis|bescherm\\w*|onbeschermd|veilig\\w*|risico|mislopen|missen|beter|slimmer|gezond\\w*)' +
+    '|(?:nee|neen),? ?(?:bedankt|dank je|dank u|dankjewel)?[,.!;:\\s-]*(?:ik|wij|we) (?:[a-zé\']+ ){0,5}?(?:korting|voordeel|bespar\\w*|geld|volle prijs|volle pond|te veel|meer betalen|gratis|bescherm\\w*|onbeschermd|veilig\\w*|risico|mislopen|missen|beter|slimmer|gezond\\w*|(?:goede|mooie|leuke) (?:deals|aanbiedingen))' +
     '|non,? ?(?:merci)?[,.!;:\\s-]*(?:je |j\'|nous )(?:[a-zéèêàç\']+ ){0,5}?(?:économi\\w+|réductions?|remises?|promos?|bonnes affaires|argent|plein tarif|prix fort|payer plus|trop cher|gratuit\\w*|protég\\w+|protection|sécurité|risque|rater|manquer|mieux|malin|santé|avantages?)' +
-    '|nein,? ?(?:danke|vielen dank)?[,.!;:\\s-]*(?:ich|wir) (?:[a-zäöüß\']+ ){0,5}?(?:spar\\w*|ersparnis|rabatt\\w*|vorteil\\w*|vollen? preis|vollpreis|mehr (?:zahlen|bezahlen)|zu viel (?:zahlen|bezahlen)|lieber (?:zahl|bezahl)\\w*|gratis|kostenlos\\w*|schutz|ungeschützt|sicherheit|risiko|verpass\\w*|verzicht\\w*|besser\\w*|schlau\\w*|gesund\\w*|erfolg\\w*|schnäppchen|geschenk\\w*|prämie\\w*|bonus|unwissend|ahnungslos|uninformiert)');
+    '|nein,? ?(?:danke|vielen dank)?[,.!;:\\s-]*(?:ich|wir) (?:[a-zäöüß\']+ ){0,5}?(?:spar\\w*|ersparnis|rabatt\\w*|vorteil\\w*|vollen? preis|vollpreis|mehr (?:zahlen|bezahlen)|zu viel (?:zahlen|bezahlen)|lieber (?:zahl|bezahl)\\w*|gratis|kostenlos\\w*|schutz|ungeschützt|sicherheit|risiko|verpass\\w*|verzicht\\w*|besser\\w*|schlau\\w*|gesund\\w*|erfolg\\w*|schnäppchen|(?:gute|tolle|günstige)[nr]? angebote?|geschenk\\w*|prämie\\w*|bonus|unwissend|ahnungslos|uninformiert)');
   const RE_SHAME_EMO = R(
     '(?:will|would|is going to|\'ll|gonna) (?:(?:be|feel) (?:so |very |really )?(?:sad|alone|lonely|heartbroken|upset|hurt|abandoned)|miss you|cry)' +
     '|voelt zich (?:dan )?(?:zo |erg )?(?:alleen|eenzaam|verdrietig|in de steek gelaten)|se sentira (?:si |très )?(?:seule?|triste|abandonnée?)' +
@@ -384,12 +608,17 @@
     if (RE_SAVE_MONEY_AFTER.test(after)) return false;
     return RE_SAVE_FILE_AFTER.test(after) && RE_FILE_WORDS.test(around(h, 160, 160));
   }
+  // "Continue without a subscription", "Weiter ohne Abo", "Zonder verzekering verder": going on without the offer is a no as well. The whole label has to say
+  // it, and only for a thing that is offered: "Continue without a contract" or "Buy without a subscription" is still a purchase.
+  const GO_ON = '(?:continue|proceed|go on|carry on|keep (?:playing|reading|going)|read on|(?:ga |gewoon )?(?:verder|door)(?:gaan|lezen|spelen)?|poursuivre|continuer|weiter(?:machen|lesen|spielen|gehen)?|fortfahren|fortsetzen)';
+  const OFFERED = '(?:[\\p{L}-]*(?:abonnement|abos?|mitgliedschaft|versicherung|schutz|verzekering|bescherming|lidmaatschap|proefperiode|testphase|probeabo)|subscription|membership|(?:paid |premium )?plan|(?:free )?trial|premium|pro|plus|upgrade|insurance|protection|cover|extras?|extra\'s|add-?ons?|bundle|(?:p[ée]riode d\')?essai|adhésion|assurance|formule|options?|test)';
+  const RE_GO_WITHOUT = R('^\\s*(?:(?:no|nee|non|nein)[,!.]? )?(?:' + GO_ON + ' )?(?:without|zonder|sans|ohne) (?:(?:a|an|any|the|een|un|une|l\'|eine?n?|zus[äa]tzliche[nrs]?|extra) ?)?' + OFFERED + '(?: ' + GO_ON + ')?[\\s.!›»>→]*$', 'iu');
   const RE_DECLINE_START = R('^(?:no|nah|nope|nee|neen|non|skip|maybe later|not now|later|liever niet|nu niet|plus tard|pas maintenant|overslaan|passer|nein|nö|später|vielleicht später|jetzt nicht|nicht jetzt|überspringen|lieber nicht)\\b', 'i');
 
   // ------------------------------------------------------------------------------------------------------------
   // P4  Virtual currency
   // ------------------------------------------------------------------------------------------------------------
-  const UNITS_N = '(?<![\\d.,])(\\d{1,3}(?:[.,\\s]\\d{3})+|\\d+)(?![.,]\\d)';
+  const UNITS_N = '(?<![\\d.,])(\\d{1,3}(?:[.,\\u0020\\u00a0\\u202f\\u2009]\\d{3})+|\\d+)(?![.,]\\d)';
   const UNIT_W = '([a-zà-ÿ][a-zà-ÿ-]{2,19})';
   const BONUS = '(?:\\s?\\+\\s?\\d[\\d.,]*\\s?(?:[a-zà-ÿ-]+!?\\s?){1,3}?)?';   // "+100 bonus shards", "+ 60 Bonus!": shown, not counted (the pack is sold by its headline number)
   const RE_BUNDLE = R(UNITS_N + '\\s?' + UNIT_W + BONUS + '\\s?(?:(?:for|voor|pour|für|à|=|:|-|–|—|·|\\|)\\s?)?(' + PRICE + ')');
@@ -419,6 +648,8 @@
   const DUR_FR = '(\\d{1,2}|un|une|deux|trois|six|douze) (mois|ans?|semaines?)';
   const DUR_DE = '(\\d{1,2}|\\b(?:ein|eine|einen|einem|zwei|drei|vier|sechs|zwölf|achtzehn|vierundzwanzig|sechsunddreißig)\\b) ?-?(monate[n]?|monat|jahre[n]?|jahr|wochen|woche)';
   const RE_NOUN_DE = '(?:mindest(?:vertrags)?(?:laufzeit|dauer|bindung)|erstlaufzeit|vertragslaufzeit|vertragsdauer|laufzeit|bindungsfrist|bindungsdauer|vertragsbindung|bindung)';
+  // A stretch of the same sentence that holds no "not", "never" or "no": "turns into ... a paid plan", but not "does not turn into a paid plan".
+  const GAP = function (n) { return '(?:(?!(?<![a-zà-ÿ])(?:not|never|no|cannot|niet|nooit|geen|pas|jamais|aucune?|nicht|nie|niemals|kein(?:e[nrms]?)?|nothing|niets|rien|nichts)(?![a-zà-ÿ]))[^.!?]){0,' + n + '}'; };
   const RE_MIN_TERM = R(
     'minimum (?:term|duration|period|contract|commitment|subscription)(?: period| term)?(?: is| of|:)? ' + DUR_EN +
     '|' + DUR_EN + ' (?:minimum|commitment|contract|lock-?in)|(?:committed?|commitment|contract|locked in|tied in) (?:for|of) (?:a (?:period|minimum) of )?(?:at least )?' + DUR_EN +
@@ -445,7 +676,15 @@
     '|(?:contrat|abonnement|forfait|adhésion) (?:de|d\'une durée de|pour) ' + DUR_FR +
     '|(?:cannot|can\'t|may not) be (?:cancell?ed|terminated|ended) (?:early|during the (?:first|initial|minimum) (?:term|period))|(?:during|within) the (?:first|initial|minimum) (?:term|period)[^.!?]{0,30}(?:cannot|can\'t|may not) (?:be )?(?:cancel|terminat)' +
     '|(?:tijdens de eerste (?:termijn|periode)|eerste (?:termijn|periode))[^.!?]{0,30}niet (?:vroegtijdig |voortijdig )?(?:worden )?opgezegd|niet (?:vroegtijdig|voortijdig) (?:worden )?opgezegd' +
-    '|ne (?:peut|pourra) pas être résilié\\w* (?:avant|pendant)');
+    '|ne (?:peut|pourra) pas être résilié\\w* (?:avant|pendant)' +
+    // The same meaning built another way: the length of the contract as a noun, a verb of binding yourself, an adjective.
+    '|(?:minimum |initial )?(?:contract|commitment|subscription|membership) (?:length|duration|term|period)(?: is| of| lasts)? ?:? ?(?:at least )?' + DUR_EN +
+    '|(?:commit(?: yourself| yourselves)?|sign up|signed up|tied in|locked in|bound) for (?:at least |a minimum of )?' + DUR_EN +
+    '|(?:minimum|contract|abonnements)duur(?: van| is| bedraagt)? ?:? ?' + DUR_NL + '|(?<![a-z])(?:ver)?bind(?:t|en)?(?: [a-zé]+){1,3} voor (?:minim(?:aal|um) |minstens |ten minste )?' + DUR_NL +
+    '|(\\d{1,2}|een|twee|drie)-?(?:jarige?|maands)(?: [a-z]+)? (?:contract|abonnement|overeenkomst|lidmaatschap|looptijd)' +
+    '|(?:durée|période) (?:minimale|minimum|initiale|d\'engagement|du contrat|de contrat) ?: ?' + DUR_FR + '|(?<![a-zà-ÿ])engagement ?:? ?' + DUR_FR + '(?! (?:de |d\')?(?:garantie|support|assistance))' +
+    '|(?:bindest dich|binden sich|bindet euch|verpflichtest dich|verpflichten sich|bist|sind sie)(?: [a-zäöüß]+){0,2} (?:für|auf) (?:mindestens )?' + DUR_DE + '(?: gebunden)?');
+  gate('min_term', RE_MIN_TERM, /(?:\d|one|two|three|six|twelve|een|één|twee|drie|zes|twaalf|une?|deux|trois|douze|eine?[mn]?|zwei|vier|sechs|zwölf|zehn|zwanzig|dreißig)[ \u00a0\u202f]?-?(?:month|year|week|maand|jaar|jarig|weken|mois|ans?(?![a-z])|semaine|monat|jahr|woche)|annual|annuel|renouvel|renew|jaar(?:lijks|contract|abonnement|lidmaatschap)|jahres|jährlich|cancel|terminat|be[ \u00a0\u202f]ended|opgezegd|opzeg|résili|kündbar|kündig|beende/i);
   const RE_CANCEL_FEE = R(
     'early[- ](?:termination|cancell?ation|exit) (?:fee|charge|penalty)|(?:termination|cancell?ation|exit) (?:fee|charge|penalty)|(?:to |and )avoid (?:a |an |the )?(?:early[- ](?:termination |cancell?ation )?)?(?:fee|penalty|charge)\\b|(?:om |en )(?:een |de )?(?:boete|vergoeding|kosten) te vermijden|(?:pour |et )éviter (?:des |les |une )?(?:frais|pénalités?)' +
     '|remaining (?:months?|instal?ments|payments|term|fees)[^.!?]{0,40}(?:due|payable|charged|billed|owed|invoiced)|(?:pay|charged?|owe|billed)[^.!?]{0,30}(?:remaining|rest of the) (?:months?|term|contract|period)' +
@@ -489,7 +728,20 @@
     '|à (?:l\'issue|la fin|l\'expiration) de (?:la |votre |ta )?(?:période d\'essai|période gratuite|période promotionnelle|l\'essai|essai)[^.!?]{0,80}(?:factur|payant|prélev|débit|automatiquement|€|converti|reconduit)' +
     '|après (?:la |votre )?(?:période d\'essai|période gratuite|l\'essai)[^.!?]{0,80}(?:factur|payant|prélev|débit|automatiquement|€)' +
     // A trial timeline: "Day 7: your account is charged", "Dag 7: we schrijven ... af", "Jour 7 : ... débité"
-    '|(?:on |from )?day \\d{1,2}\\b[^.!?]{0,40}(?:charged|billed|you pay|payment is taken)|(?:op |vanaf )?dag \\d{1,2}\\b[^.!?]{0,40}(?:betaal|aangerekend|afgeschreven|gefactureerd)|(?:au |dès le )?jour \\d{1,2}\\b[^.!?]{0,40}(?:débité|facturé|prélev)');
+    '|(?:on |from )?day \\d{1,2}\\b[^.!?]{0,40}(?:charged|billed|you pay|payment is taken)|(?:op |vanaf )?dag \\d{1,2}\\b[^.!?]{0,40}(?:betaal|aangerekend|afgeschreven|gefactureerd)|(?:au |dès le )?jour \\d{1,2}\\b[^.!?]{0,40}(?:débité|facturé|prélev)' +
+    // Whatever the subject and the word order: something turns into a paid plan, or money is taken after so many days.
+    '|(?<![a-z])(?:turns?|converts?|changes?|rolls?|switch(?:es)?|moves?|becomes?|continues?)(?![a-z])' + GAP(50) + '(?<![a-z])(?:paid|paying|full-price|chargeable) (?:[a-z-]+ ){0,2}(?:plan|subscription|membership|account|contract|version)' +
+    '|(?<![a-z])(?:gaat|gaan|wordt|worden|loopt|verandert|schakelt)(?![a-z])' + GAP(60) + '(?<![a-z])(?:betaald|betaalde|betalend|betalende|gewoon|normaal) (?:[a-z]+ ){0,2}[a-z]*(?:abonnement|lidmaatschap|account|contract|formule|versie)|(?<![a-z])(?:loopt|lopen)(?![a-z])' + GAP(40) + ' door (?:tegen|aan|voor) [^.!?]{0,20}(?:prijs|tarief|€)' +
+    '|(?<![a-zà-ÿ])(?:devien\\w+|passe(?:ra|nt)?|bascule(?:ra|nt)?|se transforme(?:ra)?|se convertit|(?:est|sera) (?:converti|transformé)e?)(?![a-zà-ÿ])' + GAP(50) + '(?:abonnement|formule|offre|compte|adhésion|version)(?: [a-zà-ÿ]+){0,2} payante?s?' +
+    '|(?<![a-zäöüß])(?:geht|gehen|wechselt|wird|werden|wandelt)(?![a-zäöüß])' + GAP(60) + '(?<![a-zäöüß])(?:kostenpflichtige[nrms]?|bezahlte[nrms]?|zahlungspflichtige[nrms]?) (?:[a-zäöüß]+ ){0,1}[a-zäöüß]*(?:abo|abonnement|tarif|vertrag|mitgliedschaft|konto|version)(?![a-zäöüß])' +
+    '|(?:charged|billed|debited)(?![a-z])' + GAP(40) + 'after (?:the |your )?(?:first )?\\d{1,2} days|after (?:the |your )?(?:first )?\\d{1,2} days(?![a-z])' + GAP(60) + '(?:charged|billed|debited)' +
+    '|na (?:de |je |uw )?(?:eerste )?\\d{1,2} dagen(?![a-z])' + GAP(60) + '(?:afgeschreven|aangerekend|gefactureerd|in rekening gebracht)' +
+    '|(?:prélevé|facturé|débité)e?s?(?![a-zà-ÿ])' + GAP(40) + 'après (?:les |vos )?(?:premiers )?\\d{1,2} (?:premiers )?jours|après (?:les |vos )?(?:premiers )?\\d{1,2} (?:premiers )?jours(?![a-z])' + GAP(60) + '(?:prélevé|facturé|débité)' +
+    '|nach (?:den |deinen |ihren )?(?:ersten )?\\d{1,2} tagen(?![a-z])' + GAP(60) + '(?:abgebucht|berechnet|belastet|in rechnung gestellt)');
+  // A trial that simply stops, or turns into something free, converts into nothing: said without a word about paying.
+  const RE_TRIAL_STOPS = R('(?<![a-zà-ÿ])(?:stops?|ends?|expires?|closes?|pauses?|paused|eindigt|stopt|vervalt|verloopt|s\'arrête\\w*|prend fin|se termine\\w*|expire\\w*|endet|erlischt|läuft aus|pausiert)(?![a-zà-ÿ])|(?:free|gratis|gratuite?|kostenlose[nrms]?|kostenfreie[nrms]?) (?:[a-zà-ÿ]+ ){0,2}[a-zà-ÿ]*(?:account|plan|version|versie|formule|compte|konto|tarif|abo|abonnement)(?![a-zà-ÿ])', 'i');
+  const RE_NOTHING_TAKEN = R('(?<![a-zà-ÿ])(?:nothing|niets|rien|nichts)(?: (?:is|will be|gets|wordt|n\'est|ne sera|n\'est jamais|wird|er|you|je|vous|du))* ?(?:charged|billed|debited|taken|afgeschreven|aangerekend|gefactureerd|prélevé|facturé|débité|abgebucht|berechnet|belastet)', 'i');
+  const RE_PAYS = R('(?<![a-zà-ÿ])(?:charg|bill|debit|paid|€|£|betaal|betalend|aangerekend|afgeschreven|gefactureerd|payant|prélev|factur|débit|kostenpflichtig|bezahl|zahlst|abgebucht|berechnet|belastet|jahresabo|umgewandelt)', 'i');
   const RE_THEN_PRICE = R('(?:then|daarna|ensuite|puis|afterwards|after that|nadien|vervolgens|danach|anschließend|im anschluss|hiernach|später|dann|ab dem \\d{1,2}\\. (?:monat|jahr))[^.!?]{0,24}' + PRICE, 'i');
   const RE_CHANNEL = R(
     '(?:only|solely|exclusively|must)[^.!?]{0,30}(?:by (?:phone|telephone|post|mail|letter|registered (?:mail|letter|post)|fax)|in writing|in person|by calling)' +
@@ -656,12 +908,13 @@
   // ------------------------------------------------------------------------------------------------------------
   // Safety: payment demands under threat, impersonation, secrecy
   // ------------------------------------------------------------------------------------------------------------
+  // (the verbs and the words behind an amount share one copy of PRICE each: a pattern over 20 KB is no longer optimised by the regex engine)
   const RE_PAY_DEMAND = R(
-    '\\b(?:pay|betaal|betalen|payez|payer|régler|réglez|voldoe|settle)\\b[^.!?]{0,40}?' + PRICE + '|' + PRICE + '[^.!?]{0,30}(?:to pay|te betalen|à payer|\\bdue\\b|outstanding|openstaand|verschuldigd|impayé)' +
+    '\\b(?:pay|betaal|betalen|payez|payer|régler|réglez|voldoe|settle|zahle|zahlen|zahlt|bezahle|bezahlen|begleiche|begleichen|überweise|überweisen|entrichte|entrichten)\\b[^.!?]{0,40}?' + PRICE +
+    '|' + PRICE + '[^.!?]{0,30}(?:to pay|te betalen|à payer|\\bdue\\b|outstanding|openstaand|verschuldigd|impayé|zu zahlen|zahlbar|fällig|nachzuzahlen|zu begleichen|zu entrichten|ausstehend)' +
     '|(?:outstanding|unpaid|openstaande?|onbetaalde?|impayée?s?) (?:fee|amount|balance|bedrag|kosten|saldo|rekening|montant|frais|solde)' +
     '|(?:customs|import|redelivery|release|clearance|douane|invoer|herbezorg|herlevering|vrijgave|inklarings)[ -]?(?:fees?|duty|duties|charges?|kosten|rechten|vergoeding)' +
     '|frais (?:de |d\')(?:douane|dédouanement|réexpédition|relivraison|livraison supplémentaires?)' +
-    '|\\b(?:zahle|zahlen|zahlt|bezahle|bezahlen|begleiche|begleichen|überweise|überweisen|entrichte|entrichten)\\b[^.!?]{0,40}?' + PRICE + '|' + PRICE + '[^.!?]{0,30}(?:zu zahlen|zahlbar|fällig|nachzuzahlen|zu begleichen|zu entrichten|ausstehend)' +
     '|(?:ausstehende[rn]?|offene[rn]?|unbezahlte[rn]?|fällige[rn]?) (?:betrag|gebühr|gebühren|rechnung|saldo|forderung|zahlung|kosten|summe)|(?:zoll|einfuhr|nachporto|nachgebühr|lager|rücksende|neuzustell|erneute zustell|freigabe|verzollungs|zustell)[- ]?(?:gebühr\\w*|kosten|abgabe\\w*|entgelt|porto)|nachporto|zollgebühr');
   const RE_DEADLINE = R(
     '(?:within|in the next|binnen|dans les?|sous|endéans|innerhalb(?: von| der nächsten| der kommenden)?|in den (?:nächsten|kommenden)) (?:de |les |the )?(\\d{1,3}) ?(min(?:utes?|uten)?|hours?|h|uur|u|heures?|days?|dagen|dag|jours?|stunden?|std|tage[n]?|werktage[n]?)(?![a-z])' +
@@ -757,6 +1010,31 @@
     '(?:your|uw|je|votre|ihr|ihre) (?:computer|pc|device|laptop|phone|apparaat|toestel|telefoon|ordinateur|appareil|téléphone|gerät|rechner|system|systeem|système)[^.!?]{0,40}(?:infected|virus|malware|hacked|locked|blocked|compromised|geïnfecteerd|besmet|gehackt|geblokkeerd|vergrendeld|infecté|piraté|bloqué|verrouillé|infiziert|gehackt|gesperrt)' +
     '|(?:do not|don\'t|niet) (?:close|restart|shut down|sluit|sluiten|herstart)[^.!?]{0,30}(?:this (?:window|page|browser)|dit venster|deze pagina|your computer|je computer|uw computer)|ne (?:fermez|redémarrez|éteignez) pas|nicht (?:schließen|neu starten|ausschalten)' +
     '|(?:ihr|dein|deine|ihre) (?:computer|pc|gerät|handy|smartphone|system|iphone|mac|rechner)[^.!?]{0,40}(?:ist|wurde|wird|sind) (?:infiziert|gesperrt|gehackt|befallen|blockiert|beschädigt)|(?:viren?|trojaner|malware)(?: wurde[n]?)? (?:gefunden|entdeckt|erkannt)|\\b(?:system|sicherheits)warnung|rufen sie (?:sofort )?(?:die )?(?:nummer|hotline|support)');
+  // The same alarm said calmly. No single line proves it, so the parts are counted: the device is locked or infected, viruses were found, do not switch it off.
+  const DEVICE_W = '(?:computer|pc|laptop|device|phone|tablet|mac|iphone|system|toestel|apparaat|telefoon|systeem|ordinateur|appareil|téléphone|système|gerät|handy|smartphone|rechner)';
+  const ALARM_PARTS = [
+    R(L_ + '(?:your|this|uw|je|jouw|dit|deze|votre|ton|cet|ce|ihr|dein|dieser|dieses) ' + DEVICE_W + '[^.!?]{0,25} (?:is|has been|was|werd|est|a été|ist|wurde)[^.!?]{0,20} (?:infected|hacked|locked|blocked|compromised|besmet|geïnfecteerd|gehackt|vergrendeld|geblokkeerd|infecté|piraté|bloqué|verrouillé|infiziert|gesperrt|blockiert|befallen)', 'i'),
+    R('(?:\\d+|virus(?:es|sen)?|viren|malware|spyware|trojans?|trojaner|trojaans\\w*|chevaux? de troie|bedreigingen|threats|menaces|bedrohungen)[^.!?]{0,20}(?:virus(?:es|sen)?|viren|malware|spyware|threats|menaces|bedrohungen|bedreigingen)?[^.!?]{0,20}(?:(?:was|were|has been|have been) (?:found|detected)|gevonden|gedetecteerd|ontdekt|(?:trouvé|détecté)e?s?|gefunden|erkannt|entdeckt)', 'i'),
+    R('(?:do not|don\'t|never) (?:close|restart|shut down|switch off|turn off|ignore)|(?:sluit|herstart|zet) [^.!?]{0,30}niet(?: (?:uit|af|opnieuw))?|ne (?:fermez|redémarrez|éteignez|ferme|redémarre|éteins) pas|n\'éteignez pas|n\'éteins pas|(?:schließen|schalten|starten) sie [^.!?]{0,30}nicht|(?:schließ|schalte?|starte?) [^.!?]{0,30}nicht (?:aus|neu|ab)', 'i')
+  ];
+  // The first two parts always hold one of these words. Looking for them first costs a fraction of the parts themselves, and nearly every page stops there.
+  const RE_ALARM_HINT = /infected|hacked|locked|blocked|compromised|besmet|geïnfecteerd|gehackt|vergrendeld|geblokkeerd|infecté|piraté|bloqué|verrouillé|infiziert|gesperrt|blockiert|befallen|found|detected|gevonden|gedetecteerd|ontdekt|trouvé|détecté|gefunden|erkannt|entdeckt/i;
+  const RE_CALL_US = R(L_ + '(?:call|phone|ring|dial|bel|appelez|appeler|appelle|contactez|rufen sie|ruf|anrufen|telefonisch)' + E_, 'i');
+  // Words about an alarm, not an alarm: an article, a warning, a condition.
+  const RE_REPORTED = R('^\\s*(?:if|when|als|wanneer|si|lorsque|quand|wenn|falls|sobald|once)' + E_ + '|' + L_ + '(?:scammers?|fraudsters?|criminals?|oplichters?|criminelen|escrocs?|arnaqueurs?|betrüger\\w*|kriminelle|says?|said|claims?|zegt|zeggen|beweert|beweren|disent|dit que|prétend\\w*|behaupte\\w*|sagt|sagen|fake|false|nep|valse|faux|fausse|falsche\\w*)' + E_, 'i');
+  // "Enter your card to receive the money": a card number and its code only ever take money. Money, not an order, a letter or a code.
+  const MONEY_BACK = '(?:money|refund|amount|payment|payout|geld|bedrag|teruggave|terugbetaling|uitbetaling|remboursement|argent|montant|somme|paiement|versement|erstattung|rückerstattung|rückzahlung|betrag|auszahlung|zahlung|[€$£] ?\\d[\\d.,]*|\\d[\\d.,]* ?(?:€|euros?|eur|£|chf|zł|kr))';
+  const RECEIVE_W = '(?:receive|get|claim|collect|ontvangen?|krijgen|innen|recevoir|obtenir|toucher|percevoir|erhalten|bekommen|empfangen)';
+  const RE_CARD_TO_RECEIVE = R(
+    '(?:card|kaart\\w*|carte|karten?\\w*)' + E_ + '[^.!?]{0,40}(?:to|om|pour|um)' + E_ + '[^.!?]{0,30}(?:' + RECEIVE_W + '[^.!?]{0,20}' + MONEY_BACK + '|' + MONEY_BACK + '[^.!?]{0,25}' + RECEIVE_W + ')' +
+    '|(?:you are|you\'re) entitled to (?:a|an|the|your) [^.!?]{0,15}(?:refund|payout|repayment)|(?:u hebt|u heeft|je hebt) recht op (?:een|de|uw|je) [^.!?]{0,20}(?:teruggave|terugbetaling|uitbetaling)|vous avez droit à (?:un|votre) [^.!?]{0,15}(?:remboursement|versement)|(?:sie haben|du hast) anspruch auf (?:eine|die|ihre|deine) [^.!?]{0,20}(?:erstattung|rückerstattung|rückzahlung|auszahlung)', 'i');
+  const RE_RECEIVE_BTN = R('^(?:' + RECEIVE_W + ' (?:(?:my|your|the|mijn|je|uw|de|het|mon|votre|le|la|mein\\w*|dein\\w*|ihr\\w*|die|den|das) )?' + MONEY_BACK + '|' + MONEY_BACK + ' ' + RECEIVE_W + ')' + E_, 'i');
+  const RE_PAY_BTN = R(L_ + '(?:pay|buy|order|subscribe|donate|checkout|place order|betaal|betalen|koop|kopen|bestel\\w*|afrekenen|doneer|payer|payez|acheter|commander|donner|bezahlen|zahlen|kaufen|bestellen|spenden)' + E_, 'i');
+  const RE_CARD_CODE = R(L_ + '(?:cvc|cvv|cv2|cc-csc|security code|beveiligingscode|cryptogramme|code de sécurité|prüfnummer|prüfziffer|sicherheitscode|kartenprüf\\w*)' + E_, 'i');
+  // Money every day from trading, and a promise that it cannot go wrong or a deposit to start. A savings rate per year has neither.
+  const RE_DAILY_GAIN = R('(?:earn|make|profit|verdien\\w*|winst|gagne[rz]?|gagnez|bénéfice|gewinn\\w*|verdiene\\w*)[^.!?]{0,30}(?:[€$£] ?\\d[\\d.,  ]*|\\d[\\d.,  ]* ?(?:€|euros?|£|chf|zł|kr|%))[^.!?]{0,20}(?:(?:a|per|every|each|par|pro|jede\\w*|elke|chaque|am|al) ?(?:day|week|hour|dag|uur|jour|semaine|heure|tag|woche|stunde)|daily|weekly|täglich|wöchentlich|dagelijks)', 'i');
+  const RE_TRADE_W = R(L_ + '(?:trading\\w*|trader|crypto\\w*|krypto\\w*|bitcoin|forex|invest\\w*|belegg\\w*|beleg|placement|bourse|börse\\w*|anlage\\w*|aktien)' + '|trading[- ]?(?:bot|robot)', 'i');
+  const RE_SURE_GAIN = R('(?:guaranteed|risk[- ]?free|no risk|gegarandeerde?|zonder risico|risicoloos|risicovrij|garantie?s?|sans risque|garantierte?\\w*|risikofrei\\w*|ohne risiko)[^.!?]{0,25}(?:profits?|gains?|returns?|income|winst|rendement|opbrengst|inkomen|bénéfices?|revenus?|gewinne?|rendite|einkommen|erträge?)|(?:profits?|gains?|returns?|winst|rendement|bénéfices?|gewinne?|rendite)[^.!?]{0,15}(?:guaranteed|gegarandeerd|garantis?|garantiert)|(?:minimum|minimale|mindest\\w*|first|eerste|premier|erste)[ -]?(?:deposit|storting|inleg|dépôt|versement|einzahlung)|(?:dépôt|versement) (?:minimum|minimal)|mindesteinzahlung', 'i');
   const RE_ANY_PHONE = /(?:\+\d{2,3}[\s.\-/]?\(?\d|\b0[89]00[\s.\-/]?\d|\b0\d{1,3}[\s.\-/]\d{2,3}[\s.\-/]\d{2}|\b0\d{2,4}[\s./-]\d{5,9}\b)/;
   const RE_SEED = R('(?:seed|recovery|secret|backup|mnemonic|herstel|geheime|wallet)[ -]?(?:phrase|zin|woorden|words)|phrase (?:de récupération|secrète|mnémonique)|wiederherstellungs(?:phrase|satz|wörter)|geheime wörter|seed-?phrase|recovery-?phrase|mnemonische|\\b(?:12|24)[ -](?:word|woord|mots|wörter)', 'i');
   const RE_SEED_G = new RegExp(RE_SEED.source, 'gi');
@@ -1140,6 +1418,8 @@
     devicecode: T('Do not enter the code: only use codes you asked for yourself, on your own device.', 'Voer de code niet in: gebruik enkel codes die je zelf aanvroeg, op je eigen toestel.', 'N\'entrez pas le code : n\'utilisez que des codes demandés par vous, sur votre appareil.', 'Gib den Code nicht ein: Nutze nur Codes, die du selbst auf deinem eigenen Gerät angefordert hast.'),
     overask: T('No shop or refund form ever needs your PIN or bank password. Call your bank if unsure.', 'Geen winkel of terugbetaling heeft je pincode of bankwachtwoord nodig. Bel je bank bij twijfel.', 'Aucune boutique ni remboursement n\'a besoin de votre PIN ou mot de passe bancaire. Appelez votre banque.', 'Kein Shop und kein Erstattungsformular braucht deine PIN oder dein Bankpasswort. Ruf im Zweifel deine Bank an.'),
     qr: T('Do not scan it. Open the app or type the address yourself to check your account.', 'Scan hem niet. Open de app of typ zelf het adres om je account na te kijken.', 'Ne le scannez pas. Ouvrez l\'appli ou tapez l\'adresse vous-même pour vérifier votre compte.', 'Scanne ihn nicht. Öffne die App oder tipp die Adresse selbst ein, um dein Konto zu prüfen.'),
+    receive: T('Do not fill in your card. To receive money you only ever give an account number.', 'Vul je kaart niet in. Om geld te ontvangen geef je alleen een rekeningnummer.', 'Ne donnez pas votre carte. Pour recevoir de l\'argent, un numéro de compte suffit.', 'Gib deine Karte nicht ein. Um Geld zu bekommen, reicht immer eine Kontonummer.'),
+    invest: T('Pay nothing and leave no phone number. Nobody can promise a profit.', 'Betaal niets en laat geen telefoonnummer achter. Niemand kan winst beloven.', 'Ne payez rien et ne laissez pas votre numéro. Personne ne peut promettre un gain.', 'Zahl nichts und gib keine Telefonnummer an. Niemand kann einen Gewinn versprechen.'),
     prize: T('You did not win anything. Give no card details.', 'Je hebt niets gewonnen. Geef geen kaartgegevens.', 'Vous n\'avez rien gagné. Ne donnez aucune donnée de carte.', 'Du hast nichts gewonnen. Gib keine Kartendaten an.')
   };
   const SCAM_AFTER = T('Already typed something? Change that password, block your card through your bank\'s stop line, and report the page to your country\'s cybersecurity centre.', 'Al iets getypt? Wijzig dat wachtwoord, blokkeer je kaart via de blokkeerlijn van je bank, en meld de pagina bij het cyberveiligheidscentrum van je land.', 'Déjà tapé quelque chose ? Changez ce mot de passe, bloquez votre carte via la ligne d\'opposition de votre banque, et signalez la page au centre de cybersécurité de votre pays.', 'Schon etwas eingegeben? Ändere dieses Passwort, sperre deine Karte über die Sperrhotline deiner Bank und melde die Seite der Meldestelle deines Landes.');
@@ -1193,12 +1473,122 @@
     // German-speaking Belgium (Ostbelgien): the 24-hour listening line, number checked on telefonhilfe.be, 2026-12-13
     telefonhilfe: { id: 'telefonhilfe', name: 'Telefonhilfe Ostbelgien', contact: '108', url: 'https://www.telefonhilfe.be', lang: 'de' }
   };
-  // Youth lines of the German-speaking countries that do not use 116 111 (Austria and Switzerland answer on 147;
-  // Germany and Luxembourg use the EU 116 111 line). Numbers checked on the services' own sites, 2026-12-13.
-  const YOUTH_LINE = {
-    AT: { id: 'ratauf-draht', role: 'youth', name: 'Rat auf Draht', contact: '147', url: 'https://www.rataufdraht.at' },
-    CH: { id: 'pro-juventute-147', role: 'youth', name: '147 Pro Juventute', contact: '147', url: 'https://www.147.ch' }
+  // ---- One table of help lines per country; core/veto-msg.js and the views read it too ---------------------------
+  // Source: each service's own site or a government/EU page, read 2026-12-22. A row may hold `child` (children and
+  // young people), `abuse` (a child in danger or being hurt: threats, sextortion, grooming) and `crisis` (self-harm,
+  // suicide). `runs116111` records whether 116 111 is known to work there. "Free", "day and night" and hours are said
+  // only where the service's own words or listed hours confirm them. What a row does not name falls back to the
+  // neutral entry, which claims nothing about any number. Belgium has several lines by language (HELP above and
+  // core/veto-msg.js) and keeps its own routing, so it has no row here.
+  // Left neutral on purpose: Liechtenstein (147 only inferred); the crisis role in Bulgaria (general support, 2022),
+  // Croatia (one hospital, hours not confirmed) and Romania (Friday to Sunday only); Norway's child role (the general
+  // line is not confirmed, 116 111 there is the abuse line).
+  const SAY = {
+    child: T('A line for children and young people.', 'Een lijn voor kinderen en jongeren.', 'Une ligne pour les enfants et les jeunes.', 'Ein Telefon für Kinder und Jugendliche.'),
+    young: T('A line for young people.', 'Een lijn voor jongeren.', 'Une ligne pour les jeunes.', 'Ein Telefon für junge Menschen.'),
+    everyone: T('A helpline for children and adults.', 'Een hulplijn voor kinderen en volwassenen.', 'Une ligne d’écoute pour les enfants et les adultes.', 'Ein Hilfetelefon für Kinder und Erwachsene.'),
+    general: T('A general helpline.', 'Een algemene hulplijn.', 'Une ligne d’écoute générale.', 'Ein allgemeines Hilfetelefon.'),
+    abuse: T('For a child or young person who is in danger or being hurt.', 'Voor een kind of jongere die in gevaar is of pijn wordt gedaan.', 'Pour un enfant ou un jeune en danger ou maltraité.', 'Für Kinder und Jugendliche, die in Gefahr sind oder misshandelt werden.'),
+    crisis: T('Someone to talk to when things are very hard.', 'Iemand om mee te praten als het heel moeilijk gaat.', 'Quelqu’un à qui parler quand ça va très mal.', 'Jemand zum Reden, wenn es sehr schwer ist.'),
+    adults: T('For adults.', 'Voor volwassenen.', 'Pour les adultes.', 'Für Erwachsene.')
   };
+  const FACT = {
+    f: T('Free.', 'Gratis.', 'Gratuit.', 'Kostenlos.'),
+    a: T('Day and night.', 'Dag en nacht.', 'Jour et nuit.', 'Tag und Nacht.'),
+    s: T('Open at set hours only.', 'Alleen op vaste uren open.', 'Ouvert à certaines heures seulement.', 'Nur zu bestimmten Zeiten erreichbar.')
+  };
+  // facts: f = free, a = day and night, s = set hours only, x = adults only
+  function hl(who, name, contact, url, facts) {
+    const parts = [SAY[facts && facts.indexOf('x') >= 0 ? 'adults' : who]];
+    if (facts && facts.indexOf('x') >= 0) parts.unshift(SAY.crisis);
+    ['f', 'a', 's'].forEach(function (k) { if (facts && facts.indexOf(k) >= 0) parts.push(FACT[k]); });
+    const join = function (l) { return parts.map(function (p) { return p[l]; }).join(' '); };
+    const o = { id: '', role: who === 'crisis' ? 'crisis' : 'youth', name: name, contact: contact, url: url, note: T(join('en'), join('nl'), join('fr'), join('de')) };
+    if (facts && facts.indexOf('f') >= 0) o.free = true;
+    if (facts && facts.indexOf('x') >= 0) o.adultOnly = true;
+    return o;
+  }
+  const HELPLINES = {
+    AT: { runs116111: false,
+      child: { id: 'ratauf-draht', role: 'youth', name: 'Rat auf Draht', contact: '147', url: 'https://www.rataufdraht.at', free: true,
+        note: T('Free and anonymous for children and young people in Austria, day and night.', 'Gratis en anoniem voor kinderen en jongeren in Oostenrijk, dag en nacht.', 'Gratuit et anonyme pour les enfants et les jeunes en Autriche, jour et nuit.', 'Kostenlos und anonym für Kinder und Jugendliche in Österreich, Tag und Nacht.') },
+      crisis: hl('crisis', 'Telefonseelsorge', '142', 'https://www.telefonseelsorge.at/', 'a') },
+    BG: { runs116111: true, child: hl('child', 'National Telephone Line for Children', '116 111', 'https://sacp.government.bg/', 'fa') },
+    CH: { runs116111: false,
+      child: { id: 'pro-juventute-147', role: 'youth', name: '147 Pro Juventute', contact: '147', url: 'https://www.147.ch', free: true,
+        note: T('Free and anonymous for children and young people in Switzerland, day and night, by phone, chat or text.', 'Gratis en anoniem voor kinderen en jongeren in Zwitserland, dag en nacht, per telefoon, chat of sms.', 'Gratuit et anonyme pour les enfants et les jeunes en Suisse, jour et nuit, par téléphone, chat ou SMS.', 'Kostenlos und anonym für Kinder und Jugendliche in der Schweiz, Tag und Nacht, per Telefon, Chat oder SMS.') },
+      crisis: hl('crisis', 'Die Dargebotene Hand', '143', 'https://www.143.ch/', '') },
+    CY: { runs116111: true, child: hl('child', 'European Child and Adolescent Support Line', '116 111', 'https://uncrcpc.org.cy/', ''),
+      crisis: hl('crisis', 'Cyprus Samaritans', '8000 7773', 'https://cyprussamaritans.org/', 'sx') },
+    CZ: { runs116111: true, child: hl('child', 'Linka bezpečí', '116 111', 'https://mpsv.gov.cz/dusevni-pohoda-a-vztahy', 'fa'),
+      crisis: hl('crisis', 'Linka první psychické pomoci', '116 123', 'https://linkapsychickepomoci.cz/', 'fax') },
+    DE: { runs116111: true, child: hl('child', 'Nummer gegen Kummer', '116 111', 'https://www.nummergegenkummer.de/', 's'),
+      crisis: hl('crisis', 'TelefonSeelsorge', '116 123', 'https://www.telefonseelsorge.de/', 'a') },
+    DK: { runs116111: true, child: hl('child', 'BørneTelefonen', '116 111', 'https://bornsvilkar.dk/det-goer-vi/boernetelefonen/', 'fa'),
+      crisis: hl('crisis', 'Livslinien', '70 201 201', 'https://www.livslinien.dk/', 's') },
+    EE: { runs116111: true, child: hl('child', 'Lasteabi', '116 111', 'https://www.lasteabi.ee/en', 'fa'),
+      crisis: hl('crisis', 'Emotional support helpline', '116 123', 'https://www.sotsiaalkindlustusamet.ee/en/child-and-adult-need-help/mental-health-crisis', 's') },
+    ES: { runs116111: true, child: hl('child', 'Teléfono ANAR', '900 20 20 10', 'https://www.anar.org/', ''),
+      crisis: hl('crisis', 'Línea 024', '024', 'https://www.sanidad.gob.es/linea024/home.htm', 'fa') },
+    FI: { runs116111: true, child: hl('child', 'Lasten ja nuorten puhelin (MLL)', '116 111', 'https://www.nuortennetti.fi/apua-ja-tukea/lasten-ja-nuorten-puhelin/', 's'),
+      crisis: hl('crisis', 'MIELI Kriisipuhelin', '09 2525 0111', 'https://mieli.fi/tukea-ja-apua/kriisipuhelin/', 'a') },
+    FR: { runs116111: false, child: hl('child', 'Fil Santé Jeunes', '0800 235 236', 'https://www.filsantejeunes.com/', 'fs'),
+      abuse: hl('abuse', 'Allô Enfance en Danger', '119', 'https://www.allo119.gouv.fr/', ''),
+      crisis: hl('crisis', '3114', '3114', 'https://3114.fr/', 'a') },
+    GB: { runs116111: false, child: hl('child', 'Childline', '0800 1111', 'https://www.childline.org.uk/get-support/contacting-childline/', 'a'),
+      crisis: hl('crisis', 'Samaritans', '116 123', 'https://www.samaritans.org/how-we-can-help/contact-samaritan/', 'fa') },
+    GR: { runs116111: true, child: hl('child', 'The Smile of the Child', '116 111', 'https://www.hamogelo.gr/gr/en/116111/', 'a'),
+      crisis: hl('crisis', 'Klimaka', '1018', 'https://www.klimaka.org.gr/ena-lepto-mporei-na-allaxei-mia-zwi/', '') },
+    HR: { runs116111: true, child: hl('child', 'Hrabri telefon', '116 111', 'https://hrabritelefon.hr/', 's') },
+    HU: { runs116111: true, child: hl('child', 'Kék Vonal', '116 111', 'https://kek-vonal.hu/', 'fa'),
+      crisis: hl('crisis', 'Lelki Elsősegély', '116 123', 'https://sos116-123.hu/', 'fa') },
+    IE: { runs116111: false, child: hl('child', 'Childline', '1800 66 66 66', 'https://www.childline.ie/', 'fa'),
+      crisis: hl('crisis', 'Samaritans', '116 123', 'https://www2.hse.ie/mental-health/services-support/get-urgent-help/', 'fa') },
+    IS: { runs116111: false, child: hl('everyone', 'Hjálparsíminn 1717', '1717', 'https://www.raudikrossinn.is/verkefni/innanlandsverkefni/heilbrigdi-og-velferd/hjalparsiminn-1717-og-netspjallid/', 'fa'),
+      crisis: hl('crisis', 'Hjálparsíminn 1717', '1717', 'https://www.raudikrossinn.is/verkefni/innanlandsverkefni/heilbrigdi-og-velferd/hjalparsiminn-1717-og-netspjallid/', 'a') },
+    IT: { runs116111: true, child: hl('child', 'Telefono Azzurro', '19696', 'https://azzurro.it/', 'a'),
+      crisis: hl('crisis', 'Telefono Amico Italia', '02 2327 2327', 'https://www.telefonoamico.it/', 'a') },
+    LT: { runs116111: true, child: hl('child', 'Vaikų linija', '116 111', 'https://www.vaikulinija.lt/', ''),
+      crisis: hl('young', 'Jaunimo linija', '0 800 28888', 'https://jaunimolinija.lt/', 'fa') },
+    LU: { runs116111: true, child: hl('child', 'Kanner-Jugendtelefon', '116 111', 'https://www.kjt.lu/en/', ''),
+      crisis: hl('crisis', 'SOS Détresse', '45 45 45', 'https://454545.lu/en/our-offer/telephone/', '') },
+    LV: { runs116111: true, child: hl('child', 'Bērnu un pusaudžu uzticības tālrunis', '116 111', 'https://www.bac.gov.lv/lv/bernu-un-pusaudzu-uzticibas-talrunis-116111', ''),
+      crisis: hl('crisis', 'Skalbes', '116 123', 'https://www.skalbes.lv/', 'a') },
+    MT: { runs116111: null, child: hl('general', 'Supportline 179', '179', 'https://better-internet-for-kids.europa.eu/en/sic/malta', 'a'),
+      crisis: hl('crisis', 'Richmond Foundation', '1770', 'https://www.richmond.org.mt/', 'f') },
+    NL: { runs116111: false, child: hl('child', 'De Kindertelefoon', '0800-0432', 'https://www.kindertelefoon.nl/', 'fs'),
+      crisis: hl('crisis', '113 Zelfmoordpreventie', '113', 'https://www.113.nl/', 'fa') },
+    NO: { runs116111: true, abuse: hl('abuse', 'Alarmtelefonen for barn og unge', '116 111', 'https://www.116111.no/', 'a'),
+      crisis: hl('crisis', 'Mental Helse Hjelpetelefonen', '116 123', 'https://mentalhelse.no/fa-hjelp/hjelpetelefonen/', 'fa') },
+    PL: { runs116111: true, child: hl('child', 'Telefon zaufania dla dzieci i młodzieży', '116 111', 'https://116111.pl/', 'a'),
+      crisis: hl('crisis', '116sos', '116 123', 'https://116sos.pl/', 'ax') },
+    PT: { runs116111: true, child: hl('child', 'Linha SOS Criança e Jovem', '116 111', 'https://iacrianca.pt/en/2026/04/nota-de-imprensa-pedidos-de-ajuda-a-linha-sos-crianca-e-jovem-do-iac-aumentam-e-revelam-persistencia-da-violencia-sobre-criancas-e-jovens/', 's'),
+      crisis: hl('crisis', 'Linha 1411', '1411', 'https://portugal.gov.pt/gc25/comunicacao/noticias/nova-linha-de-prevencao-do-suicidio-entra-em-funcionamento', '') },
+    RO: { runs116111: true, child: hl('child', 'Telefonul Copilului', '116 111', 'https://telefonulcopilului.ro/116111/intrebari-frecvente/', 's') },
+    SE: { runs116111: true, child: hl('child', 'BRIS', '116 111', 'https://www.bris.se/', ''),
+      crisis: hl('crisis', 'Självmordslinjen', '90101', 'https://www.chis.regionstockholm.se/nasp/information-och-stod/hjalplinjer-och-stod/', 'a') },
+    SI: { runs116111: true, child: hl('child', 'TOM telefon', '116 111', 'https://www.e-tom.si/', 'fs'),
+      crisis: hl('crisis', 'Zaupni telefon Samarijan', '116 123', 'https://www.telefon-samarijan.si/', 'fa') },
+    SK: { runs116111: true, child: hl('child', 'Linka detskej istoty', '116 111', 'https://ldi.sk/', 'fa'),
+      crisis: hl('crisis', 'IPčko', '0800 500 333', 'https://ipcko.sk/', 'a') }
+  };
+  Object.keys(HELPLINES).forEach(function (cc) {
+    ['child', 'abuse', 'crisis'].forEach(function (role) {
+      const h = HELPLINES[cc][role];
+      if (h && !h.id) h.id = role === 'child' && h.contact === '116 111' ? 'child116111' : role + '-' + cc.toLowerCase();
+    });
+  });
+  // The neutral entry (unknown country, or nothing confirmed): a finder, with no claim that any number works there.
+  const FIND_NAME = T('Find a helpline', 'Zoek een hulplijn', 'Trouver une ligne d’écoute', 'Hilfetelefon finden');
+  const FIND_NOTE = T('Lists helplines for your country.', 'Toont hulplijnen voor jouw land.', 'Liste les lignes d’aide de votre pays.', 'Listet Hilfetelefone für dein Land.');
+  const ANY_CHILD = { id: 'findahelpline', role: 'youth', name: FIND_NAME, contact: 'findahelpline.com', url: 'https://childhelplineinternational.org/helplines/116-111-eu/', note: FIND_NOTE };
+  const ANY_CRISIS = { id: 'findahelpline', role: 'crisis', name: FIND_NAME, contact: 'findahelpline.com', url: 'https://findahelpline.com/', note: FIND_NOTE };
+  // role: 'child' | 'abuse' (falls back to child) | 'crisis'
+  function helpline(country, role) {
+    const row = HELPLINES[country] || {};
+    if (role === 'crisis') return row.crisis || ANY_CRISIS;
+    return (role === 'abuse' && row.abuse) || row.child || ANY_CHILD;
+  }
 
   const REASONS = {
     scam: T('This page looks like a scam or a fake login. Do not type passwords, codes or commands here, and check with someone first.',
@@ -1256,6 +1646,134 @@
     return best;
   }
 
+  // Can Veto read this text at all? Its rules know four languages. In any other one, finding nothing means nothing, so nobody may
+  // be told "nothing pushy found". The small words of a language give it away; a word two languages share counts for both.
+  const SMALL_WORDS = {
+    en: 'the and you your with for this that are our is of to in it on be have not will from or at we can if all no any more what now by an as do my me i',
+    nl: 'de het een en je van voor niet met ook naar bij uw wij is dat die op te in zijn er aan om als dan maar of nog wel geen deze dit wordt kan meer jouw ik hij ze we al door over mijn nu heb',
+    fr: 'le la les des et vous pour une est avec votre sur dans nous un du de que qui ne pas plus au aux ce cette ces il elle je tu en se sont par ou mais si vos nos mon ma son sa sans tout y à été',
+    de: 'der die das und nicht mit für sie ein eine ist auf wir ich dein deine auch wird oder sind bei von zu den dem des im es sich als an nach wie aus noch nur mehr zum zur über du dir einen einer hat kein wenn ihr ihre',
+    es: 'el los las una por para con que del su más como pero está es en y a lo al se si no ya sus mi tu te le ha son este esta sin sobre hoy muy qué puede usted o unos hola',
+    it: 'il lo gli una per con che del della dei non più sono questo questa è di da nel al alla si se ma ha anche come tuo tua i un su le ti mi hai puoi entro oggi ho sua ci',
+    pt: 'o os as uma um por para com que do da dos das não mais você seu sua é em no na se ao à mas foi está este meu minha hoje te pode já ou são ser lhe até',
+    pl: 'i w na z do się nie to jest że dla od po jak o za co przez ale czy już tylko są lub oraz twoja twój masz ten ta tego jego będzie ze przed może być ci',
+    ro: 'și în la cu de pe este nu pentru din sau să un o că mai sunt care ce au fost prin a se al ale dvs dumneavoastră te ai acum doar dacă ți',
+    cs: 'a v na se je že pro do s od nebo z to jsou jako ale po za už si jen co podle při byl které který vás váš vaše můžete ve k by',
+    sk: 'a v na sa je že pre do s od alebo z to sú ako ale po za už si len čo podľa pri bol ktoré ktorý vás váš vaše môžete vo k by',
+    sv: 'och att det som en på är för med inte av du ditt din ett den till har om vi kan från eller ska så dig nu här var men bara de vid',
+    da: 'og at det som en på er for med ikke af du dit din et den til har om vi kan fra eller skal så dig nu her var men kun de ved jeg blev',
+    no: 'og at det som en på er for med ikke av du ditt din et den til har om vi kan fra eller skal så deg nå her var men bare de ved jeg ble',
+    fi: 'ja on ei se että tai ovat voi kun niin myös mutta sinun jos nyt tämä oli vain hän olet ole joka mitä sen kuin voit',
+    hu: 'a az és hogy nem egy van is meg ez azt vagy de csak már ha el ön kell lesz mint még volt minden után ki most',
+    hr: 'i u na je se za da od su s ne što kao ili koji koja a iz po do ako vaš vaša biti može samo više o će te bi',
+    sl: 'in v na je se za da od so s ne ki kot ali a iz po do če vaš vaša biti lahko samo več o bo ter bi to',
+    et: 'ja on ei see et või kui ka oma teie sinu mis nii aga juba ainult pole kas saab veel siis ning',
+    lv: 'un ir ar no uz par ka nav vai jūsu jūs tas pie kā bet lai tikai tiek pēc kas arī šis',
+    lt: 'ir yra į su kad iš ne jūsų jūs tai prie kaip bet arba tik po už bus apie šis per nuo',
+    ga: 'agus an na ar le do go is ní tá sé sí mar ach ag leis bhfuil nó atá den faoi seo',
+    mt: 'u li ta ma fil għal hija huwa jew minn dan din mhux biex kif tal għandek aktar',
+    tr: 've bir bu için ile de da ne çok daha olarak gibi var mı sizin en ya veya olan kadar şimdi',
+    ca: 'el els les una per amb que del més com però és en i a al si no ja són aquest aquesta sense sobre avui molt pot'
+  };
+  const READS = { en: 1, nl: 1, fr: 1, de: 1 };
+  let smallIndex = null;
+  // Letters that English, Dutch, French and German do not use. In a message of one or two lines they tell more than words do.
+  const ODD_LETTERS = /[ñ¿¡łąęśżźćńşğıřěůčšžőűășțşţãõåøæđðþ]/gi;
+  /** A chat message is too short for the page rule: read it by its few small words and its letters. */
+  function readableShort(text) {
+    const r = readable(text, '');
+    if (!r.ok && r.why === 'language') return r;
+    const words = String(text || '').toLowerCase().replace(/https?:\S+|\S+\.\S+/g, ' ').replace(/[’`´]/g, "'").match(/\p{L}+/gu) || [];
+    if (!smallIndex) readable('one two three four', '');
+    const hits = {};
+    let known = 0, other = 0, lang = '';
+    words.filter(function (w, i) { return words.indexOf(w) === i; }).forEach(function (w) { (smallIndex[w] || []).forEach(function (l) { hits[l] = (hits[l] || 0) + 1; }); });
+    Object.keys(hits).forEach(function (l) { if (READS[l]) known = Math.max(known, hits[l]); else if (hits[l] > other) { other = hits[l]; lang = l; } });
+    const odd = new Set((words.join(' ').match(ODD_LETTERS) || [])).size;
+    const lost = words.length >= 4 && ((other > known && other >= 3) || (other > known && other >= 1 && odd >= 1) || (known === 0 && odd >= 2) || (known === 0 && other >= 2));
+    return lost ? { ok: false, why: 'language', lang: lang, words: words.length } : { ok: true, why: '', lang: r.lang, words: words.length };
+  }
+  const RE_LETTER = /\p{L}/u, RE_LATIN = /\p{Script=Latin}/u;
+  function readable(text, declared) {
+    const all = String(text || '');
+    const sample = all.length > 8000 ? all.slice(0, 5000) + ' ' + all.slice(-3000) : all;
+    const said = String(declared || '').slice(0, 2).toLowerCase();
+    // every letter, and those of the Latin alphabet (counted by code: a pattern per letter is what made this slow)
+    let letters = 0, latin = 0;
+    for (let i = 0; i < sample.length; i++) {
+      const c = sample.charCodeAt(i);
+      if (c < 128) { if ((c > 96 && c < 123) || (c > 64 && c < 91)) { letters++; latin++; } }
+      else if (c > 191 && c < 592) { if (c !== 215 && c !== 247) { letters++; latin++; } }
+      else if (c > 591 && RE_LETTER.test(sample[i])) { letters++; if (RE_LATIN.test(sample[i])) latin++; }
+      else if (c >= 0xD800 && c < 0xDC00) { if (RE_LETTER.test(sample.slice(i, i + 2))) letters++; i++; }
+    }
+    if (letters < 12) return { ok: false, why: 'empty', lang: said, words: 0 };
+    // another alphabet: Greek, Cyrillic, Arabic, Hebrew, Chinese …
+    if (latin < 0.5 * letters) return { ok: false, why: 'language', lang: READS[said] ? '' : said, words: 0 };
+    if (!smallIndex) {
+      smallIndex = Object.create(null);
+      Object.keys(SMALL_WORDS).forEach(function (l) { SMALL_WORDS[l].split(' ').forEach(function (w) { (smallIndex[w] = smallIndex[w] || []).push(l); }); });
+    }
+    const words = sample.toLowerCase().replace(/[’`´]/g, "'").match(/\p{L}+/gu) || [];
+    const hits = {}, kinds = {};
+    words.forEach(function (w) { const ls = smallIndex[w]; if (ls) ls.forEach(function (l) { hits[l] = (hits[l] || 0) + 1; (kinds[l] = kinds[l] || {})[w] = 1; }); });
+    // many different small words say more than one repeated often (a list of "de" or "a" is no language)
+    const score = function (l) { return hits[l] ? Math.min(hits[l], 3 * Object.keys(kinds[l]).length) : 0; };
+    let known = 0, other = 0, best = '', bestOther = '';
+    Object.keys(SMALL_WORDS).forEach(function (l) { if (!hits[l]) return; const n = score(l); if (READS[l]) { if (n > known) { known = n; best = l; } } else if (n > other) { other = n; bestOther = l; } });
+    // On a page Veto can read, one of its four languages wins, mostly twofold; words shared between languages never add up to more.
+    const foreign = !!said && !READS[said];
+    const lost = foreign ? other >= known && (other >= 2 || words.length >= 12) || known < 0.06 * words.length : other >= 4 && other > known && Object.keys(kinds[bestOther]).length >= 4;
+    return lost ? { ok: false, why: 'language', lang: foreign ? said : bestOther, words: words.length } : { ok: true, why: '', lang: best || (READS[said] ? said : 'en'), words: words.length };
+  }
+
+  // What every tool says then: a title and one line, never "nothing found". `message` is for a text, chat or e-mail.
+  const UNREAD = {
+    language: {
+      title: { en: 'Veto cannot read this language yet', nl: 'Veto kan deze taal nog niet lezen', fr: 'Veto ne lit pas encore cette langue', de: 'Veto kann diese Sprache noch nicht lesen' },
+      page: {
+        en: 'It reads English, Dutch, French and German. Here it only checked boxes, buttons and prices. Finding nothing does not mean the page is fair.',
+        nl: 'Veto leest Nederlands, Frans, Engels en Duits. Hier keek het alleen naar vakjes, knoppen en prijzen. Niets gevonden betekent niet dat de pagina eerlijk is.',
+        fr: 'Veto lit le français, le néerlandais, l’anglais et l’allemand. Ici, il n’a regardé que les cases, les boutons et les prix. Ne rien trouver ne veut pas dire que la page est honnête.',
+        de: 'Veto liest Deutsch, Englisch, Französisch und Niederländisch. Hier hat es nur Kästchen, Knöpfe und Preise geprüft. Nichts gefunden heißt nicht, dass die Seite fair ist.'
+      },
+      message: {
+        en: 'It reads English, Dutch, French and German. Here it only checked the links. This is not an all-clear: do not pay or log in through a message, and ask someone you trust.',
+        nl: 'Veto leest Nederlands, Frans, Engels en Duits. Hier keek het alleen naar de links. Dit betekent niet dat het bericht veilig is: betaal of log niet in via een bericht en vraag raad aan iemand die je vertrouwt.',
+        fr: 'Veto lit le français, le néerlandais, l’anglais et l’allemand. Ici, il n’a vérifié que les liens. Cela ne veut pas dire que le message est sûr\u00a0: ne payez pas et ne vous connectez pas depuis un message, et demandez conseil à une personne de confiance.',
+        de: 'Veto liest Deutsch, Englisch, Französisch und Niederländisch. Hier hat es nur die Links geprüft. Das heißt nicht, dass die Nachricht sicher ist: Bezahle nie über eine Nachricht, logge dich nicht darüber ein und frag jemanden, dem du vertraust.'
+      }
+    },
+    // under findings: a ticked box is found in any language, the wording around it is not read
+    more: {
+      en: 'Veto cannot read the language of this page yet, so there may be more than this.',
+      nl: 'Veto kan de taal van deze pagina nog niet lezen, dus misschien is er meer dan dit.',
+      fr: 'Veto ne lit pas encore la langue de cette page\u00a0: il y a peut-être autre chose.',
+      de: 'Veto kann die Sprache dieser Seite noch nicht lesen, es gibt also vielleicht noch mehr.'
+    },
+    moreMessage: {
+      en: 'Veto cannot read the language of this message yet, so there may be more than this.',
+      nl: 'Veto kan de taal van dit bericht nog niet lezen, dus misschien is er meer dan dit.',
+      fr: 'Veto ne lit pas encore la langue de ce message\u00a0: il y a peut-être autre chose.',
+      de: 'Veto kann die Sprache dieser Nachricht noch nicht lesen, es gibt also vielleicht noch mehr.'
+    },
+    empty: {
+      title: { en: 'Veto found almost no text to read', nl: 'Veto vond bijna geen tekst om te lezen', fr: 'Veto n’a presque pas trouvé de texte à lire', de: 'Veto hat kaum Text zum Lesen gefunden' },
+      page: {
+        en: 'It may be a picture, a PDF, or still loading. What Veto cannot read, it cannot judge.',
+        nl: 'Misschien is het een afbeelding of een pdf, of laadt de pagina nog. Wat Veto niet kan lezen, kan het niet beoordelen.',
+        fr: 'C’est peut-être une image, un PDF ou une page encore en chargement. Veto ne peut pas juger ce qu’il ne peut pas lire.',
+        de: 'Vielleicht ist es ein Bild, ein PDF oder die Seite lädt noch. Was Veto nicht lesen kann, kann es nicht beurteilen.'
+      },
+      message: {
+        en: 'There is too little text to judge.',
+        nl: 'Er is te weinig tekst om te beoordelen.',
+        fr: 'Il y a trop peu de texte pour juger.',
+        de: 'Es gibt zu wenig Text für ein Urteil.'
+      }
+    }
+  };
+
   const NEG = {
     en: 'no|not|never|without|waived?|free of',
     nl: 'geen|niet|nooit|zonder',
@@ -1272,7 +1790,7 @@
   /** True when the matched fact sits in a negated clause: "no cancellation fee", "geen opzegtermijn", "n'est pas renouvelé". */
   function negated(text, s, e, lang) {
     let left = text.slice(Math.max(0, s - 44), s);
-    const cut = Math.max(left.lastIndexOf(','), left.lastIndexOf(';'), left.lastIndexOf(':'), left.lastIndexOf('.'), left.lastIndexOf('('), left.lastIndexOf(MASK), left.lastIndexOf('\n'));
+    const cut = Math.max(left.lastIndexOf(','), left.lastIndexOf(';'), left.lastIndexOf(':'), left.lastIndexOf('.'), left.lastIndexOf('('), left.lastIndexOf(MASK), left.lastIndexOf('\n'), left.search(/[*†‡¹²³⁴-⁹][^*†‡¹²³⁴-⁹]*$/));
     if (cut >= 0) left = left.slice(cut + 1);
     RE_CLAUSE_TURN.lastIndex = 0;
     let turn, lastTurn = -1;
@@ -1357,14 +1875,11 @@
   function scan(re, corpus, fn) {
     const text = corpus.text;
     if (!text) return;
-    re.lastIndex = 0;
-    let m;
-    while ((m = re.exec(text))) {
-      if (!m[0]) { re.lastIndex++; continue; }
+    eachMatch(re, text, function (m) {
       const seg = segAt(corpus, m.index);
-      if (!seg || m.index + m[0].length > seg.end || m[0].indexOf(MASK) >= 0) { re.lastIndex = m.index + 1; continue; }
-      if (fn(m, seg) === false) break;
-    }
+      if (!seg || m.index + m[0].length > seg.end || m[0].indexOf(MASK) >= 0) return m.index + 1;
+      return fn(m, seg) === false ? false : m.index + m[0].length;
+    });
   }
 
   const WORD_NUM = { one: 1, two: 2, three: 3, four: 4, six: 6, twelve: 12, een: 1, 'één': 1, twee: 2, drie: 3, vier: 4, zes: 6, twaalf: 12, un: 1, une: 1, deux: 2, trois: 3, quatre: 4, douze: 12,
@@ -1443,6 +1958,8 @@
       els.push({
         id: e.id != null ? String(e.id) : 'el-' + i, role: e.role || 'text', text: typeof e.text === 'string' ? normClock(e.text) : '',
         checked: e.checked, prominence: typeof e.prominence === 'number' ? e.prominence : undefined,
+        // part of the element's words is crossed out: its price (e.price) was read without them
+        struck: e.struck === true ? true : undefined,
         layer: typeof e.layer === 'number' && e.layer >= 1 ? e.layer : 1, box: e.box && typeof e.box === 'object' ? e.box : undefined, group: e.group, price: e.price, preset: e.preset === false ? false : undefined,
         heading: typeof e.heading === 'string' && e.heading ? e.heading.slice(0, 80) : undefined,
         // sensor metadata, kept only in its validated shape: what kind of secret a field takes, and that a checkbox is a filter facet
@@ -1532,8 +2049,33 @@
       findings: [], byCode: {}, gaps: [], facts: null
     };
     ctx.lang = detectLang(snap, text || ctx.termsCorpus.text);
+    ctx.reading = readable(text || ctx.termsCorpus.text, snap.lang);
     ctx.hiddenRanges = hiddenRangesOf(snap, text);
+    ctx.struck = struckRangesOf(snap, text);
+    ctx.headings = (Array.isArray(snap.headings) ? snap.headings : []).filter(function (h) { return typeof h === 'string' && h && text.indexOf(h) >= 0; }).slice(0, 8);
+    if (snap.krone) els.forEach(function (e) { if (e.price && e.price.currency === 'XKR' && /^(?:SEK|DKK|NOK|ISK)$/.test(snap.krone)) e.price = { amount: e.price.amount, currency: snap.krone }; });
     return ctx;
+  }
+  /** Where the page text is crossed out (snapshot.struck: [from, to] in snapshot.text). */
+  function struckRangesOf(snap, text) {
+    const out = [], raw = typeof snap.text === 'string' ? snap.text : '';
+    const list = Array.isArray(snap.struck) ? snap.struck : [];
+    let cursor = 0;
+    for (let i = 0; i < list.length && i < 400; i++) {
+      const r = list[i];
+      if (!Array.isArray(r) || !(r[0] >= 0) || !(r[1] > r[0]) || r[1] > raw.length) continue;
+      if (raw === text) { out.push([r[0], r[1]]); continue; }
+      const words = raw.slice(r[0], r[1]), at = text.indexOf(words, cursor);   // the clock reader closed a gap somewhere: find the words again
+      if (at >= 0) { out.push([at, at + words.length]); cursor = at + words.length; }
+    }
+    return out;
+  }
+  /** Is this piece of the page text (partly) crossed out? */
+  function crossedOut(ctx, corpus, from, to) {
+    if (corpus !== ctx.pageCorpus) return false;
+    const r = ctx.struck || [];
+    for (let i = 0; i < r.length; i++) if (from < r[i][1] && to > r[i][0]) return true;
+    return false;
   }
 
   const SPAN_BLOCK = 256, SPAN_BIG = 4096;
@@ -1572,7 +2114,14 @@
   }
 
   /** All hits of `re` in what the visitor can see: the page text (fine print masked) and element labels. */
+  // Several checks read the same page with the same pattern (prices above all): it is read once per analysis, and each check gets its own copies.
+  function ownCopies(list) { return list.map(function (h) { return Object.assign({}, h); }); }
   function pageHits(ctx, re) {
+    const read = ctx.pageRead || (ctx.pageRead = new Map());
+    if (!read.has(re)) read.set(re, readPage(ctx, re));
+    return ownCopies(read.get(re));
+  }
+  function readPage(ctx, re) {
     const out = [];
     scan(re, ctx.pageCorpus, function (m) {
       const el = refFor(ctx, m[0], m.index);
@@ -1584,6 +2133,11 @@
     return out;
   }
   function termHits(ctx, re) {
+    const read = ctx.termsRead || (ctx.termsRead = new Map());
+    if (!read.has(re)) read.set(re, readTerms(ctx, re));
+    return ownCopies(read.get(re));
+  }
+  function readTerms(ctx, re) {
     const out = [];
     scan(re, ctx.termsCorpus, function (m, seg) {
       out.push({ quote: m[0], m: m, index: m.index, end: m.index + m[0].length, term: seg.meta, corpus: ctx.termsCorpus, lo: seg.start, hi: seg.end });
@@ -1720,6 +2274,7 @@
       if (ctl && t.length <= 90) {
         if (RE_COMMERCE_ACT.test(t) || RE_CART_CTL.test(t)) { if (e.role === 'button' || !RE_ITEM_NAV.test(t)) return 2; }
         if (RE_BOOK_ACT.test(t) && pageHasPrice(ctx)) return 2;
+        if (e.role === 'button' && t.length <= 48 && RE_TRIAL_BTN.test(t)) return 2;
         if (e.role === 'button' && RE_SIGNUP_ACT.test(t)) level = 1;
         if (RE_OFFER_BTN.test(t)) offerBtn = true;
       }
@@ -1736,6 +2291,12 @@
     if (field && button) level = Math.max(level, 1);
     return level;
   }
+  // "Try 7 days free", "Start mijn gratis maand", "Essayer 30 jours gratuits", "7 Tage gratis testen": the button takes out a trial.
+  const W_FREE = '(?:free|gratis|gratuit\\w*|kostenlos\\w*|kostenfrei\\w*)';
+  const W_SPAN = '(?:\\d{1,3}[- ]?|(?:a|one|your|first|een|je|jouw|mijn|eerste|un|une|mon|votre|premier|ein\\w*|dein\\w*|ihr\\w*|erste\\w*) (?:first |eerste |premi[eè]re? |erste\\w* )?)(?:days?|weeks?|months?|dag(?:en)?|wek?en|week|maand(?:en)?|jours?|semaines?|mois|tage?n?|wochen?|monate?n?)';
+  const W_TRY = '(?:try|probeer\\w*|proberen|uitproberen|essay\\w+|testen|teste|ausprobieren|probieren)';
+  const RE_TRIAL_BTN = R(L_ + '(?:' + W_FREE + '[^.!?]{0,20} ' + W_SPAN + '|' + W_SPAN + '[^.!?]{0,20} ' + W_FREE + '|' + W_TRY + '[^.!?]{0,20} ' + W_FREE + '|' + W_FREE + ' ' + W_TRY +
+    '|(?:free|gratis) ?(?:month|week|trial|maand|proef\\w*|monat|woche|probe\\w*)|(?:mois|semaine|p[eé]riode d.essai) gratuite?|proef(?:maand|week|abonnement|periode)|probe(?:monat|woche|abo\\w*|zeit))' + E_, 'i');
   // The cart itself as a control ("0 Warenkorb", "Basket (2)", "Mijn winkelwagen"): a page with one is a shop.
   const RE_CART_CTL = R('^(?:\\d+\\s+)?(?:(?:my|mijn|mon|meine?n?|je|jouw|uw|votre|ihr\\w*|view|bekijk|voir|ouvrir|open|show|toon)\\s+)?(?:(?:shopping\\s+)?(?:cart|basket|bag|trolley)|winkel(?:wagen|mand\\w*)|panier|warenkorb|einkaufs(?:wagen|korb|tasche))(?:\\s*[(\\[]?\\d+[)\\]]?)?$', 'i');
   // A link in a menu or a record ("Orders", "Bestellingen", "Mijn bestellingen") names a place; it does not ask to buy.
@@ -1756,7 +2317,7 @@
   const RE_NOT_SELLING = R(L_ + '(?:exams?|examination|quiz(?:zes)?|toets(?:en)?|examens?|tentamen|[eé]preuves?|pr[uü]fung(?:en)?|klausur(?:en)?|pomodoro|focus (?:session|timer|mode)|study (?:timer|session|plan)|work (?:session|timer)|stopwatch|chronom[eè]tre|stoppuhr|library|libraries|bibliotheek|bibliotheken|biblioth[eè]ques?|bibliothek(?:en)?|loans?|borrow\\w*|uitlenen|lenen|pr[eê]ts?|emprunt\\w*|ausleih\\w*|leihfrist|due back|(?:return|rendre|terugbrengen|zur[uü]ckgeben) (?:your |vos |je |uw |ihre )?(?:books?|livres|boeken|b[uü]cher)|homework|huiswerk|devoirs|hausaufgaben|syllabus|curriculum|timetable|lesrooster|emploi du temps|stundenplan)' + E_, 'i');
   /** Is the person being moved to buy, book, order, subscribe, sign up, top up, donate or hand over data here? `el` (optional) narrows it to its section. */
   // Words of a promotion, right beside the pressure itself ("SALE! Grab the best deals in: 09h"): the claim is about a sale, whatever page it sits on.
-  const RE_PROMO_WORDS = R(L_ + '(?:sales?|deals?|offers?|discounts?|promo(?:tion|code)?s?|coupons?|vouchers?|bargains?|savings|\\d+ ?% off|flash|black friday|cyber monday|limited[- ]time|special price|referral deal' +
+  const RE_PROMO_WORDS = R(L_ + '(?:sales?|deals?|offers?|discounts?|promo(?:tion|code)?s?|coupons?|vouchers?|bargains?|savings|\\d+ ?% off|flash|black friday|cyber monday|limited[- ]time|special price|referral deal|(?:at|for) this price|(?:aan|tegen|voor) (?:deze|die|dit) (?:prijs|tarief)|[aà] ce (?:prix|tarif)|(?:zu|für) diese[mn] preis' +
     '|aanbieding\\w*|acties?|korting\\w*|uitverkoop|kortingscode|vente flash|offres?|promos?|promotions?|soldes?|r[eé]ductions?|remises?|bon de r[eé]duction|angebot\\w*|aktion(?:en|s\\w*)?|rabatt\\w*|gutschein\\w*|schn[aä]ppchen|blitz\\w*)' + E_, 'i');
   // A mail client lists other people's mail, ads included: its promotions are not the page's own.
   function mailView(ctx) {
@@ -1857,6 +2418,23 @@
       add(ctx, 'false_scarcity', 1, ev(h));
     });
     pageHits(ctx, RE_SOCIAL).forEach(function (h) { if (h.layer <= 1 && commerceContext(ctx, h.el, around(h, 100, 100))) add(ctx, 'social_pressure', 1, ev(h)); });
+    softPressure(ctx);
+  }
+  // The looser wording, as hints. What a stronger list has already found on this page is not said twice.
+  function softPressure(ctx) {
+    const sold = function (h, l, r) { return h.layer <= 1 && !inLabelList(h) && commerceContext(ctx, h.el, around(h, l, r)); };
+    if (!ctx.byCode.false_scarcity) pageHits(ctx, RE_SCARCITY_SOFT).forEach(function (h) {
+      let n = null;
+      for (let g = 1; g < h.m.length; g++) if (h.m[g] != null) { n = Number(h.m[g]); break; }
+      if (n !== null && (n > 20 || n === 0)) return;
+      if (RE_DEMAND_DELAY.test(around(h, 60, 120)) || !sold(h, 140, 140)) return;
+      add(ctx, 'false_scarcity', 1, ev(h));
+    });
+    if (!ctx.byCode.social_pressure) pageHits(ctx, RE_CROWD).forEach(function (h) { if (sold(h, 100, 100)) add(ctx, 'social_pressure', 1, ev(h)); });
+    if (!ctx.byCode.countdown) {
+      pageHits(ctx, RE_LONG_COUNTDOWN).forEach(function (h) { if (!RE_HOLD.test(around(h, 90, 60)) && !RE_STREAK_1.test(around(h, 60, 20)) && sold(h, 140, 140)) add(ctx, 'countdown', 1, ev(h)); });
+      pageHits(ctx, RE_BUY_WITHIN).forEach(function (h) { const near = around(h, 60, 60); if (RE_PRICE_CUT.test(near) && !RE_ARRIVES.test(near) && sold(h, 140, 140)) add(ctx, 'countdown', 1, ev(h)); });
+    }
   }
 
   function elPrice(el) {
@@ -2187,6 +2765,9 @@
       const f = add(ctx, 'confirmshaming', 2, evShort(h));
       f.stake = 'attention';
     });
+    if (!ctx.byCode.confirmshaming) ctx.els.forEach(function (el) {
+      if ((el.role === 'button' || el.role === 'link') && el.layer <= 1 && el.text.length >= 10 && el.text.length <= 140 && !plainNo(el.text) && RE_SHAME_SOFT.test(el.text)) add(ctx, 'confirmshaming', 1, evEl(el));
+    });
   }
 
   // ---- P4: virtual currency and the true cost ----------------------------------------------------------------
@@ -2413,6 +2994,9 @@
     const first = per[0];
     return per.every(function (x) { return Math.abs(x - first) <= first * 0.01 + 1e-9; }) && Math.abs(first - rate.amount) <= rate.amount * 0.02 + 1e-9;
   }
+  // what may stand between two prices of one offer, and what makes the second one a unit price instead
+  const RE_ONE_OFFER = /^[\s>→»]{0,4}$/;
+  const RE_PER_AFTER = /^\s?(?:\/|per\b|pro\b|par\b|je\b|each\b|p\/)/i;
   function detectVirtualCurrency(ctx) {
     const found = [];   // { units, unit, price, currency, h, bonus? }
     const taken = [];   // spans of accepted pack matches: { corpus, a, b }; a later match overlapping one of them is the same text read twice
@@ -2428,7 +3012,26 @@
       if (!p || !(p.amount > 0) || !(units > 0)) return;
       if (RE_BILLING_WORD.test(unitWord)) return;
       if (overlaps(h)) return;
-      const entry = { units: units, unit: unitWord.toLowerCase(), price: p.amount, currency: p.currency, h: h };
+      // "500 gems €6.99 €4.99", crossed out or not: the pack costs the price that is not struck, and of two the later, lower one.
+      let cost = p, end = h.end, gone = false;
+      if (h.index >= 0 && h.corpus) {
+        const t = h.corpus.text, at = how === undefined ? h.index : h.index + h.quote.lastIndexOf(priceStr);
+        gone = crossedOut(ctx, h.corpus, at, at + priceStr.length);
+        for (let k = 0, from = at + priceStr.length; k < 3; k++) {
+          const rest = t.slice(from, Math.min(h.hi, from + 24)), next = parsePrice(rest);
+          if (!next || next.currency !== p.currency || !RE_ONE_OFFER.test(rest.slice(0, next.index)) || RE_PER_AFTER.test(rest.slice(next.index + next.quote.length))) break;
+          const a = from + next.index, b = a + next.quote.length;
+          if (!crossedOut(ctx, h.corpus, a, b) && next.amount > 0 && (gone || next.amount < cost.amount)) { cost = next; gone = false; }
+          from = b; if (b > end) end = b;
+        }
+        if (gone && how === undefined) {   // price first ("€4.99 €6.99 500 gems"): the one in front of the struck one
+          const before = findPrices(t.slice(Math.max(h.lo, at - 24), at)).pop();
+          if (before && before.currency === p.currency && !crossedOut(ctx, h.corpus, Math.max(h.lo, at - 24) + before.index, Math.max(h.lo, at - 24) + before.index + before.quote.length)) { cost = before; gone = false; }
+        }
+        if (end > h.end) h = { quote: t.slice(h.index, end), m: h.m, index: h.index, end: end, el: h.el, layer: h.layer, corpus: h.corpus, lo: h.lo, hi: h.hi };
+      }
+      if (gone) { taken.push({ corpus: h.corpus, a: h.index, b: h.end }); return; }
+      const entry = { units: units, unit: unitWord.toLowerCase(), price: cost.amount, currency: cost.currency, h: h };
       // "960 + 60 Bonus! Coins": the plus sign sits between the number and the unit, so the pack holds both numbers.
       if (how === 'first') { const b = bonusIn(h.quote); if (b > 0) { entry.bonus = b; entry.bonusCounted = true; entry.units = units + b; } }
       // "500 coins + 100 bonus coins": counted only when the page itself states the total ("= 600 coins", "you get 600 coins").
@@ -2453,11 +3056,9 @@
     for (let i = 0; i < ctx.els.length; i++) {
       const el = ctx.els[i];
       if (!el.price || !(el.price.amount > 0) || el.text.length > 80) continue;
-      const prices = el.text.match(RE_PRICE);
-      if (prices && prices.length > 1) continue;
       RE_UNITS.lastIndex = 0;
       const m = RE_UNITS.exec(el.text);
-      if (m && !RE_BILLING_WORD.test(m[2]) && !(m.index > 0 && /[\d.,]/.test(el.text[m.index - 1])) && !/\+\s?$/.test(el.text.slice(0, m.index))) found.push({ units: parseUnits(m[1]), unit: m[2].toLowerCase(), price: el.price.amount, currency: el.price.currency || 'EUR', h: { quote: m[0], el: el, index: -1, end: -1 } });
+      if (m && !((el.text.match(RE_PRICE) || []).length > 1) && !RE_BILLING_WORD.test(m[2]) && !(m.index > 0 && /[\d.,]/.test(el.text[m.index - 1])) && !/\+\s?$/.test(el.text.slice(0, m.index))) found.push({ units: parseUnits(m[1]), unit: m[2].toLowerCase(), price: el.price.amount, currency: el.price.currency || 'EUR', h: { quote: m[0], el: el, index: -1, end: -1 } });
     }
     if (found.length < 2) return null;
 
@@ -2600,7 +3201,20 @@
   }
 
   // ---- Facts in the fine print (shared by P5, the truth gaps and the commitment X-ray) ----------------------------
-  const RE_FOOT_BEFORE = /(?:^|[\s.!?:;)])[*†¹](?:\s?[^\s*†¹][^*†¹]{0,140})?$/;
+  // A note that opens with a mark: "* ...", "† ...", "¹ ...". A number, "(1)" or "1)", is a note only when the same mark hangs
+  // on a word elsewhere on the page; otherwise it is just an item in a list.
+  const RE_FOOT_BEFORE = /(?:^|[\s.!?:;)])(\*{1,3}|[†‡¹²³⁴-⁹]|\(\d{1,2}\)|\d{1,2}\))\s?(?:[^\s*†‡¹²³⁴-⁹][^*†‡¹²³⁴-⁹]{0,140})?$/;
+  function noteMark(ctx, text, lo, at) {
+    const m = RE_FOOT_BEFORE.exec(text.slice(Math.max(lo, at - 160), at));
+    if (!m) return '';
+    if (!/\d/.test(m[1])) return m[1];
+    const own = Math.max(lo, at - 160) + m.index + m[0].indexOf(m[1]);
+    for (let i = text.indexOf(m[1]); i >= 0; i = text.indexOf(m[1], i + 1)) {
+      if (i !== own && /[\p{L}\d%€$£.!]$/u.test(text.slice(Math.max(0, i - 1), i))) return m[1];
+    }
+    if (ctx.els.some(function (e) { return e.text.length > m[1].length + 2 && e.text.slice(-m[1].length) === m[1]; })) return m[1];
+    return '';
+  }
   function collectFacts(ctx) {
     const lang = ctx.lang;
     const facts = { min_term: [], cancel_fee: [], auto_renew: [], notice_period: [], free_trial_converts: [], cancel_channel: [], hidden_fee: [], price_change: [] };
@@ -2614,10 +3228,11 @@
         const fact = { kind: kind, quote: sent.quote, match: h.quote, starred: !!sent.starred, inTerms: inTerms, source: inTerms ? h.term.source : 'page', el: h.el, layer: inTerms ? 0 : h.layer, value: null };
         // An asterisk note on the page itself ("Cancel whenever you want.* ... *Based on a six-month minimum term"):
         // the fact sits after a footnote marker, so it is fine print even though it is on the page.
-        if (!inTerms && RE_FOOT_BEFORE.test(text.slice(Math.max(h.lo, h.index - 160), h.index))) {
+        const mark = inTerms ? '' : noteMark(ctx, text, h.lo, h.index);
+        if (mark) {
           fact.starred = true; fact.pageFoot = true;
-          const pre = text.slice(sent.start, h.index), at = Math.max(pre.lastIndexOf('*'), pre.lastIndexOf('†'), pre.lastIndexOf('¹'));
-          if (at >= 0) { let q0 = sent.start + at + 1; while (q0 < h.index && /\s/.test(text[q0])) q0++; fact.quote = text.slice(q0, sent.end); }
+          const pre = text.slice(sent.start, h.index), at = pre.lastIndexOf(mark);
+          if (at >= 0) { let q0 = sent.start + at + mark.length; while (q0 < h.index && /\s/.test(text[q0])) q0++; fact.quote = text.slice(q0, sent.end); }
         }
         if (filter && filter(fact, h) === false) return;
         if (inTerms || h.layer >= 2 || fact.pageFoot) facts[kind].push(fact);
@@ -2629,7 +3244,9 @@
 
     take('min_term', RE_MIN_TERM, function (f) {
       const d = durationIn(f.match);
-      f.value = d ? d.months : /annu|jaar|jahres|jährl/i.test(f.match) ? 12 : null;
+      const adj = /(\d{1,2}|een|twee|drie)-?(jarig|maands)/i.exec(f.match);   // "2-jarig contract", "24-maands abonnement"
+      const k = adj ? (/^\d/.test(adj[1]) ? Number(adj[1]) : WORD_NUM[adj[1].toLowerCase()]) * (/jarig/i.test(adj[2]) ? 12 : 1) : 0;
+      f.value = k || (d ? d.months : /annu|jaar|jahres|jährl/i.test(f.match) ? 12 : null);
       return f.value === null || f.value >= 1;
     });
     take('cancel_fee', RE_CANCEL_FEE);
@@ -2642,7 +3259,7 @@
       if (!RE_NOTICE_NOUN.test(f.match) && !RE_CANCEL_WORD.test(f.quote)) return false;
       return d.hours >= 48;
     });
-    take('free_trial_converts', RE_TRIAL_CONVERTS);
+    take('free_trial_converts', RE_TRIAL_CONVERTS, function (f) { return !RE_NOTHING_TAKEN.test(f.quote) && !(RE_TRIAL_STOPS.test(f.quote) && !RE_PAYS.test(f.quote)); });
     take('cancel_channel', RE_CHANNEL, function (f, h) {
       if (RE_ONLINE_OK.test(f.quote) && !RE_ONLINE_DENIED.test(f.quote)) return false;
       // a lease, a tenancy or an employment contract ends by written or registered notice: the law says so, it is not a hurdle
@@ -2711,6 +3328,8 @@
     if (!d.hidden_fee) f.hidden_fee.forEach(function (x) { add(ctx, 'hidden_fee', 2, evOf(x)); });
   }
 
+  const RE_CAN_STILL = R('^,? (?:you (?:can|still|get|keep)|(?:kan|kun|krijg|blijf|houd) (?:je|u)|(?:vous|tu) (?:pouvez|peux|gardez|gardes|avez|as)|(?:kannst|bekommst|hast|behältst) du|(?:können|bekommen|haben|behalten) sie)(?![a-zà-ÿ])', 'i');
+  const RE_WAY_PAST = R('(?<![a-zà-ÿ])(?:continue|carry on|proceed|go on|skip|stay|weiter|fortfahren|überspringen|bleiben|doorgaan|verdergaan|verder|ga door|overslaan|blijven|continuer|poursuivre|passer|rester)(?![a-zà-ÿ])', 'i');
   // ---- Truth gaps ---------------------------------------------------------------------------------------------
   function detectTruthGaps(ctx) {
     const facts = ctx.facts, disclosed = ctx.disclosed;
@@ -2734,13 +3353,25 @@
         if (def.type !== 'free' && RE_QUALIFIED.test(ctxStr)) return;
         // Take the asterisk with the quote: "Résiliable à tout moment*"
         let end = h.end;
-        const tail = /^\.?\s?(?:\*{1,2}|†|¹|\(1\))/.exec(text.slice(end, Math.min(h.hi, end + 5)));
+        const tail = /^\.?\s?(?:\*{1,3}|[†‡¹²³⁴-⁹]|\(\d{1,2}\)|\d{1,2}\))/.exec(text.slice(end, Math.min(h.hi, end + 5)));
         if (tail) end += tail[0].length;
         const starred = !!tail;
         if (def.type === 'free' && !starred && !RE_TRIALISH.test(around(h, 40, 40))) return;
         // "One-time €19 joining fee" next to an openly shown monthly price promises nothing false.
         if (def.type === 'one_time' && !starred && recurringShown) return;
-        claims.push({ type: def.type, quote: text.slice(h.index, end), starred: starred, el: h.el, index: h.index });
+        // "Continue without a subscription" on a button is a way past the offer, not a promise about it.
+        // The same for "Without a subscription you can still ...": it tells what is left when you do not take the offer.
+        const cel = h.el || elementOfHit(ctx, h);
+        // (read from a picture, that button may come back as plain text: then the line must hold nothing but those words)
+        if (cel && !starred && RE_WAY_PAST.test(cel.text) && (cel.role === 'button' || cel.role === 'link' || (cel.text.length <= 40 && !/[\d.,:;!?]/.test(cel.text)))) return;
+        if ((def.type === 'one_time' || def.type === 'no_commitment') && !starred && RE_CAN_STILL.test(text.slice(h.end, Math.min(h.hi, h.end + 24)))) return;
+        // "free" alone says little: quote the whole short label it stands on ("7 Tage gratis testen*")
+        let from = h.index, mark = starred;
+        if (def.type === 'free' && cel && cel.text.length <= 48) {
+          const at = text.lastIndexOf(cel.text, h.index);
+          if (at >= h.lo && at + cel.text.length >= end) { from = at; end = at + cel.text.length; mark = mark || /(?:\*{1,3}|[†‡¹²³⁴-⁹]|\(\d{1,2}\))$/.test(cel.text); }
+        }
+        claims.push({ type: def.type, quote: text.slice(from, end), starred: mark, el: h.el, index: h.index });
       });
     }
     if (!claims.length) return;
@@ -2761,7 +3392,8 @@
     // 1. Starred claims own their footnote.
     claims.forEach(function (c) {
       if (!c.starred) return;
-      for (const kind in facts) facts[kind].forEach(function (f) { if (isFootnote(f) && contradicts(c, f, !f.pageFoot)) pushGap(c, f); });   // a note found on the page must really contradict the claim
+      const first = c.type === 'free' ? ['free_trial_converts'] : [];   // one sentence can hold two facts: "free" is about the trial that turns into a paid year, not about the year
+      first.concat(Object.keys(facts).filter(function (k) { return first.indexOf(k) < 0; })).forEach(function (kind) { facts[kind].forEach(function (f) { if (isFootnote(f) && contradicts(c, f, !f.pageFoot)) pushGap(c, f); }); });   // a note found on the page must really contradict the claim
     });
     // 2. Any claim against any contradicting fact the page does not itself state openly.
     claims.forEach(function (c) {
@@ -2788,17 +3420,20 @@
   // offers monthly billing and the line gives no total that fits the headline (the headline is then the monthly option).
   const BU_DUR = '(?:(?:first|next|eerste|ersten?|erste)\\s)?(?:\\d{1,2}|one|two|three|six|twelve|een|één|twee|drie|zes|twaalf|un|une|deux|trois|douze|ein|eine|zwei|drei|sechs|zwölf)[\\s-]?(?:(?:first|next|eerste|premiers?|ersten?)\\s)?(?:months?|years?|maand(?:en)?|jaar|jaren|mois|ans?|années?|monate[n]?|monat|jahre[n]?|jahr)(?![a-zà-ÿ])';
   const BU_YEARLY = '(?:annually|yearly|every year|once (?:a|per|every) year|per year|a year|annuellement|chaque année|une fois par an|par an|jaarlijks|per jaar|elk jaar|eenmaal per jaar|jährlich|pro jahr|einmal (?:pro|im) jahr)';
-  const BU_NOW = '(?:upfront|up front|in advance|in full|in one go|at once|in a single payment|vooraf|ineens|in één keer|d\'avance|à l\'avance|en une fois|en une seule fois|im voraus|vorab|auf einmal|einmalig)';
-  const BU_BILL = '(?:billed|charged|invoiced|paid|payable|pay|gefactureerd|betaald|in rekening gebracht|afgerekend|aangerekend|te betalen|betalen|factur[ée]e?s?|pay[ée]e?s?|prélev[ée]e?s?|abgerechnet|berechnet|in rechnung gestellt|abgebucht|bezahlt|gezahlt|fällig|belastet|zu zahlen)';
+  const BU_NOW = '(?:upfront|up front|in advance|in full|in one go|at once|in a single payment|vooraf|ineens|in één keer|d\'avance|à l\'avance|en une fois|en une seule fois|im voraus|vorab|auf einmal|einmalig|in a single (?:instal?ment|amount|sum)|in één (?:betaling|bedrag)|in een keer|en un seul (?:paiement|versement)|in einem betrag|in einer (?:zahlung|summe))';
+  const BU_BILL = '(?:billed|charged|invoiced|paid|payable|pay|gefactureerd|betaald|in rekening gebracht|afgerekend|aangerekend|te betalen|betalen|factur[ée]e?s?|pay[ée]e?s?|prélev[ée]e?s?|abgerechnet|berechnet|in rechnung gestellt|abgebucht|bezahlt|gezahlt|fällig|belastet|zu zahlen|taken|debited|afgeschreven|betaalt|van (?:je|uw) rekening|débité?e?s?|payez|paies|zahlst|zahlen|eingezogen)';
   const RE_UPFRONT = R(
     '\\b(?:billed|charged|invoiced|paid|payable)(?: (?:at|as|in the amount of))? (?:' + PRICE + ' )?(?:for|every|per|each|over|covering) (?:the )?' + BU_DUR +
     '|\\b' + BU_BILL + ' (?:' + BU_YEARLY + '|' + BU_NOW + ')(?: (?:for|voor|pour|für|over|sur) (?:de |les |die |den )?' + BU_DUR + ')?' +
     '|(?:' + BU_YEARLY + '|' + BU_NOW + ') ' + BU_BILL +
+    // the same with words in between: "im Voraus in einem Betrag abgebucht", "charged to your card in one go", "in één keer € 59,88 van je rekening"
+    '|(?<![a-zà-ÿ])' + BU_NOW + '(?![a-zà-ÿ])' + GAP(60) + '(?<![a-zà-ÿ])' + BU_BILL + '(?![a-zà-ÿ])|(?<![a-zà-ÿ])' + BU_BILL + '(?![a-zà-ÿ])' + GAP(60) + '(?<![a-zà-ÿ])' + BU_NOW + '(?![a-zà-ÿ])' +
     '|' + PRICE + ' (?:' + BU_BILL + ' (?:' + BU_YEARLY + '|' + BU_NOW + '|every ' + BU_DUR + ')|(?:voor|per|over|pour|für) (?:de |les |die |den )?' + BU_DUR + ' ' + BU_BILL + ')' +
     '|' + BU_BILL + ' (?:' + PRICE + ' )?(?:voor|over|pour|sur|für) (?:de |les |die |den )?' + BU_DUR +
     '|(?:für|for|voor|pour) (?:die |den |de |les )?' + BU_DUR + ' (?:' + PRICE + ' )?' + BU_BILL +
     '|(?:für|for|voor|pour) ' + BU_DUR + ' ' + BU_NOW +
     '|(?:annual|yearly|jaarlijkse|annuelle|jährliche|jahres)[ -]?(?:billing|payment|facturatie|facturering|betaling|facturation|paiement|abrechnung|zahlung|berechnung)|billed on an annual basis|(?:one|single|eenmalige|jaarlijkse) (?:annual|yearly) payment');
+  gate('billed_upfront', RE_UPFRONT, R(BU_YEARLY + '|' + BU_NOW + '|(?:\\d|one|two|three|six|twelve|een|één|twee|drie|zes|twaalf|une?|deux|trois|douze|eine?|zwei|drei|sechs|zwölf|first|next|eerste|premiers?|ersten?)[ -]?(?:months?|years?|maand|jaar|mois|ans?|années?|monat|jahr)|annual|yearly|jaarlijkse|annuelle|jährliche|jahres', 'i'));
   const RE_HEAD_MONTH = R(PRICE + '(?:\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(?:month|mo|mth|maand|mnd|mois|monat)(?![a-zéäöü])|\\s?p\\/m(?![a-z])|\\s?\\/\\s?m(?![a-z])|\\s(?:monatlich|maandelijks)(?![a-zäö]))');
   const RE_HEAD_YEAR = R(PRICE + '\\s?(?:\\/\\s?|(?:per|a|an|each|every|par|pro|p\\.|je|im)\\s)(?:year|yr|jaar|an|année|jahr)(?![a-zéäöü])');
   const RE_DERIVED_BEFORE = R('(?:works? out (?:at|to|as)|comes? (?:out )?(?:at|to)|equals?|equivalent(?: to| of)?|equates? to|that\'?s|which is|or just|i\\.e\\.|about|roughly|approx\\w*|~|komt (?:neer )?(?:uit )?(?:op|neer op)|neerkomend op|omgerekend|dat is|oftewel|ongeveer|ca\\.?|soit|revient à|équivaut à|équivalent à|ce qui (?:fait|revient à|équivaut à)|environ|entspricht|umgerechnet|das (?:sind|macht|entspricht|ergibt)|rund|etwa|ungefähr)[\\s:]*$', 'i');
@@ -2930,7 +3565,12 @@
       // the sentence, or from where the wording starts when feature lists run into it
       const whole = sent.quote.indexOf(MASK) >= 0 ? f.quote : sent.quote;
       // a capital where the wording starts means a new line or element began there ("Family Billed annually at ..."): the quote starts at it
-      const quote = whole.indexOf(f.quote) > 0 && (whole.length > 70 || /^[A-ZÀ-Ý]/.test(f.quote)) ? whole.slice(whole.indexOf(f.quote)) : whole;
+      const from = whole.indexOf(f.quote);
+      // ... unless the words before it name the total: "Der Jahrespreis von 59,88 € wird im Voraus in einem Betrag abgebucht"
+      const totalBefore = from > 0 && (whole.slice(0, from).match(new RegExp(RE_PRICE.source, 'gi')) || []).map(parsePrice).some(function (p) {
+        return p && heads.some(function (hd) { return hd.currency === p.currency && [3, 6, 12, 24, 36].some(function (n) { return near(p.amount, n * hd.amount); }); });
+      });
+      const quote = from > 0 && !totalBefore && (whole.length > 70 || /^[A-ZÀ-Ý]/.test(f.quote)) ? whole.slice(from) : whole;
       const inSent = quote.match(new RegExp(RE_PRICE.source, 'gi')) || [];
       const sentPrices = inSent.map(parsePrice).filter(Boolean);
       const own = (f.quote.match(new RegExp(RE_PRICE.source, 'i')) || [])[0];
@@ -2983,7 +3623,10 @@
         open = between.length <= 40 && !/[.!?]\s/.test(between) && between.indexOf(MASK) < 0;
       }
       // the headline is itself the monthly option ("€3.99 /month, billed monthly")
-      const tail = pick.h.corpus.text.slice(pick.h.end, Math.min(pick.h.hi, pick.h.end + 120));
+      let tail = pick.h.corpus.text.slice(pick.h.end, Math.min(pick.h.hi, pick.h.end + 120));
+      // What stands behind the next price is about that one, and so is a label right in front of it ("Monatsabo 8,99 €").
+      const nextP = new RegExp(RE_PRICE.source, 'i').exec(tail);
+      if (nextP) tail = tail.slice(0, nextP.index).replace(new RegExp('(?:' + RE_MONTHLY_BILLED.source + ')[\\s:–-]*$', 'i'), '');
       const headIsMonthly = RE_MONTHLY_BILLED.test(tail.split(/[.!?]\s/)[0]);
       if (headIsMonthly && !open) return;
       const yearShown = total ? yearTotals.some(function (y) { return near(y.amount, total.amount) && y.currency === total.currency; }) : false;
@@ -3243,6 +3886,31 @@
     if (!RE_DUE_DATE.test(around(d0, 300, 300))) return false;
     return threats.every(function (h) { return RE_LATE_FEE.test(h.quote.trim()); });
   }
+  /** The page's own sentences, quoted as they stand: { s, i }. Long pages are read up to 20,000 characters. */
+  function sentencesOf(ctx) {
+    const out = [], t = String(ctx.main || '').slice(0, 20000), re = /[^.!?\n]+(?:[.!?](?=\S)[^.!?\n]*)*[.!?]*/g;
+    let m;
+    while ((m = re.exec(t))) { const s = m[0].trim(); if (s.length > 3 && s.length < 400) out.push({ s: s, i: m.index }); }
+    return out;
+  }
+  function firstLine(ctx, re) {
+    const hit = sentencesOf(ctx).filter(function (x) { return re.test(x.s) && !RE_REPORTED.test(x.s); })[0];
+    return hit ? hit.s : '';
+  }
+  function calmAlarm(ctx) {
+    if (!RE_ALARM_HINT.test(ctx.main) || !RE_ANY_PHONE.test(ctx.main) || !RE_CALL_US.test(ctx.main)) return '';
+    const S = sentencesOf(ctx);
+    for (let k = 0; k < S.length; k++) {
+      if (!RE_ALARM_HINT.test(S[k].s)) continue;
+      if (!ALARM_PARTS[0].test(S[k].s) && !ALARM_PARTS[1].test(S[k].s)) continue;
+      const block = S.filter(function (x) { return Math.abs(x.i - S[k].i) < 450; });
+      if (block.some(function (x) { return RE_REPORTED.test(x.s); })) continue;
+      const parts = ALARM_PARTS.filter(function (re) { return block.some(function (x) { return re.test(x.s); }); }).length;
+      const near = block.map(function (x) { return x.s; }).join(' ');
+      if (parts >= 2 && RE_CALL_US.test(near)) return S[k].s;
+    }
+    return '';
+  }
   function detectSafety(ctx) {
     const demand = pageHits(ctx, RE_PAY_DEMAND).filter(function (h) { return h.layer <= 2; });
     const narrative = pageHits(ctx, RE_NARRATIVE);
@@ -3314,6 +3982,8 @@
     devicecode: T('it asks you to enter a code on another site, which gives them your account', 'het vraagt je een code op een andere site in te voeren, en zo krijgen zij je account', 'elle vous demande d\'entrer un code sur un autre site, ce qui leur donne votre compte', 'sie verlangt, dass du einen Code auf einer anderen Seite eingibst, womit sie dein Konto bekommen'),
     overask: T('it asks for your card together with a bank password, PIN or code', 'het vraagt je kaart samen met een bankwachtwoord, pincode of code', 'elle demande votre carte avec un mot de passe bancaire, un code PIN ou un code', 'sie verlangt deine Karte zusammen mit einem Bankpasswort, einer PIN oder einem Code'),
     qr: T('it asks you to scan a QR code to keep or unlock your account', 'het vraagt een QR-code te scannen om je account te houden of te ontgrendelen', 'elle demande de scanner un QR code pour garder ou débloquer votre compte', 'sie verlangt, einen QR-Code zu scannen, um dein Konto zu behalten oder freizuschalten'),
+    receive: T('it says you will receive money, but asks for the card code that is only used to take money', 'het zegt dat je geld krijgt, maar vraagt de kaartcode die alleen dient om geld af te halen', 'elle dit que vous allez recevoir de l\'argent, mais demande le code de la carte, qui ne sert qu\'à en prélever', 'sie sagt, dass du Geld bekommst, verlangt aber den Kartencode, mit dem man nur Geld abbuchen kann'),
+    invest: T('it promises a daily profit from trading', 'het belooft elke dag winst met beleggen', 'elle promet un gain quotidien grâce au trading', 'sie verspricht täglichen Gewinn durch Trading'),
     prize: T('it promises a prize or refund and asks for card details', 'het belooft een prijs of terugbetaling en vraagt kaartgegevens', 'elle promet un prix ou un remboursement et demande votre carte', 'sie verspricht einen Gewinn oder eine Erstattung und verlangt Kartendaten')
   };
   /** scheme + hostname of an address, read with the platform URL API (user info, ports, IPv6 and odd separators are handled there). */
@@ -3436,6 +4106,9 @@
       const q = sent(h).quote;
       return !/^\s*(?:if|when|als|wanneer|si|lorsque|wenn|falls)\b/i.test(q) && (/!/.test(q) || /close|restart|shut|sluit|herstart|fermez|redémarrez|éteignez|schließen|neu starten|ausschalten/i.test(q));
     });
+    // said without "!": two different parts of the alarm close together, and a number to call
+    const calm = alarms.length ? null : calmAlarm(ctx);
+    if (calm) sign(strong, 'alarm', { quote: calm, source: 'page' });
     if (alarms.length) { if (RE_ANY_PHONE.test(ctx.main)) sign(strong, 'alarm', sent(alarms[0])); else sign(medium, 'alarm', sent(alarms[0])); }
     // a recovery phrase asked in a form
     if (seedField) sign(strong, 'seed', evEl(seedField));
@@ -3467,6 +4140,17 @@
     const qr = ownHits(ctx, RE_QR_LURE)[0];
     if (qr) sign(medium, 'qr', sent(qr));
     // prize or refund that needs a card
+    // money promised to you, on a form that takes a card and its code; a page with something to pay for is a checkout
+    const payBtn = ctx.els.some(function (e) { return /^(?:button|link|submit)$/.test(e.role) && RE_PAY_BTN.test(e.text || ''); });
+    const codeField = cardField && ctx.els.some(function (e) { return e.role === 'input' && RE_CARD_CODE.test((e.text || '') + ' ' + (e.name || '') + ' ' + (e.autocomplete || '')); });
+    if (codeField && !payBtn) {
+      const btn = ctx.els.filter(function (e) { return e.role === 'button' && RE_RECEIVE_BTN.test((e.text || '').trim()); })[0];
+      const line = firstLine(ctx, RE_CARD_TO_RECEIVE);
+      if (line || btn) sign(strong, 'receive', line ? { quote: line, source: 'page' } : evEl(btn));
+    }
+    // "€1,200 a day with our trading robot", with a sure profit or a deposit to start
+    const daily = firstLine(ctx, RE_DAILY_GAIN);
+    if (daily && RE_TRADE_W.test(ctx.main) && RE_SURE_GAIN.test(ctx.main)) sign(strong, 'invest', { quote: daily, source: 'page' });
     const prize = ownHits(ctx, RE_PRIZE)[0];
     if (prize && (cardField || pwField)) sign(strong, 'prize', sent(prize)); else if (prize) sign(medium, 'prize', sent(prize));
 
@@ -3486,7 +4170,7 @@
   }
 
   // ---- Secondary signal: the tiny on-device classifier ----------------------------------------------------------
-  let tinyApi;   // resolved on first use in the browser (load order does not matter), at load time in Node
+  let tinyApi;   // resolved on first use once it is there in the browser (load order does not matter), at load time in Node
   function getTiny() {
     if (tinyApi !== undefined) return tinyApi;
     tinyApi = null;
@@ -3498,6 +4182,8 @@
         if (t && typeof t.score === 'function') tinyApi = t;
       }
     } catch (e) { tinyApi = null; }
+    // a page that loads the classifier later: ask again next time instead of doing without it for good
+    if (!tinyApi && !(typeof module === 'object' && module.exports)) { tinyApi = undefined; return null; }
     return tinyApi;
   }
   if (typeof module === 'object' && module.exports) getTiny();
@@ -3506,6 +4192,14 @@
     const i = ctx.main.indexOf(t);
     return i >= 0 && RE_CANCEL_WORD.test(ctx.main.slice(Math.max(0, i - 60), i));
   }
+  // A plain no is no finding, whatever the model thinks of its words: "Nein, danke", "Non, merci beaucoup", "Not now, thanks" hold
+  // nothing but no, thanks and later; "Nee, ik ben geen klant", "No, continue as a guest" state a fact or a next step. Only when no
+  // good thing is named that the person would be giving up ("No, I don't need to save money").
+  const W_NO = "(?:no|nah|nope|not|now|nee|neen|nu|niet|non|pas|maintenant|nein|nö|nicht|jetzt|thanks?|thx|you|very|much|so|a|lot|many|bedankt|dank|je|jij|u|wel|hoor|heel|erg|merci|beaucoup|bien|danke|dankeschön|vielen|schön|sehr|later|maybe|perhaps|another|time|again|misschien|straks|andere|keer|liever|plus|tard|peut-être|une|autre|fois|vielleicht|später|lieber|ein|anderes|mal|skip|this|step|for|overslaan|deze|stap|passer|cette|étape|überspringen|diesen|schritt|close|sluiten|fermer|schließen)";
+  const RE_ONLY_NO = R('^(?:' + W_NO + '(?:[\\s,.!;:–-]+|$))+$', 'i');
+  const RE_FACT_NO = R('^(?:no|nah|nope|nee|neen|non|nein|nö)(?: ?(?:thanks|thank you|bedankt|dank je|merci|danke))?[,.!;:\\s–-]+(?:i\'m not|i am not|i don\'t (?:have|need|use|own)|i do not (?:have|need|use|own)|i have no|we don\'t|ik ben (?:nog )?(?:geen|niet)|ik heb (?:nog )?(?:geen|niet)|ik gebruik geen|wij hebben geen|je ne suis pas|je n\'ai (?:pas|aucune?)|je n\'utilise pas|ich bin (?:noch )?(?:kein\\w*|nicht)|ich habe (?:noch )?kein\\w*|ich brauche (?:kein\\w*|nicht)|ich nutze kein\\w*|(?:continue|proceed|go on|go back|delete|remove|verder|doorgaan|ga (?:verder|door|terug)|wis|verwijder|continuer|poursuivre|retour|supprimer|effacer|weiter|zurück|fortfahren|lösch\\w*|meine daten)(?![a-zà-ÿ]))', 'i');
+  const RE_GOOD_THING = R('(?<![a-zà-ÿ])(?:money|cash|sav(?:e|ing|ings)|discounts?|deals?|offers?|bargains?|cheap\\w*|price|better|smart\\w*|safe\\w*|protect\\w*|secur\\w*|health\\w*|free|fun|success\\w*|win|miss|care|geld|bespar\\w*|korting\\w*|voordeel|voordelen|aanbieding\\w*|goedkop\\w*|prijs|beter|slim\\w*|veilig\\w*|bescherm\\w*|gezond\\w*|gratis|plezier|winnen|missen|mis|argent|économis\\w*|réductions?|remises?|promos?|offres?|affaires?|cher|prix|mieux|malin\\w*|sécurité|protég\\w*|protection|santé|gratuit\\w*|avantages?|gagner|rater|spar\\w*|rabatt\\w*|angebote?\\w*|günstig\\w*|preis\\w*|besser\\w*|klug\\w*|schlau\\w*|sicher\\w*|schutz|schütz\\w*|gesund\\w*|kostenlos\\w*|vorteil\\w*|gewinn\\w*|verpass\\w*)(?![a-zà-ÿ])', 'i');
+  function plainNo(t) { return RE_ONLY_NO.test(t) || (RE_FACT_NO.test(t) && !RE_GOOD_THING.test(t)); }
   const TINY_MAP = { urgency: 'fake_urgency', scarcity: 'false_scarcity', confirmshaming: 'confirmshaming' };
   function tinyPass(ctx) {
     const tiny = getTiny();
@@ -3524,6 +4218,7 @@
       const declineShaped = (el.role === 'button' || el.role === 'link') && RE_DECLINE_START.test(t);
       const loud = (el.role === 'text' || el.role === 'timer') && /\d|!/.test(t) && !RE_PRICE_1.test(t) && t.length <= 90;
       if (!declineShaped && !loud) continue;
+      if (declineShaped && plainNo(t)) continue;
       // A notice period ("cancel anytime 24 hours before", split over two lines by a screenshot reader) is a rule
       // about leaving, not pressure to buy.
       if (!declineShaped && (RE_NOTICE_SHAPE.test(t) || nearCancel(ctx, t))) continue;
@@ -3652,10 +4347,12 @@
     'Europe/Madrid': 'ES', 'Atlantic/Canary': 'ES', 'Africa/Ceuta': 'ES', 'Europe/Stockholm': 'SE', 'Europe/London': 'GB', 'Europe/Zurich': 'CH',
     'Europe/Oslo': 'NO', 'Atlantic/Reykjavik': 'IS', 'Europe/Vaduz': 'LI'
   };
-  // Winter offset from UTC per country (one Windows zone covers Brussels, Paris and Madrid, so the zone alone can
-  // say "Paris" for someone in Brussels; a language region like nl-BE that fits the clock is the better hint).
+  // Winter offset from UTC per country: a language region is only believed when the clock fits it.
   const STD_OFFSET = { GB: 0, IE: 0, PT: 0, IS: 0, FI: 2, EE: 2, LV: 2, LT: 2, BG: 2, RO: 2, GR: 2, CY: 2 };
-  const WIN_ZONE = { 'Europe/Paris': 1, 'Europe/Berlin': 1, 'Europe/Warsaw': 1, 'Europe/Budapest': 1, 'Europe/Kiev': 1, 'Europe/Kyiv': 1, 'Europe/London': 1, 'Europe/Bucharest': 1 };
+  // Windows names one city for a whole zone when it does not know the country. Per such name, the countries that share it
+  // (Windows' own zone list); there the browser language decides. Any other zone name ("Europe/Brussels") names one country.
+  const WIN_ZONE = { 'Europe/Paris': 'FR BE ES DK', 'Europe/Berlin': 'DE NL AT CH IT SE NO LU LI MT', 'Europe/Warsaw': 'PL HR', 'Europe/Budapest': 'HU CZ SK SI',
+    'Europe/Kiev': 'FI EE LV LT BG', 'Europe/Kyiv': 'FI EE LV LT BG', 'Europe/London': 'GB IE PT', 'Europe/Bucharest': 'RO GR CY' };
   const LANG_HOME = { da: 'DK', sv: 'SE', nb: 'NO', nn: 'NO', no: 'NO', fi: 'FI', et: 'EE', lv: 'LV', lt: 'LT', pl: 'PL', cs: 'CZ', sk: 'SK', sl: 'SI', hr: 'HR', hu: 'HU',
     ro: 'RO', bg: 'BG', el: 'GR', pt: 'PT', it: 'IT', es: 'ES', ca: 'ES', eu: 'ES', gl: 'ES', is: 'IS', mt: 'MT', ga: 'IE', lb: 'LU', de: 'DE', fr: 'FR' };
   function stdOffset(c) { return c in STD_OFFSET ? STD_OFFSET[c] : 1; }
@@ -3663,25 +4360,26 @@
     try {
       const known = {};
       Object.keys(TZ_COUNTRY).forEach(function (k) { known[TZ_COUNTRY[k]] = 1; });
-      const winter = -new Date(2026, 0, 15).getTimezoneOffset() / 60;
       const nav = root && root.navigator;
       const langs = nav ? (nav.languages && nav.languages.length ? nav.languages : [nav.language || '']) : [];
-      for (let i = 0; i < langs.length; i++) {
-        const m = /^[a-z]{2,3}-([A-Z]{2})\b/.exec(String(langs[i]));
-        if (m && known[m[1]] && stdOffset(m[1]) === winter) return m[1];
-      }
+      const region = function (l) { const m = /^[a-z]{2,3}-([A-Z]{2})\b/.exec(String(l)); return m && known[m[1]] ? m[1] : ''; };
       const tz = root && root.Intl && root.Intl.DateTimeFormat ? root.Intl.DateTimeFormat().resolvedOptions().timeZone : '';
-      // Windows names one city per zone (Paris for Brussels and Madrid, Berlin for Amsterdam and Rome, ...): there a
-      // browser language whose home country shares the clock is the better hint (Dutch + "Paris" = Belgium).
+      // 1. A zone that names one country. A French Chrome in Brussels says "fr-FR" by default: the clock knows better.
+      if (tz && TZ_COUNTRY[tz] && !WIN_ZONE[tz]) return TZ_COUNTRY[tz];
+      // 2. A zone several countries share: the first browser language whose region, or whose home country, is one of them.
       if (WIN_ZONE[tz]) {
+        const group = WIN_ZONE[tz].split(' ');
+        for (let i = 0; i < langs.length; i++) { const r = region(langs[i]); if (r && group.indexOf(r) >= 0) return r; }
         for (let i = 0; i < langs.length; i++) {
           const b = String(langs[i]).slice(0, 2).toLowerCase();
           const home = b === 'nl' ? (tz === 'Europe/Paris' ? 'BE' : 'NL') : LANG_HOME[b];
-          if (home && home !== TZ_COUNTRY[tz] && stdOffset(home) === winter) return home;
-          if (home === TZ_COUNTRY[tz]) break;
+          if (home && group.indexOf(home) >= 0) return home;
         }
+        return TZ_COUNTRY[tz] || '';
       }
-      if (tz && TZ_COUNTRY[tz]) return TZ_COUNTRY[tz];
+      // 3. No usable zone: a language region that fits the clock.
+      const winter = -new Date(2026, 0, 15).getTimezoneOffset() / 60;
+      if (!tz) for (let i = 0; i < langs.length; i++) { const r = region(langs[i]); if (r && stdOffset(r) === winter) return r; }
     } catch (e) { /* no Intl or navigator: fall through */ }
     return '';
   }
@@ -3742,8 +4440,6 @@
       note: T('Find your country’s team on this EU list and report the page there.', 'Zoek het team van je land op deze EU-lijst en meld de pagina daar.', 'Trouvez l’équipe de votre pays sur cette liste de l’UE et signalez-y la page.', 'Such das Team deines Landes auf dieser EU-Liste und melde die Seite dort.') },
     ecc: { id: 'ecc', role: 'consumer', name: T('European Consumer Centre', 'Europees Consumentencentrum', 'Centre européen des consommateurs', 'Europäisches Verbraucherzentrum'), contact: 'eccnet.eu', url: 'https://www.eccnet.eu',
       note: T('Free help with a shop that misled you, also when it is in another EU country.', 'Gratis hulp bij een winkel die je misleidde, ook als die in een ander EU-land zit.', 'Aide gratuite face à un vendeur trompeur, même dans un autre pays de l’UE.', 'Kostenlose Hilfe bei einem Shop, der dich getäuscht hat, auch wenn er in einem anderen EU-Land sitzt.') },
-    child: { id: 'child116111', role: 'youth', name: T('Child helpline', 'Kinder- en jongerentelefoon', 'Ligne d’écoute pour les jeunes', 'Kinder- und Jugendtelefon'), contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines',
-      note: T('Free and anonymous for children and young people, in most European countries.', 'Gratis en anoniem voor kinderen en jongeren, in de meeste Europese landen.', 'Gratuit et anonyme pour les enfants et les jeunes, dans la plupart des pays européens.', 'Kostenlos und anonym für Kinder und Jugendliche, in den meisten europäischen Ländern.') },
     emergency: { id: 'emergency', role: 'emergency', name: T('Emergency number', 'Noodnummer', 'Numéro d’urgence', 'Notruf'), contact: '112', url: 'https://digital-strategy.ec.europa.eu/en/policies/112',
       note: T('In danger right now? Call 112, free everywhere in Europe.', 'Nu in gevaar? Bel 112, gratis overal in Europa.', 'En danger maintenant ? Appelez le 112, gratuit partout en Europe.', 'Jetzt in Gefahr? Ruf die 112 an, in ganz Europa kostenlos.') }
   };
@@ -3768,8 +4464,8 @@
 
   // Help routed by what is at stake, for the person's country (read on the device, or chosen in the settings).
   // A scam goes to the country's scam-report service (or the EU list of national teams). Secrecy, threats and
-  // pictures go to Child Focus in Belgium; elsewhere to the 116 111 child helpline and 112. A young person also gets
-  // a general youth line: Awel / Écoute 103 in Belgium, 116 111 elsewhere. Money tricks go to the consumer service.
+  // pictures go to Child Focus in Belgium; elsewhere to the country's child line (table above) and 112. A young person also gets
+  // a general youth line: Awel / Écoute 103 in Belgium, the country's child line elsewhere. Money tricks go to the consumer service.
   function helpFor(ctx, s) {
     const out = [];
     const c = countryOf(ctx);
@@ -3777,8 +4473,8 @@
     const be = c === 'BE';
     // names come out as plain text in the person's language; notes stay {en, nl, fr} for the cards
     const loc = function (h) { if (!h || typeof h.name !== 'object') return h; const o = withRole(h, h.role); o.name = h.name[lang] || h.name.en; return o; };
-    const youth = be ? (lang === 'nl' ? [HELP.awel] : lang === 'fr' ? [HELP.ecoute103] : lang === 'de' ? [HELP.telefonhilfe, HELP.awel, HELP.ecoute103] : [HELP.awel, HELP.ecoute103]).map(function (h) { return withRole(h, 'youth'); }) : [YOUTH_LINE[c] || EU_HELP.child];
-    if (s.secrecy) { if (be) out.push(withRole(HELP.childfocus, 'child')); else { out.push(YOUTH_LINE[c] || EU_HELP.child); out.push(EU_HELP.emergency); } }
+    const youth = be ? (lang === 'nl' ? [HELP.awel] : lang === 'fr' ? [HELP.ecoute103] : lang === 'de' ? [HELP.telefonhilfe, HELP.awel, HELP.ecoute103] : [HELP.awel, HELP.ecoute103]).map(function (h) { return withRole(h, 'youth'); }) : [helpline(c, 'child')];
+    if (s.secrecy) { if (be) out.push(withRole(HELP.childfocus, 'child')); else { out.push(helpline(c, 'abuse')); out.push(EU_HELP.emergency); } }
     if (s.safety) out.push(be ? withRole(HELP.safeonweb, 'report') : (SCAM_DESK[c] || EU_HELP.csirt));
     if (s.minor) youth.forEach(function (h) { if (out.indexOf(h) < 0) out.push(h); });
     if (s.safety || (s.minor && (s.money || s.attention || s.data))) {
@@ -3792,7 +4488,114 @@
   const PERIOD_NAME = [[/^(?:month|mo|maand|mnd|mois|monat|mensuel)/i, 'month'], [/^(?:year|yr|jaar|an|année|jahr|jährlich)/i, 'year'], [/^(?:4|vier) |^(?:four-?week|vierw)/i, '4 weeks'], [/^(?:week|wekelijks|semaine|woche|wöchentlich|hebdomadaire)/i, 'week'], [/^(?:quarter|kwartaal|trimestre|trimestriel|quartal|vierteljährlich|driemaandelijks)/i, 'quarter'], [/^(?:day|dag|jour|tag|täglich|daily|quotid)/i, 'day']];
   const RE_PHONE = R('(?:(?:par )?t[ée]l[ée]phone|tel(?:efoon|ephone)?\\.?|phone|call(?: us)?(?: on| at)?|bel(?: ons)?(?: op)?|appelez(?:-nous)?(?: au)?|nummer|numéro|helpline|klantendienst|klantenservice|service client|telefon(?:nummer)?|tel(?:efon)?\\.|hotline|rufen sie uns an|ruf uns an|rufnummer|servicenummer|servicehotline|kundenservice|kundendienst|anrufen)[:\\s]{1,3}(?:[a-zéäöüß]+\\s){0,3}?((?:\\+\\d{2}[\\s.]?|0)\\d(?:[\\s./-]?\\d){4,18})');
   const RE_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+  gate('email', RE_EMAIL, /[a-z0-9._%+-]@[a-z0-9]/i);
   const RE_FORM = R('contact ?form|contactformulier|formulaire de contact|kontaktformular');
+
+  // Words around an amount that, on a page with nothing to buy, mean it is not an offer's price.
+  const RE_LEAD_NOT = R('(?:^|[^a-zà-ÿ])(?:up to|save[sd]?|saving|from|as (?:low|little) as|starting at|under|below|less than|max(?:imum|imaal)?|at most|limited to|not exceed|worth|win|tot|vanaf|bespaar|onder|minder dan|hoogstens|hooguit|jusqu[\'’]?à|dès|à partir de|économisez|moins de|sous|bis zu|ab|sparen?|unter|höchstens|maximal|weniger als|gewinne)\\s*(?:of\\s+|de\\s+)?(?:only\\s+|just\\s+|maar\\s+|seulement\\s+|nur\\s+)?$', 'i');
+  const RE_ABOUT_NOT = R('(?:deliver|shipping|postage|verzend|bezorg|lever(?:ing|kosten)|livraison|frais de port|expédition|versand|liefer|salar|salaire|wages?\\b|(?:^|[^a-z])loon|gehalt|(?:^|[^a-z])lohn|rémunération|vacature|gesucht|hiring|liabilit|liable|aansprakelijk|responsabilité|haftung|haftet|damages|boete|\\bfines?\\b|penalt|amende|bußgeld)', 'i');
+  const RE_RATE_AFTER = R('^\\s?(?:\\/|per |a |par |pro |je |la )\\s?(?:min(?:ute|uut)?|sms|text)(?![a-zà-ÿ])', 'i');
+  const RE_OFFER_CUE = R('(?:^|[^a-zà-ÿ])(?:price|priced|costs?|fare|total|now|only|just|for|buy|order|plan|subscription|membership|ticket|pass|offer|deal|in stock|vat|pay|fee|betaal|betalen|bijdrage|payez|payer|frais|zahle|zahlen|bezahlen|gebühr|prijs|kost|totaal|nu|slechts|voor|koop|bestel|abonnement|lidmaatschap|aanbieding|aanbod|op voorraad|btw|prix|tarif|coûte|maintenant|seulement|pour|achat|acheter|formule|offre|en stock|tva|ttc|preis|kostet|gesamt|jetzt|nur|für|kaufen|bestellen|abo|mitgliedschaft|angebot|auf lager|mwst)(?![a-zà-ÿ])', 'i');
+  const RE_PLACEHOLDER_MAIL = /^(?:(?:your|you|jouw|uw|votre|ihre?|deine?)[._-]?(?:name|email|e-mail|mail|naam|nom)?|name|naam|nom|vorname[._-]nachname|voornaam[._-]achternaam|prenom[._-]nom|first[._-]?name(?:[._-]last[._-]?name)?|john[._-]doe|jane[._-]doe|max[._-]mustermann|erika[._-]mustermann|jan[._-]janssens?|user|username)@|@(?:example\.[a-z]+|domain\.[a-z]+|yourdomain\.[a-z]+|(?:uw|jouw)domein\.[a-z]+|votredomaine\.[a-z]+|ihredomain\.[a-z]+)$/i;
+  // A heading or a button that is the act of cancelling. A bare "Cancel" / "Annuleren" closes a dialog and "Cancel anytime" is a promise: neither.
+  const RE_CANCEL_PAGE = R('^\\s*(?:(?:how (?:do i |to )|hoe (?:kan ik )?|comment |wie (?:kann ich )?)?' +
+    '(?:cancel(?:ling)? (?:your |my |the |this )?(?:[\\w-]+ ){0,2}?(?:subscription|membership|contract|plan|account|order|booking|trial)|unsubscribe' +
+    '|(?:(?:uw|je|jouw|mijn|het|de|een) )?(?:[\\w-]+ )?(?:abonnement|lidmaatschap|contract|bestelling|account|boeking) (?:opzeggen|annuleren|stopzetten|beëindigen)|opzeggen' +
+    '|résili(?:er|ation)(?: (?:mon|votre|l[\'’]|ma|la|le|de) ?[\\wà-ÿ-]+){0,2}|(?:annuler|arrêter) (?:mon |votre |l[\'’]|ma |la )?(?:abonnement|commande|contrat|adhésion|réservation)|se désabonner' +
+    '|(?:(?:mein|dein|ihr|den|das|die) )?(?:[a-zäöüß-]+ )?(?:abo|abonnement|vertrag|mitgliedschaft|bestellung|konto) (?:jetzt |online )?(?:kündigen|stornieren|beenden)|(?:jetzt |online )?kündigen|kündigung))' +
+    '(?: (?:now|online|nu|maintenant|en ligne|jetzt))?\\s*[?.!]?\\s*$', 'i');
+
+  // ---- introductory prices: what the price becomes, and from when --------------------------------------------------------------
+  const RE_STEP_FROM = R('(?:^|[^a-zà-ÿ])(?:from|as of|starting(?: from| in| with)?|vanaf|à partir d[eu]|dès|ab)\\s+(?:the |de |het |le |la |dem |der )?(?:(\\d{1,2})(?:st|nd|rd|th|ère|ème|er|e|de|ste|\\.)?[\\s-]*(?:month|maand|mois|monat)(?![a-zà-ÿ])|(?:month|maand|mois|monat) (\\d{1,2})(?!\\d))', 'i');
+  const RE_STEP_FROM_YEAR = R('(?:^|[^a-zà-ÿ])(?:from|as of|vanaf|à partir d[eu]|dès|ab)\\s+(?:the |de |het |la |dem )?(?:(second|2nd|2e|2de|tweede|deuxième|2ème|zweiten|2\\.)|(third|3rd|3e|3de|derde|troisième|3ème|dritten|3\\.)) ?(?:year|jaar|année|jahr)(?![a-zà-ÿ])', 'i');
+  const RE_STEP_AFTER = R('(?:^|[^a-zà-ÿ])(?:after|na|après|au bout de|nach)\\s+(?:the |de |les |den |die )?(?:(?:first|eerste|premiers|ersten) )?(\\d{1,2})\\s*(?:(?:first|eerste|premiers|ersten) )?(?:(months?|maand(?:en)?|mois|monat(?:en|e)?)|(years?|jaar|jaren|ans?|jahren?|jahre))(?![a-zà-ÿ])', 'i');
+  const RE_STEP_FIRST = R('(?:^|[^a-zà-ÿ])(?:(?:first|eerste|erste[nr]?) (?:(\\d{1,2}) )?(?:(months?|maand(?:en)?|monat(?:e|en)?)|(year|jaar|jahr))|(?:(\\d{1,2}) )?premi(?:er|ers|ère|ères) (?:(mois)|(an|année))|(\\d{1,2}) premiers (mois)|(?:for|voor|pendant|pour|für|during|gedurende) (\\d{1,2}) ?(months?|maand(?:en)?|mois|monat(?:e|en)?))(?![a-zà-ÿ])', 'i');
+  const RE_STEP_WORD = R('(?:^|[^a-zà-ÿ])(?:then|afterwards|after that|thereafter|from then on|daarna|vervolgens|nadien|hierna|ensuite|puis|après|danach|anschließend|dann|später|(?:goes up|rises|increases|renews) (?:to|at)|wordt|stijgt naar|passe à|augmente à|steigt auf|(?:regular|normal) price|reguliere prijs|normale prijs|prix (?:normal|habituel)|regulärer preis)(?![a-zà-ÿ])', 'i');
+  // the words right in front of (or behind) an amount that say what it is for: a fee or a discount is no later price
+  const RE_STEP_NOT = R('(?:fee|set-?up|activation|activatie|deposit|joining|kosten|frais|gebühr|borg|inschrijf|aansluit|delivery|shipping|verzend|livraison|versand|save|bespaar|korting|discount|rabatt|remise|réduction|extra|add-?on|option|upgrade|donat|you (?:can|may)|kun(?:t)? (?:je|u)|je kunt|u kunt|vous pouvez|du kannst|sie können)', 'i');
+  const RE_CHANGE_CUE = R('(?:^|[^a-zà-ÿ])(?:later|promo[a-zà-ÿ]*|actie[a-zà-ÿ]*|korting[a-z]*|introdu[a-zà-ÿ]*|temporar[a-z]*|tijdelijk[a-z]*|temporair[a-z]*|vorübergehend|first|eerste|premi(?:er|ère)s?|erste[nr]?|after|na|après|nach|from|vanaf|à partir|dès|ab|until|t/m|tot|jusqu[\'’]?[a-zà-ÿ]*|bis|normally|normaal|normalement|normalerweise|regular|regulär[a-z]*|rises?|increases?|changes?|stijgt|verandert|augmente|change|steigt|ändert)(?![a-zà-ÿ])', 'i');
+  const RE_SENTENCE_END = /[.!?]\s+(?!Monat|Jahr)(?=\p{Lu}|[€$£])/u;   // "ab dem 10. Monat" is one sentence
+
+  /** Months the words say pass before the next price: -> a number, or 0 when they do not say. */
+  function monthsSaid(s) {
+    let m = RE_STEP_FROM.exec(s);
+    if (m) return Math.max(0, Number(m[1] || m[2]) - 1);
+    m = RE_STEP_FROM_YEAR.exec(s);
+    if (m) return m[1] ? 12 : 24;
+    m = RE_STEP_AFTER.exec(s);
+    if (m) return Number(m[1]) * (m[3] ? 12 : 1);
+    m = RE_STEP_FIRST.exec(s);
+    if (!m) return 0;
+    const n = Number(m[1] || m[4] || m[7] || m[9] || 1);
+    return m[3] || m[6] ? n * 12 : n;
+  }
+  /** The price that follows `main` in the same offer. -> { price, months, after } when the words say it follows, { other: true } when a second
+      price of the same period stands there and nothing says what it is, else null. */
+  function laterPrice(ctx, main, price, period) {
+    const t = main.corpus.text, base = main.end, window = t.slice(base, Math.min(main.hi, base + 260));
+    const found = findPrices(window).map(function (p) { return { p: p, at: p.index, end: p.index + p.quote.length }; });
+    const bare = /(?:month|maand|mois|monat) \d{1,2} ?[:=] ?(\d{1,4}[.,]\d{2})(?!\d|[.,]\d|\s?[€$£%])/i.exec(window);
+    if (bare) { const at = bare.index + bare[0].length - bare[1].length; if (!found.some(function (x) { return at >= x.at && at < x.end; })) found.push({ p: { amount: parseAmount(bare[1]), currency: price.currency }, at: at, end: at + bare[1].length }); }
+    found.sort(function (a, b) { return a.at - b.at; });
+    const before = t.slice(Math.max(main.lo, main.index - 48), main.index).split(RE_SENTENCE_END).pop();
+    const lead = /(?:first|eerste|erste[nr]?|premi(?:er|ers|ère|ères))[^.!?€$£]{0,16}$/i.test(before) ? monthsSaid(before) : 0;
+    let from = 0;
+    for (let i = 0; i < found.length && i < 4; i++) {
+      const x = found[i], gap = window.slice(from, x.at), whole = window.slice(0, x.at);
+      if (whole.length > 170) break;
+      from = x.end;
+      const after = window.slice(x.end, x.end + 48);
+      if (x.p.currency !== price.currency || !(x.p.amount > 0) || x.p.negative || crossedOut(ctx, main.corpus, base + x.at, base + x.end)) continue;
+      if (RE_STEP_NOT.test(gap.slice(-30)) || RE_STEP_NOT.test(after.slice(0, 14))) continue;
+      if (x.p.amount === price.amount) continue;
+      const word = RE_STEP_WORD.test(whole.split(RE_SENTENCE_END).pop()) || RE_STEP_WORD.test(gap);
+      // "after 12 months you can cancel. ... €25" is no price step: a period said in an earlier sentence counts only with a "then"
+      const tailFrom = /^(?:\s?(?:per|a|\/|par|pro)\s?[a-zé]+)?[\s,(]{0,3}(?=(?:from|as of|vanaf|à partir|dès|ab|after|na|après|nach)(?![a-z]))/i.exec(after);
+      let months = tailFrom ? monthsSaid(' ' + after.slice(tailFrom[0].length)) : 0;
+      if (!months) months = monthsSaid(word ? whole : whole.split(RE_SENTENCE_END).pop()) || lead;
+      if (months || word) return { price: x.p, months: months, after: after };
+      // a second price of the same period is only "the price changes" when its own sentence speaks of a change: two plans and an add-on do not
+      if (period && laterPeriodOf(after) === period && RE_CHANGE_CUE.test(whole.split(RE_SENTENCE_END).pop() + ' ' + after.split(RE_SENTENCE_END)[0])) return { other: true };
+    }
+    return null;
+  }
+  /** Fills c.price.value with the steps of an introductory price: what comes first, what follows and after how many months. */
+  function priceSteps(ctx, c, firstPeriodHit, notValue) {
+    if (!c.price || !c.price.value || c.price.value.atLastStep || c.price.shown) return;
+    let v = c.price.value;
+    if (v.period === 'firstYear' || (v.then && v.introMonths > 0)) return;
+    const hits = pageHits(ctx, RE_PRICE).filter(function (h) { return h.layer <= 1 && notValue(h) && parsePrice(h.quote); });
+    const same = function (h, p) { const q = parsePrice(h.quote); return q.amount === p.amount && q.currency === p.currency; };
+    let main = firstPeriodHit && same(firstPeriodHit, v) ? firstPeriodHit : hits.filter(function (h) { return same(h, v); })[0];
+    // "€1 for the first month, then €12.99 per month" starts at €1: an earlier price with such words is the one you pay first
+    for (let i = 0; i < hits.length && i < 12 && main; i++) {
+      const h = hits[i];
+      if (h.corpus !== main.corpus || h.index >= main.index || main.index - h.end > 120) continue;
+      const lead = h.corpus.text.slice(h.end, Math.min(h.hi, h.end + 60)), p = parsePrice(h.quote);
+      if (p.amount > 0 && p.currency === v.currency && (RE_INTRO_FIRST.test(lead) || RE_INTRO_BOUNDED.test(lead))) {
+        const next = laterPrice(ctx, h, p, null);
+        if (next && next.price) {
+          main = h;
+          c.price = { value: { amount: p.amount, currency: p.currency }, quote: h.quote, source: 'page' };
+          v = c.price.value;
+          c.recurring = null;
+        }
+        break;
+      }
+    }
+    if (!main) return;
+    const res = laterPrice(ctx, main, { amount: v.amount, currency: v.currency }, v.period);
+    if (!res) return;
+    if (res.other) { if (!v.then) v.otherPrice = true; return; }
+    const said = laterPeriodOf(res.after), unknown = !said && laterPeriodStated(res.after);
+    // a price counted in months is paid by the month, even when the page writes the period in front of it or not at all
+    if (!v.period && (res.months > 0 || said === 'month')) { v.period = 'month'; c.recurring = { value: 'month', quote: c.price.quote, source: 'page' }; }
+    const period = said || (unknown ? null : v.period || null);
+    if (!v.period && !period) return;
+    if (v.then && !(res.months > 0)) return;
+    v.then = { amount: res.price.amount, currency: res.price.currency, period: period };
+    if (res.months > 0) v.introMonths = res.months;
+  }
 
   function xray(ctx) {
     const c = { price: null, recurring: null, minTerm: null, cancelPath: null, humanContact: null, notFound: [] };
@@ -3801,6 +4604,7 @@
     // Amounts that are no price (bonus, discount, voucher, saving, shipping threshold, "estimated value"; and, when
     // `old` is set, a crossed-out earlier price), judged from the words just before and just after the amount.
     const noPrice = function (h, old) {
+      if (crossedOut(ctx, h.corpus, h.index, h.end)) return true;
       const t = h.corpus.text;
       const before = t.slice(Math.max(h.lo, h.index - 40), h.index), after = t.slice(h.end, Math.min(h.hi, h.end + 40));
       if (RE_NOT_PRICE_BEFORE.test(before.slice(-30)) || RE_NOT_PRICE_BEFORE_2.test(before) || RE_NOT_PRICE_AFTER.test(after)) return true;
@@ -3815,7 +4619,7 @@
       const out = [];
       sorted.forEach(function (h) {
         const prev = out[out.length - 1];
-        if (prev && prev.corpus === h.corpus && h.index - prev.end <= 6 && /^[\s,;|/·()\-–]*$/.test(h.corpus.text.slice(prev.end, h.index))) {
+        if (prev && prev.corpus === h.corpus && h.index - prev.end <= 6 && /^[\s,;|/·()\-–>→»]*$/.test(h.corpus.text.slice(prev.end, h.index))) {
           const a = parsePrice(prev.quote), b = parsePrice(h.quote);
           if (a && b && b.amount < a.amount) out[out.length - 1] = h;
           return;
@@ -3827,8 +4631,38 @@
     const priceOf = function (h) { const p = parsePrice(h.quote); return p ? { amount: p.amount, currency: p.currency } : null; };
     let varies = null;   // set when the page sells several things at different prices
 
-    const tot = first(pageHits(ctx, RE_TOTAL).filter(function (h) { return !/[a-z-]$/i.test(h.corpus.text.slice(Math.max(0, h.index - 1), h.index)); }));
-    const ppHits = collapse(visible(pageHits(ctx, RE_PRICE_PERIOD).filter(notValue)));
+    const tot = first(pageHits(ctx, RE_TOTAL).filter(function (h) { return !/[a-z-]$/i.test(h.corpus.text.slice(Math.max(0, h.index - 1), h.index)) && !crossedOut(ctx, h.corpus, h.index, h.end); }));
+    // The price a label asks: without what is crossed out in it, and the lower of two side by side.
+    const ownPrice = function (el) {
+      if (!el.struck) return offerPrice(el.text);
+      if (!el.price) return null;
+      return findPrices(el.text).filter(function (p) { return Math.abs(p.amount - el.price.amount) < 0.005; }).pop() || null;
+    };
+    // Is there anything to buy here? A button or link that picks or pays and says so, a total, or a card field.
+    const buying = !!tot || ctx.els.some(function (el) {
+      if (el.layer > 1) return false;
+      if (el.secret === 'card') return true;
+      if (el.role === 'input') return RE_CARD_FIELD.test(el.text);
+      if ((el.role !== 'button' && el.role !== 'link') || el.group === 'consent' || el.group === 'nav' || el.group === 'cancel' || !el.text || el.text.length > 60) return false;
+      return el.group === 'pay' || isCommitText(el.text) || RE_OFFER_BTN.test(el.text) || !!parsePrice(el.text);
+    });
+    // Without one, an amount is a price only when it is offered: never a delivery fee, "save up to", "from", a rate per minute, a salary or a limit.
+    const sentenceBefore = function (h) { return h.corpus.text.slice(Math.max(h.lo, h.index - 90), h.index).split(/[.!?]\s+(?=\S)/).pop(); };
+    const sentenceAfter = function (h) { return h.corpus.text.slice(h.end, Math.min(h.hi, h.end + 60)).split(/[.!?](?:\s|$)/)[0]; };
+    const offered = function (h) {
+      if (buying) return true;
+      const before = sentenceBefore(h), after = sentenceAfter(h);
+      return !RE_LEAD_NOT.test(before) && !RE_ABOUT_NOT.test(before) && !RE_ABOUT_NOT.test(after) && !RE_RATE_AFTER.test(after);
+    };
+    // ...and a price with no period also has to sit in an offer: an offer word beside it, or a line of its own under a heading.
+    const inOffer = function (h) {
+      if (buying) return true;
+      const t = h.corpus.text;
+      if (RE_OFFER_CUE.test(t.slice(Math.max(h.lo, h.index - 40), h.index)) || RE_OFFER_CUE.test(t.slice(h.end, Math.min(h.hi, h.end + 30)))) return true;
+      const lead = t.slice(Math.max(h.lo, h.index - 160), h.index).trim(), rest = t.slice(h.end, Math.min(h.hi, h.end + 40)).trim();
+      return (lead === '' || /[.!?:]$/.test(lead) || (ctx.headings || []).some(function (x) { return lead.slice(-x.length) === x; })) && (rest === '' || /^(?:[.!?]|\p{Lu})/u.test(rest));
+    };
+    const ppHits = collapse(visible(pageHits(ctx, RE_PRICE_PERIOD).filter(notValue))).filter(offered);
     const periodOf = function (h) {
       const raw = h.m[1] || h.m[2] || '';
       let period = raw.toLowerCase();
@@ -3869,15 +4703,15 @@
       if (!el.text || el.text.length > 60 || !(el.group === 'pay' || el.group === 'cta' || isCommitText(el.text) || RE_OFFER_BTN.test(el.text))) return;
       const at = text.indexOf(el.text, cursor);
       if (at >= 0) cursor = at + el.text.length;
-      btns.push({ el: el, at: at, end: at + el.text.length, own: parsePrice(el.text), hit: null });
+      btns.push({ el: el, at: at, end: at + el.text.length, own: ownPrice(el), hit: null });
     });
     // The main call-to-action names its price ("Subscribe for €9.99/month") and no other button names a different one:
     // that is the offer, even when a plan grid sits below it.
     const cta = findCommit(ctx);
-    const ctaPrice = cta ? parsePrice(cta.text) : null;
+    const ctaPrice = cta ? ownPrice(cta) : null;
     const ctaStands = !!ctaPrice && !ctx.els.some(function (el) {
       if (el === cta || el.layer > 1 || (el.role !== 'button' && el.role !== 'link') || el.group === 'consent' || el.group === 'nav' || el.group === 'cancel') return false;
-      const p = el.text.length <= 60 ? parsePrice(el.text) : null;
+      const p = el.text.length <= 60 ? ownPrice(el) : null;
       return !!p && (p.amount !== ctaPrice.amount || p.currency !== ctaPrice.currency);
     });
     // one button to press is one flow (the tier is picked on the way): the first price stands
@@ -3919,8 +4753,9 @@
     const ppSet = !!c.price || !!varies;
     let pageHasPrice = false;
     if (!ppSet) {
-      const prices = collapse(visible(pageHits(ctx, RE_PRICE).filter(notValue)).filter(function (h) { return parsePrice(h.quote); }));
-      pageHasPrice = prices.length > 0;
+      const amounts = collapse(visible(pageHits(ctx, RE_PRICE).filter(notValue)).filter(function (h) { return parsePrice(h.quote); }));
+      pageHasPrice = amounts.length > 0;
+      const prices = amounts.filter(function (h) { return offered(h) && inOffer(h); });
       btns.forEach(function (b, i) {
         if (b.own || b.at < 0) return;
         const lo = i > 0 && btns[i - 1].at >= 0 ? btns[i - 1].end : 0, hi = i + 1 < btns.length && btns[i + 1].at >= 0 ? btns[i + 1].at : text.length;
@@ -4021,6 +4856,7 @@
       // what leaves your account today rides on the price line: "€0.01 for the first year (€45.99 today)"
       if (intro.today && intro.today.amount > intro.low.amount) c.price.value.today = { amount: intro.today.amount, currency: intro.today.currency };
     }
+    priceSteps(ctx, c, ppHits[0], notValue);
     const f = ctx.facts, d = ctx.disclosed;
     const src = function (fact) { return fact.inTerms ? 'terms' : 'page'; };
     if (!c.recurring) {
@@ -4050,10 +4886,16 @@
       const on = pageHits(ctx, RE_ONLINE_CANCEL).concat(termHits(ctx, RE_ONLINE_CANCEL)).filter(function (h) { return !negated(h.corpus.text, h.index, h.end, ctx.lang) && !RE_ONLINE_DENIED.test(h.quote); })[0];
       if (on) c.cancelPath = { value: /e-?mail/i.test(on.quote) ? 'email' : 'online', quote: on.quote, source: on.term ? 'terms' : 'page' };
     }
+    // A page headed by a cancel verb, or whose button is one, is itself the way to cancel.
+    if (!c.cancelPath && !RE_ONLINE_DENIED.test(ctx.main)) {
+      const head = (ctx.headings || []).filter(function (h) { return h.length <= 90 && RE_CANCEL_PAGE.test(h); })[0];
+      const btn = head ? null : ctx.els.filter(function (el) { return el.layer <= 1 && el.role === 'button' && el.text.length <= 60 && RE_CANCEL_PAGE.test(el.text); })[0];
+      if (head || btn) c.cancelPath = { value: 'online', quote: head || btn.text, source: 'page' };
+    }
     const phone = pageHits(ctx, RE_PHONE).concat(termHits(ctx, RE_PHONE))[0];
     if (phone) c.humanContact = { value: 'phone', quote: phone.quote, source: phone.term ? 'terms' : 'page' };
     else {
-      const mail = pageHits(ctx, RE_EMAIL).concat(termHits(ctx, RE_EMAIL))[0];
+      const mail = pageHits(ctx, RE_EMAIL).concat(termHits(ctx, RE_EMAIL)).filter(function (h) { return !RE_PLACEHOLDER_MAIL.test(h.quote); })[0];
       const form = mail ? null : pageHits(ctx, RE_FORM)[0];
       if (mail) c.humanContact = { value: 'email', quote: mail.quote, source: mail.term ? 'terms' : 'page' };
       else if (form) c.humanContact = { value: 'form', quote: form.quote, source: 'page' };
@@ -4157,6 +4999,7 @@
   function fmtMoney(amount, currency, lang) {
     const n = amount.toFixed(2);
     const cur = currency || 'EUR';
+    if (cur === 'XKR') return (lang === 'en' ? n.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : n.replace('.', ',').replace(/\B(?=(\d{3})+(?!\d),)/g, lang === 'fr' ? ' ' : '.')) + ' kr';
     if (lang === 'en') return (cur === 'EUR' ? '€' : cur + ' ') + n.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     const loc = n.replace('.', ',').replace(/\B(?=(\d{3})+(?!\d),)/g, lang === 'fr' ? ' ' : '.');
     return lang === 'fr' || lang === 'de' ? loc + (cur === 'EUR' ? ' €' : ' ' + cur) : (cur === 'EUR' ? '€ ' : cur + ' ') + loc;
@@ -4165,6 +5008,7 @@
     const p = c.price, mt = c.minTerm;
     if (!p || !p.value || !p.value.period || !mt || typeof mt.value !== 'number' || !(mt.value >= 1)) return null;
     const v = p.value, period = v.period, months = mt.value;
+    if (v.otherPrice) return null;   // a second price stands there and what it is was not understood
     const amount = v.amount, currency = v.currency || 'EUR';
     const quotes = { price: p.quote, term: mt.quote };
     const make = function (o) { o.kind = 'min_term'; o.months = months; o.quotes = quotes; return o; };
@@ -4263,6 +5107,9 @@
     ? function () { return performance.now(); } : function () { return Date.now(); };
 
   function analyzeOne(snapshot, opts) {
+    return inKrone(snapshot && snapshot.krone, function () { return analyzeRead(snapshot, opts); });
+  }
+  function analyzeRead(snapshot, opts) {
     const t0 = now();
     const o = opts || {};
     const ctx = makeContext(snapshot, o);
@@ -4293,6 +5140,8 @@
 
     const report = {
       engine: ENGINE, ms: 0, lang: ctx.lang,
+      // null: Veto could read the page. Otherwise { why: 'language' | 'empty', lang }: finding nothing says nothing here.
+      unread: ctx.reading.ok ? null : { why: ctx.reading.why, lang: ctx.reading.lang },
       findings: ctx.findings,
       truthGaps: ctx.gaps,
       trueCost: trueCost,
@@ -4421,7 +5270,7 @@
       const text = rg.text.join(' \n\n ').slice(0, budgetChars);
       const els = rg.elements.slice(0, budgetEls);
       budgetChars -= text.length + 1000; budgetEls -= els.length + 10;   // a fixed cost per region too
-      const inner = { url: sp.outer.url, title: sp.outer.title, lang: sp.outer.lang || report.lang, text: text, elements: els, terms: [] };
+      const inner = { url: sp.outer.url, title: sp.outer.title, lang: sp.outer.lang || report.lang, krone: sp.outer.krone, text: text, elements: els, terms: [] };
       let r;
       try { r = analyzeOne(inner, o); } catch (e) { return; }
       count += r.counts.total;
@@ -4443,11 +5292,14 @@
     deviceCountry: deviceCountry,
     setCountry: setCountry,
     SCAM_DESK: SCAM_DESK,
+    HELPLINES: HELPLINES,
+    helpline: helpline,
     PATTERNS: PATTERNS,
     CODES: CODES,
     HELP: HELP,
+    UNREAD: UNREAD,
     version: ENGINE,
     // Small pure helpers, exported for the guard, the scanner and the tests.
-    util: { parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, purchaseIntent: purchaseIntent, isDecline: function (t) { return RE_DECLINE_START.test(t); }, available: available, isCardField: isCardFieldText, cardFieldAttrs: cardFieldAttrs, looksLikeCardNumber: looksLikeCardNumber }
+    util: { gated: GATED, eachMatch: eachMatch, liftStruck: liftStruck, boxGap: boxGap, raisedText: raisedText, offerPrice: offerPrice, kroneFor: kroneFor, BOX_MARK: BOX_MARK, readable: readable, readableShort: readableShort, parsePrice: parsePrice, parseAmount: parseAmount, findPrices: findPrices, payablePrices: payablePrices, sameMoney: sameMoney, cheapestPlan: cheapestPlan, trueCostFor: trueCostFor, isAccept: function (t) { return !RE_REJECT.test(t) && RE_ACCEPT.test(t); }, isReject: function (t) { return RE_REJECT.test(t); }, isCommit: isCommitText, purchaseIntent: purchaseIntent, isDecline: function (t) { return RE_DECLINE_START.test(t) || RE_GO_WITHOUT.test(t); }, available: available, isCardField: isCardFieldText, cardFieldAttrs: cardFieldAttrs, looksLikeCardNumber: looksLikeCardNumber }
   };
 });

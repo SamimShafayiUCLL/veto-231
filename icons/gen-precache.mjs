@@ -18,7 +18,7 @@ const TOP = ['index.html', 'ai.html', 'privacy.html', 'manifest.webmanifest'];
 const DIRS = ['app', 'core', 'scenes', 'data', 'assets', 'demo'];
 const MAX_FILE = 2 * 1024 * 1024;
 const MAX_SAMPLE = 1024 * 1024;
-const SKIP = /(^|\/)\.|\.(md|mjs|map|txt|py|bak|orig|tmp)$|\.test\.|(^|\/)(test|tests|node_modules)\/|(^|\/)feedback-cases\.json$/i;   // teammates' feedback cases are never part of the public offline copy
+const SKIP = /(^|\/)\.|\.(md|mjs|map|txt|py|bak|orig|tmp)$|\.test\.|(^|\/)(test|tests|node_modules)\/|(^|\/)(feedback-cases|package)\.json$|^assets\/share\.png$/i;   // share.png is only for sites that show a preview of the link   // package.json only tells Node how to load a copied folder; teammates' feedback cases are never part of the public offline copy
 
 function walk(dir) {
   const abs = join(ROOT, dir);

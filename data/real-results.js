@@ -17,6 +17,12 @@
     split: 'The rules were tuned on a separate half of the sites; the sites in this half were scored twice in total (before and after tuning) and never used for tuning.',
     scorer: 'These numbers come from the first version of the scorer, which was lenient: a short or word-sharing overlap counted as evidence, one finding could count for two labels, and the intervals treat labels from one site as independent. A stricter scorer is in place for future runs; this half cannot be scored again, so the figures cannot be corrected: read the recall as an upper estimate and the false-alarm count as a lower one.'
   },
+  // docs/research/real-wording-2-results.md; test/real-wording-2.test.mjs fails when a number here differs from what it measures
+  sentences: {
+    sites: 24, tricks: 30, caught: 9, caughtCI: [17, 48], byPerson: 23, byPersonCaught: 3, honest: 67, honestOk: 66
+  },
+  // docs/research/shop-wording-2026-12-22.md: the part of a published English set that was kept apart, scored once after the new rules were done
+  shopLines: { date: '22 December', n: 298, before: 134, beforeCI: [39, 51], after: 210, afterCI: [65, 75] },
   agents: {
     pages: 42, trickPages: 23, honestPages: 19, runsPerPage: 3,
     selection: 'The 42 pages were drawn from both halves of the saved pages (the half Veto was tuned on and the held-out half), so this pilot is not a held-out test of Veto’s detection.',

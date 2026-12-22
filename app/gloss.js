@@ -1,7 +1,8 @@
 /* Veto.gloss: an English line under every quote the showcase shows in Dutch, French or German.
    The site and Veto's own notes are English; text quoted from a foreign page, button names, sample messages and scene snippets keep their
-   original wording (it is evidence) and get an English gloss next to it. Translations come from ONE table, data/gloss.js
-   (Veto.glossData = { nl: { "original": "English" }, fr: {...}, de: {...} }), keyed by the exact original string
+   original wording (it is evidence) and get an English gloss next to it. Translations come from data/gloss.js
+   (Veto.glossData = { nl: { "original": "English" }, fr: {...}, de: {...} }) and, after it, from the tables that show the demo pages in
+   English (data/scene-en.js), so a new demo page needs no second translation. Both are keyed by the exact original string
    (trimmed, whitespace collapsed). A string that is not in the table gets no gloss, never a guess. Text the visitor typed, pasted
    or uploaded is never in the table, so it is never glossed.
 
@@ -31,7 +32,7 @@
   function loose(s) { return norm(s).toLowerCase().replace(/[’']/g, '').replace(/[^0-9a-zÀ-ɏ]+/g, ' ').trim(); }
 
   var TIME = /\b\d{1,2}:\d{2}\b/;
-  var index = null;   // { lang: { exact: {}, loose: {} } }, built on first use
+  var index = null;   // { lang: { exact: {}, loose: {}, single: {} } }, built on first use
   function build() {
     index = {};
     var data = V.glossData || {};
@@ -40,7 +41,19 @@
       Object.keys(t).forEach(function (k) { ex[norm(k)] = t[k]; var lk = loose(k); if (lk && !(lk in lo)) lo[lk] = t[k]; });
       var tm = {};   // entries with a clock time (a countdown): matched whatever the time shows
       Object.keys(t).forEach(function (k) { var m = TIME.exec(norm(k)); if (m) tm[loose(norm(k).replace(TIME, 'xtimex'))] = { en: t[k], t0: m[0] }; });
-      index[l] = { exact: ex, loose: lo, time: tm };
+      index[l] = { exact: ex, loose: lo, time: tm, single: {} };
+    });
+    // the demo pages' own tables. A single word ("Hilfe") counts only when the language is stated: alone it could be a word of any language
+    var pages = V.sceneEnData || {}, langs = V.sceneEnLang || {};
+    Object.keys(pages).forEach(function (id) {
+      var ix = index[langs[id]];
+      if (!ix) return;
+      Object.keys(pages[id]).forEach(function (k) {
+        var en = pages[id][k], lk = loose(k);
+        if (!lk || en === k || k.indexOf('{amt}') >= 0) return;
+        var into = lk.indexOf(' ') < 0 ? ix.single : ix.loose;
+        if (!(lk in into)) into[lk] = en;
+      });
     });
   }
   function langsFor(lang) {
@@ -48,22 +61,23 @@
     // the stated language first; the engine's guess at a message's language can be wrong, and a table hit is an exact match anyway
     return LANGS.indexOf(lang) >= 0 ? [lang].concat(LANGS.filter(function (l) { return l !== lang; })) : LANGS;
   }
-  function lookup(text, ls) {
+  function lookup(text, ls, stated) {
     var lk = null;
     for (var i = 0; i < ls.length; i++) { var e = index[ls[i]].exact[text]; if (typeof e === 'string') return { en: e, lang: ls[i] }; }
     lk = loose(text);
     if (!lk) return null;
     for (var j = 0; j < ls.length; j++) { var f = index[ls[j]].loose[lk]; if (typeof f === 'string') return { en: f, lang: ls[j] }; }
-    return null;
+    var one = stated ? index[stated].single[lk] : null;
+    return typeof one === 'string' ? { en: one, lang: stated } : null;
   }
   var URL_TAIL = /\s*((?:https?:\/\/|www\.)\S+)\s*$/i;
   // one piece of text: in the table as it is, or without an address at its end (the address is kept as it is)
-  function piece(text, ls) {
-    var hit = lookup(text, ls);
+  function piece(text, ls, stated) {
+    var hit = lookup(text, ls, stated);
     if (hit) return hit;
     var m = URL_TAIL.exec(text);
     if (m) {
-      hit = lookup(text.slice(0, m.index), ls);
+      hit = lookup(text.slice(0, m.index), ls, stated);
       if (hit) return { en: hit.en + ' ' + m[1], lang: hit.lang };
     }
     return null;
@@ -88,7 +102,7 @@
     if (text.length < 2) return null;
     var ls = langsFor(lang);
     if (!ls.length) return null;
-    var hit = piece(text, ls) || bySentence(text, ls);
+    var hit = piece(text, ls, LANGS.indexOf(lang) >= 0 ? lang : '') || bySentence(text, ls);
     if (hit) return hit;
     // a countdown: the same text with another time
     var tt = TIME.exec(text);

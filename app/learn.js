@@ -2,13 +2,22 @@
    A fictional site is shown without Veto. The player marks what looks like a trick, then Reveal
    runs Veto on the same page (sensor -> engine -> markup) and scores found / missed / wrong marks.
    Then: eight trick cards (P1-P8) and a note for teachers. Everything a player reads is in EN, NL
-   and FR (app.settings.lang). Nothing is stored or sent: scores live in memory for this visit only. */
+   and FR (app.settings.lang). Nothing is sent. Scores live in memory for this visit only; a running class also keeps its counts in this tab's
+   sessionStorage (no names), so a reload can continue it. */
 (function (root) {
   'use strict';
   var V = root.Veto = root.Veto || {};
   var doc = root.document;
 
   /* ------------------------------------------------------------------ text */
+  /* the line under the game page about its language (app/scene-en.js), in the view's four languages */
+  var PAGE_T = {
+    en: { names: { nl: 'Dutch', fr: 'French', de: 'German' }, orig: 'The page is in {x}.', shown: 'Shown in English; the original page is in {x}.', read: 'Read it in English', back: 'Show the original' },
+    nl: { names: { nl: 'het Nederlands', fr: 'het Frans', de: 'het Duits' }, orig: 'De pagina is in {x}.', shown: 'In het Engels getoond; de originele pagina is in {x}.', read: 'Lees ze in het Engels', back: 'Toon het origineel' },
+    fr: { names: { nl: 'néerlandais', fr: 'français', de: 'allemand' }, orig: 'La page est en {x}.', shown: 'Affichée en anglais ; la page d’origine est en {x}.', read: 'La lire en anglais', back: 'Voir l’original' },
+    de: { names: { nl: 'Niederländisch', fr: 'Französisch', de: 'Deutsch' }, orig: 'Die Seite ist auf {x}.', shown: 'Auf Englisch angezeigt; das Original ist auf {x}.', read: 'Auf Englisch lesen', back: 'Original zeigen' }
+  };
+
   var T = {
     en: {
       kicker: 'For teenagers, and anyone who buys online',
@@ -67,7 +76,8 @@
       helpH: 'If something online scares you',
       helpP: 'If someone pushes you to pay fast, to keep a secret or to send photos, it is not your fault and you can stop. Talk to someone you trust.',
       helpCF: 'Child Focus: call 116 000 (free)',
-      helpCH: 'Child helpline: call 116 111 (free, in most European countries)',
+      helpYoung: 'Help line: {name}, call {number}',
+      helpFind: 'Helplines for your country: findahelpline.com',
       helpRep: 'Suspicious message? Report it to {name}',
       helpSW: 'Suspicious message? Forward it to suspicious@safeonweb.be',
       teachH: 'For teachers: a 20-minute lesson',
@@ -76,7 +86,7 @@
         ['5–15 min', 'In pairs, on a phone or laptop: play two sites. Mark the tricks, then press Reveal. Which pair found the most? Which had the fewest wrong marks?'],
         ['15–20 min', 'Talk about the questions on the cards. Which one would have helped the last time you bought something online?']
       ],
-      teachNote: 'No accounts, no names, nothing stored or sent. Scores exist only on this screen and are gone when the page closes. The page makes no network requests. Every site is fictional and uses an .example address. Works in English, Dutch and French: change the language in Settings.'
+      teachNote: 'No accounts, no names, nothing sent. In class mode only the counts stay in this tab, so a reload can continue the class; closing the tab removes them. The page makes no network requests. Every site is fictional and uses an .example address. Works in English, Dutch, French and German: change the language in Settings.'
     },
     nl: {
       kicker: 'Voor jongeren, en iedereen die online koopt',
@@ -135,7 +145,8 @@
       helpH: 'Als iets online je bang maakt',
       helpP: 'Als iemand je opjaagt om snel te betalen, iets geheim te houden of foto’s te sturen, is dat niet jouw schuld en mag je stoppen. Praat erover met iemand die je vertrouwt.',
       helpCF: 'Child Focus: bel 116 000 (gratis)',
-      helpCH: 'Kinder- en jongerentelefoon: bel 116 111 (gratis, in de meeste Europese landen)',
+      helpYoung: 'Hulplijn: {name}, bel {number}',
+      helpFind: 'Hulplijnen voor jouw land: findahelpline.com',
       helpRep: 'Verdacht bericht? Meld het bij {name}',
       helpSW: 'Verdacht bericht? Stuur het door naar suspicious@safeonweb.be',
       teachH: 'Voor leerkrachten: een les van 20 minuten',
@@ -144,7 +155,7 @@
         ['5–15 min', 'In duo’s, op een gsm of laptop: speel twee sites. Duid de trucs aan en druk op Onthul. Welk duo vond er het meest? Wie had de minste foute markeringen?'],
         ['15–20 min', 'Bespreek de vragen op de kaartjes. Welke had je geholpen de laatste keer dat je iets online kocht?']
       ],
-      teachNote: 'Geen accounts, geen namen, niets bewaard of verstuurd. Scores bestaan alleen op dit scherm en verdwijnen als je de pagina sluit. De pagina maakt geen netwerkverbindingen. Elke site is fictief en gebruikt een .example-adres. Werkt in het Nederlands, Frans en Engels: kies de taal bij Settings.'
+      teachNote: 'Geen accounts, geen namen, niets verstuurd. In de klasmodus blijven alleen de aantallen in dit tabblad, zodat je na herladen verder kunt; sluit je het tabblad, dan zijn ze weg. De pagina maakt geen netwerkverbindingen. Elke site is fictief en gebruikt een .example-adres. Werkt in het Nederlands, Frans, Engels en Duits: kies de taal bij Settings.'
     },
     fr: {
       kicker: 'Pour les ados, et pour tous ceux qui achètent en ligne',
@@ -203,7 +214,8 @@
       helpH: 'Si quelque chose en ligne te fait peur',
       helpP: 'Si quelqu’un te pousse à payer vite, à garder un secret ou à envoyer des photos, ce n’est pas ta faute et tu peux arrêter. Parles-en à quelqu’un de confiance.',
       helpCF: 'Child Focus : appelle le 116 000 (gratuit)',
-      helpCH: 'Ligne pour les jeunes : appelle le 116 111 (gratuit, dans la plupart des pays européens)',
+      helpYoung: 'Ligne d’aide : {name}, appelle le {number}',
+      helpFind: 'Lignes d’aide pour ton pays : findahelpline.com',
       helpRep: 'Message suspect ? Signale-le à {name}',
       helpSW: 'Message suspect ? Transfère-le à suspicious@safeonweb.be',
       teachH: 'Pour les enseignants : une leçon de 20 minutes',
@@ -212,7 +224,7 @@
         ['5–15 min', 'Par deux, sur un smartphone ou un portable : jouez deux sites. Marquez les pièges, puis appuyez sur Révéler. Quel duo en a trouvé le plus ? Lequel a fait le moins d’erreurs ?'],
         ['15–20 min', 'Discutez des questions des cartes. Laquelle vous aurait aidés la dernière fois que vous avez acheté en ligne ?']
       ],
-      teachNote: 'Pas de compte, pas de nom, rien d’enregistré ni d’envoyé. Les scores n’existent que sur cet écran et disparaissent à la fermeture de la page. La page ne fait aucune requête réseau. Tous les sites sont fictifs et utilisent une adresse .example. Fonctionne en français, néerlandais et anglais : changez la langue dans Settings.'
+      teachNote: 'Pas de compte, pas de nom, rien d’envoyé. En mode classe, seuls les nombres restent dans cet onglet, pour reprendre après un rechargement ; ils disparaissent à la fermeture de l’onglet. La page ne fait aucune requête réseau. Tous les sites sont fictifs et utilisent une adresse .example. Fonctionne en français, néerlandais, anglais et allemand : changez la langue dans Settings.'
     },
     de: {
       kicker: 'Für Jugendliche und alle, die online einkaufen',
@@ -271,10 +283,9 @@
       helpH: 'Wenn dir etwas im Netz Angst macht',
       helpP: 'Wenn dich jemand drängt, schnell zu zahlen, ein Geheimnis zu behalten oder Fotos zu schicken, ist das nicht deine Schuld, und du kannst aufhören. Sprich mit jemandem, dem du vertraust.',
       helpCF: 'Child Focus: Ruf die 116 000 an (kostenlos)',
-      helpCH: 'Kinder- und Jugendtelefon: Ruf die 116 111 an (kostenlos, in den meisten europäischen Ländern)',
+      helpYoung: 'Hilfetelefon: {name}, ruf {number} an',
+      helpFind: 'Hilfetelefone für dein Land: findahelpline.com',
       helpYT: 'Telefonhilfe Ostbelgien: Ruf die 108 an (kostenlos)',
-      helpAT: 'Rat auf Draht: Ruf die 147 an (kostenlos)',
-      helpCHF: '147 Pro Juventute: Ruf die 147 an (kostenlos)',
       helpRep: 'Verdächtige Nachricht? Melde sie bei {name}',
       helpSW: 'Verdächtige Nachricht? Leite sie an suspicious@safeonweb.be weiter',
       teachH: 'Für Lehrkräfte: eine Lektion von 20 Minuten',
@@ -283,7 +294,7 @@
         ['5–15 Min.', 'Zu zweit, am Handy oder Laptop: Spielt zwei Seiten. Markiert die Tricks und drückt dann auf Auflösen. Welches Paar hat die meisten gefunden? Welches hatte die wenigsten falschen Markierungen?'],
         ['15–20 Min.', 'Sprecht über die Fragen auf den Karten. Welche hätte dir beim letzten Online-Kauf geholfen?']
       ],
-      teachNote: 'Keine Konten, keine Namen, nichts wird gespeichert oder gesendet. Ergebnisse gibt es nur auf diesem Bildschirm, und sie sind weg, wenn die Seite geschlossen wird. Die Seite stellt keine Netzwerkanfragen. Jede Seite ist erfunden und nutzt eine .example-Adresse. Funktioniert auf Englisch, Niederländisch, Französisch und Deutsch: Ändere die Sprache in den Einstellungen.'
+      teachNote: 'Keine Konten, keine Namen, nichts wird gesendet. Im Klassenmodus bleiben nur die Zahlen in diesem Tab, damit es nach dem Neuladen weitergeht; beim Schließen des Tabs sind sie weg. Die Seite stellt keine Netzwerkanfragen. Jede Seite ist erfunden und nutzt eine .example-Adresse. Funktioniert auf Englisch, Niederländisch, Französisch und Deutsch: Ändere die Sprache in den Einstellungen.'
     }
   };
 
@@ -388,9 +399,11 @@
     en: {
       viewLabel: 'How to play',
       free: 'Free play',
+      resume: 'Continue class {code}',
+      skipSite: 'Skip the site',
       cls: 'Class mode',
       clsH: 'Class mode',
-      clsLede: 'Two rounds on two different sites, without hints. In between, Veto shows what you missed. At the end you get an anonymous result line. Nothing is stored or sent.',
+      clsLede: 'Two rounds on two different sites, without hints. In between, Veto shows what you missed. At the end you get an anonymous result line. Nothing is sent; only the counts stay in this tab.',
       code: 'Session code',
       codeNote: 'Random words made on this device. Note it down if you might want your result removed later.',
       newCode: 'New code',
@@ -428,9 +441,11 @@
     nl: {
       viewLabel: 'Hoe speel je',
       free: 'Vrij spelen',
+      resume: 'Klas {code} voortzetten',
+      skipSite: 'Sla de site over',
       cls: 'Klasmodus',
       clsH: 'Klasmodus',
-      clsLede: 'Twee rondes op twee verschillende sites, zonder hints. Daartussen toont Veto wat je miste. Op het einde krijg je een anonieme resultaatregel. Er wordt niets bewaard of verstuurd.',
+      clsLede: 'Twee rondes op twee verschillende sites, zonder hints. Daartussen toont Veto wat je miste. Op het einde krijg je een anonieme resultaatregel. Er wordt niets verstuurd; alleen de aantallen blijven in dit tabblad.',
       code: 'Sessiecode',
       codeNote: 'Willekeurige woorden, gemaakt op dit toestel. Schrijf ze op als je je resultaat later misschien wilt laten schrappen.',
       newCode: 'Nieuwe code',
@@ -468,9 +483,11 @@
     fr: {
       viewLabel: 'Comment jouer',
       free: 'Jeu libre',
+      resume: 'Reprendre la classe {code}',
+      skipSite: 'Passer le site',
       cls: 'Mode classe',
       clsH: 'Mode classe',
-      clsLede: 'Deux manches sur deux sites différents, sans indices. Entre les deux, Veto montre ce que tu as raté. À la fin, tu obtiens une ligne de résultat anonyme. Rien n’est enregistré ni envoyé.',
+      clsLede: 'Deux manches sur deux sites différents, sans indices. Entre les deux, Veto montre ce que tu as raté. À la fin, tu obtiens une ligne de résultat anonyme. Rien n’est envoyé ; seuls les nombres restent dans cet onglet.',
       code: 'Code de session',
       codeNote: 'Des mots au hasard, créés sur cet appareil. Note-les si tu veux peut-être faire retirer ton résultat plus tard.',
       newCode: 'Nouveau code',
@@ -508,9 +525,11 @@
     de: {
       viewLabel: 'So spielst du',
       free: 'Freies Spiel',
+      resume: 'Klasse {code} fortsetzen',
+      skipSite: 'Website überspringen',
       cls: 'Klassenmodus',
       clsH: 'Klassenmodus',
-      clsLede: 'Zwei Runden auf zwei verschiedenen Seiten, ohne Hinweise. Dazwischen zeigt Veto, was du verpasst hast. Am Ende bekommst du eine anonyme Ergebniszeile. Es wird nichts gespeichert oder gesendet.',
+      clsLede: 'Zwei Runden auf zwei verschiedenen Seiten, ohne Hinweise. Dazwischen zeigt Veto, was du verpasst hast. Am Ende bekommst du eine anonyme Ergebniszeile. Es wird nichts gesendet; nur die Zahlen bleiben in diesem Tab.',
       code: 'Sitzungscode',
       codeNote: 'Zufällige Wörter, auf diesem Gerät erzeugt. Notiere sie dir, falls dein Ergebnis später entfernt werden soll.',
       newCode: 'Neuer Code',
@@ -555,7 +574,7 @@
       prepH: 'Before the lesson',
       prep: [
         'One phone, tablet or laptop per pupil or per pair. No accounts, no install: open this page and choose Class mode (or go to #learn:class).',
-        'Pick the language in Settings. The sites keep their own language (English, Dutch or French); choose two sites your class can read.',
+        'Pick the language in Settings. A site in another language opens in English, with a button to show the original.',
         'Do not show the trick cards before round 1, so that round 1 shows what pupils already see on their own.',
         'Tell half the class "order A" and the other half "order B". Then the difference between the rounds is not just one site being easier.'
       ],
@@ -574,9 +593,9 @@
         'Where is the button for no, and why is it harder to find?'
       ],
       careH: 'If a pupil tells you about something real',
-      care: 'Someone may mention a real scam, pressure to pay, or pressure to send photos. Listen, say it is not their fault, and follow your school’s care procedure. A child helpline answers on 116 111 in most European countries (in Belgium: Child Focus, 116 000). Suspicious messages go to your national scam-report service (in Belgium: suspicious@safeonweb.be).',
+      care: 'Someone may mention a real scam, pressure to pay, or pressure to send photos. Listen, say it is not their fault, and follow your school’s care procedure. findahelpline.com lists the helplines for your country (in Belgium: Child Focus, 116 000). Suspicious messages go to your national scam-report service (in Belgium: suspicious@safeonweb.be).',
       privH: 'Privacy',
-      priv: 'No names, no accounts, nothing stored or sent. The page makes no network requests. The result line holds only counts, times, optional answers and a random code. When the page closes, everything is gone.',
+      priv: 'No names, no accounts, nothing sent; a running class keeps its counts in this tab only. The page makes no network requests. The result line holds only counts, times, optional answers and a random code. When the page closes, everything is gone.',
       resH: 'If you want to collect results',
       res: 'For a lesson, nothing needs to be collected. For research, our protocol is for adults only for now (docs/user-test/ in the project). With pupils under 18 only later, through a partner organisation, with the school’s approval and written consent from parents.'
     },
@@ -605,9 +624,9 @@
         'Waar is de knop voor nee, en waarom is die moeilijker te vinden?'
       ],
       careH: 'Als een leerling iets echts vertelt',
-      care: 'Iemand vertelt misschien over echte oplichting, druk om te betalen of druk om foto’s te sturen. Luister, zeg dat het niet hun schuld is en volg de zorgprocedure van je school. Een kinder- en jongerentelefoon is in de meeste Europese landen gratis bereikbaar op 116 111 (in België: Child Focus, 116 000). Verdachte berichten meld je bij het nationale meldpunt voor oplichting (in België: suspicious@safeonweb.be).',
+      care: 'Iemand vertelt misschien over echte oplichting, druk om te betalen of druk om foto’s te sturen. Luister, zeg dat het niet hun schuld is en volg de zorgprocedure van je school. Op findahelpline.com staan de hulplijnen van jouw land (in België: Child Focus, 116 000). Verdachte berichten meld je bij het nationale meldpunt voor oplichting (in België: suspicious@safeonweb.be).',
       privH: 'Privacy',
-      priv: 'Geen namen, geen accounts, niets bewaard of verstuurd. De pagina maakt geen netwerkverbindingen. De resultaatregel bevat alleen aantallen, tijden, antwoorden die niet verplicht zijn en een willekeurige code. Als de pagina sluit, is alles weg.',
+      priv: 'Geen namen, geen accounts, niets verstuurd; een lopende klas bewaart alleen haar aantallen in dit tabblad. De pagina maakt geen netwerkverbindingen. De resultaatregel bevat alleen aantallen, tijden, antwoorden die niet verplicht zijn en een willekeurige code. Als de pagina sluit, is alles weg.',
       resH: 'Als je resultaten wilt verzamelen',
       res: 'Voor een les hoef je niets te verzamelen. Voor onderzoek geldt ons protocol voorlopig alleen voor volwassenen (docs/user-test/ in het project). Met leerlingen onder 18 pas later, via een partnerorganisatie, met akkoord van de school en schriftelijke toestemming van de ouders.'
     },
@@ -636,9 +655,9 @@
         'Où est le bouton pour dire non, et pourquoi est-il plus dur à trouver ?'
       ],
       careH: 'Si un élève parle de quelque chose de réel',
-      care: 'Un élève peut évoquer une vraie arnaque, une pression pour payer ou pour envoyer des photos. Écoutez, dites que ce n’est pas sa faute et suivez la procédure d’accompagnement de votre école. Une ligne pour les jeunes répond gratuitement au 116 111 dans la plupart des pays européens (en Belgique : Child Focus, 116 000). Les messages suspects se signalent au service national contre les arnaques (en Belgique : suspicious@safeonweb.be).',
+      care: 'Un élève peut évoquer une vraie arnaque, une pression pour payer ou pour envoyer des photos. Écoutez, dites que ce n’est pas sa faute et suivez la procédure d’accompagnement de votre école. findahelpline.com liste les lignes d’aide de votre pays (en Belgique : Child Focus, 116 000). Les messages suspects se signalent au service national contre les arnaques (en Belgique : suspicious@safeonweb.be).',
       privH: 'Vie privée',
-      priv: 'Pas de nom, pas de compte, rien d’enregistré ni d’envoyé. La page ne fait aucune requête réseau. La ligne de résultat ne contient que des nombres, des durées, des réponses facultatives et un code au hasard. Quand la page se ferme, tout disparaît.',
+      priv: 'Pas de nom, pas de compte, rien d’envoyé ; une classe en cours garde seulement ses nombres dans cet onglet. La page ne fait aucune requête réseau. La ligne de résultat ne contient que des nombres, des durées, des réponses facultatives et un code au hasard. Quand la page se ferme, tout disparaît.',
       resH: 'Si vous voulez recueillir des résultats',
       res: 'Pour une leçon, il n’y a rien à recueillir. Pour la recherche, notre protocole vaut pour l’instant uniquement pour des adultes (docs/user-test/ dans le projet). Avec des élèves de moins de 18 ans seulement plus tard, via une organisation partenaire, avec l’accord de l’école et le consentement écrit des parents.'
     },
@@ -667,9 +686,9 @@
         'Wo ist der Button für Nein, und warum ist er schwerer zu finden?'
       ],
       careH: 'Wenn dir jemand etwas Echtes erzählt',
-      care: 'Jemand erwähnt vielleicht einen echten Betrug, Druck zu zahlen oder Druck, Fotos zu schicken. Hör zu, sag, dass es nicht seine Schuld ist, und folge dem Vorgehen deiner Schule bei Verdachtsfällen. Ein Kinder- und Jugendtelefon ist in den meisten europäischen Ländern unter 116 111 erreichbar (in Österreich und der Schweiz: 147; in Belgien: Child Focus, 116 000). Verdächtige Nachrichten gehören zur Meldestelle deines Landes (in Belgien: suspicious@safeonweb.be).',
+      care: 'Jemand erwähnt vielleicht einen echten Betrug, Druck zu zahlen oder Druck, Fotos zu schicken. Hör zu, sag, dass es nicht seine Schuld ist, und folge dem Vorgehen deiner Schule bei Verdachtsfällen. Auf findahelpline.com stehen die Hilfetelefone deines Landes (in Belgien: Child Focus, 116 000). Verdächtige Nachrichten gehören zur Meldestelle deines Landes (in Belgien: suspicious@safeonweb.be).',
       privH: 'Datenschutz',
-      priv: 'Keine Namen, keine Konten, nichts wird gespeichert oder gesendet. Die Seite stellt keine Netzwerkanfragen. Die Ergebniszeile enthält nur Zahlen, Zeiten, freiwillige Antworten und einen zufälligen Code. Wenn die Seite geschlossen wird, ist alles weg.',
+      priv: 'Keine Namen, keine Konten, nichts wird gesendet; eine laufende Klasse behält nur ihre Zahlen in diesem Tab. Die Seite stellt keine Netzwerkanfragen. Die Ergebniszeile enthält nur Zahlen, Zeiten, freiwillige Antworten und einen zufälligen Code. Wenn die Seite geschlossen wird, ist alles weg.',
       resH: 'Wenn ihr Ergebnisse sammeln wollt',
       res: 'Für eine Lektion muss nichts gesammelt werden. Für Forschung gilt unser Protokoll vorerst nur für Erwachsene (docs/user-test/ im Projekt). Mit Schülerinnen und Schülern unter 18 erst später, über eine Partnerorganisation, mit Zustimmung der Schule und schriftlicher Einwilligung der Eltern.'
     }
@@ -695,8 +714,43 @@
   }
   function newCode() { return [WORDS[randInt(WORDS.length)], WORDS[randInt(WORDS.length)], WORDS[randInt(WORDS.length)]].join('-'); }
 
-  // The class session lives in memory for this visit only (survives switching views, gone on reload).
+  // The class session lives in memory; a running one is also kept in this tab's sessionStorage (counts, never names),
+  // so a reload (phones reload background tabs on their own) does not lose the first round.
   var cls = null;
+  var CLASS_KEY = 'veto.class';
+  var PHASES = ['play', 'revealed', 'done'];
+  function count(v) { return typeof v === 'number' && isFinite(v) && v >= 0 ? Math.round(v) : 0; }
+  function packClass(c) {
+    return JSON.stringify({ code: c.code, x: c.x, y: c.y, order: c.order, phase: c.phase, round: c.round,
+      results: c.results.map(function (r) {
+        return r ? { scene: r.scene, found: r.found, missed: r.missed, wrong: r.wrong, total: r.total, secs: r.secs } : null;
+      }),
+      confPre: c.confPre, confPost: c.confPost, wouldUse: c.wouldUse });
+  }
+  // What was stored, checked: null when it is not a running class of two sites that still exist.
+  function unpackClass(text, sceneIds) {
+    var o;
+    try { o = JSON.parse(text); } catch (e) { return null; }
+    if (!o || typeof o !== 'object' || !/^[a-z]+(-[a-z]+){2}$/.test(o.code) || PHASES.indexOf(o.phase) < 0) return null;
+    if (o.round !== 1 && o.round !== 2) return null;
+    if (o.x === o.y || (sceneIds && (sceneIds.indexOf(o.x) < 0 || sceneIds.indexOf(o.y) < 0))) return null;
+    var pick = function (v, list) { return list.indexOf(String(v)) >= 0 ? String(v) : ''; };
+    var results = [0, 1].map(function (i) {
+      var r = o.results && o.results[i];
+      return r ? { scene: String(r.scene), found: count(r.found), missed: count(r.missed), wrong: count(r.wrong), total: count(r.total), secs: count(r.secs) } : null;
+    });
+    return { code: o.code, x: o.x, y: o.y, order: o.order === 'B' ? 'B' : 'A', phase: o.phase, round: o.round, t0: 0, results: results,
+      confPre: pick(o.confPre, ['1', '2', '3', '4', '5']), confPost: pick(o.confPost, ['1', '2', '3', '4', '5']),
+      wouldUse: pick(o.wouldUse, ['yes', 'maybe', 'no']) };
+  }
+  function classStore(fn) { try { return fn(root.sessionStorage); } catch (e) { return null; } }   // blocked storage: memory only
+  function saveClass() { if (cls && cls.phase !== 'setup') classStore(function (s) { s.setItem(CLASS_KEY, packClass(cls)); }); }
+  function clearClass() { classStore(function (s) { s.removeItem(CLASS_KEY); }); }
+  V.learnKit = { packClass: packClass, unpackClass: unpackClass, KEY: CLASS_KEY };
+  // "Forget my settings" on How it works also ends the class. Capture phase: before that page reads the storage again.
+  if (doc && doc.addEventListener) doc.addEventListener('click', function (e) {
+    if (e.target && e.target.closest && e.target.closest('#hw-forget')) { cls = null; clearClass(); }
+  }, true);
   function freshClass(pair) {
     return { code: newCode(), x: pair[0], y: pair[1], order: 'A', phase: 'setup', round: 0, t0: 0,
       results: [null, null], confPre: '', confPost: '', wouldUse: '' };
@@ -821,6 +875,8 @@
     '.ln .ln-helpbox ul{margin:8px 0 0;padding-left:1.1em}',
     '.ln .ln-helpbox li{margin-bottom:6px}',
     /* class mode */
+    '.ln a.ln-skip{display:inline-block;padding:6px 0;margin-bottom:6px}',
+    '.ln a.ln-skip:not(:focus){position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
     '.ln .ln-cls{display:flex;flex-direction:column;gap:16px;margin-top:6px}',
     '.ln .ln-cls h2{margin:0}',
     '.ln .ln-cls p{margin:0}',
@@ -873,15 +929,17 @@
     s.textContent = sc.css;
     doc.head.appendChild(s);
   }
-  function elText(el) {
-    var t = (el.getAttribute('aria-label') || '').trim();
+  // english: the same text in English, for an element of a demo page that is shown in its own language ('' when there is none)
+  function elText(el, english) {
+    var from = el, t = (el.getAttribute('aria-label') || '').trim();
     if (!t) t = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
-    if (!t && el.labels && el.labels[0]) t = (el.labels[0].textContent || '').replace(/\s+/g, ' ').trim();
+    if (!t && el.labels && el.labels[0]) { from = el.labels[0]; t = (from.textContent || '').replace(/\s+/g, ' ').trim(); }
     if (!t && el.id) {
       var lab = el.ownerDocument.querySelector('label[for="' + cssEsc(el.id) + '"]');
-      if (lab) t = (lab.textContent || '').replace(/\s+/g, ' ').trim();
+      if (lab) { from = lab; t = (lab.textContent || '').replace(/\s+/g, ' ').trim(); }
     }
     if (!t) t = el.getAttribute('data-veto-id') || '';
+    if (english) t = (V.sceneEn && V.sceneEn.lineOf(english, from, t)) || '';
     return t.length > 70 ? t.slice(0, 67) + '…' : t;
   }
   // A radio or checkbox inside its label is drawn around the whole label (the pack, not the dot).
@@ -941,9 +999,11 @@
     }
     function currentScene() {
       var list = allScenes();
-      for (var i = 0; i < list.length; i++) if (list[i].id === state.sceneId) return list[i];
+      for (var i = 0; i < list.length; i++) if (list[i].id === state.sceneId) return shown(list[i]);
       return null;
     }
+    /* the scene as it is shown: its English version, or the original (app/scene-en.js decides) */
+    function shown(s) { return V.sceneEn ? V.sceneEn.view(s, V.sceneEn.isOn(s, lang())) : s; }
     function findEl(id) {
       if (!siteEl || !id) return null;
       try { return siteEl.querySelector('[data-veto-id="' + cssEsc(id) + '"]'); } catch (e) { return null; }
@@ -963,7 +1023,7 @@
       var c = TC[lang()];
       var body;
       if (!scenes.length) body = '<p class="panel">' + esc(t.noScenes) + '</p>';
-      else if (state.view === 'class') body = '<div class="ln-classwrap" id="ln-class" data-veto-ignore></div>' + (cls && cls.phase !== 'setup' ? '<div class="ln-play" id="ln-play"></div>' : '') +
+      else if (state.view === 'class') body = '<div class="ln-classwrap" id="ln-class" data-veto-ignore></div>' + (classOnStage() ? '<div class="ln-play" id="ln-play"></div>' : '') +
         '<p class="ln-back"><button type="button" class="link" data-view="free">' + esc(c.free) + '</button></p>';
       else body = pickerHTML(scenes) + '<div class="ln-play" id="ln-play"></div>';
       el.innerHTML =
@@ -988,12 +1048,43 @@
       if (scenes.length && el.querySelector('#ln-play')) renderPlay();
     }
 
+    // A class continued after a reload has no marks to show: the site comes back with the next round.
+    function classOnStage() { return !!cls && cls.phase !== 'setup' && (cls.phase === 'play' || !cls.restored); }
+    function storedClass() {
+      return unpackClass(classStore(function (s) { return s.getItem(CLASS_KEY); }), trickScenes().map(function (s) { return s.id; }));
+    }
+    function resumeHTML(kind) {
+      var s = (!cls || cls.phase === 'setup') ? storedClass() : null;
+      return s ? '<p><button type="button" class="' + kind + '" data-cls="resume">' + esc(TC[lang()].resume.replace('{code}', s.code)) + '</button></p>' : '';
+    }
+    function resumeClass() {
+      if (!cls || cls.phase === 'setup') {
+        var s = storedClass();
+        if (!s) return;
+        cls = s; cls.restored = true;
+      }
+      state.view = 'class';
+      if (cls.phase === 'play') { startRound(cls.round); return; }
+      render();
+      focusClass();
+    }
+    // after a round starts or a class is continued: focus the class bar (or the final heading), in view
+    function focusClass() {
+      var box = el.querySelector('#ln-class');
+      var n = box && box.querySelector('.ln-clsbar b, h2');
+      if (!n) return;
+      if (box.scrollIntoView) { try { box.scrollIntoView({ block: 'start', behavior: motion() ? 'smooth' : 'auto' }); } catch (e) {} }
+      n.setAttribute('tabindex', '-1');
+      try { n.focus({ preventScroll: true }); } catch (e) { n.focus(); }
+    }
+
     /* Class mode is a choice for teachers, so it waits in a <details> under the game. */
     function classEntryHTML() {
       var c = TC[lang()];
       var on = state.view === 'class';
-      return '<details class="ln-classentry"' + (on ? ' open' : '') + '><summary>' + esc(c.cls) + '</summary>' +
-        '<p>' + esc(c.clsLede) + '</p>' +
+      var resume = on ? '' : resumeHTML('link');
+      return '<details class="ln-classentry"' + (on || resume ? ' open' : '') + '><summary>' + esc(c.cls) + '</summary>' +
+        '<p>' + esc(c.clsLede) + '</p>' + resume +
         '<div class="choice ln-viewseg" data-veto-ignore role="group" aria-label="' + esc(c.viewLabel) + '">' +
           '<button type="button" data-view="free" aria-pressed="' + !on + '">' + esc(c.free) + '</button>' +
           '<button type="button" data-view="class" aria-pressed="' + on + '">' + esc(c.cls) + '</button></div>' +
@@ -1040,7 +1131,7 @@
           }).join('');
         };
         var same = !cls.x || cls.x === cls.y;
-        html = '<div class="panel ln-cls">' +
+        html = '<div class="panel ln-cls">' + resumeHTML('btn secondary') +
           '<div><div class="ln-code"><span class="lbl">' + esc(c.code) + '</span><b>' + esc(cls.code) + '</b>' +
             '<button type="button" class="link" data-cls="newcode">' + esc(c.newCode) + '</button></div>' +
             '<p class="small">' + esc(c.codeNote) + '</p></div>' +
@@ -1096,9 +1187,9 @@
       state.mode = 'mark';
       lastResult = null;
       state.sceneId = classOrder(cls)[r - 1];
+      saveClass();
       render();
-      var box = el.querySelector('#ln-class');
-      if (box && box.scrollIntoView) { try { box.scrollIntoView({ block: 'start', behavior: motion() ? 'smooth' : 'auto' }); } catch (e) {} }
+      focusClass();
     }
     function onClassAction(act) {
       var c = TC[lang()];
@@ -1110,6 +1201,7 @@
       else if (act === 'copy') copyLine(c);
       else if (act === 'end') {
         cls = null;
+        clearClass();
         state.picks = []; state.revealed = false; lastResult = null;
         render();
         focusIn('[data-cls="start"]');
@@ -1123,6 +1215,7 @@
       var f = e.target && e.target.getAttribute && e.target.getAttribute('data-clsf');
       if (!f || !cls) return;
       cls[f] = e.target.value;
+      saveClass();
       if (f === 'x' || f === 'y') { renderClass(); focusIn('[data-clsf="' + f + '"]'); return; }
       var line = el.querySelector('#ln-line');
       if (line) line.value = csvRow(cls, lang());
@@ -1163,12 +1256,14 @@
       var inClass = state.view === 'class' && !!cls;
       play.innerHTML =
         '<div class="ln-scene">' +
+          '<a class="ln-skip" href="#learn" data-act="skip" data-veto-ignore>' + esc(TC[lang()].skipSite) + '</a>' +
           '<div class="frame ln-browser"><div class="frame-bar">' +
             '<span class="url">' + esc(sc.domain || 'site.example') + '</span><span class="fict">' + esc(t.fictional) + '</span></div>' +
             '<div class="ln-stage' + (state.mode === 'mark' && !state.revealed ? ' marking' : '') + '">' +
               '<div class="site" lang="' + esc(sc.lang || 'en') + '"></div>' +
               '<div class="ln-pins" data-veto-ignore aria-hidden="true"></div>' +
             '</div></div>' +
+          (V.sceneEn && V.sceneEn.has(sc) ? '<p class="small ln-pagelang" data-veto-ignore>' + V.sceneEn.caption(sc, PAGE_T[lang()]) + '</p>' : '') +
         '</div>' +
         '<div class="ln-side" data-veto-ignore>' +
           (goal ? '<p class="ln-mission"><b>' + esc(t.mission) + ':</b> ' + esc(goal) + '</p>' : '') +
@@ -1290,7 +1385,7 @@
       list.innerHTML = items.map(function (n, i) {
         var id = n.getAttribute('data-veto-id');
         var on = indexOfPick(id) >= 0;
-        return '<li><label><input type="checkbox" data-pick="' + esc(id) + '"' + (on ? ' checked' : '') + (state.revealed ? ' disabled' : '') + '><span>' + sceneGloss(elText(n)) + '</span></label></li>';
+        return '<li><label><input type="checkbox" data-pick="' + esc(id) + '"' + (on ? ' checked' : '') + (state.revealed ? ' disabled' : '') + '><span>' + sceneGloss(elText(n), '', n) + '</span></label></li>';
       }).join('');
     }
     function syncList() {
@@ -1331,7 +1426,7 @@
         segs[i].disabled = state.revealed;
       }
       var rv = sideEl.querySelector('#ln-reveal');
-      if (rv) rv.disabled = state.revealed;
+      if (rv) rv.setAttribute('aria-disabled', String(state.revealed));   // just pressed: stays focusable
       var hb = sideEl.querySelector('[data-act=hint]');
       if (hb) hb.disabled = state.revealed;
       if (stageEl) stageEl.classList.toggle('marking', state.mode === 'mark' && !state.revealed);
@@ -1559,6 +1654,7 @@
         cls.results[cls.round - 1] = { scene: sc.id, found: s.found, missed: s.total - s.found, wrong: s.wrong.length, total: s.total,
           secs: Math.max(0, Math.round((Date.now() - cls.t0) / 1000)) };
         cls.phase = cls.round === 1 ? 'revealed' : 'done';
+        saveClass();
         renderClass();
       }
 
@@ -1580,12 +1676,7 @@
       schedule();
       var pk = el.querySelector('.ln-pick[data-scene="' + cssEsc(sc.id) + '"] small');
       if (pk && !pk.querySelector('.done')) pk.insertAdjacentHTML('beforeend', '<span class="done">' + esc(L().played) + '</span>');
-      if (!quiet) {
-        var res = sideEl && sideEl.querySelector('#ln-res');
-        if (res && res.scrollIntoView && root.innerWidth <= 900) {
-          try { res.scrollIntoView({ block: 'start', behavior: motion() ? 'smooth' : 'auto' }); } catch (e) {}
-        }
-      }
+      if (!quiet) V.showResult(sideEl && sideEl.querySelector('#ln-res > p'), { focus: true });
     }
 
     function renderResult() {
@@ -1634,7 +1725,7 @@
           var n = findEl(p.id);
           return '<li><div class="hd"><span class="ln-st">' + esc(t.fine) + '</span>' +
             '<button type="button" class="link" data-show="' + esc(p.id) + '">' + esc(t.show) + '</button></div>' +
-            '<p><b>' + (n ? sceneGloss(elText(n)) : esc(p.id)) + '</b></p><p class="small">' + esc(t.fineExplain) + '</p></li>';
+            '<p><b>' + (n ? sceneGloss(elText(n), '', n) : esc(p.id)) + '</b></p><p class="small">' + esc(t.fineExplain) + '</p></li>';
         }).join('') + '</ol>';
       }
       if (other.length) {
@@ -1680,9 +1771,9 @@
       return tr.title || (card ? pickL(card.name) : '') || (tr.els[0] ? '“' + elText(tr.els[0]) + '”' : L().trick);
     }
     // text of a page element, kept in the page's own language with an English gloss under it (fixed scene text only)
-    function sceneGloss(text, cls) {
+    function sceneGloss(text, cls, el) {
       var sc = currentScene();
-      return V.gloss && sc ? V.gloss.block(text, sc.lang, cls) : esc(text);
+      return V.gloss && sc ? V.gloss.block(text, sc.lang, cls, el && elText(el, sc)) : esc(text);
     }
     function trickHTML(tr, more) {
       var t = L();
@@ -1696,7 +1787,7 @@
         : tr.found ? '<span class="ln-st got">' + esc(t.found) + '</span>'
         : !tr.veto ? '<span class="ln-st">' + esc(t.tip) + '</span>'
         : '<span class="ln-st miss">' + esc(t.missed) + '</span>';
-      var titleHtml = (!tr.title && !card && tr.els[0] && V.gloss && currentScene()) ? V.gloss.inline(elText(tr.els[0]), currentScene().lang) : esc(title);
+      var titleHtml = (!tr.title && !card && tr.els[0] && V.gloss && currentScene()) ? V.gloss.inline(elText(tr.els[0]), currentScene().lang, elText(tr.els[0], currentScene())) : esc(title);
       return '<li><div class="hd">' + chip +
         (tr.ids.length ? '<button type="button" class="link" data-show="' + esc(tr.ids[0]) + '">' + esc(t.show) + '</button>' : '') + '</div>' +
         '<h3>' + titleHtml + '</h3>' +
@@ -1788,8 +1879,9 @@
       }
       if (atEnd && idx == null) i = Math.max(0, n - per);
       var prev = el.querySelector('[data-deck="-1"]'), next = el.querySelector('[data-deck="1"]');
-      if (prev) prev.disabled = i <= 0 && deckEl.scrollLeft <= 2;
-      if (next) next.disabled = atEnd || i >= n - 1;
+      // aria-disabled, not disabled: the arrow just pressed must not drop the focus at either end
+      if (prev) prev.setAttribute('aria-disabled', String(i <= 0 && deckEl.scrollLeft <= 2));
+      if (next) next.setAttribute('aria-disabled', String(atEnd || i >= n - 1));
       var pos = el.querySelector('#ln-pos');
       var t = L();
       if (pos) pos.textContent = per > 1 ? (i + 1) + '–' + Math.min(n, i + per) + ' / ' + n : t.cardOf(i + 1, n);
@@ -1840,8 +1932,9 @@
       if (c === 'BE') return head + '<ul><li>' + esc(t.helpCF) + ' (childfocus.be)</li>' + (t.helpYT ? '<li>' + esc(t.helpYT) + ' (telefonhilfe.be)</li>' : '') + '<li>' + esc(t.helpSW) + ' (safeonweb.be)</li></ul></div>';
       var d = V.SCAM_DESK && V.SCAM_DESK[c];
       var to = d ? d.name + ' (' + d.contact + ')' : 'csirtsnetwork.eu';
-      // Austria and Switzerland answer their youth line on 147; the rest of Europe on 116 111
-      var yl = c === 'AT' ? (t.helpAT || 'Rat auf Draht: call 147 (free)') : c === 'CH' ? (t.helpCHF || '147 Pro Juventute: call 147 (free)') : t.helpCH;
+      // the country's line for young people, from the one table in the engine; else a finder, with no number claimed
+      var line = typeof V.helpline === 'function' ? V.helpline(c, 'child') : null;
+      var yl = line && line.id !== 'findahelpline' ? t.helpYoung.replace('{name}', pickL(line.name)).replace('{number}', line.contact) : t.helpFind;
       return head + '<ul><li>' + esc(yl) + '</li><li>' + esc(t.helpRep.replace('{name}', to)) + '</li></ul></div>';
     }
 
@@ -1864,7 +1957,11 @@
         if (tgt) tgt.focus({ preventScroll: true });
         return;
       }
-      if (n.hasAttribute('data-cls')) { if (!n.disabled) onClassAction(n.getAttribute('data-cls')); return; }
+      if (n.hasAttribute('data-cls')) {
+        if (n.getAttribute('data-cls') === 'resume') resumeClass();
+        else if (!n.disabled) onClassAction(n.getAttribute('data-cls'));
+        return;
+      }
       if (n.hasAttribute('data-scene')) {
         var id = n.getAttribute('data-scene');
         if (id !== state.sceneId || state.revealed) resetScene(id);
@@ -1878,11 +1975,21 @@
         return;
       }
       if (n.hasAttribute('data-show')) { showEl(n.getAttribute('data-show')); return; }
-      if (n.hasAttribute('data-deck')) { deckGo(deckIndexNow() + (+n.getAttribute('data-deck')), true); return; }
+      if (n.hasAttribute('data-deck')) { if (n.getAttribute('aria-disabled') !== 'true') deckGo(deckIndexNow() + (+n.getAttribute('data-deck')), true); return; }
       var act = n.getAttribute('data-act');
-      if (act === 'reveal') doReveal(false);
+      if (act === 'page-en') {
+        V.sceneEn.set(!currentScene().original);
+        teardownScene();
+        renderPlay();
+        var again = el.querySelector('[data-act=page-en]');
+        if (again) again.focus({ preventScroll: true });
+      } else if (act === 'skip') {
+        e.preventDefault();   // the hash belongs to the router
+        var go = sideEl && sideEl.querySelector('#ln-reveal');
+        if (go) go.focus();
+      } else if (act === 'reveal') { if (!state.revealed) doReveal(false); }
       else if (act === 'hint') hint();
-      else if (act === 'again') resetScene(null);
+      else if (act === 'again') { resetScene(null); focusSame('again'); }
       else if (act === 'next') {
         var list = allScenes(), i = 0;
         for (var k = 0; k < list.length; k++) if (list[k].id === state.sceneId) i = k;
@@ -1890,7 +1997,13 @@
         resetScene(nx ? nx.id : null);
         var pb = el.querySelector('.ln-pick[aria-pressed=true]');
         if (pb && pb.scrollIntoView) { try { pb.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (er) {} }
+        focusSame('next');
       }
+    }
+    // the play column is rebuilt for a new round: focus the same button in the new one
+    function focusSame(act) {
+      var b = sideEl && sideEl.querySelector('[data-act="' + act + '"]');
+      if (b) b.focus();
     }
     el.addEventListener('click', onClick);
     el.addEventListener('change', onClassChange);

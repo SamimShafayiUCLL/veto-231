@@ -35,6 +35,7 @@
 
    Everything Veto draws lives in one shadow root on a host element placed over rootEl. Nothing leaves the device. */
 (function (root, factory) {
+  if (root.Veto && root.Veto.skip) return;   // a frame too small to show anything (extension: lib/frame.js)
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.Veto = root.Veto || {}; Object.assign(root.Veto, api); }
@@ -74,7 +75,8 @@
   // Zero-width and bidirectional control characters are removed (not turned into a gap): "pre\u200Bticked" must read as one word for
   // the detectors, and a hidden RLO/LRI must not reorder the words around a quote shown to the reader.
   const INVISIBLE_RE = /[\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF]/g;
-  function clean(s) { return String(s == null ? '' : s).replace(INVISIBLE_RE, '').replace(/[\uE000-\uF8FF]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  // U+2002 is the box mark util.boxGap writes between two boxes whose digits are not one number, so it is the one space kept as it is.
+  function clean(s) { return String(s == null ? '' : s).replace(INVISIBLE_RE, '').replace(/[\uE000-\uF8FF]/g, ' ').replace(/[^\S\u2002]+/g, ' ').replace(/ ?\u2002[ \u2002]*/g, '\u2002').trim(); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
   function r1(n) { return Math.round(n * 10) / 10; }
   function cssStr(s) { return String(s).replace(/["\\]/g, '\\$&'); }
@@ -87,22 +89,28 @@
   // loaded; the stand-in below follows the same grammar for when it is not (every EU currency + USD/GBP/CHF/CAD,
   // space/dot/comma/apostrophe grouping, either decimal separator, signs, a bare dollar read as USD).
   // money-grammar:begin (the same code lines as in veto-core.js; test/money-parse.test.mjs fails when a copy drifts)
-  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
+  const SUP = '[\\u2070\\u00b9\\u00b2\\u00b3\\u2074-\\u2079]';
+  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013]|(?<![.,]\\d{1,2})' + SUP + '{2}(?!' + SUP + '))?(?!\\d)';
   const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
-  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK|kr\\.(?=\\s?\\d)|kr(?![a-zà-ÿ]))';
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
-  // The whole part of a compact price is any integer the numeral grammar knows: 1200, 1.200, 1,200, 1 200, 1'200. A compact price never starts inside a larger number.
   const MAJOR_INT = '(?:\\d{1,3}(?:[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d{3})+|\\d+)';
-  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '(?:[€£$]\\d{2}(?![\\d]|[.,]\\d)|[\\u0020\\u00a0\\u202f\\u2009]?[€£$]' + SUP + '{2}(?!' + SUP + '))';
   const PLAIN_INT = '\\d{1,3}(?!\\d|[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d)';
   const QTY_NOUN_AFTER = '(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel|cards?|shirts?|bottles?|gifts?)(?![a-zà-ÿ])';
   const QTY_FORM = '(?:(?<=\\s' + CUR_SYM + ')[\\-\\u2212]?\\d|\\s?[\\-\\u2212]?' + NUM + '\\s?' + QTY_NOUN_AFTER +
     '|(?<=(?<![\\d.,\\x27\\u2019])(?:[1-9]|1\\d|20)\\s?' + CUR + ')\\s?[\\-\\u2212]?' + NUM + '(?=\\s*(?:$|[.,;:!?)\\]])))';
-  const PRICE = '(?:' + PRICE_COMPACT + '|' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM +
-    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
-    '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
+  const SPACE1 = '[\\u0020\\u00a0\\u202f\\u2009]';
+  const PRICE_SPACED = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?<!(?:€|£|\\$|EUR|CHF)' + SPACE1 + '?)' + MAJOR_INT + SPACE1 + '€' + SPACE1 +
+    '(?:\\d[59]|00|50|90)(?![\\d]|[.,]\\d)(?!\\s?(?:€|£|\\$|%|EUR|CHF|[x×](?![a-z])|' + QTY_NOUN_AFTER +
+    '|(?:[kmg]i?[bo]|mbit|std|stunden|h|uur|heures?|hours?|min(?:uten|utes)?|sec|dagen|days?|jours?|tage?n?|weeks?|weken|semaines?|wochen?|months?|maanden|mois|monate?n?|jaar|jaren|years?|ans?|jahre?n?|km|kg|g|l|cl|ml|m[²2]?|cm|mm)(?![a-zà-ÿ\'\u2019])))';
+  const CUR_GAP = '[^\\S\\u2002]?';
+  const PRICE_COLON = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + ':-(?![\\d:()\\[\\]\\-])';
+  const PRICE = '(?:(?=\\d)(?:' + PRICE_COMPACT + '|' + PRICE_SPACED + '|' + PRICE_COLON + ')|' + CUR_SYM + CUR_GAP + '[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + CUR_GAP + NUM +
+    '|(?=\\d)(?:(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + CUR_GAP + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
+    '|(?!' + PLAIN_INT + CUR_GAP + CUR + ')' + NUM + CUR_GAP + CUR + '(?![a-zà-ÿ\\d])))';
   // money-grammar:end
-  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)([€£$])(\d{2})$/;
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)[\u0020\u00a0\u202f\u2009]?([€£$])[\u0020\u00a0\u202f\u2009]?(\d{2}|[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{2})$/;
   const PRICE_RE = new RegExp(PRICE, 'i');
   const PRICE_HINT = /(€|\bEUR\b|\bCHF\b|\beuros?\b|\bfranken\b|\bfrancs?\b|\bpfund\b|\bkr(?:onen|oner|onor)\b|\bz[łl]oty|\bz[łl]otych\b|\bforints?\b|\$|£|\b(?:USD|CAD|AUD|GBP|SEK|NOK|DKK|PLN|CZK|HUF|RON|BGN|ISK)\b|zł|Kč|\blei\b|\bSFr)/i;
   const CLOCK_RE = /\b\d{1,2}:\d{2}(?::\d{2})?\b/;
@@ -110,6 +118,7 @@
 
   function parseAmount(s) {
     s = String(s).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
+    if (/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{2}$/.test(s)) { const d = '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'; return Math.round(parseAmount(s.slice(0, -2)) * 100 + d.indexOf(s[s.length - 2]) * 10 + d.indexOf(s[s.length - 1])) / 100; }
     const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
     if (d && c) { const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','; return Number(s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.')); }
     if (d || c) {
@@ -119,17 +128,17 @@
     }
     return Number(s);
   }
-  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
+  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK', kr: 'XKR', ':': 'XKR' };
   function priceOfMatch(m, s) {
     const cmp = RE_COMPACT_PRICE.exec(m[0]);   // "19€99" is 19.99: major and minor units around the symbol
     const nm = cmp ? { 0: cmp[1], index: 0 } : new RegExp(NUM).exec(m[0]);
     if (!nm) return undefined;
-    let amount = parseAmount(nm[0]) + (cmp ? Number(cmp[3]) / 100 : 0);
+    let amount = cmp ? Math.round(parseAmount(cmp[1]) * 100 + Number(cmp[3].replace(/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]/g, function (c) { return '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'.indexOf(c); }))) / 100 : parseAmount(nm[0]);
     if (!isFinite(amount)) return undefined;
     const tok = cmp ? cmp[2] : (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
     const out = { amount: Math.round(amount * 100) / 100, currency: CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR') };
     if (/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index)) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) { out.amount = -Math.abs(out.amount); out.negative = true; }
-    if (tok === '$' || tok === 'kronen' || tok === 'kroner' || tok === 'kronor') out.ambiguous = true;
+    if (tok === '$' || tok === 'kronen' || tok === 'kroner' || tok === 'kronor' || tok === 'kr' || tok === ':') out.ambiguous = true;
     return out;
   }
   /** First money amount in a piece of text, e.g. '+€9.90' -> { amount: 9.9, currency: 'EUR' }; a credit ("-€5") is negative. */
@@ -190,6 +199,12 @@
     return PAGE_MARKS && (el.hasAttribute('data-veto-overlay') || el.hasAttribute('data-veto-ignore'));
   }
   function owned(el) { return !!el && OWN_HOSTS.has(el); }
+  // For lists made with querySelectorAll, which also reach into a part the page marked: is there such a part between el and rootEl?
+  function inMarked(el, rootEl) {
+    if (!PAGE_MARKS) return false;
+    const m = el.closest('[data-veto-overlay],[data-veto-ignore]');
+    return !!m && m !== rootEl && rootEl.contains(m);
+  }
   // The data-veto-* attributes that steer the sensor (role, layer, group, prominence, terms, id, url, title) are the showcase's own
   // scene markup. A real page can write any of them, so they are read only while PAGE_MARKS is on; off, each reads as absent and
   // everything is derived from generic signals.
@@ -257,10 +272,20 @@
   // dropped at its end (no microtask lifetime), so an independent read, even in the same task, always asks the page afresh.
   const EDIT_MAX = 100000;
   let EDIT_MEMO = null;
+  let READ_MEMO = null;   // short texts and small facts about elements that many others ask about (their parents, their siblings): read once per read
   function withEditMemo(fn) {
     if (EDIT_MEMO) return fn();   // nested in a read that already owns the memo
     EDIT_MEMO = new WeakMap();
-    try { return fn(); } finally { EDIT_MEMO = null; }
+    READ_MEMO = new Map();
+    try { return fn(); } finally { EDIT_MEMO = null; READ_MEMO = null; }
+  }
+  // fact(el), asked once per element for the read in progress
+  function memo(kind, el, fact) {
+    let m = READ_MEMO.get(kind);
+    if (!m) { m = new WeakMap(); READ_MEMO.set(kind, m); }
+    let v = m.get(el);
+    if (v === undefined) { v = fact(el); m.set(el, v); }
+    return v;
   }
   function inEditable(el) {
     if (!el) return false;
@@ -285,48 +310,195 @@
   const MAX_TEXT_NODES = 300000, MAX_TEXT_CHARS = 2500000, TEXT_POST = { post: true };
   let textCut = false;
   let LIGHT = false;   // snapshot({ light: true }): a bounded sample for a page that was too slow to read in full (fewer elements, less text)
-  function collect(node, out) {
-    const stack = [];
-    for (let k = node.lastChild; k; k = k.previousSibling) stack.push(k);
-    let nodes = 0, chars = 0;
+  // ---- crossed out, raised: what a person sees of a number -------------------------------------------------------------------
+  function styleOf(el) {
+    const win = DISP ? DISP.win : el.ownerDocument && el.ownerDocument.defaultView;
+    try { return win ? win.getComputedStyle(el) : null; } catch (e) { return null; }
+  }
+  function struckEl(el, tag) {
+    if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') return true;
+    const cs = styleOf(el);
+    return !!cs && /line-through/.test(cs.textDecorationLine || cs.textDecoration || '');
+  }
+  const RE_RAISED_SHAPE = /^\s*(?:[€£]\s?\d{2}|[(\[]?\d{1,2}(?:\s?,\s?\d{1,2})*[)\]]?)\s*$/;
+  const RE_NOTE_HINT = /foot|note|(?:^|[\s_-])(?:fn|ref)(?:$|[\s_\-\d])/i;
+  /** The words of a tiny element (a raised "99", a footnote "1"), or null: never walks a big one. */
+  function tinyText(el) {
+    let t = '', n = 0;
+    const stack = [el];
     while (stack.length) {
-      const c = stack.pop();
-      if (c === TEXT_POST) { out.push(' '); continue; }
-      if (++nodes > (LIGHT ? 60000 : MAX_TEXT_NODES)) { textCut = true; break; }
+      const x = stack.pop();
+      if (++n > 12) return null;
+      if (x.nodeType === 3) { t += x.data; if (t.length > 16) return null; } else for (let k = x.lastChild; k; k = k.previousSibling) stack.push(k);
+    }
+    return t;
+  }
+  // A raised number that is a link, or says it is a note, is a footnote mark, never cents.
+  function isNote(el) {
+    return !!(el.closest('a[href^="#"]') || el.querySelector('a') ||
+      RE_NOTE_HINT.test([el.getAttribute('class'), el.id, el.getAttribute('role')].filter(Boolean).join(' ')));
+  }
+  /** How a tiny run sits next to the words before it (prev: the last text node): raised (<sup>, vertical-align) or much smaller and on the same
+      line, and whether a gap is seen between the two (null: nothing is laid out, so the source's white space has to say). null: neither. */
+  function howRaised(el, tag, prev) {
+    let raised = tag === 'SUP', cs = null;
+    if (!raised) {
+      cs = styleOf(el);
+      if (!cs) return null;
+      const v = cs.verticalAlign;
+      raised = !/^table/.test(cs.display) && (v === 'super' || v === 'text-top' || parseFloat(v) > 0);
+    }
+    const holder = prev && prev.parentElement, ps = holder ? styleOf(holder) : null;
+    const size = ps ? parseFloat(ps.fontSize) || 16 : 16;
+    const small = !raised && !!ps && parseFloat(cs.fontSize) <= 0.75 * size;
+    if (!raised && !small) return null;
+    let gap = null, sameLine = false;
+    const r = el.getBoundingClientRect();
+    if (holder && r.width && r.height) {
+      try {
+        const range = el.ownerDocument.createRange(), end = prev.data.replace(/\s+$/, '').length;
+        range.setStart(prev, Math.max(0, end - 1)); range.setEnd(prev, end);
+        const p = range.getBoundingClientRect();
+        if (p.width && p.height) { gap = r.left - p.right; sameLine = r.top < p.bottom && r.bottom > p.top && gap > -0.5 * size; }
+      } catch (e) { /* no geometry */ }
+    }
+    if (small && !(sameLine && gap <= 0.6 * size)) return null;
+    return { raised: raised, spaced: gap === null || !sameLine ? null : gap > 0.18 * size };
+  }
+
+  const EDGE_POST = { edge: true }, STRUCK_POST = { struck: true };
+  // how.mark: crossed-out words are marked, for the page text; how.unstruck: they are left out, for the price an element asks.
+  // `max` (optional): give up and return false as soon as the cleaned text is sure to be longer than that. Siblings are taken one at a
+  // time, so a bounded read of a huge block costs no more than what it read.
+  const MAX_SHORT_NODES = 4000;
+  function collect(node, out, how, max) {
+    const stack = [], chain = [];   // chain[i]: stack[i] was reached as a first child or a next sibling, so its own next sibling follows it
+    const enter = function (n) { const f = n.firstChild; if (f) { stack.push(f); chain.push(true); } };
+    const later = function (post) { stack.push(post); chain.push(false); };
+    enter(node);
+    let nodes = 0, chars = 0, struck = 0, sure = 0;
+    const most = max ? MAX_SHORT_NODES : LIGHT ? 60000 : MAX_TEXT_NODES;
+    const util = coreUtil();
+    const mark = !!(how && how.mark) && !!(util && util.liftStruck), unstruck = !!(how && how.unstruck);
+    // what lies between the last text and the next one (util.boxGap): an element edge, a box edge, only white space
+    let edge = null, prev = null, tail = '';
+    const note = function (k) { if (!edge) edge = { el: false, block: false, spaced: false, hard: false }; edge[k] = true; };
+    const push = function (s) { out.push(s); tail = (tail + s).slice(-96); };
+    const block = function () { note('block'); push(' '); };
+    const trimEnd = function () {
+      while (out.length && !/\S/.test(out[out.length - 1])) out.pop();
+      if (out.length) out[out.length - 1] = out[out.length - 1].replace(/\s+(?=[\u0003\u0004]*$)/, '');
+      tail = tail.replace(/\s+(?=[\u0003\u0004]*$)/, '');
+    };
+    const words = function (raw) {
+      let t = /[\u0002-\u0004\u2002]/.test(raw) ? raw.replace(/[\u0002-\u0004\u2002]/g, ' ') : raw;
+      if (!t.trim()) { note('spaced'); if (/[\u00a0\u202f\u2009]/.test(t)) note('hard'); push(t); return false; }
+      if (edge) {
+        const sep = util && util.boxGap ? util.boxGap(tail.replace(/[\u0003\u0004]/g, ''), t, edge) : '';
+        if (sep === '\u2002') { trimEnd(); t = t.replace(/^\s+/, ''); }
+        if (sep) push(sep);
+        edge = null;
+      }
+      push(struck && mark ? t.replace(/^(\s*)([\s\S]*?)(\s*)$/, '$1\u0003$2\u0004$3') : t);
+      return true;
+    };
+    while (stack.length) {
+      const c = stack.pop(), follows = chain.pop();
+      if (c === TEXT_POST) { block(); continue; }
+      if (c === EDGE_POST) { note('el'); continue; }
+      if (c === STRUCK_POST) { struck--; continue; }
+      if (follows && c.nextSibling) { stack.push(c.nextSibling); chain.push(true); }
+      if (++nodes > most) { if (max) return false; textCut = true; break; }
       const nt = c.nodeType;
-      if (nt === 3) { chars += c.data.length; if (chars > (LIGHT ? 400000 : MAX_TEXT_CHARS)) { textCut = true; break; } out.push(c.data); continue; }
+      if (nt === 3) {
+        if (max) { sure += clean(c.data).length; if (sure > max) return false; }   // a lower bound of the final length: never rejects a short text
+        else { chars += c.data.length; if (chars > (LIGHT ? 400000 : MAX_TEXT_CHARS)) { textCut = true; break; } }
+        if (words(c.data)) prev = c;
+        continue;
+      }
       if (nt !== 1) continue;
       const tag = c.tagName.toUpperCase();
       if (SKIP.has(tag) || skipped(c)) continue;
       if (EXSKIP && EXSKIP.has(c)) continue;   // an example region is read apart (see exampleMap)
-      if (tag === 'BR') { out.push(' '); continue; }
+      if (tag === 'BR') { block(); continue; }
       if (tag === 'INPUT') {
         const ty = (c.getAttribute('type') || '').toLowerCase();
-        if (BTN_TYPES.has(ty) && c.value) out.push(' ', c.value, ' ');   // a button's value is its label; any other input's value is the person's
+        if (BTN_TYPES.has(ty) && c.value) {   // a button's value is its label; any other input's value is the person's
+          if (max) { sure += clean(c.value).length; if (sure > max) return false; }
+          block(); words(c.value); block();
+        }
         continue;
       }
       if (tag === 'TEXTAREA' || editableAttr(c) || c.isContentEditable === true) continue;
       if (tag === 'SLOT' && c.assignedNodes) {
         const assigned = c.assignedNodes({ flatten: true });
-        if (assigned.length) { for (let i = assigned.length - 1; i >= 0; i--) stack.push(assigned[i]); continue; }
+        if (assigned.length) { for (let i = assigned.length - 1; i >= 0; i--) { stack.push(assigned[i]); chain.push(false); } continue; }
       }
-      let block = c.namespaceURI === HTML_NS && !INLINE.has(tag);
+      const html = c.namespaceURI === HTML_NS;
+      // a raised or much smaller number right after an amount: cents, or a footnote mark, never more digits of that amount
+      if (html && prev && util && util.raisedText && /[\d€£$\-–\u2070\u00b9\u00b2\u00b3\u2074-\u207e]\s*[\u0003\u0004]*\s*$/.test(tail)) {
+        const t = tinyText(c);
+        const sits = t !== null && RE_RAISED_SHAPE.test(t) ? howRaised(c, tag, prev) : null;
+        if (sits) {
+          const before = tail.replace(/[\u0003\u0004]/g, '').replace(/\s+$/, '');
+          const spaced = sits.spaced !== null ? sits.spaced : !!(edge && edge.spaced);
+          const r = util.raisedText(before, t.trim(), isNote(c), spaced);
+          if (r && (sits.raised || r.glue)) {
+            if (r.glue) trimEnd();
+            push(r.text);
+            edge = null;
+            let last = c;
+            while (last.lastChild) last = last.lastChild;
+            if (last.nodeType === 3) prev = last;   // a note behind raised cents is measured from the cents
+            continue;
+          }
+        }
+      }
+      const gone = (mark || unstruck) && html && struckEl(c, tag);
+      if (gone && unstruck) { note('spaced'); push(' '); continue; }
+      if (gone) { struck++; later(STRUCK_POST); }
+      let boxed = html && !INLINE.has(tag);
       // a <span> styled as a block or flex box reads as its own line: keep words from gluing together
-      if (!block && DISP && c.namespaceURI === HTML_NS) block = blockDisplay(c);
-      if (block) { out.push(' '); stack.push(TEXT_POST); }
-      const src = c.shadowRoot || c;
-      for (let k = src.lastChild; k; k = k.previousSibling) stack.push(k);
+      if (!boxed && DISP && html) boxed = blockDisplay(c);
+      if (boxed) { block(); later(TEXT_POST); }
+      else if (tag !== 'SUP' && tag !== 'SUB') { note('el'); later(EDGE_POST); }
+      enter(c.shadowRoot || c);
     }
+    return true;
   }
-  function textOf(el) {
+  function textOf(el, how) {
     if (!el) return '';
     return withEditMemo(function () {
       if (el.nodeType === 1 && inEditable(el)) return '';
+      if (how && how.unstruck && el.nodeType === 1 && struckEl(el, el.tagName.toUpperCase())) return '';
       const out = [];
-      collect(el.shadowRoot || el, out);
+      collect(el.shadowRoot || el, out, how);
       return clean(out.join(''));
     });
   }
+  // textOf(el) when it is at most `max` characters, else null. For every question about a parent, a sibling or a referenced block:
+  // the answer costs what a short block costs (never a whole list per row), and each block is read once. max Infinity: the whole text.
+  function shortText(el, max) {
+    if (!el) return '';
+    return withEditMemo(function () {
+      return memo('text' + max, el, function () {
+        if (el.nodeType === 1 && inEditable(el)) return '';
+        const out = [];
+        if (!collect(el.shadowRoot || el, out, null, max === Infinity ? 0 : max)) return null;
+        const t = clean(out.join(''));
+        return t.length > max ? null : t;
+      });
+    });
+  }
+  // el.textContent, read only as far as needed: null once size() of its text nodes adds up to more than `max`.
+  function contentUpTo(el, max, size) {
+    const walker = el.ownerDocument.createTreeWalker(el, 4), out = [];
+    let n = 0;
+    for (let t = walker.nextNode(); t; t = walker.nextNode()) { n += size(t.data); if (n > max) return null; out.push(t.data); }
+    return out.join('');
+  }
+  function rawLength(d) { return d.length; }
+  function cleanLength(d) { return clean(d).length; }
   function directText(el) {
     let s = '';
     for (let c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) s += c.data;
@@ -411,7 +583,7 @@
   const CONTROL_ROLES = new Set(['button', 'link', 'checkbox', 'radio', 'switch', 'option', 'input']);
   const INSIDE_SEL = 'button,a[href],label,summary,select,[role=button],[role=link],[role=checkbox],[role=switch],[role=radio],[role=option]';
   const INSIDE_SEL_MARKED = INSIDE_SEL + ',[data-veto-id]';
-  const MAX_SCAN = 6000, MAX_ELEMENTS = 400, MAX_AUTO = 80, MAX_TAIL_BUTTONS = 40, MAX_TAIL_LINKS = 20;
+  const MAX_SCAN = 6000, MAX_ELEMENTS = 400, MAX_AUTO = 80, MAX_CLOCK_MISSES = 1000, MAX_TAIL_BUTTONS = 40, MAX_TAIL_LINKS = 20;
   // Form fields decide what you agree to (pre-ticked boxes, opt-outs). On long pages they often sit at the very end
   // (a newsletter form in the footer), past MAX_SCAN, so they are collected from the whole page in a second pass.
   const FORM_SEL = 'input[type=checkbox],input[type=radio],select,[role=checkbox],[role=switch],[role=radio]', MAX_FORM = 200;
@@ -463,7 +635,8 @@
     }
     return null;
   }
-  function hasTimerCue(el) {
+  // climb false: only the element's own words (used once a page has shown a great many clock times that are not timers)
+  function hasTimerCue(el, climb) {
     if ((el.getAttribute('role') || '') === 'timer') return true;
     // The cue word must sit next to the clock ("ends in 09:59", "nog 04:12"), not just somewhere in the same
     // block: a departure time "07:15" two lines above "Nog 2 plaatsen" is a timetable, not a countdown.
@@ -477,9 +650,9 @@
       return false;
     };
     let p = el;
-    for (let k = 0; k < 3 && p; k++, p = p.parentElement) {
-      const t = textOf(p);
-      if (t.length > 200) break;
+    for (let k = 0; k < (climb === false ? 1 : 3) && p; k++, p = p.parentElement) {
+      const t = shortText(p, 200);
+      if (t === null) break;
       if (near(t)) return true;
     }
     return false;
@@ -494,15 +667,15 @@
   }
   function labelText(el) {
     const parts = [];
-    if (el.labels && el.labels.length) for (let i = 0; i < el.labels.length; i++) parts.push(textOf(el.labels[i]));
-    else { const l = el.closest && el.closest('label'); if (l) parts.push(textOf(l)); }
+    if (el.labels && el.labels.length) for (let i = 0; i < el.labels.length; i++) parts.push(shortText(el.labels[i], Infinity));
+    else { const l = el.closest && el.closest('label'); if (l) parts.push(shortText(l, Infinity)); }
     return clean(parts.join(' '));
   }
   function labelledBy(el) {
     const ids = (el.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
     if (!ids.length) return '';
     const doc = el.ownerDocument, rn = el.getRootNode ? el.getRootNode() : doc;
-    return clean(ids.map(function (id) { const n = (rn.getElementById ? rn.getElementById(id) : null) || doc.getElementById(id); return n ? textOf(n) : ''; }).join(' '));
+    return clean(ids.map(function (id) { const n = (rn.getElementById ? rn.getElementById(id) : null) || doc.getElementById(id); return n ? shortText(n, Infinity) : ''; }).join(' '));
   }
   function nameOf(el, tag, role) {
     if (tag === 'INPUT') {
@@ -542,6 +715,8 @@
       const path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];   // a box inside a shadow tree is retargeted to its host
       const t = path[0] && path[0].nodeType === 1 ? path[0] : e.target;
       if (!t || typeof t.closest !== 'function') return;
+      // a space typed into a field is not a press on the one box that happens to stand near it
+      if (e.type === 'keydown' && (t.isContentEditable || t.matches('textarea,input:not([type=checkbox]):not([type=radio])'))) return;
       let b = t.closest(BOX_SEL);
       if (!b) { const lab = t.closest('label'); if (lab && lab.control && lab.control.matches && lab.control.matches(BOX_SEL)) b = lab.control; }
       // a click on a row's own words ("Receive offers" next to a custom switch): the one box in the same small block
@@ -626,10 +801,11 @@
     const form = el.closest ? el.closest('form') : null;
     let p = parentOf(el);
     for (let up = 0; up < 6 && p && p.nodeName !== 'BODY'; up++, p = parentOf(p)) {
-      if ((p.textContent || '').length > 2000) break;   // a cheap native length first: a big ancestor is never walked
-      const t = textOf(p);   // then the privacy-aware text: what a person typed in a box nearby never steers the group
+      // a cheap native length first: a big ancestor is never walked (and never read to its end: textContent would do that)
+      if (memo('big', p, function (x) { return contentUpTo(x, 2000, rawLength) === null; })) break;
+      const t = shortText(p, Infinity);   // then the privacy-aware text: what a person typed in a box nearby never steers the group
       const atForm = form && p === form;
-      if (!form && up > 0) { let n = 0; try { n = p.querySelectorAll(GROUP_CTRL).length; } catch (e) { n = 0; } if (n > 6) break; }
+      if (!form && up > 0) { const n = memo('controls', p, function (x) { try { return x.querySelectorAll(GROUP_CTRL).length; } catch (e) { return 0; } }); if (n > 6) break; }
       if (t.length >= own + 15) {
         if (RE_BOX_CONSENT.test(t)) return '';   // cookie boxes keep the engine's own pairing
         if (RE_BOX_FORM.test(t)) return 'form';
@@ -1005,7 +1181,7 @@
     EX_ROOT = rootEl;
     for (let i = 0; i < list.length && i < 4000 && units.length < MAX_EX_UNITS; i++) {
       const el = list[i];
-      if (isOverlay(el)) continue;
+      if (isOverlay(el) || inMarked(el, rootEl)) continue;
       const tag = el.tagName.toUpperCase();
       if (tag === 'INPUT' || tag === 'BUTTON' || tag === 'A' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'LABEL' || tag === 'SVG') continue;
       if (PAGE_MARKS) {
@@ -1122,7 +1298,7 @@
     const maxScan = LIGHT ? 2000 : MAX_SCAN, maxEl = LIGHT ? 150 : MAX_ELEMENTS;
     const n = Math.min(all.length, maxScan);
     const list = [], ids = new Set(), map = new Map();
-    let auto = 0;
+    let auto = 0, misses = 0;
     const counters = {};
     let i = 0;
     for (; i < n && list.length < maxEl; i++) {
@@ -1143,7 +1319,10 @@
           if (!insideRoot) {
             const tx = PRICE_HINT.test(dt) ? textOf(el) : '';
             if (tx && tx.length <= 120 && parsePrice(tx)) { role = 'price'; auto++; }
-            else if (CLOCK_RE.test(dt) && hasTimerCue(el)) { role = 'timer'; auto++; }
+            else if (CLOCK_RE.test(dt)) {
+              // a timetable or a chat is full of times that are no timer: MAX_AUTO counts hits only, so the misses have their own limit
+              if (hasTimerCue(el, misses < MAX_CLOCK_MISSES)) { role = 'timer'; auto++; } else misses++;
+            }
           }
         }
       }
@@ -1265,15 +1444,18 @@
   const H_CTRL = 'input,button,select,textarea,a,[role="switch"],[role="checkbox"],[role="button"],[role="link"]';
   function headingOf(el, rootEl) {
     // the same privacy-aware reader as the main text: an editable or typed heading is the person's, never metadata
-    const clean = function (n) { const t = textOf(n); return t && t.length <= 80 ? t : ''; };
+    const clean = function (n) { return shortText(n, 80) || ''; };
+    // a list that stands before many controls is searched once, not once per control
+    const lastHeading = function (x) { const hs = x.querySelectorAll(H_SEL); return hs.length ? hs[hs.length - 1] : null; };
+    const hasControl = function (x) { return !!x.querySelector(H_CTRL); };
     let node = el;
     for (let depth = 0; node && node !== rootEl && depth < 10; depth++) {
       let sib = node.previousElementSibling, n = 0;
       while (sib && n++ < 15) {
         if (sib.matches(H_SEL)) return clean(sib);
-        const hs = sib.querySelectorAll(H_SEL);
-        if (hs.length) return clean(hs[hs.length - 1]);
-        if (depth > 0 && !sib.querySelector(H_CTRL) && !sib.matches(H_CTRL)) {
+        const h = memo('heading', sib, lastHeading);
+        if (h) return clean(h);
+        if (depth > 0 && !memo('hasControl', sib, hasControl) && !sib.matches(H_CTRL)) {
           const t = clean(sib);
           if (t && t.length <= 40 && t.split(' ').length <= 4) return t;
         }
@@ -1282,6 +1464,29 @@
       node = parentOf(node);
     }
     return '';
+  }
+
+  /* The part of the page a button belongs to (see partOf in veto-html.js): its form, or the nearest dialog or block with a field in it, as text.
+     Nothing is named when it holds a card field, a frame or a control the page marks as paying, or when it is too big to be read in full.
+     Read with the privacy-aware reader: what a person typed is never in it. */
+  const PART_FIELD = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=reset]):not([type=image]),textarea,select,' +
+    '[role=switch],[role=checkbox],[role=radio],[role=textbox],[role=combobox],[contenteditable]:not([contenteditable=false])';
+  const PART_MAX = 1200;
+  function partOf(el, rootEl) {
+    let p = el.form || (el.closest && el.closest('form')) || null;
+    if (!p) {
+      for (let n = parentOf(el), up = 0; n && up < 40 && !/^(?:HTML|BODY|MAIN)$/i.test(n.tagName); n = parentOf(n), up++) {
+        if (n.matches('form,dialog,[role=dialog],[role=alertdialog]') || n.querySelector(PART_FIELD)) { p = n; break; }
+        if (n === rootEl) break;
+      }
+    }
+    if (!p || (p.textContent || '').length > 2 * PART_MAX) return '';
+    if (p.querySelector('iframe') || (PAGE_MARKS && p.querySelector('[data-veto-group="pay"],[data-veto-group="plan"],[data-veto-group="cta"]'))) return '';
+    const fields = Array.prototype.slice.call(p.querySelectorAll(PART_FIELD), 0, 40);
+    if (fields.some(cardField)) return '';
+    const words = fields.map(function (f) { return ['placeholder', 'aria-label', 'name', 'autocomplete'].map(function (a) { return f.getAttribute(a) || ''; }).join(' '); });
+    const text = clean([textOf(p)].concat(words).join(' '));
+    return text.length <= PART_MAX ? text : '';
   }
 
   /** snapshot(rootEl, { url, title, lang }) -> Snapshot. Reads the live DOM; does not change it. */
@@ -1302,20 +1507,38 @@
       out.url = out.url || markAttr(rootEl, 'data-veto-url') || markAttr(first, 'data-veto-url') || (win.location ? String(win.location.href) : '');
       out.title = out.title || markAttr(rootEl, 'data-veto-title') || markAttr(first, 'data-veto-title') || doc.title || '';
       out.lang = detectLang(rootEl, opts);
+      out.pageLang = String(opts.lang || rootEl.getAttribute('lang') || doc.documentElement.getAttribute('lang') || '');
       DISP = { win: win, cache: new WeakMap(), hide: new WeakMap() };
       UGC = new WeakMap();
       textCut = false;
       LIGHT = !!(opts && opts.light);
-      const res = fill(out, rootEl, doc, win, t0);
+      const res = fill(out, rootEl, doc, win, t0, opts);
       if (!(opts && opts.lang)) res.lang = corroborateLang(res.lang, res.text);
       return res;
     } finally { DISP = null; LIGHT = false; PAGE_MARKS = prevMarks; }
   }
-  function fill(out, rootEl, doc, win, t0) {
+  function fill(out, rootEl, doc, win, t0, opts) {
     let hiddenCut = false;
     const ex = exampleMap(rootEl);
     EXSKIP = ex.map.size ? ex.map : null;
-    try { out.text = textOf(rootEl); } finally { EXSKIP = null; }
+    let read = '';
+    try { read = textOf(rootEl, { mark: true }); } finally { EXSKIP = null; }
+    const util = coreUtil();
+    const lifted = util && util.liftStruck ? util.liftStruck(read) : { text: read, struck: [] };
+    out.text = lifted.text;
+    if (lifted.struck.length) out.struck = lifted.struck;
+    const krone = util && util.kroneFor ? util.kroneFor(out.pageLang) : 'XKR';
+    delete out.pageLang;
+    if (krone !== 'XKR') out.krone = krone;
+    const headings = [];
+    const heads = rootEl.querySelectorAll('h1,h2');
+    for (let i = 0; i < heads.length && i < 24 && headings.length < 8; i++) {
+      const h = heads[i];
+      if (isOverlay(h) || inMarked(h, rootEl) || (ex.map.size && ex.map.has(h)) || layerOf(h, rootEl, win, zeroRect(h.getBoundingClientRect())) > 1) continue;
+      const t = textOf(h);
+      if (t && t.length <= 120 && out.text.indexOf(t) >= 0) headings.push(t);
+    }
+    if (headings.length) out.headings = headings;
 
     const sc = scan(rootEl);
     idMaps.set(rootEl, sc.map);
@@ -1324,6 +1547,8 @@
     const facetCache = new Map();
     const rows = [];
     let laidOut = false;
+    // Only the guard reads `part`, so a page that runs the sensor without it (the extension) does not pay for it.
+    const parts = opts.parts !== undefined ? !!opts.parts : !!(root.Veto && root.Veto.guard);
     for (let i = 0; i < sc.list.length; i++) {
       const it = sc.list[i];
       const el = it.el;
@@ -1362,8 +1587,21 @@
       const g = markClosest(el, 'data-veto-group');
       if (g && (g === rootEl || containsComposed(rootEl, g))) row.group = g.getAttribute('data-veto-group');
       else if (it.role === 'button' || it.role === 'link') { const ig = groupFromBox(el); if (ig) row.group = ig; }
-      const pr = parsePrice(text);
+      let pr = parsePrice(text);
+      // the price it asks: without what is crossed out in it, and the lower of two that stand side by side
+      if (pr) {
+        // (empty when the whole element is crossed out: it then asks no price)
+        const field = it.tag === 'INPUT' || it.tag === 'SELECT' || it.tag === 'TEXTAREA';
+        const bare = field ? '' : textOf(el, { unstruck: true });
+        const own = !field && bare !== textOf(el);
+        if (own) row.struck = true;
+        const util2 = coreUtil(), asked = util2 && util2.offerPrice ? util2.offerPrice(own ? bare : text) : null;
+        if (asked) { const o = { amount: Math.round(asked.amount * 100) / 100, currency: asked.currency }; if (asked.ambiguous) o.ambiguous = true; if (asked.negative) o.negative = true; pr = o; }
+        else if (own) pr = undefined;
+        if (pr && pr.currency === 'XKR' && out.krone) pr.currency = out.krone;
+      }
       if (pr) row.price = pr;
+      if (parts && it.role === 'button' && text.length <= 40) { try { const part = partOf(el, rootEl); if (part) row.part = part; } catch (e) { /* no part: the guard judges the button as before */ } }
       if (CONTROL_ROLES.has(it.role) || pr) { const hd = headingOf(el, rootEl); if (hd) row.heading = hd; }
       const eu = exampleOf(el, rootEl, ex);
       if (eu) row.example = eu.id;
@@ -1400,7 +1638,7 @@
     const termEls = PAGE_MARKS ? Array.prototype.slice.call(rootEl.querySelectorAll('[data-veto-terms]')) : [];
     if (PAGE_MARKS && rootEl.hasAttribute('data-veto-terms')) termEls.unshift(rootEl);
     for (const te of termEls) {
-      if (exampleOf(te, rootEl, ex)) continue;
+      if (inMarked(te, rootEl) || exampleOf(te, rootEl, ex)) continue;
       const outer = te.parentElement && te.parentElement.closest('[data-veto-terms]');
       if (outer && te !== rootEl && (outer === rootEl || containsComposed(rootEl, outer))) continue;
       const src = (te.getAttribute('data-veto-terms') || '').toLowerCase();
@@ -1493,7 +1731,7 @@
   const FIELDS = ['price', 'recurring', 'minTerm', 'trialEnds', 'exitFee', 'cancelPath', 'humanContact'];
   const DEFAULT_HELP = {
     // Europe-wide stand-ins, used only if an older engine gives no help routed to the person's country
-    childfocus: { id: 'child116111', name: 'Child helpline 116 111 (most European countries)', contact: '116 111', url: 'https://digital-strategy.ec.europa.eu/en/policies/116-helplines' },
+    childfocus: { id: 'findahelpline', name: 'Find a helpline for your country', contact: 'findahelpline.com', url: 'https://childhelplineinternational.org/helplines/116-111-eu/' },
     safeonweb: { id: 'csirt', name: 'Your national cybersecurity centre (EU list)', contact: 'csirtsnetwork.eu', url: 'https://csirtsnetwork.eu/' }
   };
 
@@ -1589,6 +1827,9 @@
     '.collapsed .h-open{display:none}',
     '.collapsed .h-min{display:inline}',
     '.tg{flex:none;background:none;border:0;padding:0 2px;min-height:44px;min-width:44px;color:var(--act);font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}',
+    // the collapsed card can be put away altogether (the same x as on the small note)
+    '.hd .x{flex:none;width:44px;min-height:44px;padding:0;background:transparent;border:0;display:none;place-items:center;color:var(--mute);cursor:pointer}',
+    '.collapsed .hd .x{display:grid}',
     '.body{flex:1 1 auto;min-height:0;max-height:var(--vt-max,60vh);overflow:auto;overscroll-behavior:contain;padding:4px 20px 16px}',
     '.sheet .body{padding:4px 16px 14px}',
     '.collapsed .body{display:none}',
@@ -1701,6 +1942,7 @@
     '.btn[aria-disabled=true]{opacity:.45;cursor:not-allowed}',
     '.narrow .acts .btn{flex:1 1 100%}',
     '.choice{margin-top:12px;font-size:14px;color:var(--mute)}',
+    '@media print{.vt{display:none!important}}',
     '@media (forced-colors:active){.card,.pzbox,.note{border:1px solid CanvasText}.mk .ln{stroke:Highlight}.mk .h{stroke:Canvas}.pin{border:2px solid CanvasText}}'
   ].join('\n');
 
@@ -1733,6 +1975,109 @@
   function shortUrl(u) { return String(u).replace(/^https?:\/\//i, '').replace(/\/$/, ''); }
 
   // ---------------------------------------------------------------------------------------------
+  // where Veto's own box can stand
+  // ---------------------------------------------------------------------------------------------
+  // A card or a note fixed in a corner must not cover what the person has to use: a fixed or sticky bar of the page (a buy bar, a
+  // cookie bar, a chat button) or a button, link or field. The box's own area is sampled; only when Veto shows something, never per frame.
+  const COVER_SEL = 'button,a[href],input:not([type="hidden"]),select,textarea,summary,[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"]';
+  // the page's topmost element at a point: Veto's own hosts are looked through, open shadow roots are entered
+  function pageAt(doc, x, y) {
+    const list = doc.elementsFromPoint(x, y);
+    for (let i = 0; i < list.length; i++) {
+      let el = list[i];
+      if (OWN_HOSTS.has(el)) continue;
+      for (let k = 0; el.shadowRoot && k < 20; k++) {
+        const inner = el.shadowRoot.elementFromPoint(x, y);
+        if (!inner || inner === el || inner.getRootNode() !== el.shadowRoot) break;
+        el = inner;
+      }
+      return el;
+    }
+    return null;
+  }
+  // what at this element must stay usable: { rect, fixed } or null. A fixed or sticky box lower than half the window counts whole.
+  function inTheWay(el, win, seen) {
+    let v = seen.get(el);
+    if (v !== undefined) return v;
+    let control = null, pinned = null;
+    for (let p = el, k = 0; p && p.nodeType === 1 && k < 60; p = parentOf(p), k++) {
+      if (p === p.ownerDocument.body || p === p.ownerDocument.documentElement) break;
+      if (!control && p.matches(COVER_SEL)) control = p;
+      const pos = win.getComputedStyle(p).position;
+      if (pos === 'fixed' || pos === 'sticky') pinned = p;
+    }
+    v = null;
+    if (pinned) { const r = pinned.getBoundingClientRect(); if (r.height > 0 && r.height < (win.innerHeight || 800) * 0.5) v = { rect: r, fixed: true }; }
+    if (!v && control) v = { rect: control.getBoundingClientRect(), fixed: false };
+    seen.set(el, v);
+    return v;
+  }
+  // the highest top and the lowest bottom of everything in the way under a rectangle, or null when it is free
+  function blockedAt(win, x, y, w, h, barsOnly, seen) {
+    const doc = win.document, vw = doc.documentElement.clientWidth || win.innerWidth, vh = win.innerHeight;
+    const cols = Math.min(8, Math.max(3, Math.ceil(w / 60) + 1)), rows = Math.min(28, Math.max(2, Math.ceil(h / 22) + 1));
+    let found = null;
+    for (let i = 0; i < cols; i++) {
+      const px = clamp(x + 3 + (w - 6) * i / (cols - 1), 0, vw - 1);
+      for (let j = 0; j < rows; j++) {
+        const py = clamp(y + 3 + (h - 6) * j / (rows - 1), 0, vh - 1);
+        const el = pageAt(doc, px, py);
+        const t = el && inTheWay(el, win, seen);
+        if (!t || (barsOnly && !t.fixed)) continue;
+        if (!found) found = { top: t.rect.top, bottom: t.rect.bottom };
+        else { found.top = Math.min(found.top, t.rect.top); found.bottom = Math.max(found.bottom, t.rect.bottom); }
+      }
+    }
+    return found;
+  }
+  // the lower edge of a fixed or sticky bar across the top of the window
+  function topBar(win) {
+    const t = pageAt(win.document, Math.round(win.innerWidth / 2), 2);
+    const v = t && inTheWay(t, win, new Map());
+    return v && v.fixed && v.rect.top <= 2 && v.rect.bottom < win.innerHeight / 3 ? Math.max(0, v.rect.bottom) : 0;
+  }
+  /** clearSpot(win, { width, height, corner: 'br'|'bl'|'tr'|'tl', side, base, current, barsOnly }) -> { v: 'b'|'t', h: 'r'|'l', off, home, fits }
+      `off` is the distance from the bottom (v 'b') or the top (v 't'); side and base are the usual margins. The preferred corner at its
+      usual place wins when it is free; else the current place while it stays free; else above what is in the way, then the other
+      bottom corner, then the top ones. When nothing is free, only the page's fixed bars are still avoided. */
+  function clearSpot(win, o) {
+    const doc = win.document, vw = doc.documentElement.clientWidth || win.innerWidth, vh = win.innerHeight;
+    const w = o.width, h = o.height, side = o.side == null ? 16 : o.side, base = o.base == null ? 16 : o.base;
+    const pref = o.corner || 'br';
+    const home = { v: pref.charAt(0) === 't' ? 't' : 'b', h: pref.charAt(1) === 'l' ? 'l' : 'r' };
+    const seen = new Map();
+    if (!doc.elementsFromPoint || !(w > 0 && h > 0)) return { v: home.v, h: home.h, off: base, home: true, fits: true };
+    const minTop = Math.max(base, topBar(win) + (base ? 8 : 0));
+    const leftOf = function (side_) { return side_ === 'l' ? side : vw - side - w; };
+    const homeOff = home.v === 't' ? minTop : base;
+    const blocked = function (p, off, barsOnly) { return blockedAt(win, leftOf(p.h), p.v === 't' ? off : vh - off - h, w, h, barsOnly, seen); };
+    const onScreen = function (p, off) { return p.v === 't' ? off + h <= vh - 2 : vh - off - h >= Math.min(minTop, 8); };
+    const spot = function (p, off, fits) { return { v: p.v, h: p.h, off: off, home: p.v === home.v && p.h === home.h && off === base, fits: fits }; };
+    // from a corner's usual place, step over whatever is in the way
+    const climb = function (p, barsOnly) {
+      let off = p.v === 't' ? minTop : base;
+      for (let n = 0; n < 5 && onScreen(p, off); n++) {
+        const b = blocked(p, off, barsOnly);
+        if (!b) return spot(p, off, true);
+        off = Math.round(Math.max(off + 8, p.v === 't' ? b.bottom + 12 : vh - b.top + 12));
+      }
+      return null;
+    };
+    if (onScreen(home, homeOff) && !blocked(home, homeOff, !!o.barsOnly)) return spot(home, homeOff, true);
+    const cur = o.current;
+    if (cur && onScreen(cur, cur.off) && !blocked(cur, cur.off, !!o.barsOnly)) return spot(cur, cur.off, true);
+    const other = home.h === 'r' ? 'l' : 'r';
+    const corners = [home, { v: 'b', h: home.h }, { v: 'b', h: other }, { v: 't', h: home.h }, { v: 't', h: other }]
+      .filter(function (p, i, all) { return all.findIndex(function (q) { return q.v === p.v && q.h === p.h; }) === i; });
+    for (let pass = o.barsOnly ? 1 : 0; pass < 2; pass++) {
+      for (let i = 0; i < corners.length; i++) { const s = climb(corners[i], pass === 1); if (s) return s; }
+    }
+    // no room at all (a tall box, a small window): as high as the bar under the home corner asks, and the caller may make it lower
+    const low = blocked(home, homeOff, true);
+    return spot(home, low && home.v === 'b' ? Math.round(vh - low.top + 12) : homeOff, false);
+  }
+
+  // ---------------------------------------------------------------------------------------------
   // mount: the overlay
   // ---------------------------------------------------------------------------------------------
   function mount(rootEl, report, opts) {
@@ -1759,6 +2104,9 @@
       speakingIn: '', toolMsg: { card: '', pause: '' }, askText: { card: '', pause: '' },
       corner: 'auto', // with float: 'auto' (the side with fewer marks, bottom) or 'br' | 'bl' | 'tr' | 'tl'
       dismiss: false, // { dismiss: true }: each finding gets "Not a trick here"; the host remembers it (onAction 'not-a-trick')
+      closeLabel: '', // { closeLabel }: the collapsed floating card gets a close button with this name (onAction 'close')
+      userSet: false, // the person opened or closed the card here: startCollapsed no longer decides
+      spot: null, refit: '', fitAt: 0, fitTimer: 0, scrollTimer: 0,   // where the floating card stands (clearSpot)
       float: false,   // { float: true }: a card fixed in a corner of the window, for real websites (the extension)
       noSheet: false, // { sheet: false }: the host shows its own panel, so no floating bottom sheet
       pageMarks: opts.pageMarks !== false,   // { pageMarks: false }: a page's own data-veto-ignore / data-veto-overlay hide nothing from Veto (the extension)
@@ -1775,6 +2123,8 @@
     // French: 'tu' for someone under 16, 'vous' otherwise (one register per screen)
     function tr(k, v) { return I().t(k, st.lang, v, st.minor ? 'tu' : undefined); }
     function pk(o) { return I().pick(o, st.lang); }
+    // French puts a non-breaking space before a colon: every "label: value" takes its colon from here
+    function colon() { return st.lang === 'fr' ? '\u00a0: ' : ': '; }
     function money(a, c) { const i = I(); return i.money ? i.money(a, c || 'EUR', st.lang) : '€' + Number(a).toFixed(2); }
     function num(n) { const i = I(); return i.num ? i.num(n, st.lang) : String(n); }
     // Wording for the pause that the shared string table does not have (EN, NL, FR, DE). {name} slots only; page text never goes in here.
@@ -2038,7 +2388,7 @@
       let els = ids.map(resolve);
       if (els.some(function (e) { return !e; }) && ids.length && !st.rescanned) {
         st.rescanned = true; // at most one rescan per render, even if an id is simply not on the page
-        { const again = scan(rootEl); idMaps.set(rootEl, again.map); shadowMaps.set(rootEl, again.shadows); hookShadows(); } // the page changed since the last snapshot
+        { const again = withEditMemo(function () { return scan(rootEl); }); idMaps.set(rootEl, again.map); shadowMaps.set(rootEl, again.shadows); hookShadows(); } // the page changed since the last snapshot
         els = ids.map(resolve);
       }
       return els;
@@ -2137,8 +2487,9 @@
         if (!el) continue;
         // short quotes sit in one text node; longer ones may span a few inline children, so climb at most 3 levels
         for (let up = 0; up < 3 && el && el !== rootEl; up++) {
-          const t = clean(el.textContent || '').toLowerCase();
-          if (t.length > q.length * 4 + 40) break;
+          const most = q.length * 4 + 40, raw = contentUpTo(el, most, cleanLength);
+          const t = raw === null ? null : clean(raw).toLowerCase();
+          if (t === null || t.length > most) break;
           if (t.indexOf(q) >= 0) {
             let skip = false;
             for (let p = el, d = 0; p && d < 60; p = parentOf(p), d++) { if (skipped(p)) { skip = true; break; } if (p === rootEl) break; }
@@ -2284,7 +2635,7 @@
         }
         p.setAttribute('data-i', String(d.i));
         p.textContent = noteNo(d);
-        p.setAttribute('aria-label', d.gap ? title + (d.extra ? ': ' + d.extra : '') : tr('pin.label', { n: d.no, title: title }));
+        p.setAttribute('aria-label', d.gap ? title + (d.extra ? colon() + d.extra : '') : tr('pin.label', { n: d.no, title: title }));
         if (!hasCard()) p.setAttribute('aria-expanded', String(st.pinOpen === d.i)); else p.removeAttribute('aria-expanded');
       });
       [st.notes, st.pins].forEach(function (m) { m.forEach(function (el, k) { if (!keep.has(k)) { el.remove(); m.delete(k); } }); });
@@ -2601,6 +2952,48 @@
         n.classList.add('on');
       });
       place();
+      fitWhenDue();
+    }
+
+    // ------------------------------------------------------------------ the floating card keeps off the page's buttons
+    // why: 'all' (look for a free corner), 'bars' (only keep off fixed bars and stay on screen)
+    function refit(why) {
+      if (!st.float || st.destroyed) return;
+      if (why === 'all' || !st.refit) st.refit = why;
+      schedule();
+    }
+    function fit(why) {
+      st.fitAt = Date.now();
+      st.refit = '';
+      if (!st.float || st.destroyed || st.pause || !hasCard()) return;
+      const card = dock.querySelector('.card'), body = dock.querySelector('.body');
+      if (!card) return;
+      if (body) body.style.maxHeight = '';
+      const w = dock.offsetWidth, h = card.offsetHeight;
+      if (!(w > 0 && h > 0)) return;
+      // the bottom sheet of a narrow window spans its width and starts at the bottom, whatever corner was chosen
+      const c = st.sheet ? 'br' : st.corner !== 'auto' ? st.corner : (st.dockLeft ? 'bl' : 'br');
+      const side = st.sheet ? 0 : 16;
+      const s = clearSpot(win, { width: w, height: h, corner: c, side: side, base: side, current: st.spot, barsOnly: why === 'bars' });
+      st.spot = s;
+      const d = dock.style;
+      d.left = d.right = d.top = d.bottom = '';
+      if (!s.home) {
+        if (!st.sheet) { if (s.h === 'l') { d.left = side + 'px'; d.right = 'auto'; } else { d.right = side + 'px'; d.left = 'auto'; } }
+        if (s.v === 't') { d.top = s.off + 'px'; d.bottom = 'auto'; } else { d.bottom = s.off + 'px'; d.top = 'auto'; }
+      }
+      // too tall to stand above the bar: the list scrolls inside a lower card
+      if (!s.fits && body && s.v === 'b') {
+        const room = (win.innerHeight || 800) - s.off - 8 - (h - body.offsetHeight);
+        if (room >= 80 && room < body.offsetHeight) body.style.maxHeight = Math.round(room) + 'px';
+      }
+    }
+    function fitWhenDue() {
+      if (!st.float) return;
+      if (st.refit) { fit(st.refit); return; }
+      // the page changed (a bar slid in, a button appeared): look again, at most every 1.5 s
+      if (Date.now() - st.fitAt >= 1500) fit('all');
+      else if (!st.fitTimer) st.fitTimer = later(function () { st.fitTimer = 0; fit('all'); }, 1500);
     }
 
     // ------------------------------------------------------------------ the card
@@ -2770,6 +3163,8 @@
       const R = st.report;
       if (!R) return tr('card.noReport');
       const act = (R.decision && R.decision.action) || (R.findings.length ? 'flag' : 'allow');
+      const un = R.unread && !R.findings.length && !R.truthGaps.length && root.Veto && root.Veto.UNREAD && root.Veto.UNREAD[R.unread.why];
+      if (un) return pk(un.title);
       return tr('card.verdict.' + (['allow', 'flag', 'pause', 'block'].indexOf(act) >= 0 ? act : 'flag'));
     }
     function payLine() {
@@ -2820,7 +3215,7 @@
       if (R && R.findings.length) {
         const titles = st.defs.slice().sort(function (a, b) { return (Number(b.f.severity) || 0) - (Number(a.f.severity) || 0); })
           .slice(0, 3).map(function (d) { return pk(d.f.title) || d.f.code; }).filter(Boolean);
-        bits.push(sentence(tr('card.count', { n: R.findings.length }) + ': ' + titles.join('; ') + (R.findings.length > 3 ? '; …' : '')));
+        bits.push(sentence(tr('card.count', { n: R.findings.length }) + colon() + titles.join('; ') + (R.findings.length > 3 ? '; …' : '')));
       }
       const pl = payLine(); if (pl) bits.push(pl);
       const q = criticalAsk(); if (q) bits.push(sentence(q));
@@ -2950,6 +3345,15 @@
     function totLine(label, value, cls, sub) {
       return mk('p', { class: 'tot' + (cls ? ' ' + cls : '') }, [mk('span', null, [label, sub ? mk('span', { class: 'sub' }, [sub]) : null]), mk('b', null, [value])]);
     }
+    function crossIcon() {
+      const NS = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(NS, 'svg');
+      [['viewBox', '0 0 24 24'], ['width', '18'], ['height', '18'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.75'], ['stroke-linecap', 'round'], ['aria-hidden', 'true'], ['focusable', 'false']]
+        .forEach(function (a) { svg.setAttribute(a[0], a[1]); });
+      const path = doc.createElementNS(NS, 'path');
+      path.setAttribute('d', 'M6.4 6.4l11.2 11.2M17.6 6.4L6.4 17.6');
+      svg.appendChild(path);
+      return svg;
+    }
     function cardNode() {
       const R = st.report;
       const head = function (count) {
@@ -2958,7 +3362,8 @@
           mk('header', { class: 'hd' }, [
             mk('h2', null, [mk('span', { class: 'h-open' }, [tr('card.title')]), mk('span', { class: 'h-min' }, [count])]),
             mk('button', { type: 'button', class: 'tg', 'data-act': 'toggle', 'aria-expanded': String(!c), 'aria-controls': 'vt-body', 'aria-label': tr(c ? 'card.showLabel' : 'card.hideLabel') },
-              [mk('span', { class: 'tgt' }, [tr(c ? 'card.show' : 'card.hide')])])
+              [mk('span', { class: 'tgt' }, [tr(c ? 'card.show' : 'card.hide')])]),
+            st.float && st.closeLabel ? mk('button', { type: 'button', class: 'x', 'data-act': 'close', 'aria-label': st.closeLabel }, [crossIcon()]) : null
           ])];
       };
       if (!R) {
@@ -3027,7 +3432,7 @@
         body.push(mk('section', { class: 'sec' }, [
           mk('h3', null, [tr('card.agree')]),
           mk('dl', { class: 'xr' }, rows.map(function (k) { return [mk('dt', null, [tr('field.' + k)]), mk('dd', null, [fieldText(k, C[k])])]; })),
-          nf.length ? mk('p', { class: 'nf' }, [tr('card.notFound') + ': ' + nf.map(function (k) { return I().has && I().has('field.' + k) ? tr('field.' + k).toLowerCase() : k; }).join(', ') + '.']) : null
+          nf.length ? mk('p', { class: 'nf' }, [tr('card.notFound') + colon() + nf.map(function (k) { return I().has && I().has('field.' + k) ? tr('field.' + k).toLowerCase() : k; }).join(', ') + '.']) : null
         ]));
       }
       // 4. the true total. Game money: what the item costs in real money, and a box to try another amount.
@@ -3149,13 +3554,15 @@
         const tt = b.querySelector('.tgt');
         if (tt) tt.textContent = tr(c ? 'card.show' : 'card.hide');
       }
+      // opened by the person: it stays where it is unless it would leave the window or cover a fixed bar
+      refit(c ? 'all' : 'bars');
     }
     function renderSrList() {
       // without the card (marks only, or the host hides the sheet): keep a text equivalent of every mark for screen readers
       if (hasCard() || st.mode === 'none' || !st.report || !st.report.findings.length) { setKids(srList, null); return; }
       const cs = commitState();
       setKids(srList, [
-        mk('h2', null, ['Veto: ' + tr('card.tricks')]),
+        mk('h2', null, ['Veto' + colon() + tr('card.tricks')]),
         cs ? mk('p', null, [cs === 'passed' ? tx('commit.passed2') : armedText()]) : null,
         mk('ol', null, listDefs().map(function (d) {
           return mk('li', null, [pk(d.f.title) + '. ' + pk(d.f.explain) + (d.f.ask ? ' ' + tr('card.ask') + ' ' + pk(d.f.ask) : '')]);
@@ -3700,7 +4107,7 @@
       const claims = bindingGaps().map(function (x) { return x.claim && x.claim.ref != null ? resolve(x.claim.ref) : null; }).filter(Boolean);
       for (let p = el, k = 0; p && k < 6 && p !== rootEl && p !== doc.body && containsComposed(rootEl, p); p = parentOf(p), k++) {
         if (claims.some(function (c) { return containsComposed(p, c); })) return true;
-        if (textOf(p).length > 600) break;
+        if (shortText(p, 600) === null) break;
         const prices = pagePrices(p);
         if (prices.length) return price != null && prices.some(function (v) { return v.currency === priceCur && Math.abs(v.amount - price) < 0.005; });
       }
@@ -3973,13 +4380,21 @@
       }
       flash(i);
     }
+    function userCollapse(on) {
+      st.userSet = true;
+      st.collapsed = on;
+      updateCollapse();
+      schedule();
+      if (st.float) emit({ type: 'collapse', collapsed: on });
+    }
     listenOwn(wrap, 'click', function (e) {
       const b = e.target && e.target.closest ? e.target.closest('[data-act]') : null;
       if (!b) return;
       const act = b.getAttribute('data-act');
       const rawI = b.getAttribute('data-i') || '';
       const i = rawI.charAt(0) === 'g' ? rawI : parseInt(rawI, 10);
-      if (act === 'toggle') { st.collapsed = !isCollapsed(); updateCollapse(); schedule(); }
+      if (act === 'toggle') userCollapse(!isCollapsed());
+      else if (act === 'close') emit({ type: 'close' });
       else if (act === 'show') showFinding(i);
       else if (act === 'nottrick') emit({ type: 'not-a-trick', code: b.getAttribute('data-code') || '' });
       else if (act === 'checked') emit({ type: 'checked-safe', code: b.getAttribute('data-code') || '' });
@@ -4003,7 +4418,7 @@
       }
       if (!st.pause && e.key === 'Escape' && st.sheet && !isCollapsed() && dock.contains(sr.activeElement)) {
         e.preventDefault();
-        st.collapsed = true; updateCollapse(); schedule();
+        userCollapse(true);
         const tg = dock.querySelector('.tg'); if (tg) tg.focus();
       }
       if (!st.pause && e.key === 'Escape' && st.pinOpen >= 0) { st.pinOpen = -1; renderNotesAndPins(); schedule(); }
@@ -4045,7 +4460,13 @@
       mo.observe(rootEl, { subtree: true, childList: true, characterData: true, attributes: true });
       st.cleanups.push(function () { mo.disconnect(); });
     }
-    listen(win, 'resize', schedule);
+    listen(win, 'resize', function () { st.spot = null; refit('all'); schedule(); });
+    if (st.float) {
+      listen(doc, 'scroll', function () {   // once scrolling has stopped, not on every frame
+        if (st.scrollTimer) { clearTimeout(st.scrollTimer); st.timers.delete(st.scrollTimer); }
+        st.scrollTimer = later(function () { st.scrollTimer = 0; refit('all'); }, 200);
+      }, { capture: true, passive: true });
+    }
     // rootEl's own scroll moves the host with the content, so only nested scrollers need a relayout
     listen(rootEl, 'scroll', function (e) { if (e.target !== rootEl) schedule(); }, { capture: true, passive: true });
     // marked elements inside position:fixed/sticky boxes move against the host when the window scrolls
@@ -4072,6 +4493,8 @@
       if (o.sheet != null) st.noSheet = o.sheet === false;
       if (o.float != null) st.float = !!o.float;
       if (o.dismiss != null) st.dismiss = !!o.dismiss;
+      if (o.closeLabel != null) st.closeLabel = String(o.closeLabel);
+      if (o.startCollapsed != null && !st.userSet) { st.collapsed = o.startCollapsed ? true : null; updateCollapse(); }
       if (o.corner != null) { st.corner = /^(?:br|bl|tr|tl)$/.test(o.corner) ? o.corner : 'auto'; if (st.corner !== 'auto') st.dockLeft = st.corner.charAt(1) === 'l'; }
     }
     function defaultUrl() {
@@ -4101,10 +4524,11 @@
       observeAnchors();
       maybePause();
       if (!st.pause && st.mode !== 'none') announce(summaryLiveFull());
+      refit('all');
       schedule();
     }
 
-    setOptions({ lang: opts.lang || (report && report.lang), mode: opts.mode, minor: opts.minor, skipPause: opts.skipPause, sheet: opts.sheet, float: opts.float, corner: opts.corner, dismiss: opts.dismiss,
+    setOptions({ lang: opts.lang || (report && report.lang), mode: opts.mode, minor: opts.minor, skipPause: opts.skipPause, sheet: opts.sheet, float: opts.float, corner: opts.corner, dismiss: opts.dismiss, closeLabel: opts.closeLabel, startCollapsed: opts.startCollapsed,
       pauseOn: opts.pauseOn || 'commit', pocketMoney: opts.pocketMoney, url: opts.url || defaultUrl() });
     st.report = normReport(report);
     scoped(render)();
@@ -4168,6 +4592,7 @@
       watch: watch,
       parsePrice: parsePrice,
       textOf: textOf,
+      clearSpot: clearSpot,   // the extension's small note keeps off the page's buttons with the same rule as the card
       composedElements: composedElements,   // the one composed-tree walk (open shadow roots entered), shared with the extension's field checks
       parentOf: parentOf
     }

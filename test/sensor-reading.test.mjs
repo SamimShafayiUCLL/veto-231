@@ -195,6 +195,10 @@ step('examples', function () {
 
 (async function () {
   try {
+    // Markers are drawn on the next screen frame. This page runs on a sped-up clock, on which seconds can pass without one frame on a busy
+    // machine, so here a frame follows that clock too.
+    window.requestAnimationFrame = function (f) { return setTimeout(function () { f(performance.now()); }, 16); };
+    window.cancelAnimationFrame = clearTimeout.bind(window);
     // the help message: only the origin, never path, query or fragment
     var rep = { lang: 'en', findings: [{ code: 'false_scarcity', title: { en: 'Fake scarcity' }, explain: { en: 'x' }, severity: 2, stake: 'money', evidence: [{ quote: 'Only 2 left', source: 'page' }] }],
       truthGaps: [], decision: { action: 'flag', pauseSeconds: 0, reasons: [], help: [] } };
@@ -730,7 +734,12 @@ class Cdp {
       if (m.id && this.pending.has(m.id)) { const p = this.pending.get(m.id); this.pending.delete(m.id); m.error ? p.rej(new Error(m.error.message)) : p.res(m.result); }
     };
   }
-  send(method, params) { const id = ++this.id; return new Promise((res, rej) => { this.pending.set(id, { res, rej }); this.ws.send(JSON.stringify({ id, method, params: params || {} })); }); }
+  send(method, params) { const id = ++this.id; return new Promise((res, rej) => {
+      this.pending.set(id, { res, rej });
+      // a browser that stays silent fails the test instead of holding it for ever
+      setTimeout(() => { if (this.pending.delete(id)) rej(new Error('the browser gave no answer to ' + method + ' within 2 minutes')); }, 120000).unref();
+      this.ws.send(JSON.stringify({ id, method, params: params || {} }));
+    }); }
   async evaluate(expression) {
     const r = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
     if (r.exceptionDetails) throw new Error('page error: ' + (r.exceptionDetails.exception && r.exceptionDetails.exception.description || r.exceptionDetails.text));

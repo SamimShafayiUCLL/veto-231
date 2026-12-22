@@ -9,6 +9,7 @@
 (function () {
   'use strict';
   var G = globalThis;
+  if (G.Veto && G.Veto.skip) return;            // a frame too small to show anything (lib/frame.js)
   // Every frame runs its own copy (manifest: all_frames): a payment form inside an iframe is a transaction too, and a page cannot hide
   // one behind a frame. Each frame analyses ITS document only, shows its own card and holds its own pay click; frames never exchange
   // text (a cross-origin frame's words stay in that frame). The toolbar popup talks to the top frame only (see the message listener).
@@ -50,6 +51,8 @@
     mount: null, mountBody: null, closed: boundedSet(MAX_KEYS), forceCard: boundedMap(MAX_KEYS), pillClosed: boundedSet(MAX_KEYS),
     pill: null, pillTimer: 0, timer: 0, pendingHidden: false, started: false,
     protection: '', limitHit: false,   // 'lost': the page keeps removing Veto's note (the popup says so); a full "not a trick" list
+    hidden: {},        // sites where "Hide" was pressed a short while ago (lib/settings.js)
+    asks: true,        // a child frame: it asks for money or data itself (see speaks)
     href: '', incomplete: false, coverage: null, retryTimer: 0, retryMs: 0,
     visitOk: boundedSet(MAX_KEYS)   // "I checked, it's safe here" on one scam sign: this page state, this evidence, this visit, never saved
   };
@@ -71,6 +74,37 @@
     return loc.origin === VETO_HOME.origin && String(loc.pathname || '').indexOf(VETO_HOME.path) === 0;
   }
   var PAGE_MARKS = pageMarksFor(location);
+
+  // ---------- Veto's own website ----------
+  // The site explains Veto and marks its own example pages, so a second set of notes on top would only be in the way. There the
+  // extension reads as usual but draws nothing, until the visitor asks it to take over an example. It tells that page (and no other)
+  // that it is here; see app/companion.js for the other side. Loopback counts only with the test hook, like the marks above.
+  var HOME = IS_TOP && (DEV_MARKS ? G.__vetoTest.home === true : pageMarksFor(location, false));
+  var homeLive = false;    // the visitor asked the extension to act here as it does on any other site
+  function resting() { return HOME && !homeLive; }
+  function tellSite() {
+    if (!HOME) return;
+    var r = st.report, version = '';
+    try { version = String(api.runtime.getManifest().version || ''); } catch (e) { /* an old copy after an update */ }
+    var says = { v: 1, version: version, state: !st.settings.enabled ? 'off' : active() ? 'on' : 'paused', lang: st.settings.lang, live: homeLive,
+      chars: r ? st.textLen : 0, controls: r ? st.elCount : 0, ms: r ? Math.max(1, Math.round(st.ms)) : 0,
+      found: r ? (r.findings || []).map(function (f) { return f.code; }) : [], kind: r && st.commit && st.commit.kind || '',
+      pause: !!r && effective(r).decision.action === 'pause' && st.settings.pauseScreen };
+    try { document.dispatchEvent(new CustomEvent('veto:extension', { detail: JSON.stringify(says) })); } catch (e) { /* the page is going away */ }
+  }
+  function onSiteAsk(e) {
+    var ask = '';
+    try { var o = JSON.parse(String(e && e.detail).slice(0, 200)); if (o && o.v === 1) ask = o.ask; } catch (err) { return; }
+    if (ask === 'show' || ask === 'quiet') setHomeLive(ask === 'show');
+    else if (ask === 'hello') tellSite();
+  }
+  function setHomeLive(on) {
+    homeLive = on;
+    if (on) { st.closed.delete(pageKey()); st.pillClosed.delete(pageKey()); }
+    if (!on) { unmount(); hidePill(); tellSite(); }
+    else if (!active()) tellSite();
+    else if (st.started) run('popup');   // look now: the page may have changed in the same moment (before the start: the first look does it)
+  }
   function sensorOwns(n) { return !!(V.sensor && typeof V.sensor.owned === 'function' && V.sensor.owned(n)); }
   function claim(el) { if (V.sensor && typeof V.sensor.claim === 'function') V.sensor.claim(el); own.add(el); return el; }
 
@@ -215,7 +249,7 @@
   // does now (checked, selected, disabled, aria-checked / -pressed / -selected / -expanded / -disabled).
   var WATCH_ATTRS = ['hidden', 'open', 'checked', 'selected', 'disabled', 'inert', 'class', 'style', 'role', 'type', 'value', 'title', 'alt', 'placeholder',
     'readonly', 'required', 'aria-checked', 'aria-pressed', 'aria-selected', 'aria-expanded', 'aria-hidden', 'aria-disabled', 'aria-current',
-    'aria-label', 'aria-labelledby'];
+    'aria-label', 'aria-labelledby'].concat(HOME ? ['data-veto-ignore'] : []);   // our own site lifts its mark when it hands an example over
   var MO_OPTS = { childList: true, subtree: true, characterData: true, characterDataOldValue: true, attributes: true, attributeOldValue: true, attributeFilter: WATCH_ATTRS };
   var moOn = false;
   var observed = new WeakSet();   // the roots the observer watches: the document, and every open shadow root met so far
@@ -270,10 +304,30 @@
   // A consequential activation (press, tap, Enter or Space on a control, a form being sent): whatever changed on the page and is
   // not looked at yet is looked at NOW, before the click does its work and before the sensor decides about a pause. This listener is
   // registered on the window in the capture phase, before the sensor's own hold on the pay click is, so it runs first.
-  function actionable(path) {
-    for (var i = 0; i < path.length && i < 12; i++) {
+  // Only a control that can commit to something gets that immediate look (the same controls the sensor can hold: a button, a link, a
+  // form being sent). Every other press goes the normal, rate-limited way.
+  var COMMIT_SEL = 'button,input[type="submit"],input[type="button"],input[type="image"],a[href],[role="button"],[role="link"],[role="menuitem"]';
+  function actionable(e, path) {
+    if (e.type === 'submit') return true;
+    for (var i = 0; i < path.length && i < 40; i++) {
       var el = path[i];
-      if (el && el.nodeType === 1 && el.matches && el.matches('button,input[type="submit"],input[type="button"],input[type="image"],a[href],[role="button"],[role="link"],form,summary')) return true;
+      if (el && el.nodeType === 1 && el.matches && el.matches(COMMIT_SEL)) return true;
+    }
+    return false;
+  }
+  // Space and Enter in something a person writes in are typing, not pressing: an editable region (contenteditable, designMode), a text
+  // area, a one-line field, a custom text box, open shadow roots included (the path starts at the real target). Enter in a one-line
+  // field can still send its form: the browser then makes a click on the submit button and a submit event, and both are looked at.
+  var NOT_TYPED = /^(?:button|submit|reset|image|checkbox|radio|range|color|file)$/;
+  var TEXT_ROLES = /^(?:textbox|searchbox)$/;
+  function typingIn(path) {
+    var t = path[0];
+    if (!t || t.nodeType !== 1) return false;
+    if (t.isContentEditable || (t.ownerDocument && t.ownerDocument.designMode === 'on') || t.nodeName === 'TEXTAREA') return true;
+    if (t.nodeName === 'INPUT') return !NOT_TYPED.test(String(t.getAttribute('type') || '').toLowerCase());
+    for (var i = 0; i < path.length && i < 40; i++) {
+      var el = path[i];
+      if (el && el.nodeType === 1 && TEXT_ROLES.test(String(el.getAttribute('role') || '').toLowerCase())) return true;
     }
     return false;
   }
@@ -282,11 +336,16 @@
     if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
     var path = typeof e.composedPath === 'function' ? e.composedPath() : [e.target];
     for (var i = 0; i < path.length; i++) if (own.has(path[i]) || sensorOwns(path[i])) return;
-    var dirty = !!st.timer || checkNav();
+    if (e.type === 'keydown' && typingIn(path)) return;
+    var moved = checkNav();
+    var dirty = !!st.timer || moved;
     if (mo && moOn) { var pend = mo.takeRecords(); if (pend.length && meaningful(pend)) dirty = true; }
+    var commits = actionable(e, path);
     // A slow page is not watched (see run): one look at a real press, at most every 5 s
-    if (!st.auto && now() - st.lastRun > 5000 && actionable(path)) dirty = true;
-    if (dirty) run('activate');
+    if (!st.auto && commits && now() - st.lastRun > 5000) dirty = true;
+    if (!dirty) return;
+    if (commits) run('activate');
+    else schedule(moved ? 'nav' : 'dom');
   }
 
   // A single-page app changes route without loading a new document: the old report, the old card and the old commit moment are
@@ -392,6 +451,7 @@
       st.snapMs = t1 - t0;
       st.report = report;
       st.commit = commit;
+      st.asks = IS_TOP || asksHere();
       // "teaches": the page shows examples of tricks and nothing on it asks the person to pay or log in
       st.teaches = !!(report && report.examples && report.kind === 'teaches' && !(commit && commit.kind) && !hasPaymentField() && !hasPasswordField());
       st.textLen = (snap.text || '').length;
@@ -402,6 +462,7 @@
       st.runs++;
       st.ms = now() - t0;
       render();
+      tellSite();
       observeShadows();   // shadow roots the page attached since the last look
     } catch (e) {
       // A failed look is not "nothing found" and not "the old answer still holds": the old report, the old card and the old commit moment
@@ -602,10 +663,12 @@
   function render() {
     var r = st.report;
     if (!r) return;
+    if (resting()) { unmount(); hidePill(); return; }
     var key = pageKey();
     // An open pause is never taken down by a rescan: it gets the new words (and starts over if the step changed), even when
     // the rescan found nothing any more. Only the person's choice, or switching Veto off, closes it.
     if (pauseOpen()) { hidePill(); mountOrUpdate(effective(r)); return; }
+    if (!speaks(r)) { unmount(); hidePill(); return; }
     if (foundSomething(r)) {
       hidePill();
       mountOrUpdate(effective(r));   // a closed card stays in the sensor's quiet mode, so the pause still arms
@@ -617,10 +680,53 @@
     }
   }
 
-  function optionsFor(mode) {
+  // ---------- embedded frames ----------
+  // An advert or a widget in a frame is not the page: a child frame shows something only when it asks for money or data itself (a card
+  // or account field, a password, a personal-data field, a pay, order or subscribe button in a form) or when it shows a scam sign.
+  var DATA_FIELDS = 'input[type="password"],input[type="email"],input[type="tel"],input[autocomplete*="name"],input[autocomplete*="address"],' +
+    'input[autocomplete*="email"],input[autocomplete^="tel"],input[autocomplete^="cc-"],input[autocomplete^="bday"],input[autocomplete="one-time-code"],' +
+    'input[name*="mail" i],input[name*="phone" i],input[name*="iban" i],input[name*="address" i],input[name*="birth" i],input[name*="postcode" i]';
+  var FORM_BUTTONS = 'form button,form input[type="submit"],form input[type="image"],form input[type="button"],form [role="button"],button[form],input[type="submit"][form]';
+  var BUTTONS = 'button,input[type="submit"],input[type="image"],input[type="button"],[role="button"]';
+  var CHOICES = 'input[type="radio"],input[type="checkbox"],input[type="number"],select';
+  var RE_ORDER = /^(?:order|donate|doneer|bestel|commander|spenden)\b/;
+  // A pay, order or subscribe button counts inside a form, or beside something to choose (a checkout without a form element);
+  // a lone "buy now" with neither is what an advert looks like.
+  function asksHere() {
+    if (hasPaymentField() || anyUsable(DATA_FIELDS)) return true;
+    var list = Array.prototype.slice.call(document.querySelectorAll(BUTTONS), 0, 100), sn = V.sensor, choices = null;
+    if (!list.length && sn && typeof sn.composedElements === 'function' && document.documentElement) {
+      list = sn.composedElements(document.documentElement, 5000).list.filter(function (e) { return e.matches(BUTTONS); }).slice(0, 100);
+    }
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i];
+      var label = String((el.textContent || '').trim() || el.value || el.getAttribute('aria-label') || '').slice(0, 80);
+      if (!X.commit || !(X.commit.matchButton(label, 'pay') || X.commit.matchButton(label, 'signup') || RE_ORDER.test(X.commit.norm(label))) || !usable(el)) continue;
+      if (el.matches(FORM_BUTTONS)) return true;
+      if (choices === null) choices = anyUsable(CHOICES);
+      if (choices) return true;
+    }
+    return false;
+  }
+  function hasSafety(r) { return (r.findings || []).some(function (f) { return f.stake === 'safety'; }); }
+  function speaks(r) { return IS_TOP || st.asks || hasSafety(r); }
+
+  // "Hide" a moment ago on this site: the card starts closed up. A scam sign or an armed pause opens in full all the same.
+  function startsCollapsed(eff) {
+    if (HOME || !S.hidden || !S.hidden.has(st.hidden, location.hostname)) return false;
+    return !hasSafety(eff) && !(eff.decision.action === 'pause' && st.settings.pauseScreen);
+  }
+  function remember(on) {
+    if (!S.hidden || HOME) return;
+    if (on) st.hidden[S.hostKey(location.hostname)] = Date.now(); else delete st.hidden[S.hostKey(location.hostname)];
+    S.hidden.set(location.hostname, on);
+  }
+
+  function optionsFor(mode, eff) {
     var s = st.settings;
     // url: the address the card talks about follows the page (a single-page app changes it without a new document)
-    return { lang: s.lang, mode: mode, minor: s.minor, skipPause: !s.pauseScreen, corner: s.dock, calm: !s.motion, onAction: onAction, url: location.href };
+    return { lang: s.lang, mode: mode, minor: s.minor, skipPause: !s.pauseScreen, corner: s.dock, calm: !s.motion, onAction: onAction, url: location.href,
+      closeLabel: X.t('close', s.lang), startCollapsed: startsCollapsed(eff) };
   }
   function mountOrUpdate(eff) {
     var s = st.settings;
@@ -629,7 +735,7 @@
     if (st.mount && st.mountBody !== document.body) unmount();
     if (st.mount) {
       // every setting the sensor can change live goes through update(): a settings change never rebuilds (or loses) an open pause
-      try { ownOp(function () { st.mount.update(eff, optionsFor(mode)); }); } catch (e) { st.error = String(e && e.message || e); }
+      try { ownOp(function () { st.mount.update(eff, optionsFor(mode, eff)); }); } catch (e) { st.error = String(e && e.message || e); }
       return;
     }
     try {
@@ -637,6 +743,7 @@
         return V.sensor.mount(document.body, eff, {
           lang: s.lang, mode: mode, minor: s.minor, float: true, dismiss: true, corner: s.dock, calm: !s.motion, pageMarks: PAGE_MARKS,
           closedShadow: true,   // host.shadowRoot is null: a page script cannot relabel the card's buttons (also on Veto's own site; harmless there)
+          closeLabel: X.t('close', s.lang), startCollapsed: startsCollapsed(eff),
           skipPause: !s.pauseScreen, commit: st.commit && st.commit.kind, onAction: onAction
         });
       });
@@ -672,7 +779,9 @@
       }
       return;
     }
+    if (type === 'collapse') { remember(!!(a && a.collapsed)); return; }   // "Hide" / "Show" on the card
     if (/^(?:close|dismiss|hide)$/.test(type)) {   // the card only: it goes quiet, the pause stays armed
+      if (type === 'close') remember(true);
       st.closed.add(key);
       setTimeout(function () { if (st.report && active()) render(); }, 0);
     }
@@ -715,6 +824,7 @@
     hidePill();
     sweep();
     st.report = null; st.commit = null;
+    tellSite();
   }
 
   // ---------- the commit-moment note (only when the page is clean but money or a contract is at stake) ----------
@@ -748,7 +858,8 @@
     '.priv{margin:6px 0 0 !important;color:var(--mute);font-size:14px}',
     '.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}',
     '.ring{position:fixed;pointer-events:none;border:2px solid var(--act);outline:2px solid #fff;border-radius:3px;z-index:2147483647}',
-    '@media (max-width:480px){.box{width:calc(100vw - 32px)}}'
+    '@media (max-width:480px){.box{width:calc(100vw - 32px)}}',
+    '@media print{.box,.sr,.ring{display:none!important}}'
   ].join('');
 
   function adoptCss(shadow, doc) {
@@ -776,7 +887,28 @@
       if (hs.getPropertyValue(all[i][0]) !== all[i][1] || hs.getPropertyPriority(all[i][0]) !== 'important') hs.setProperty(all[i][0], all[i][1], 'important');
     }
   }
-  var PILL_PINS = [['z-index', '2147483646'], ['bottom', '16px'], ['right', '16px'], ['top', 'auto'], ['left', 'auto'], ['width', 'auto'], ['height', 'auto'], ['pointer-events', 'auto']];
+  var PILL_PINS = [['z-index', '2147483646'], ['width', 'auto'], ['height', 'auto'], ['pointer-events', 'auto']];
+  // where the note stands: the person's corner (auto: bottom right), moved off a fixed bar or a control (sensor: clearSpot)
+  function pillPins(spot) {
+    var s = spot || { v: 'b', h: 'r', off: 16 };
+    return PILL_PINS.concat([['bottom', s.v === 'b' ? s.off + 'px' : 'auto'], ['top', s.v === 't' ? s.off + 'px' : 'auto'],
+      ['right', s.h === 'r' ? '16px' : 'auto'], ['left', s.h === 'l' ? '16px' : 'auto']]);
+  }
+  function fitPill(barsOnly) {
+    var p = st.pill;
+    if (!p || !V.sensor || typeof V.sensor.clearSpot !== 'function') return;
+    var b = p.host.getBoundingClientRect();
+    if (!(b.width > 0 && b.height > 0)) return;
+    var corner = st.settings.dock === 'auto' ? 'br' : st.settings.dock;
+    p.spot = V.sensor.clearSpot(G, { width: b.width, height: b.height, corner: corner, current: p.spot, barsOnly: barsOnly });
+    ownOp(function () { pinHost(p.host, pillPins(p.spot)); });
+  }
+  var pillScroll = 0;
+  function onPillScroll() {   // once scrolling has stopped, not on every frame
+    if (pillScroll) clearTimeout(pillScroll);
+    pillScroll = setTimeout(function () { pillScroll = 0; fitPill(); }, 200);
+  }
+  function onPillResize() { if (st.pill) { st.pill.spot = null; fitPill(); } }
   var EX_PINS = [['z-index', '2147483647'], ['top', '0px'], ['left', '0px'], ['width', '0px'], ['height', '0px'], ['pointer-events', 'none']];
   function plainHost(doc) {
     var host = doc.createElement('div');
@@ -811,8 +943,10 @@
   function showPill(r, kind) {
     var lang = st.settings.lang, h = X.h, doc = document;
     var rows = xrayRows(r, kind);
+    if (r.unread) rows = rows.filter(function (x) { return x.found; });   // "not stated" would be a guess on a page Veto could not read
     var toCheck = rows.filter(function (x) { return !x.found; }).length;
-    var sub = X.t('commitQuiet', lang) + (toCheck ? ' ' + X.tn('commitCheck', toCheck, lang) : '');
+    var unread = r.unread && globalThis.Veto.UNREAD && globalThis.Veto.UNREAD[r.unread.why];
+    var sub = (unread ? X.pick(unread.title, lang) + '.' : X.t('commitQuiet', lang)) + (toCheck && !unread ? ' ' + X.tn('commitCheck', toCheck, lang) : '');
     // everything the note draws: the rows with their values AND quotes, and which page control "Show me" points at
     var sig = [kind, lang, sub, rows.map(function (x) { return x.field + x.found + x.value + '\u0001' + (x.quote || ''); }).join('\u0002'), identOf(commitButton(kind))].join('|');
     // same note: unchanged words must not stop it from coming back when the page took it away or hid it
@@ -821,7 +955,7 @@
     hidePill();
 
     var host = plainHost(doc);
-    pinHost(host, PILL_PINS);
+    pinHost(host, pillPins());
     var shadow = host.attachShadow({ mode: 'closed' });
     adoptCss(shadow, doc);
     var details, toggle;
@@ -831,9 +965,9 @@
       var open = toggle.getAttribute('aria-expanded') !== 'true';
       toggle.setAttribute('aria-expanded', String(open));
       details.hidden = !open;
-      if (st.pill) st.pill.open = open;
+      if (st.pill) { st.pill.open = open; fitPill(open); }   // opened by the person: it moves only if it must
     } } },
-      h('span', { doc: doc, class: 'k', text: 'Veto: ' + X.t('commit.' + kind, lang) }),
+      h('span', { doc: doc, class: 'k', text: 'Veto' + X.colon(lang) + X.t('commit.' + kind, lang) }),
       h('span', { doc: doc, class: 's', text: sub }));
 
     var list = h('ul', { doc: doc }, rows.map(function (row) {
@@ -853,7 +987,7 @@
         X.t('showButton', lang)) : null,
       h('p', { doc: doc, class: 'priv', text: X.t('privacyLine', lang) }));
 
-    var box = h('div', { doc: doc, class: 'box', role: 'region', 'aria-label': 'Veto: ' + X.t('commit.' + kind, lang), lang: lang },
+    var box = h('div', { doc: doc, class: 'box', role: 'region', 'aria-label': 'Veto' + X.colon(lang) + X.t('commit.' + kind, lang), lang: lang },
       h('div', { doc: doc, class: 'bar' }, toggle,
         h('button', { doc: doc, class: 'x', type: 'button', 'aria-label': X.t('close', lang), on: { click: function () {
           st.pillClosed.add(pageKey()); hidePill();
@@ -866,7 +1000,10 @@
     ownOp(function () { placeFor().appendChild(host); });
     own.add(host);
     setTimeout(function () { live.textContent = 'Veto. ' + X.t('commit.' + kind, lang) + '. ' + sub; }, 250);
-    st.pill = { host: host, sig: sig, open: wasOpen };
+    st.pill = { host: host, sig: sig, open: wasOpen, spot: null };
+    fitPill();
+    G.addEventListener('scroll', onPillScroll, { capture: true, passive: true });
+    G.addEventListener('resize', onPillResize);
     if (!st.pillTimer) st.pillTimer = setInterval(restorePill, 2000);   // a page that removes or hides the note does not keep it away
   }
   // Put the note back where it belongs and make it visible again (page script or CSS may have moved, hidden or removed it).
@@ -875,8 +1012,9 @@
     if (!p) return;
     ownOp(function () {
       if (!hostIntact(p.host)) placeFor().appendChild(p.host);
-      pinHost(p.host, PILL_PINS);
+      pinHost(p.host, pillPins(p.spot));
     });
+    fitPill(p.open);   // a bar the page slid in later
   }
 
   function hidePill() {
@@ -884,6 +1022,9 @@
     if (!st.pill) return;
     var host = st.pill.host;
     st.pill = null;
+    G.removeEventListener('scroll', onPillScroll, true);
+    G.removeEventListener('resize', onPillResize);
+    if (pillScroll) { clearTimeout(pillScroll); pillScroll = 0; }
     ownOp(function () { if (host.parentNode) host.parentNode.removeChild(host); });
   }
 
@@ -952,7 +1093,7 @@
     var host = plainHost(doc);
     pinHost(host, EX_PINS);
     var shadow = host.attachShadow({ mode: 'closed' });
-    var css = '.ex{position:fixed;pointer-events:none;border:2px dashed #1b1b1b;outline:2px solid #fff;border-radius:3px;z-index:2147483647}';
+    var css = '.ex{position:fixed;pointer-events:none;border:2px dashed #1b1b1b;outline:2px solid #fff;border-radius:3px;z-index:2147483647}@media print{.ex{display:none!important}}';
     try { var sheet = new CSSStyleSheet(); sheet.replaceSync(css); shadow.adoptedStyleSheets = [sheet]; }
     catch (e) { var tag = doc.createElement('style'); tag.textContent = css; shadow.appendChild(tag); }
     var rings = list.map(function (el) { var d = doc.createElement('div'); d.className = 'ex'; shadow.appendChild(d); return { el: el, d: d }; });
@@ -998,6 +1139,7 @@
       decision: e.decision || null,
       pauseSkipped: !!(e.decision && e.decision.action === 'pause' && !st.settings.pauseScreen),
       trueCost: e.trueCost || null,
+      unread: e.unread || null,
       examples: e.examples ? { count: e.examples.count, codes: (e.examples.codes || []).slice(0, 12), teaches: !!st.teaches } : null
     };
   }
@@ -1006,7 +1148,7 @@
     var d = [];
     if (!st.auto) d.push('slow');
     if (st.incomplete) d.push('partial');
-    if (st.report && foundSomething(st.report) && !st.mount) d.push('render');
+    if (st.report && foundSomething(st.report) && !st.mount && !resting()) d.push('render');
     return d;
   }
   // Changes the observer has seen (or would deliver in a moment) that no analysis has looked at yet, or a new address.
@@ -1054,20 +1196,49 @@
       // Reduced protection, said plainly: 'slow' (the page is too heavy to watch for changes: it is looked at again from time to time and
       // when a button is pressed), 'partial' (a limit left part of the page unread), 'render' (a finding exists but its card could not be
       // drawn on the page: the pause cannot hold the pay click either).
-      degraded: degradedNow(), rendered: !(state === 'ok' && foundSomething(st.report) && !st.mount),
-      omitted: st.coverage ? (st.coverage.omitted || 0) : 0, frame: IS_TOP ? 'top' : 'child',
+      degraded: degradedNow(), rendered: !(state === 'ok' && foundSomething(st.report) && !st.mount && !resting()),
+      omitted: st.coverage ? (st.coverage.omitted || 0) : 0, frame: IS_TOP ? 'top' : 'child', frames: framesSpeaking(),
       report: state === 'ok' ? compact(st.report) : null
     };
   }
 
+  // Embedded frames that show something of their own. Frames never exchange text; when the popup asks, each such frame tells the top
+  // frame only that it is there. A count for the popup, nothing else.
+  var frameSeen = boundedMap(100);
+  function framesSpeaking() {
+    var n = 0;
+    frameSeen.forEach(function (at) { if (now() - at < 3000) n++; });
+    return n;
+  }
+  function tellTop() {
+    if (!IS_TOP && (st.mount || st.pill) && foundSomething(st.report)) { try { G.top.postMessage({ veto: 'frame' }, '*'); } catch (e) { /* ignore */ } }
+  }
+  if (IS_TOP) G.addEventListener('message', function (e) {
+    if (e && e.data && e.data.veto === 'frame' && e.source && e.source !== G) frameSeen.set(e.source, now());
+  });
+  // the answer for the popup: at once, or after the moment the frames need to speak up
+  function answer(sendResponse) {
+    if (!(G.length > 0)) { sendResponse(summary()); return false; }
+    setTimeout(function () { sendResponse(summary()); }, 120);
+    return true;
+  }
+
   function reloadSettings() {
-    return S.load().then(function (s) { st.settings = s; return s; });
+    return S.load().then(function (s) {
+      st.settings = s;
+      if (!S.hidden) return s;
+      if (!s.enabled) return S.hidden.clear().then(function () { st.hidden = {}; return s; });
+      return S.hidden.load().then(function (map) { st.hidden = map; return s; });
+    });
   }
 
   api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     if (!msg || typeof msg.type !== 'string' || msg.type.indexOf('veto:') !== 0) return false;
     if (sender && sender.id && sender.id !== api.runtime.id) return false;
-    if (!IS_TOP) return false;   // the toolbar popup talks to the top frame; a frame keeps its own card and its own pause
+    if (!IS_TOP) {   // the toolbar popup talks to the top frame; a frame keeps its own card and its own pause
+      if (msg.type === 'veto:get') tellTop();
+      return false;
+    }
     var key = pageKey();
     if (msg.type === 'veto:selection') {
       // The popup's "Check a message" box. The page's text is read only when the person asks for it (explicit: true, from a button
@@ -1091,13 +1262,12 @@
     if (msg.type === 'veto:get') {
       // asked before the first idle pass, or with a change pending that the person would otherwise not see answered: look now
       if (active() && (!st.report || pendingChange())) run('popup');
-      sendResponse(summary());
-      return false;
+      return answer(sendResponse);
     }
     if (msg.type === 'veto:rerun' || msg.type === 'veto:show') {
       reloadSettings().then(function () {
         syncObserver();
-        if (msg.type === 'veto:show') { st.closed.delete(key); st.forceNext = true; }
+        if (msg.type === 'veto:show') { st.closed.delete(key); st.forceNext = true; if (HOME) homeLive = true; }
         if (active()) run('popup'); else teardown();
         sendResponse(summary());
       }, function () { sendResponse(summary()); });
@@ -1108,11 +1278,13 @@
 
   if (api.storage && api.storage.onChanged) {
     api.storage.onChanged.addListener(function (changes, area) {
+      if (area === 'local' && S.hidden && changes[S.hidden.KEY]) st.hidden = changes[S.hidden.KEY].newValue || {};
       if (area !== 'local' || !changes[S.KEY]) return;
       var prev = st.settings;
       st.settings = S.normalize(changes[S.KEY].newValue);
       syncObserver();
       if (!active()) { teardown(); return; }
+      if (!mo) return;   // not listening yet: a look now would mount before Veto's own listeners; start() reads the newest settings
       var s = st.settings;
       if (prev.lang !== s.lang || prev.minor !== s.minor || prev.country !== s.country || prev.quiet !== s.quiet || prev.pauseScreen !== s.pauseScreen || prev.mode !== s.mode || prev.dock !== s.dock || prev.motion !== s.motion || String(prev.notTricks) !== String(s.notTricks) || !st.report) {
         if (!pauseOpen()) { unmount(); hidePill(); }   // an open pause is never dropped for a settings change: it is updated in place
@@ -1139,6 +1311,7 @@
     run('load');
   }
   reloadSettings().then(function () {
+    if (HOME) { document.addEventListener('veto:site', onSiteAsk); tellSite(); }   // said before the first look: the site then opens its examples to it
     if (!active()) { observe(); return; }
     var go = function () {
       if (document.hidden) {

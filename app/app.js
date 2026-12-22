@@ -5,12 +5,34 @@
    Views register in Veto.views (see CONTRACT.md) and get mount(el, app); mount may return a cleanup fn.
    settings.pocketMoney (euros a week, or null) is passed to every Veto.sensor.mount() that does not set it
    itself, and live overlays are updated when it changes (see wrapSensor below).
+   Pages load their own files first (app/load.js); doRender waits for them.
    Boot: if a core file or a view did not load, a calm note with a Reload button sits above the view. If app.js
    itself never runs, index.html + veto.css show a reload note after 10 s without any script. */
 (function (root) {
   'use strict';
   var V = root.Veto = root.Veto || {};
   var doc = root.document;
+
+  // Pocket money as typed: "12,5" and "12.5" are the same amount. Empty or 0 turns it off; anything else that is not
+  // an amount up to 1000 euro is refused, so the field can say so instead of clearing without a word.
+  function parsePocket(text) {
+    var s = String(text === null || text === undefined ? '' : text).replace(/[\s\u00a0€]/g, '');
+    if (!s) return { ok: true, value: null };
+    if (!/^(\d+([.,]\d{0,2})?|[.,]\d{1,2})$/.test(s)) return { ok: false, value: null };
+    var n = Number(s.replace(',', '.'));
+    if (n > 1000) return { ok: false, value: null };
+    return { ok: true, value: n > 0 ? Math.round(n * 100) / 100 : null };
+  }
+  // Where each history entry was scrolled to, so Back can return there. Keys live in history.state.
+  function scrollMemory() {
+    var at = Object.create(null), n = 0;
+    return {
+      key: function () { n++; return 'v' + Date.now().toString(36) + '-' + n; },
+      save: function (key, y) { if (key) at[key] = Math.max(0, Number(y) || 0); },
+      get: function (key) { return key && key in at ? at[key] : 0; }
+    };
+  }
+  V.shellKit = { parsePocket: parsePocket, scrollMemory: scrollMemory };
   if (!doc) return;
 
   var STORE_KEY = 'veto.settings';
@@ -30,16 +52,19 @@
     try { if (V.msg && typeof V.msg.setCountry === 'function') V.msg.setCountry(c); } catch (e) { /* message check missing */ }
     applyFooterHelp(c);
   }
-  // The footer's help line follows the country: Belgium keeps Child Focus, everywhere else the 116 111 child helpline.
+  // The footer's help line follows the country: Belgium keeps Child Focus, elsewhere the child line in the engine's table.
   function applyFooterHelp(c) {
     var el = root.document && root.document.querySelector('.foot-help');
     if (!el) return;
     if (!c) { try { c = typeof V.deviceCountry === 'function' ? V.deviceCountry() : ''; } catch (e) { c = ''; } }
+    var line = c !== 'BE' && typeof V.helpline === 'function' ? V.helpline(c, 'child') : null;
+    var named = line && line.id !== 'findahelpline';
+    var name = named ? String(typeof line.name === 'object' ? line.name.en : line.name) : '';
     el.innerHTML = (c === 'BE'
       ? 'If something online scares you: Child Focus <a href="tel:116000">116 000</a> (free, 24/7). '
-      : c === 'AT' || c === 'CH'
-        ? 'If something online scares you: call ' + (c === 'AT' ? 'Rat auf Draht' : '147 Pro Juventute') + ' <a href="tel:147">147</a> (free, 24/7), or 112 in an emergency. '
-        : 'If something online scares you: call the child helpline <a href="tel:116111">116 111</a> (the EU-wide child helpline number, free in most European countries), or 112 in an emergency. These are general European numbers, not specific to your country. ') +
+      : named
+        ? 'If something online scares you: call ' + name + ' <a href="tel:' + line.contact.replace(/[^0-9+]/g, '') + '">' + line.contact + '</a>' + (line.free ? ' (free)' : '') + ', or 112 in an emergency. '
+        : 'If something online scares you: find a helpline for your country at <a href="https://findahelpline.com/" rel="noopener" target="_blank">findahelpline.com</a>, or call 112 in an emergency. ') +
       '<a href="#messages">Check a message</a>';
   }
   // Pocket money in euros a week: a positive number up to 1000, rounded to cents; anything else means "not set".
@@ -164,6 +189,31 @@
     try { return !(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return true; }
   }
 
+  /* ---------------- the answer is never left off screen ----------------
+     Every checking tool calls this after a result or an error. If the heading is not fully inside the window (below
+     the sticky bar) it is scrolled into view; with focus: true (the person pressed a button) it also takes focus.
+     It waits one tick, so it also works from inside a view's mount, after the shell has placed the page. */
+  function showResult(heading, opts) {
+    if (!heading) return;
+    root.setTimeout(function () {
+      if (!heading.isConnected) return;
+      var box = heading.getBoundingClientRect();
+      if (!box.width && !box.height) return;
+      var bar = doc.querySelector('.top');
+      var barH = bar && !bar.classList.contains('on-brand') ? bar.offsetHeight : 0;
+      var covered = bar && bar.classList.contains('away') ? 0 : barH;
+      if (box.top < covered || box.bottom > root.innerHeight) {
+        heading.style.scrollMarginTop = (barH + 8) + 'px';
+        try { heading.scrollIntoView({ block: 'start', behavior: motionOK() ? 'smooth' : 'instant' }); } catch (e) { heading.scrollIntoView(); }
+      }
+      if (opts && opts.focus) {
+        if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+        try { heading.focus({ preventScroll: true }); } catch (e) { heading.focus(); }
+      }
+    }, 0);
+  }
+  V.showResult = showResult;
+
   /* ---------------- views ---------------- */
   function views() {
     var seen = {}, out = [];
@@ -262,12 +312,85 @@
     }
   }
 
+  /* ---------------- Back returns to where the page was; a new page starts at the top ----------------
+     The browser cannot do this itself (the view is rebuilt after it has restored), so restoration is manual while the
+     page is open. It goes back to automatic on the way out, so a reload still behaves as before. */
+  var memory = scrollMemory(), entryKey = '', stopRestore = null;
+  function setRestoration(mode) { try { root.history.scrollRestoration = mode; } catch (e) { /* not supported */ } }
+  // The key of the history entry now showing; a new entry gets one.
+  function claimEntry() {
+    var st = null;
+    try { st = root.history.state; } catch (e) { return ''; }
+    if (st && st.vetoKey) return st.vetoKey;
+    var key = memory.key(), next = {};
+    for (var k in st || {}) next[k] = st[k];
+    next.vetoKey = key;
+    try { root.history.replaceState(next, ''); } catch (e) { /* sandboxed: Back goes to the top */ }
+    return key;
+  }
+  function toTop(y) { try { root.scrollTo({ top: y, left: 0, behavior: 'instant' }); } catch (e) { root.scrollTo(0, y); } }
+  // Some views fill in after mount: try again for a short while, until the person touches the page.
+  function restoreScroll(y) {
+    var events = ['wheel', 'touchstart', 'keydown', 'mousedown'], tries = 0, timer = 0;
+    function stop() {
+      root.clearTimeout(timer);
+      events.forEach(function (n) { root.removeEventListener(n, stop, true); });
+      stopRestore = null;
+    }
+    events.forEach(function (n) { root.addEventListener(n, stop, true); });
+    stopRestore = stop;
+    (function step() {
+      if (Math.abs((root.scrollY || 0) - y) > 2) toTop(y);
+      if (++tries > 20) stop(); else timer = root.setTimeout(step, 100);
+    })();
+  }
+
+  // While a page's files load, the page that is open stays, or the loading line of index.html on a first visit. After a third of a
+  // second a line says what is going on. A file that cannot be fetched is not asked for again: the note for a missing page shows.
+  var gaveUp = {}, holding = '', left = '';   // left: the entry whose place was already saved, because the loading line took over its page
+  function holdFor(id, wait) {
+    updateNav(id);
+    if (holding === id) return;
+    holding = id;
+    viewEl.setAttribute('aria-busy', 'true');
+    var timer = root.setTimeout(function () {
+      if (holding !== id || firstRender) return;
+      memory.save(entryKey, root.scrollY);
+      left = entryKey;
+      unmountCurrent();
+      viewEl.innerHTML = '<div class="wrap page-head" role="status"><p class="small">Loading ' + esc(KNOWN[id]) + '.</p></div>';
+    }, 300);
+    wait.then(function () {
+      root.clearTimeout(timer);
+      if (holding !== id) return;
+      holding = '';
+      if (V.load.need(id)) gaveUp[id] = true;
+      if (parseHash().id === id) render();
+    });
+  }
   function doRender() {
     var r = parseHash();
     var view = findView(r.id);
+    // a page whose files are still on their way: say so if it takes a moment, and come back when they are here
+    var known = Object.prototype.hasOwnProperty.call(KNOWN, r.id) && r.id !== 'home';
+    var wait = known && V.load && !gaveUp[r.id] ? V.load.need(r.id) : null;
+    if (wait) { holdFor(r.id, wait); return; }
     var missingKnown = !view && r.id && r.id !== 'home' && Object.prototype.hasOwnProperty.call(KNOWN, r.id);
     if (!view && !missingKnown) { view = findView('home'); r = { id: 'home', param: '' }; }
 
+    if (stopRestore) stopRestore();
+    var back = 0;
+    if (!firstRender) {
+      // Before the old view goes: remember where it was. A new entry has nothing remembered, so it starts at the top.
+      if (left !== entryKey) memory.save(entryKey, root.scrollY);
+      var key = claimEntry();
+      // still waiting for another page (holding): the person pressed Back before it came, so this page was the one they were on
+      if ((key !== entryKey || holding) && r.id !== 'pitch') back = memory.get(key);
+      entryKey = key;
+    } else entryKey = claimEntry();
+
+    holding = left = '';
+    viewEl.removeAttribute('aria-busy');
     unmountCurrent();
     app.route = { id: r.id || 'home', param: r.param };
     viewEl.innerHTML = '';
@@ -310,7 +433,8 @@
     updateNav(view ? view.id : r.id);
 
     if (!firstRender) {
-      try { root.scrollTo({ top: 0, left: 0, behavior: 'instant' }); } catch (e) { root.scrollTo(0, 0); }
+      toTop(0);
+      if (back) restoreScroll(back);
       var h = host.querySelector('[data-view-heading]') || host.querySelector('h1') || host.querySelector('h2');
       if (h) {
         if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1');
@@ -386,7 +510,7 @@
                 '<button type="button" data-lang="fr" lang="fr">Français</button>' +
                 '<button type="button" data-lang="de" lang="de">Deutsch</button>' +
               '</div>' +
-              '<p class="small">Changes what Veto tells you. The showcase itself stays in English.</p></div>' +
+              '<p class="small">Changes what Veto tells you. The Messages and Spot the trick pages change language too; the rest of the showcase stays in English.</p></div>' +
             '<div class="group" role="group" aria-labelledby="set-theme-l"><span class="lbl" id="set-theme-l">Colours</span>' +
               '<div class="choice">' +
                 '<button type="button" data-theme="auto">Like my device</button>' +
@@ -399,7 +523,8 @@
             opt('calm', 'Calm motion', 'No animation. Timers on the fictional sites still count, so Veto can show they are fake.') +
             opt('minor', 'I am under 16', 'Veto pauses sooner when a page pushes you to pay, keeps that pause short, and shows help lines for young people.') +
             '<div class="field set-pocket"><label class="lbl" for="set-pocket">Your pocket money, in euro a week</label>' +
-              '<input type="number" id="set-pocket" data-num="pocketMoney" inputmode="decimal" min="0" max="1000" step="0.5" placeholder="For example 10" aria-describedby="set-pocket-h">' +
+              '<input type="text" id="set-pocket" data-num="pocketMoney" inputmode="decimal" autocomplete="off" placeholder="For example 10" aria-describedby="set-pocket-h set-pocket-err">' +
+              '<p class="small" id="set-pocket-err" role="status"></p>' +
               '<p class="small" id="set-pocket-h">Optional. When you fill it in, Veto also tells you how many weeks of pocket money a price is. Leave it empty to turn this off.</p></div>' +
             '<div class="field set-country"><label class="lbl" for="set-country">Help lines for</label>' +
               '<select id="set-country" data-sel="country" aria-describedby="set-country-h">' + countryOptions() + '</select>' +
@@ -432,6 +557,8 @@
     doc.getElementById('set-done').addEventListener('click', function () { closePanel(true); });
     doc.getElementById('set-reset').addEventListener('click', function () {
       var p = {}; for (var k in DEFAULTS) p[k] = DEFAULTS[k];
+      var num = panel.querySelector('#set-pocket');
+      num.removeAttribute('aria-invalid'); num.value = ''; panel.querySelector('#set-pocket-err').textContent = '';
       setSettings(p);
     });
     panel.addEventListener('click', function (e) {
@@ -445,7 +572,13 @@
       var k = t && t.getAttribute('data-key');
       if (k) { p[k] = t.checked; setSettings(p); return; }
       var nk = t && t.getAttribute('data-num');
-      if (nk) { p[nk] = t.value; setSettings(p); syncSettingsUI(); return; }
+      if (nk) {
+        var got = parsePocket(t.value), err = panel.querySelector('#set-pocket-err');
+        t.setAttribute('aria-invalid', String(!got.ok));
+        err.textContent = got.ok ? '' : 'Not saved. Type an amount up to 1000 euro, for example 12,50 or 12.50.';
+        if (got.ok) { p[nk] = got.value; setSettings(p); syncSettingsUI(); }
+        return;
+      }
       var sk = t && t.getAttribute('data-sel');
       if (sk) { p[sk] = t.value; setSettings(p); }
     });
@@ -483,6 +616,7 @@
     Array.prototype.forEach.call(panel.querySelectorAll('select[data-sel]'), function (s) { s.value = settings[s.getAttribute('data-sel')]; });
     Array.prototype.forEach.call(panel.querySelectorAll('input[data-num]'), function (i) {
       var v = settings[i.getAttribute('data-num')];
+      if (i.getAttribute('aria-invalid') === 'true') return;   // keep what was typed next to the reason it was refused
       if (doc.activeElement !== i || v === null) i.value = v === null ? '' : String(v);
     });
   }
@@ -529,7 +663,7 @@
   }
 
   /* ---------------- did everything load? ----------------
-     All scripts are defer, so by the time app.js runs every earlier file has either run or failed. A file that
+     Asked once every file has either run or failed (app/load.js fetches the ones that can wait). A file that
      failed (slow network, a blocked request) leaves its API or view missing: say so calmly and offer a reload. */
   var CORE_APIS = ['i18n', 'analyze', 'htmlToSnapshot', 'guard', 'sensor', 'checkMessage', 'explain'];
   function loadProblems() {
@@ -560,8 +694,6 @@
     navEl = doc.getElementById('nav');
     if (!navEl) { navEl = doc.createElement('nav'); navEl.className = 'nav'; navEl.setAttribute('aria-label', 'Sections'); }
     topEl = doc.querySelector('.top');
-    var boot = doc.getElementById('boot'); if (boot) boot.parentNode.removeChild(boot);
-
     wrapSensor();
     buildNav();
     buildSettings();
@@ -602,13 +734,25 @@
       t.focus();
     });
 
+    setRestoration('manual');
+    root.addEventListener('pagehide', function () { setRestoration('auto'); });
+    root.addEventListener('pageshow', function (e) { if (e.persisted) setRestoration('manual'); });
     root.addEventListener('hashchange', render);
     root.addEventListener('storage', function (e) {
       if (e.key !== STORE_KEY || !e.newValue) return;
       try { setSettings(JSON.parse(e.newValue) || {}, true); } catch (err) {}
     });
+    // Files that came later bring the sensor (pocket money) and the message check (country) with them.
+    if (V.load) V.load.onLoaded(function () { wrapSensor(); applyCountry(); });
     render();
-    showLoadNote(loadProblems());
+    // The page is up: fetch the rest when the browser has nothing better to do, then say if something is missing.
+    if (!V.load) { showLoadNote(loadProblems()); return; }
+    var idle = root.requestIdleCallback || function (cb) { root.setTimeout(cb, 200); };
+    idle(function () { V.load.rest(); }, { timeout: 2000 });
+    V.load.onLoaded(function () {
+      if (!V.load.waiting()) showLoadNote(loadProblems());
+      else if (V.load.failed().length) showLoadNote(V.load.failed());
+    });
   }
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);

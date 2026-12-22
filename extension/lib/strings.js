@@ -2,6 +2,7 @@
    commit-moment note, in EN, NL, FR and DE. Classic script; attaches to Veto.ext. No DOM access. */
 (function (root) {
   'use strict';
+  if (root.Veto && root.Veto.skip) return;   // a frame too small to show anything (lib/frame.js)
   var V = root.Veto = root.Veto || {};
   var X = V.ext = V.ext || {};
 
@@ -96,10 +97,10 @@
     // ---- popup: check a message (pasted, or selected on the page)
     msgHead: { en: 'Check a message', nl: 'Bericht nakijken', fr: 'Vérifier un message', de: 'Nachricht prüfen' },
     msgLabel: {
-      en: 'Paste a text, chat or e-mail. Text you select on the page is filled in for you.',
-      nl: 'Plak een sms, chat of e-mail. Tekst die je op de pagina selecteert, staat er al in.',
-      fr: 'Collez un SMS, un chat ou un e-mail. Le texte sélectionné sur la page est déjà repris.',
-      de: 'Füge einen Text, Chat oder eine E-Mail ein. Text, den du auf der Seite markierst, wird für dich eingefügt.'
+      en: 'Paste a text, chat or e-mail, or use text you selected on the page.',
+      nl: 'Plak een sms, chat of e-mail, of gebruik tekst die je op de pagina selecteerde.',
+      fr: 'Collez un SMS, un chat ou un e-mail, ou utilisez le texte sélectionné sur la page.',
+      de: 'Füge eine SMS, einen Chat oder eine E-Mail ein, oder nimm Text, den du auf der Seite markiert hast.'
     },
     msgUseSel: { en: 'Use the text I selected on the page', nl: 'Gebruik de tekst die ik op de pagina selecteerde', fr: 'Utiliser le texte sélectionné sur la page', de: 'Den auf der Seite markierten Text verwenden' },
     degradedHead: { en: 'Protection is reduced on this page', nl: 'De bescherming is hier beperkt', fr: 'La protection est réduite sur cette page', de: 'Der Schutz ist auf dieser Seite eingeschränkt' },
@@ -122,6 +123,7 @@
       de: 'Der Text bleibt in diesem Fenster. Links werden gelesen, nie geöffnet. Es wird nichts gesendet.'
     },
     'msg.safe': { en: 'No scam signs found', nl: 'Geen tekenen van oplichting', fr: 'Aucun signe d’arnaque', de: 'Keine Betrugszeichen gefunden' },
+    'msg.care': { en: 'Is someone having a hard time?', nl: 'Heeft iemand het moeilijk?', fr: 'Quelqu’un va mal\u00a0?', de: 'Geht es jemandem schlecht?' },
     'msg.suspicious': { en: 'Suspicious', nl: 'Verdacht', fr: 'Suspect', de: 'Verdächtig' },
     'msg.scam': { en: 'Looks like a scam', nl: 'Lijkt op oplichting', fr: 'Ressemble à une arnaque', de: 'Sieht nach Betrug aus' },
     'msg.danger': { en: 'Danger: get help now', nl: 'Gevaar: zoek nu hulp', fr: 'Danger\u00a0: demandez de l’aide maintenant', de: 'Gefahr: Hol dir jetzt Hilfe' },
@@ -146,16 +148,16 @@
       de: 'Browserseiten, die Einstellungen und Add-on-Stores sind für jede Erweiterung gesperrt. Das ist eine gute Regel.'
     },
     unreachableReload: {
-      en: 'Is this a normal website? Reload the tab once. Veto starts on pages opened after it was installed.',
-      nl: 'Is dit een gewone website? Herlaad het tabblad één keer. Veto start op pagina’s die na de installatie geopend zijn.',
-      fr: 'Est-ce un site normal ? Rechargez l’onglet une fois. Veto démarre sur les pages ouvertes après son installation.',
-      de: 'Ist das eine normale Website? Lade den Tab einmal neu. Veto startet auf Seiten, die nach der Installation geöffnet wurden.'
+      en: 'Just installed Veto? Reload the tab once. If that does not help, this is a page no extension can read, such as an add-on store or a PDF.',
+      nl: 'Veto net geïnstalleerd? Herlaad het tabblad één keer. Helpt dat niet, dan is dit een pagina die geen enkele extensie kan lezen, zoals een add-onwinkel of een pdf.',
+      fr: 'Vous venez d’installer Veto ? Rechargez l’onglet une fois. Si rien ne change, aucune extension ne peut lire cette page, par exemple une boutique d’extensions ou un PDF.',
+      de: 'Veto gerade installiert? Lade den Tab einmal neu. Hilft das nicht, kann keine Erweiterung diese Seite lesen, zum Beispiel einen Add-on-Store oder ein PDF.'
     },
     noCore: {
-      en: 'The Veto engine did not load on this page. Rebuild the extension (node build.mjs) and reload it.',
-      nl: 'De Veto-motor laadde niet op deze pagina. Bouw de extensie opnieuw (node build.mjs) en herlaad ze.',
-      fr: 'Le moteur Veto ne s’est pas chargé sur cette page. Reconstruisez l’extension (node build.mjs) et rechargez-la.',
-      de: 'Die Veto-Engine wurde auf dieser Seite nicht geladen. Baue die Erweiterung neu (node build.mjs) und lade sie neu.'
+      en: 'Veto could not start on this page. Reload the page once.',
+      nl: 'Veto kon op deze pagina niet starten. Herlaad de pagina één keer.',
+      fr: 'Veto n’a pas pu démarrer sur cette page. Recharge la page une fois.',
+      de: 'Veto konnte auf dieser Seite nicht starten. Lade die Seite einmal neu.'
     },
     errorHead: { en: 'Veto hit an error on this page', nl: 'Veto liep vast op deze pagina', fr: 'Veto a rencontré une erreur sur cette page', de: 'Veto hatte auf dieser Seite einen Fehler' },
     pendingHead: { en: 'Veto is still reading this page', nl: 'Veto leest deze pagina nog', fr: 'Veto lit encore cette page', de: 'Veto liest diese Seite noch' },
@@ -259,6 +261,9 @@
     notTrickDone: { en: 'Hidden on this site', nl: 'Verborgen op deze site', fr: 'Masqué sur ce site', de: 'Auf dieser Seite ausgeblendet' },
     notTrickUndo: { en: 'Show again', nl: 'Weer tonen', fr: 'Afficher à nouveau', de: 'Wieder zeigen' },
     copyDetails: { en: 'Copy details for the Veto team', nl: 'Details kopiëren voor het Veto-team', fr: 'Copier les détails pour l’équipe Veto', de: 'Details für das Veto-Team kopieren' },
+    // shown under a copied report: where it can go, and that others can read it there
+    reportWhere: { en: 'Paste it into a new report on our GitHub page', nl: 'Plak het in een nieuwe melding op onze GitHub-pagina', fr: 'Collez-le dans un nouveau rapport sur notre page GitHub', de: 'Füge es in eine neue Meldung auf unserer GitHub-Seite ein' },
+    reportPublic: { en: 'That page is public and needs a free account.', nl: 'Die pagina is openbaar en vraagt een gratis account.', fr: 'Cette page est publique et demande un compte gratuit.', de: 'Diese Seite ist öffentlich und braucht ein kostenloses Konto.' },
     copied: { en: 'Copied', nl: 'Gekopieerd', fr: 'Copié', de: 'Kopiert' },
     copyFailed: { en: 'Could not copy', nl: 'Kopiëren lukte niet', fr: 'Copie impossible', de: 'Kopieren nicht möglich' },
     hiddenHere: { en: '{n} marked as not a trick on this site.', nl: '{n} gemarkeerd als geen truc op deze site.', fr: '{n} marqué(s) comme pas un piège sur ce site.', de: '{n} auf dieser Seite als „kein Trick“ markiert.' },
@@ -382,10 +387,10 @@
       de: '{n} Funde in {ms} ms. Zitate mit der Seite abgeglichen: {ok}.'
     },
     engineMissing: {
-      en: 'The engine files are not in this build yet. Run node build.mjs in the extension folder, then reload the extension.',
-      nl: 'De motorbestanden zitten nog niet in deze build. Voer node build.mjs uit in de extensiemap en herlaad de extensie.',
-      fr: 'Les fichiers du moteur ne sont pas encore dans cette version. Lancez node build.mjs dans le dossier de l’extension, puis rechargez-la.',
-      de: 'Die Engine-Dateien sind in diesem Build noch nicht enthalten. Führe node build.mjs im Erweiterungsordner aus und lade die Erweiterung neu.'
+      en: 'Veto could not start on this page. Reload the page once.',
+      nl: 'Veto kon op deze pagina niet starten. Herlaad de pagina één keer.',
+      fr: 'Veto n’a pas pu démarrer sur cette page. Recharge la page une fois.',
+      de: 'Veto konnte auf dieser Seite nicht starten. Lade die Seite einmal neu.'
     },
     engineInfo: { en: 'Engine', nl: 'Motor', fr: 'Moteur', de: 'Engine' },
     modelInfo: {
@@ -435,16 +440,16 @@
       de: 'Veto sendet nichts. Es gibt keinen Server, kein Konto, keine Analyse und keinen Hintergrundprozess. Diese Einstellungsseite und das Panel der Symbolleiste laufen unter einer Sicherheitsrichtlinie, die jede Netzwerkanfrage blockiert.'
     },
     'privacy.p3': {
-      en: 'Veto stores your settings, in the browser’s own extension storage on this device: language, under-16 mode, the pause, how notes are shown, where the card sits, animations, the findings you marked as not a trick, and the sites where you switched Veto off. Nothing about the pages you visit is kept, with one exception that is off until you switch it on: the feedback log under “Help improve Veto”, which keeps short notes on this device only (domain, the wording you flagged, the date) until you delete them.',
-      nl: 'Veto bewaart je instellingen, in de eigen extensieopslag van je browser op dit toestel: taal, de modus voor jongeren onder 16, de pauze, hoe notities verschijnen, waar de kaart staat, animaties, de vondsten die je als geen truc markeerde en de sites waar je Veto uitzette. Over de pagina’s die je bezoekt wordt niets bijgehouden, op één uitzondering na die uit staat tot je ze aanzet: de feedbacklog onder “Help Veto beter te maken”, die korte notities alleen op dit toestel bewaart (domein, de gemarkeerde tekst, de datum) tot je ze wist.',
-      fr: 'Veto conserve vos réglages, dans le stockage d’extension du navigateur sur cet appareil : langue, mode moins de 16 ans, pause, affichage des notes, place de la fiche, animations, constats marqués comme pas un piège et sites où vous avez désactivé Veto. Rien sur les pages que vous visitez n’est gardé, sauf une exception désactivée tant que vous ne l’activez pas : le journal de retours sous « Aidez à améliorer Veto », qui garde de courtes notes sur cet appareil seulement (domaine, texte signalé, date) jusqu’à ce que vous les supprimiez.',
-      de: 'Veto speichert deine Einstellungen, im eigenen Erweiterungsspeicher des Browsers auf diesem Gerät: Sprache, Unter-16-Modus, die Pause, wie Hinweise gezeigt werden, wo die Karte sitzt, Animationen, die Funde, die du als „kein Trick“ markiert hast, und die Seiten, auf denen du Veto ausgeschaltet hast. Nichts über die Seiten, die du besuchst, wird gespeichert, mit einer Ausnahme, die aus ist, bis du sie einschaltest: das Feedback-Protokoll unter „Hilf, Veto zu verbessern“, das kurze Notizen nur auf diesem Gerät behält (Domain, der markierte Text, das Datum), bis du sie löschst.'
+      en: 'Veto stores your settings, in the browser’s own extension storage on this device: language, under-16 mode, the pause, how notes are shown, where the card sits, animations, the findings you marked as not a trick, and the sites where you switched Veto off. If you press Hide on the card, it keeps that site’s name and the time for an hour, so the card stays closed there. Nothing else about the pages you visit is kept, with one exception that is off until you switch it on: the feedback log under “Help improve Veto”, which keeps short notes on this device only (domain, the wording you flagged, the date) until you delete them.',
+      nl: 'Veto bewaart je instellingen, in de eigen extensieopslag van je browser op dit toestel: taal, de modus voor jongeren onder 16, de pauze, hoe notities verschijnen, waar de kaart staat, animaties, de vondsten die je als geen truc markeerde en de sites waar je Veto uitzette. Druk je op Verbergen op de kaart, dan bewaart Veto een uur lang de naam van die site en het tijdstip, zodat de kaart daar dicht blijft. Verder wordt over de pagina’s die je bezoekt niets bijgehouden, op één uitzondering na die uit staat tot je ze aanzet: de feedbacklog onder “Help Veto beter te maken”, die korte notities alleen op dit toestel bewaart (domein, de gemarkeerde tekst, de datum) tot je ze wist.',
+      fr: 'Veto conserve vos réglages, dans le stockage d’extension du navigateur sur cet appareil : langue, mode moins de 16 ans, pause, affichage des notes, place de la fiche, animations, constats marqués comme pas un piège et sites où vous avez désactivé Veto. Si vous appuyez sur Masquer, il garde pendant une heure le nom de ce site et l’heure, pour que la fiche y reste fermée. Rien d’autre sur les pages que vous visitez n’est gardé, sauf une exception désactivée tant que vous ne l’activez pas : le journal de retours sous « Aidez à améliorer Veto », qui garde de courtes notes sur cet appareil seulement (domaine, texte signalé, date) jusqu’à ce que vous les supprimiez.',
+      de: 'Veto speichert deine Einstellungen, im eigenen Erweiterungsspeicher des Browsers auf diesem Gerät: Sprache, Unter-16-Modus, die Pause, wie Hinweise gezeigt werden, wo die Karte sitzt, Animationen, die Funde, die du als „kein Trick“ markiert hast, und die Seiten, auf denen du Veto ausgeschaltet hast. Wenn du auf der Karte auf Ausblenden drückst, merkt es sich eine Stunde lang den Namen dieser Seite und die Uhrzeit, damit die Karte dort zu bleibt. Sonst wird nichts über die Seiten gespeichert, die du besuchst, mit einer Ausnahme, die aus ist, bis du sie einschaltest: das Feedback-Protokoll unter „Hilf, Veto zu verbessern“, das kurze Notizen nur auf diesem Gerät behält (Domain, der markierte Text, das Datum), bis du sie löschst.'
     },
     'privacy.p4': {
-      en: 'Permissions: storage, for those settings and the optional feedback log; activeTab, so the toolbar button can ask the open tab what Veto found. To work on every site Veto must be able to read every site; that reading never leaves the tab.',
-      nl: 'Machtigingen: storage, voor die instellingen en de optionele feedbacklog; activeTab, zodat de werkbalkknop het open tabblad kan vragen wat Veto vond. Om op elke site te werken moet Veto elke site kunnen lezen; dat lezen verlaat het tabblad nooit.',
-      fr: 'Autorisations : storage, pour ces réglages et le journal de retours facultatif ; activeTab, pour que le bouton de la barre d’outils puisse demander à l’onglet ouvert ce que Veto a trouvé. Pour fonctionner partout, Veto doit pouvoir lire chaque site ; cette lecture ne quitte jamais l’onglet.',
-      de: 'Berechtigungen: storage, für diese Einstellungen und das optionale Feedback-Protokoll; activeTab, damit die Schaltfläche der Symbolleiste den geöffneten Tab fragen kann, was Veto gefunden hat. Damit Veto auf jeder Seite arbeitet, muss es jede Seite lesen können; dieses Lesen verlässt nie den Tab.'
+      en: 'Permissions: storage, for those settings and the optional feedback log; activeTab, so the toolbar button can read the address of the open tab: to name the site and to switch Veto off there. To work on every site Veto must be able to read every site; that reading never leaves the tab.',
+      nl: 'Machtigingen: storage, voor die instellingen en de optionele feedbacklog; activeTab, zodat de werkbalkknop het adres van het open tabblad kan lezen: om de site te noemen en Veto daar uit te zetten. Om op elke site te werken moet Veto elke site kunnen lezen; dat lezen verlaat het tabblad nooit.',
+      fr: 'Autorisations : storage, pour ces réglages et le journal de retours facultatif ; activeTab, pour que le bouton de la barre d’outils puisse lire l’adresse de l’onglet ouvert : pour nommer le site et y désactiver Veto. Pour fonctionner partout, Veto doit pouvoir lire chaque site ; cette lecture ne quitte jamais l’onglet.',
+      de: 'Berechtigungen: storage, für diese Einstellungen und das optionale Feedback-Protokoll; activeTab, damit die Schaltfläche der Symbolleiste die Adresse des geöffneten Tabs lesen kann: um die Seite zu nennen und Veto dort auszuschalten. Damit Veto auf jeder Seite arbeitet, muss es jede Seite lesen können; dieses Lesen verlässt nie den Tab.'
     },
 
     // ---- on-page commit-moment note (content script)
@@ -475,6 +480,8 @@
 
     // ---- values the core puts in the fine-print X-ray
     'val.month': { en: 'month', nl: 'maand', fr: 'mois', de: 'Monat' },
+    'val.then': { en: 'then', nl: 'daarna', fr: 'puis', de: 'dann' },
+    'val.priceChanges': { en: 'then the price changes', nl: 'daarna verandert de prijs', fr: 'puis le prix change', de: 'dann ändert sich der Preis' },
     'val.year': { en: 'year', nl: 'jaar', fr: 'an', de: 'Jahr' },
     'val.firstYear': { en: 'first year', nl: 'eerste jaar', fr: 'première année', de: 'erstes Jahr' },
     'val.today': { en: 'today', nl: 'vandaag', fr: 'aujourd’hui', de: 'heute' },
@@ -534,6 +541,7 @@
   function money(m, l) {
     if (!m || typeof m.amount !== 'number' || !isFinite(m.amount)) return '';
     try {
+      if (m.currency === 'XKR') return new Intl.NumberFormat(LOCALE[lang(l)], { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(m.amount) + ' kr';
       return new Intl.NumberFormat(LOCALE[lang(l)], { style: 'currency', currency: m.currency || 'EUR' }).format(m.amount);
     } catch (e) {
       return (m.currency || 'EUR') + ' ' + m.amount.toFixed(2);
@@ -555,6 +563,8 @@
       if (typeof v.amount === 'number') {
         var s = money(v, l);
         if (v.period || v.per) s += ' / ' + fmt(v.period || v.per, l);
+        if (v.then && typeof v.then.amount === 'number') s += ', ' + t('val.then', l) + ' ' + fmt(v.then, l);
+        else if (v.otherPrice) s += ', ' + t('val.priceChanges', l);
         if (v.today && typeof v.today.amount === 'number') s += ' (' + money(v.today, l) + ' ' + t('val.today', l) + ')';
         return s;
       }

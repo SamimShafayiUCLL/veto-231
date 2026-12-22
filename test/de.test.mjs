@@ -126,11 +126,11 @@ test('message check: a young person in Austria or Switzerland gets the 147 line,
   assert.ok(be.help.length >= 2);
 });
 
-test('message check: self-harm gets a danger verdict, a crisis line finder and the EU emergency number', () => {
+test('message check: self-harm gets a danger verdict, the country\'s crisis line and the EU emergency number', () => {
   msg.setCountry('DE');
   const r = checkMessage('Geh doch sterben, niemand würde dich vermissen.', { lang: 'de' });
   assert.equal(r.verdict, 'danger');
-  assert.ok(r.help.some((h) => h.id === 'findahelpline') && r.help.some((h) => /112/.test(h.contact + h.name)), r.help.map((h) => h.name).join(','));
+  assert.ok(r.help.some((h) => h.contact === '116 123') && r.help.some((h) => /112/.test(h.contact + h.name)), r.help.map((h) => h.name).join(','));
   msg.setCountry('BE');
   const be = checkMessage('Geh doch sterben, niemand würde dich vermissen.', { lang: 'de' });
   assert.ok(be.help.some((h) => h.id === 'telefonhilfe'), 'Ostbelgien: Telefonhilfe first');

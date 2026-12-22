@@ -60,7 +60,8 @@ function load({ host = 'veto.example' } = {}) {
     location: { href: origin + '/sw.js', hostname: host, origin },
     addEventListener: (t, f) => { listeners[t] = f; },
     skipWaiting: async () => {},
-    clients: { claim: async () => {} }
+    crypto: globalThis.crypto,
+    clients: { claim: async () => {}, matchAll: async () => [] }
   };
   const ctx = vm.createContext({ self, caches, fetch, Request, Response, Headers, URL, FormData, File, Blob,
     console: { warn() {}, log() {} }, Promise, Date, JSON, encodeURIComponent });
@@ -97,15 +98,18 @@ test('own files are served from the cache with no network (cache-first)', async 
   assert.equal(w.net.calls.length, 0, 'no network call for a precached file');
 });
 
-test('offline navigation gets index.html, also with ?share=1 and for unknown pages', async () => {
+test('offline navigation gets index.html, also with a share id; an unknown page says so instead of posing as the app', async () => {
   const w = load();
   await w.fire('install');
   w.net.online = false;
-  for (const p of ['./', './?share=1', 'icons/not-cached.html']) {
+  for (const p of ['./', './?share=abc']) {
     const res = await w.fire('fetch', { request: w.req(p, { mode: 'navigate' }) });
     assert.equal(res.status, 200, p);
     assert.match(await res.text(), /<title>Veto<\/title>/, p);
   }
+  const other = await w.fire('fetch', { request: w.req('icons/not-cached.html', { mode: 'navigate' }) });
+  assert.equal(other.status, 503);
+  assert.doesNotMatch(await other.text(), /<title>Veto<\/title>/);
 });
 
 test('an uncached same-origin file is cached on first use, then works offline', async () => {
@@ -141,11 +145,11 @@ test('localhost is network-first so edits show up, and still falls back offline'
   assert.equal(res.status, 200);
 });
 
-function shareRequest(w, form) {
-  return { url: w.origin + '/share', method: 'POST', mode: 'navigate', headers: new Headers(), formData: async () => form };
-}
+// a real request, as the phone's share sheet sends it: the worker reads the body in pieces and gives up when it is too large
+function shareRequest(w, form) { return new Request(w.origin + '/share', { method: 'POST', body: form }); }
+const shareId = (res) => new URL(res.headers.get('location')).searchParams.get('share');
 
-test('share target: text goes to #messages and is stored once', async () => {
+test('share target: title, text and address become one message, the address only once; the private key is not a page', async () => {
   const w = load();
   await w.fire('install');
   const fd = new FormData();
@@ -154,40 +158,45 @@ test('share target: text goes to #messages and is stored once', async () => {
   fd.append('url', 'https://pay.parcel.example');
   const res = await w.fire('fetch', { request: shareRequest(w, fd) });
   assert.equal(res.status, 303);
-  assert.equal(res.headers.get('location'), w.origin + '/?share=1#messages');
+  const id = shareId(res);
+  assert.equal(res.headers.get('location'), w.origin + '/?share=' + id + '#messages');
   const c = await w.caches.open('veto-share');
-  const saved = await (await c.match(w.origin + '/__veto-share/text')).json();
-  assert.equal(saved.text, 'Parcel\nPay 1.99 within 30 minutes https://pay.parcel.example');   // url already in text: not repeated
-  assert.equal(await c.match(w.origin + '/__veto-share/image'), undefined);
-  const blocked = await w.fire('fetch', { request: w.req('__veto-share/text') });
+  const saved = await (await c.match(w.origin + '/__veto-share/' + id + '/text')).json();
+  assert.equal(saved.text, 'Parcel\nPay 1.99 within 30 minutes https://pay.parcel.example');
+  assert.equal(await c.match(w.origin + '/__veto-share/' + id + '/image'), undefined);
+  const blocked = await w.fire('fetch', { request: w.req('__veto-share/' + id + '/text') });
   assert.equal(blocked.status, 404, 'the private key is not readable as a normal URL');
 });
 
-test('share target: an image goes to #lens; non-images are ignored', async () => {
+test('share target: an image goes to #lens with its name; a file that is not an image is not kept', async () => {
   const w = load();
   const fd = new FormData();
   fd.append('image', new File([new Uint8Array([1, 2, 3])], 'shot.png', { type: 'image/png' }));
   let res = await w.fire('fetch', { request: shareRequest(w, fd) });
-  assert.equal(res.headers.get('location'), w.origin + '/?share=1#lens');
+  assert.equal(res.headers.get('location'), w.origin + '/?share=' + shareId(res) + '#lens');
   const c = await w.caches.open('veto-share');
-  const img = await c.match(w.origin + '/__veto-share/image');
+  const img = await c.match(w.origin + '/__veto-share/' + shareId(res) + '/image');
   assert.equal(img.headers.get('content-type'), 'image/png');
   assert.equal(decodeURIComponent(img.headers.get('x-veto-name')), 'shot.png');
 
+  const before = (await c.keys()).length;
   const bad = new FormData();
   bad.append('image', new File(['x'], 'a.txt', { type: 'text/plain' }));
   res = await w.fire('fetch', { request: shareRequest(w, bad) });
-  assert.equal(res.headers.get('location'), w.origin + '/?share=1#home');
-  assert.equal(await c.match(w.origin + '/__veto-share/image'), undefined, 'a new share replaces the old one');
+  assert.match(res.headers.get('location'), /#home$/);
+  assert.ok(!(await c.keys()).slice(before).some((k) => /\/image$/.test(k.url)), 'the text file is not stored as an image');
 });
 
-test('activate removes caches of older versions only', async () => {
+test('activate removes older versions of this app only', async () => {
   const w = load();
-  (await w.caches.open('veto-app-old')).put(w.origin + '/x', new Response('x'));
-  (await w.caches.open('someone-else')).put(w.origin + '/y', new Response('y'));
   await w.fire('install');
+  const current = [...w.caches.store.keys()].find((n) => /^veto-app-/.test(n));
+  const old = current.replace(/[0-9a-f]{12}$/, '0'.repeat(12));
+  assert.notEqual(old, current);
+  (await w.caches.open(old)).put(w.origin + '/x', new Response('x'));
+  (await w.caches.open('someone-else')).put(w.origin + '/y', new Response('y'));
   await w.fire('activate');
   const names = [...w.caches.store.keys()];
-  assert.ok(!names.includes('veto-app-old'));
-  assert.ok(names.includes('someone-else'));
+  assert.ok(!names.includes(old));
+  assert.ok(names.includes('someone-else') && names.includes(current));
 });

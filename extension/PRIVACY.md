@@ -1,17 +1,19 @@
 # Veto browser extension: privacy
 
-Short version: **Veto reads the page you are on without it ever leaving your tab. It sends nothing. It stores your settings, and, only if you switch it on, a small feedback log that stays on your device until you export or delete it yourself.**
+Short version: **Veto reads the page you are on without it ever leaving your tab. It sends nothing. It stores your settings, for an hour the name of a site where you pressed Hide, and, only if you switch it on, a small feedback log that stays on your device until you export or delete it yourself.**
 
 ## What Veto processes
 
-When a page loads (and when it changes), the content script reads what that page shows you: the visible text,
-the buttons, links, checkboxes and their labels, prices, and fine print on the page. It needs this to find
-pressure tricks, pre-ticked extras, hidden fees and promises the fine print breaks.
+When a page loads (and when it changes), the content script reads the words of that page: its text, the buttons,
+links, checkboxes and their labels, prices and fine print, also fine print that is folded away or hidden from view,
+because that is where a promise is often taken back. It needs this to find pressure tricks, pre-ticked extras, hidden
+fees and promises the fine print breaks.
 
 It does not read form fields you type into (it only notes that a card-number field exists, to recognise a
 payment page), cookies, passwords, your history, other tabs, or anything outside the page you are looking at.
-It also runs inside embedded frames of a page (an embedded payment form, for example) and reads them the same way: the words
-and controls on show, never what is typed into them, and each frame is checked on its own, on your device.
+It also runs inside embedded frames of a page (an embedded payment form, for example): each frame is checked on its own, on your
+device, frames never share text with each other, and very small frames (ad slots, buttons) are skipped. The rule about form fields
+is the same in a frame: what you type is not read.
 
 One exception, at the moment a form is submitted while a purchase pause is armed: to decide whether that form carries card data, Veto looks at
 whether any field in it holds something shaped like a card number (13 to 19 digits that pass the card checksum). It checks this in memory,
@@ -24,8 +26,9 @@ Text inside a form field is never read for it.
 
 ## Where
 
-Only inside the tab, in the extension's isolated world (the page cannot see or reach Veto's code or data).
-There is no server. There is no background process: Veto has no service worker at all. The toolbar popup asks
+Only inside the tab, in the extension's isolated JavaScript world: the page's own scripts cannot read Veto's variables or its
+stored data. Veto does add its card and highlights to the page, so a page can notice that they are there; the card's contents sit
+in a closed shadow root that page scripts cannot read. There is no server. There is no background process: Veto has no service worker at all. The toolbar popup asks
 the open tab for a summary over the browser's internal extension messaging; that message never leaves the
 browser.
 
@@ -41,8 +44,8 @@ vendored core, for `fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` and `Eve
 
 ## What is stored
 
-One entry, `settings`, in `chrome.storage.local` (`browser.storage.local` in Firefox and Safari), on this
-device only. It is not synced to your account.
+An entry `settings`, in `chrome.storage.local` (`browser.storage.local` in Firefox and Safari), on this
+device only. It is not synced to your account. Two more entries can exist beside it: `hidden` and `feedback`, both described below.
 
 | Field | Example | Why |
 |---|---|---|
@@ -58,13 +61,19 @@ device only. It is not synced to your account.
 | `feedbackLog` | `false` | whether the opt-in feedback log below is on (it is off until you switch it on) |
 | `notTricks` | `["shop.example|countdown"]` | findings you marked "not a trick" on a site (site and finding type only, max 500) |
 | `pausedHosts` | `["news.example"]` | sites where you switched Veto off (host names only, max 500) |
+| `v` | `1` | which version of this list it is, so an update can read an older one |
 
-Nothing about the pages you visit is stored: no URLs, no findings, no counts, no timestamps. What Veto found
-on a page lives in that tab's memory and is gone when you leave the page. The one exception is the feedback log below,
-which is off until you switch it on.
+Apart from four exceptions, each of which starts with something you press, nothing about the pages you visit is stored: no URLs,
+no findings, no counts, no times. What Veto found on a page lives in that tab's memory and is gone when you leave the page. The
+exceptions: `pausedHosts` (the host names of sites where you switched Veto off), `notTricks` (a site and a finding type you marked
+"not a trick"), `hidden` (below), and the feedback log below, which is off until you switch it on.
+
+`hidden`: when you press Hide on Veto's card, Veto notes that site's name and the time (at most 50 sites), so the card stays closed
+on the next pages of that site. A note stops counting after 60 minutes, is deleted the next time Veto runs on a page after that, and
+all of them are deleted when you switch Veto off or erase your settings.
 
 The settings page shows the contents of Veto's storage, read live (the feedback log is listed in its own section),
-and has a button to erase the settings. Removing the extension removes the storage too.
+and has a button to erase the settings and the `hidden` notes. Removing the extension removes the storage too.
 
 ### The feedback log ("Help improve Veto", off by default)
 
@@ -93,7 +102,20 @@ Switching the log off stops new notes but keeps the saved ones until you delete 
 
 Like any extension that draws on a page, Veto's marks are elements in the page, so a site's own scripts could
 notice that marks were added. Veto adds nothing to a page where it finds nothing (apart from one small note on payment and
-cancel pages), so on most fair pages there is nothing to notice. Veto exposes no files or messages to websites (no web-accessible resources, no external messaging).
+cancel pages), so on most fair pages there is nothing to see. Veto exposes no files to websites (no web-accessible resources) and takes no instructions from them.
+
+When you open the popup, an embedded frame in which Veto shows something says so to the page around it with one fixed message
+(`veto: frame`, nothing else), so the popup can tell you that such a frame is there. The page could see that message too.
+
+When you tick a box on a page yourself, Veto leaves a marker in that site's own session storage: a name that starts with
+`veto.touched:`, the path of the page, and the value `1`. It tells Veto, after the page reloads, that a tick was your own choice and not
+the site's. The site can see that marker. It holds nothing you typed, and the browser deletes it when you close the tab.
+
+There is one website that Veto does talk to, inside your browser:
+https://samimshafayiucll.github.io/veto-231/ (Veto's own). On that site the extension draws nothing until you ask it to take over an example, and it tells the page that it is installed, its version, its
+language, whether it is switched on, and what it read on that page: how much text and how many controls, how long it took, which tricks
+it found, and whether it would pause. The page uses this to show you what your extension can do. It is not sent or stored, and it
+does not include your other settings, such as the under-16 setting or your country. Every other website is told nothing.
 
 ## What is transmitted
 
@@ -107,16 +129,19 @@ export and pass on yourself.
 
 | Permission | Why |
 |---|---|
-| `storage` | to keep the settings above and, if you switch it on, the feedback log |
-| `activeTab` | so the toolbar button can read the open tab's address and ask that tab what Veto found |
+| `storage` | to keep the settings and the `hidden` notes above and, if you switch it on, the feedback log |
+| `activeTab` | so that, when you press the toolbar button, Veto can read the address of the open tab: to name the site, to switch Veto off there, and to say so when it cannot run on that page |
 | content script on all sites | Veto has to read a page to check it. Browsers list this as "read and change data on all websites". Veto changes a page only by adding its own layer of marks (in a shadow root on top of the page) and never sends what it reads anywhere |
 
 ## Children
 
 Veto has an "I am under 16" setting. It changes how strongly Veto pauses and which help lines it shows: the
-help line for your country (for example Child Focus, 116 000, in Belgium). It does not collect anything about
+child help line and the scam desk of your country. It does not collect anything about
 the child, and it is a setting, not an age check.
 
 ## Contact
 
-This is a student challenge project, not a published product. Questions go to the team through the challenge.
+Veto is a student project for the Sopra Steria International Student Challenge 2026–27. It is published free of charge
+in the Chrome Web Store and Firefox Add-ons by the student team that made it. Questions about this policy, or something Veto
+got wrong: open a report at https://github.com/samimshafayiucll/veto-231/issues (a public page: leave out names, addresses and
+order numbers), or use the support contact on Veto's store page.

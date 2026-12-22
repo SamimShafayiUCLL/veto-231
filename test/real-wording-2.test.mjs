@@ -68,5 +68,13 @@ test('held2: reported as is, with a floor a few points below the final result', 
   const human = tricks.filter((x) => x.c.labelBy === 'human');
   console.log('real wording 2, held2: tricks ' + line(tricks) + ' (human-labelled ' + line(human) + '), honest ' + line(honest) + ', honest with a severity-1 flag: ' + honest.filter((x) => x.sev1).length);
   assert.ok(tricks.filter((x) => x.ok).length >= 7, 'held2 tricks: ' + line(tricks));
+  // The site shows the first, frozen result ("Our weakest result"). Later rules may do better here, but these lines are no longer unseen, so the
+  // number on the site is not raised. It may never be better than what the engine does today.
+  const { realResults } = require(path.join(ROOT, 'data/real-results.js')), pub = realResults.sentences;
+  assert.deepEqual([pub.tricks, pub.byPerson, pub.honest], [tricks.length, human.length, honest.length], 'data/real-results.js: sentences');
+  for (const [name, said, now] of [['caught', pub.caught, tricks], ['byPersonCaught', pub.byPersonCaught, human], ['honestOk', pub.honestOk, honest]]) {
+    const n = now.filter((x) => x.ok).length;
+    assert.ok(n >= said, name + ': the site says ' + said + ', the engine now does ' + n);
+  }
   assert.ok(honest.filter((x) => x.ok).length >= 62, 'held2 honest: ' + line(honest));
 });

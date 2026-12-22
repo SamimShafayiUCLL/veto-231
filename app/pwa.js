@@ -3,7 +3,7 @@
       context, the top-level window (not a sandboxed, opaque-origin or embedded frame). Errors stay silent.
    2. Footer: an "Install Veto" button when the browser offers installation (beforeinstallprompt), an iOS hint
       (Share, then Add to Home Screen), and "Saved on this device" once the offline copy is complete.
-      These texts follow the Veto language setting (EN/NL/FR).
+      These texts follow the Veto language setting (EN/NL/FR/DE).
    3. Share target pickup: the service worker keeps a shared text/image in Cache Storage under a private per-share id and
       opens ./?share=<id>#messages (text) or ./?share=<id>#lens (image). Only an address that carries such an id makes this
       file touch the share cache; an ordinary launch never reads or deletes anything. It then moves that one share, once, into
@@ -196,16 +196,70 @@
     });
     nav.serviceWorker.addEventListener('controllerchange', function () {
       if (reloading || !updateAsked) return;
+      // they started typing, or walked into the pitch, while the new version was taking over: ask instead
+      if (autoUpdate && (used || inPitch(root.location.hash))) return;
       reloading = true;
       try { root.location.reload(); } catch (e) {}
     });
   }
   var updateAsked = false;
-  function applyUpdate() {
+  function applyUpdate(auto) {
     if (!waitingSW) return;
     updateAsked = true;
+    autoUpdate = auto === true;
     try { waitingSW.postMessage({ type: 'veto:skip-waiting' }); } catch (e) { updateAsked = false; }
   }
+
+  /* ---------------- switching over by itself ----------------
+     While the person has typed nothing and run nothing in this visit, a ready update is taken at the next page change
+     (a reload they do not notice). Never during the pitch, never while a text field holds something. Otherwise the
+     notice is shown near the top of the page as well as in the footer. */
+  var used = false, autoUpdate = false, heldBack = false;
+  function markUsed() { if (used) return; used = true; paintTop(); }
+  ['input', 'change', 'drop', 'paste'].forEach(function (name) { doc.addEventListener(name, markUsed, true); });
+  doc.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('button,input,select,textarea,label') : null;
+    if (t && t.closest('#view')) markUsed();
+  }, true);
+  function textHeld() {
+    return Array.prototype.some.call(doc.querySelectorAll('#view textarea, #view input'), function (f) {
+      return !f.readOnly && (f.tagName === 'TEXTAREA' || /^(text|search|url|email|tel)$/.test(f.type)) && !!String(f.value).trim();
+    });
+  }
+  function inPitch(address) { return /#\/?pitch\b/i.test(String(address || '')); }
+  // registered before the router's own listener, so the page being left is still there to look at
+  root.addEventListener('hashchange', function (e) {
+    heldBack = false;
+    if (!waitingSW) return;
+    settleTop();
+    if (used || inPitch(e.oldURL) || inPitch(root.location.hash)) return;
+    if (textHeld()) { heldBack = true; root.setTimeout(paintTop, 0); return; }
+    applyUpdate(true);
+  });
+
+  // The notice under the header. It first lies over the top of the page (nothing moves), and takes its own room at the
+  // next page change, when everything below is redrawn anyway.
+  var topBox = null;
+  function paintTop() {
+    var show = state.updateReady && (used || heldBack) && !inPitch(root.location.hash);
+    if (!show) { if (topBox) topBox.hidden = true; return; }
+    var view = doc.getElementById('view');
+    if (!view || !view.parentNode) return;
+    if (!topBox) {
+      topBox = doc.createElement('div');
+      topBox.id = 'veto-update-top'; topBox.className = 'pwa-top over';
+      topBox.setAttribute('data-veto-ignore', '');
+      topBox.innerHTML = '<div class="load-note" role="status"><div class="wrap"><p></p><button type="button" class="link"></button></div></div>';
+      topBox.querySelector('button').addEventListener('click', function () { applyUpdate(); });
+      view.parentNode.insertBefore(topBox, view);
+    }
+    var p = topBox.querySelector('p'), b = topBox.querySelector('button'), text = t('update');
+    if (p.textContent !== text) p.textContent = text;
+    b.textContent = t('updateBtn');
+    topBox.setAttribute('lang', lang());
+    topBox.hidden = false;
+  }
+  function settleTop() { if (topBox && !topBox.hidden) topBox.classList.remove('over'); }
 
   /* ---------------- install prompt ---------------- */
   root.addEventListener('beforeinstallprompt', function (e) {
@@ -236,6 +290,9 @@
 
   /* ---------------- footer UI ---------------- */
   var css = [
+    '.pwa-top[hidden]{display:none}',
+    '.pwa-top.over{position:relative;height:0;z-index:30}',
+    '.pwa-top.over .load-note{position:absolute;left:0;right:0;top:0}',
     '.pwa-row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 1em}',
     '.pwa-row[hidden],.pwa-row [hidden]{display:none}',
     '.pwa-row p{margin:0;display:flex;gap:6px;align-items:flex-start;font-size:14px;max-width:60ch}',
@@ -313,6 +370,7 @@
 
   function paint(focusAfterInstall) {
     hints = hints.filter(paintHint);
+    paintTop();
     if (!row) return;
     var l = lang();
     row.setAttribute('lang', l);
@@ -376,6 +434,12 @@
     } catch (e) { return ''; }
   }
 
+  // The address names a share that is gone (used, or older than 15 minutes): the message page says so.
+  function lostShare() {
+    cleanURL('');
+    V.pwa.shareLost = true;
+    try { root.dispatchEvent(new CustomEvent('veto:share-lost')); } catch (e) {}
+  }
   function pickUpShare() {
     // Validate the request first: an ordinary launch (no ?share=<id>) never opens, reads or deletes the share cache.
     var id = shareId();
@@ -401,13 +465,14 @@
         return Promise.all([cache.delete(textURL), cache.delete(imageURL)]).then(function () { return got; });
       });
     }).then(function (got) {
-      if (!got) { cleanURL(''); return null; }
+      if (!got) { lostShare(); return null; }
       var textObj = got[0], blob = got[1], headers = got[2];
       var at = (textObj && textObj.at) || (headers && Number(headers.get('x-veto-at'))) || 0;
-      if (!at || Date.now() - at > SHARE_MAX_AGE) { cleanURL(''); return null; }
+      if (!at || Date.now() - at > SHARE_MAX_AGE) { lostShare(); return null; }
       var text = textObj && typeof textObj.text === 'string' ? textObj.text : '';
       var image = blob && blob.size && /^image\//.test(blob.type) ? blob : null;
       if (!text && !image) { cleanURL(''); return null; }
+      used = true;
       var name = '';
       try { name = headers ? decodeURIComponent(headers.get('x-veto-name') || '') : ''; } catch (e) {}
       takeShare();   // a share still waiting from before is released first
@@ -437,6 +502,7 @@
     supported: supported,
     registration: registration,
     share: null,
+    shareLost: false,
     takeShare: takeShare,
     pickUpShare: pickUpShare,
     hint: hint,

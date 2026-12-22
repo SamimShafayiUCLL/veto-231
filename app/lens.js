@@ -21,10 +21,12 @@
   var STYLE_ID = 'veto-ln-style';
   var LANGS = ['en', 'nl', 'fr', 'de'];
   // No German language data is bundled (nothing may be fetched at run time), so German text is read with the English reader.
-  var TESS = { en: 'eng', nl: 'nld', fr: 'fra' };
+  // German has no reading data of its own here. The Dutch data knows ä, ö and ü and read our German sample word for word; only ß is missing.
+  var TESS = { en: 'eng', nl: 'nld', fr: 'fra', de: 'nld' };
   var LANG_NAME = { en: 'English', nl: 'Dutch', fr: 'French', de: 'German' };
   var LANG_OWN = { en: 'English', nl: 'Nederlands', fr: 'Français', de: 'Deutsch' };
   var MAX_PIXELS = 6e6;
+  var NO_READER = 'The text reader file vendor/ocr/tesseract.min.js could not be loaded.';
 
   /* Fictional screenshots shipped with the showcase (samples/). */
   var SAMPLES = [
@@ -32,6 +34,7 @@
     { id: 'game-store', file: 'samples/game-store.webp', name: 'Tidewild', what: 'Mobile game shop', lang: 'fr' },
     { id: 'wayline', file: 'samples/wayline.webp', name: 'Wayline', what: 'Bus booking with extras', lang: 'nl' },
     { id: 'nightreel', file: 'samples/nightreel.webp', name: 'Nightreel+', what: 'Streaming plans, fine print', lang: 'fr' },
+    { id: 'hampelmann', file: 'samples/hampelmann.webp', name: 'Hampelmann', what: 'Workout app, free week', lang: 'de' },
     { id: 'mira', file: 'samples/mira.webp', name: 'Mira', what: 'Companion app chat', lang: 'en' },
     { id: 'parcel', file: 'samples/parcel.webp', name: 'PakketPilot', what: 'Parcel fee page from a text', lang: 'nl' },
     { id: 'morning-ledger', file: 'samples/morning-ledger.webp', name: 'The Morning Ledger', what: 'News site cookie wall', lang: 'en' },
@@ -199,7 +202,7 @@
       s.src = at('vendor/ocr/tesseract.min.js');
       s.async = true;
       s.addEventListener('load', function () { root.Tesseract ? resolve(root.Tesseract) : reject(new Error('The text reader did not start.')); });
-      s.addEventListener('error', function () { tessLoading = null; reject(new Error('The text reader file vendor/ocr/tesseract.min.js could not be loaded.')); });
+      s.addEventListener('error', function () { tessLoading = null; reject(new Error(NO_READER)); });
       document.head.appendChild(s);
     });
     return tessLoading;
@@ -573,6 +576,7 @@
               LANGS.map(function (l) { return '<button type="button" data-v="' + l + '" lang="' + l + '">' + LANG_OWN[l] + '</button>'; }).join('') +
             '</div>' +
             '<span class="small ln-lang-note"></span>' +
+            '<p class="ln-again" hidden><button type="button" class="link" data-act="again">Read it again</button></p>' +
           '</div>' +
           (fileOK ? '' : '<p class="ln-err">This copy is opened from a file. Browsers do not allow the text reader to start a worker from a file, so the screenshot check needs the folder served over http, for example with <code>python -m http.server</code> in the showcase folder.</p>') +
         '</div>' +
@@ -623,9 +627,13 @@
       Array.prototype.forEach.call(listEl.querySelectorAll('.ln-sample'), function (b) {
         b.setAttribute('aria-pressed', String(b.getAttribute('data-sample') === state.sampleId));
       });
-      var names = langsFor().split('+').map(function (c) { return { eng: 'English', nld: 'Dutch', fra: 'French' }[c]; });
+      var german = state.textLang === 'de' || (state.textLang === 'auto' && (state.sampleId ? (SAMPLES.filter(function (x) { return x.id === state.sampleId; })[0] || {}).lang : lang) === 'de');
+      var names = langsFor().split('+').map(function (c) { return { eng: 'English', nld: german ? 'German' : 'Dutch', fra: 'French' }[c]; });
       langNote.textContent = 'Reads ' + names.join(' and ') + (state.textLang === 'auto' ? ' (your Veto language, or the sample’s, plus English).' : '.') +
-        ((state.textLang === 'de' || (state.textLang === 'auto' && lang === 'de' && !state.sampleId)) ? ' No German language data is bundled, so German text is read with the English reader: check umlauts against the image.' : '');
+        (german ? ' German is read with the Dutch letter data, which has ä, ö and ü but not ß.' : '');
+      // a result on screen was read with another choice: offer to read the same image again
+      var again = el.querySelector('.ln-again');
+      if (again) again.hidden = !(state.img && !state.running && state.readLangs && state.readLangs !== langsFor());
     }
 
     /* ----- worker ----- */
@@ -687,6 +695,7 @@
     function run(src, name, isObjectUrl) {
       if (!fileOK) { showError('The screenshot check needs the showcase served over http (see the note on the left).'); return; }
       var token = ++state.token;
+      state.readLangs = langsFor();
       if (state.running) killWorker();   // a newer image wins; recognition cannot be cancelled otherwise
       state.running = true;
       state.report = null; state.snapshot = null; state.marks = []; state.error = '';
@@ -695,6 +704,8 @@
       captEl.hidden = true;
       stageEl.innerHTML = '';
       showProgress('reading');
+      syncControls();
+      V.showResult(mainEl, { focus: false });   // the image and the progress line
       var t = { load: 0, ocr: 0, snap: 0, analyse: 0 }, prepared, words, t0, pass = 1;
       var stillMine = function () { return alive && token === state.token; };
 
@@ -702,11 +713,6 @@
         if (!stillMine()) return null;
         state.img = img;
         renderStage();
-        // One column (a phone): the image and the answer sit below the picker, so bring them into view.
-        if (root.matchMedia && root.matchMedia('(max-width: 900px)').matches) {
-          // The site bar hides itself on the way down, so the answer can start at the very top.
-          try { mainEl.scrollIntoView({ block: 'start', behavior: 'auto' }); } catch (e) { /* ignore */ }
-        }
         prepared = prepare(img.el, img.w, img.h);
         var langs = langsFor();
         progressCb = function (m) {
@@ -785,19 +791,31 @@
         state.running = false;
         renderStage();
         renderPanel(true);
+        syncControls();
+        V.showResult(sumEl.querySelector('.verdict'), { focus: true });
       }).catch(function (e) {
         if (!stillMine()) return;
         state.running = false;
         if (e && e.message === 'stopped') return;
         killWorker();
-        showError('Veto could not read this image: ' + (e && e.message ? e.message : String(e)));
+        var why = e && e.message ? e.message : String(e);
+        // the reader is fetched on first use: without a connection say what to do, not which file failed
+        var noReader = why === NO_READER || (root.navigator && root.navigator.onLine === false && !t.ocr);
+        showError(noReader ? 'The text reader is not on this device yet. Connect once to download the text reader, then try again.'
+          : 'Veto could not read this image: ' + why);
       });
     }
 
-    function showError(msg) {
+    function showError(msg, onLoad) {
       sumEl.innerHTML = '';
-      bodyEl.innerHTML = '<p class="ln-err" role="alert">' + esc(msg) + '</p>';
+      bodyEl.innerHTML = '<p class="ln-err" role="alert">' + esc(msg) + '</p>' + captionHTML();
       liveEl.textContent = '';
+      if (!onLoad) V.showResult(bodyEl.querySelector('.ln-err'), { focus: true });
+    }
+    // The words that came with a shared image are not part of the picture: show them, and offer to check them.
+    function captionHTML() {
+      return state.caption ? '<div data-veto-ignore><p class="small">The message that came with the image:</p><p class="q">' + esc(state.caption) + '</p>' +
+        '<p><button type="button" class="link" data-act="caption">Check this message</button></p></div>' : '';
     }
 
     /* ----- stage: image + overlay ----- */
@@ -854,7 +872,11 @@
     }
 
     /* ----- panel ----- */
+    // an image with another language or hardly any text on it: "could not judge", in the ink colour, never the green line
+    function unreadOf(r) { return r && r.unread && !(r.findings || []).length && !(r.truthGaps || []).length && V.UNREAD ? V.UNREAD[r.unread.why] : null; }
     function verdictHTML(report) {
+      var un = unreadOf(report);
+      if (un) return '<p class="verdict">' + esc(pick(un.title, lang)) + '</p>';
       var a = report.decision && report.decision.action || 'allow';
       var word = vt('card.verdict.' + a, lang, { allow: 'Nothing is pushing you here', flag: 'Look before you click', pause: 'Several tricks at once: slow down', block: 'Stopped' }[a]);
       return '<p class="verdict ' + (a === 'allow' ? 'good' : 'bad') + '">' + esc(word) + '</p>';
@@ -921,16 +943,18 @@
          the pause. On a phone this is what the person sees right after sharing a screenshot. */
       var sum = verdictHTML(r);
       var nAll = nF + (r.truthGaps ? r.truthGaps.length : 0);
-      sum += '<p>' + esc(nAll ? tr(nAll === 1 ? 'found1' : 'foundN', lang, { n: nAll }) : tr('none', lang)) + '</p>';
+      var un = unreadOf(r);
+      sum += '<p>' + esc(un ? pick(un.page, lang) : nAll ? tr(nAll === 1 ? 'found1' : 'foundN', lang, { n: nAll }) : tr('none', lang)) + '</p>';
+      if (nAll && r.unread && r.unread.why === 'language') sum += '<p class="small">' + esc(pick(V.UNREAD.more, lang)) + '</p>';
       var t = state.times || {};
-      if (snap.text.length < 20) sum += '<p class="ln-err">' + esc(tr('noText', lang)) + '</p>';
+      if (!un && snap.text.length < 20) sum += '<p class="ln-err">' + esc(tr('noText', lang)) + '</p>';
       sum += trueCostHTML(r);
       if (r.decision && r.decision.action === 'pause' && r.decision.pauseSeconds) {
         /* the same length the live pause counts down: the engine's wait, at most 20 s under 16 (core/veto-sensor.js pauseSecs) */
         var ps = Math.round(r.decision.pauseSeconds); if (settings.minor && ps > 20) ps = 20;
         sum += '<p>' + esc(tr('pause', lang, { s: ps })) + '</p>';
       }
-      sumEl.innerHTML = sum;
+      sumEl.innerHTML = sum + captionHTML();
       bindCalc(r);
       var h = '';
 
@@ -997,6 +1021,7 @@
     /* ----- inputs ----- */
     function takeFile(file) {
       if (!file) return;
+      state.caption = '';
       if (file.type && !/^image\//.test(file.type)) { showError('That file is not an image.'); return; }
       state.sampleId = null;
       syncControls();
@@ -1007,6 +1032,7 @@
     function takeSample(id) {
       var s = SAMPLES.filter(function (x) { return x.id === id; })[0];
       if (!s) return;
+      state.caption = '';
       state.sampleId = id;
       syncControls();
       revoke();
@@ -1053,13 +1079,29 @@
       state.token++; state.running = false;
       killWorker();   // Clear stops any recognition still running and frees the worker
       revoke();
-      state.img = null; state.snapshot = null; state.report = null; state.marks = []; state.sampleId = null;
+      state.img = null; state.snapshot = null; state.report = null; state.marks = []; state.sampleId = null; state.caption = '';
       stageEl.innerHTML = ''; captEl.hidden = true;
       sumEl.innerHTML = '';
       bodyEl.innerHTML = '<p class="ln-empty">Cleared. Nothing was kept.</p>';
       mainEl.classList.add('idle');
       liveEl.textContent = '';
       syncControls();
+      // the Clear button has just been hidden: keep the focus on what replaced it
+      var gone = bodyEl.querySelector('.ln-empty');
+      gone.setAttribute('tabindex', '-1'); gone.focus();
+    });
+    // cancelled on the whole page while this view is open: a file dropped beside the box must not leave the site
+    on(root, 'dragover', function (e) { e.preventDefault(); });
+    on(root, 'drop', function (e) { e.preventDefault(); });
+    on(el.querySelector('[data-act=again]'), 'click', function () {
+      if (!state.img) return;
+      run(state.img.el.src, state.name, false);
+    });
+    on(el, 'click', function (e) {
+      if (!(e.target.closest && e.target.closest('[data-act=caption]'))) return;
+      // the message check reads a shared text from here
+      try { root.sessionStorage.setItem('veto-share-text', state.caption); } catch (err) { /* blocked: it opens empty */ }
+      app.go('messages');
     });
     on(bodyEl, 'click', function (e) {
       var b = e.target.closest && e.target.closest('[data-show]');
@@ -1084,7 +1126,7 @@
     }
 
     syncControls();
-    if (!V.ocr || typeof V.analyze !== 'function') showError('The Veto engine or the OCR reader (core/veto-ocr.js) is not loaded.');
+    if (!V.ocr || typeof V.analyze !== 'function') showError('The Veto engine or the OCR reader (core/veto-ocr.js) is not loaded.', true);
 
     // A screenshot shared from another app (PWA share target, app/pwa.js): read it once, then forget it.
     function takeShared(sh) {
@@ -1093,7 +1135,9 @@
       var blob = got.image, file;
       try { file = new File([blob], got.imageName || 'Shared screenshot', { type: blob.type || 'image/png' }); }
       catch (e) { file = blob; }
+      var caption = String(got.text || '').trim();
       takeFile(file);
+      state.caption = caption;   // after takeFile: it clears the words of the previous image
     }
     if (V.pwa && typeof V.pwa.hint === 'function') V.pwa.hint($('#ln-share-hint'), 'screenshot');
     // app/pwa.js re-renders this view once the share is in place (V.app.go), so reading it on mount is enough.

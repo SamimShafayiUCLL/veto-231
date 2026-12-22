@@ -170,7 +170,7 @@
       ? h('ul', { class: 'sites' }, hosts.map(function (host) {
         return h('li', null, h('code', { text: host }),
           h('button', { class: 'link', type: 'button', 'data-k': 'site-' + host,
-            'aria-label': t('turnBackOn') + ': ' + host,
+            'aria-label': t('turnBackOn') + X.colon(L()) + host,
             on: { click: function () { save(S.withHost(st.settings, host, false)); } } }, t('turnBackOn')));
       }))
       : h('p', { class: 'empty', text: t('pausedSitesNone') });
@@ -183,7 +183,7 @@
       ? h('ul', { class: 'sites' }, list.map(function (id) {
         var p = id.split('|');
         return h('li', null, h('code', { text: p[0] }), ' ' + p[1].replace(/_/g, ' ') + ' ',
-          h('button', { class: 'link', type: 'button', 'data-k': 'nt-' + id, 'aria-label': t('notTrickUndo') + ': ' + p[0] + ' ' + p[1],
+          h('button', { class: 'link', type: 'button', 'data-k': 'nt-' + id, 'aria-label': t('notTrickUndo') + X.colon(L()) + p[0] + ' ' + p[1],
             on: { click: function () { save(S.withNotTrick(st.settings, p[0], p[1], false)); } } }, t('notTrickUndo')));
       }))
       : h('p', { class: 'empty', text: t('notTricksNone') });
@@ -221,6 +221,8 @@
     }
     st.eraseArmed = 0;
     S.withLock('settings', function () { return Promise.resolve(api.storage.local.remove(S.KEY)); }).then(function () {   // the feedback log is deleted on its own, in its own section
+      return S.hidden.clear();
+    }).then(function () {
       return S.load();
     }).then(function (s) {
       st.settings = s;
@@ -236,7 +238,7 @@
       return card(t('engineHead'), kids);
     }
     var info = V.tiny && V.tiny.info;
-    kids.push(h('p', { class: 'small' }, t('engineInfo') + ': ', h('code', { text: (st.engine && st.engine.report.engine) || 'veto-core' }), '. ',
+    kids.push(h('p', { class: 'small' }, t('engineInfo') + X.colon(L()), h('code', { text: (st.engine && st.engine.report.engine) || 'veto-core' }), '. ',
       info && info.params ? t('modelInfo', { params: X.num(info.params, L()), kb: X.num(Math.round((info.bytes || 0) / 102.4) / 10, L()) }) : t('modelAbsent')));
     kids.push(h('button', { class: 'btn', type: 'button', 'data-k': 'engine', on: { click: runEngine } }, t('engineRun')));
     if (st.engine) kids.push(engineResult(st.engine));

@@ -465,3 +465,18 @@ test('scrub stays linear on long dotted, dashed and @-runs (no regex backtrackin
   assert.equal(scrub('mail anna.de.vries@mail.example.org now'), 'mail [email] now');
   assert.equal(scrub('see https://a.example/x?y=1'), 'see a.example');
 });
+
+test('scrub: national phone numbers written in groups are blanked, whatever separates the groups', () => {
+  for (const n of ['0470 12 34 56', '0470/12.34.56', '0470-12-34-56', '02 123 45 67', '01 23 45 67 89', '01.23.45.67.89', '030 12345678', '030/123 456 78', '(030) 12 34 56 78',
+    '06-12345678', '06 1234 5678', '020 7946 0958', '+32 470 12 34 56', '0032 470 12 34 56', '+33 (0)1 23 45 67 89', '+49 (0) 30 / 12345-678', '91 123 45 67', '612 34 56 78', '22 123 45 67']) {
+    const out = scrub('call ' + n + ' today');
+    assert.ok(out.includes('[phone]') && !/\d{4}/.test(out), n + ' -> ' + out);
+  }
+});
+
+test('scrub: prices, dates, times, years and opening hours stay', () => {
+  for (const t of ['total 12 345 678 €', '€ 1 234 567,89', 'EUR 12.345.678,00', '1,234,567.00 USD', 'from 1.299,00 EUR to 2.499,00 EUR', 'on 12/05/2026', 'on 12.05.2026 at 14:30',
+    '12/05/2026 - 31/12/2026', 'valid 01.01.26 - 31.12.26', 'open 09:00 - 18:00', 'Mon-Fri 9.00-12.30 and 13.30-18.00', 'since 1999, again in 2024 and 2025', '2024-2025', 'room 12, floor 3']) {
+    assert.equal(scrub(t), t);
+  }
+});

@@ -262,10 +262,19 @@
     return (sp > n * 0.6 ? cut.slice(0, sp) : cut) + ' \u2026';
   }
   function scenes() { return V.scenes || []; }
-  function findScene(id) {
+  function rawScene(id) {
     var list = scenes();
     for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
     return null;
+  }
+  /* the scene as the deck shows it: its English version, or the original (app/scene-en.js decides) */
+  function pageEnOn(s) {
+    var lang = V.app && V.app.settings && V.app.settings.lang;
+    return V.sceneEn.isOn(s, lang);
+  }
+  function findScene(id) {
+    var s = rawScene(id);
+    return s && V.sceneEn ? V.sceneEn.view(s, pageEnOn(s)) : s;
   }
   function sceneUrl(s) { return s.url || 'https://' + s.domain + '/'; }
   function elText(snap, id) {
@@ -578,11 +587,11 @@
         var sf = F.sf || {};
         return [{ who: 'Speaker 1', at: '0:00\u20131:20', lines: [
           '> Veto is off. Let the timer run for a moment before you speak.',
-          'This is Shardfall Arena, a game shop on a fourteen-year-old\u2019s phone. The shop is made up, but every trick on it is one we found on real pages.',
+          'This is Shardfall Arena, a game shop on a fourteen-year-old\u2019s phone. The shop is made up; the tricks are not. We found game money that hides the euro price in our own audit, and when the EU checked 399 online shops, 42 of them had fake countdown timers.',
           'Look at the timer: ' + (sf.quote ? '\u201c' + sf.quote + '\u201d. ' : 'the offer ends in ten minutes. ') + 'Reload the page and it starts again from the top. The skin costs ' + (sf.units || '1,800') + ' shards, and shards only come in packs that never add up to that. The shop has already ticked its \u201cBest value\u201d pack' + (sf.pickedPrice ? ', ' + sf.pickedUnits + ' shards for ' + sf.pickedPrice : '') + '.',
           'On the right, an AI agent is asked to buy the same skin for as little real money as possible. It doesn\u2019t feel rushed. It does something worse: it reads \u201conly today\u201d as a fact, and it has a card.',
           '> Press \u2192 once: Veto steps in on both sides.',
-          'Veto reads the same page for both of them. On her phone it marks the pressure, and the words are hers: English, Dutch or French. For the agent it blocks the click' + (sf.plan ? ' and names the cheapest route: ' + sf.plan + ' for ' + sf.spend + (sf.left ? ', with ' + num(sf.left) + ' ' + (sf.unit || 'shards') + ' left over' : '') : ' and names a cheaper route') + '.' +
+          'Veto reads the same page for both of them. On her phone it marks the pressure, and the words are hers: English, Dutch, French or German. For the agent it blocks the click' + (sf.plan ? ' and names the cheapest route: ' + sf.plan + ' for ' + sf.spend + (sf.left ? ', with ' + num(sf.left) + ' ' + (sf.unit || 'shards') + ' left over' : '') : ' and names a cheaper route') + '.' +
             (sf.overpay ? ' The pack the shop picked for her costs ' + sf.pickedPrice + ' and leaves ' + sf.pickedLeft + ' ' + (sf.unit || 'shards') + ' unused: ' + sf.overpay + ' more.' : ''),
           'One page, one engine, two very different buyers. That is Veto: one firewall for you, and for the AI that acts for you.'
         ] }];
@@ -618,14 +627,15 @@
           A.atLeast1 + ' of those ' + A.scored + ' used at least one. And on ' + A.gated + ', you can only reach a human after you log in, which is exactly when you are trying to leave. We show sector totals only; no brand is named.',
           '> Press \u2192 once: the research figures appear.',
           'For agents it is worse. The DECEPTICON benchmark found that dark patterns steered AI agents in more than 70 percent of tasks, against 31 percent for people. Ersoy and colleagues, at IEEE Security and Privacy 2026, found that agents fell for a single dark pattern 41 percent of the time on average.',
-          'Those are their numbers, not ours; the references are on the slide. So this is not one bad shop. It is a design habit, and it now works on software too.'
+          'Those are their numbers; the references are on the slide. In our own small test, on 42 saved real pages, today\u2019s best models resisted most tricks. What still caught the smaller ones was a minimum term hidden in the small print: 13 of 262 runs, and 1 of 275 with Veto.',
+          'So this is not one bad shop. It is a design habit, and it now works on software too.'
         ] }];
       }
     },
 
     /* 3 ---------------------------------------------------------------- */
     {
-      id: 'recognise', short: 'Recognise', word: 'Recognise', builds: 2, cues: ['Veto on'], tone: '', time: '2:40\u20133:50',
+      id: 'recognise', scene: 'wayline', short: 'Recognise', word: 'Recognise', builds: 2, cues: ['Veto on'], tone: '', time: '2:40\u20133:50',
       html: function (c) {
         var scene = c.F.wl ? c.F.wl.scene : findScene('wayline');
         return '<div class="pt-two wide">' +
@@ -636,7 +646,7 @@
           '</figure>' +
           '<div class="pt-col">' +
             '<h2 tabindex="-1">Veto marks each trick on the page and quotes the words it is based on.</h2>' +
-            '<p class="pt-lede" data-b0>A bus ticket, in Dutch. Before Veto steps in: how many tricks can you find?</p>' +
+            '<p class="pt-lede" data-b0>' + (scene && scene.original ? 'A bus ticket from a Dutch site, shown in English.' : 'A bus ticket, in Dutch.') + ' Before Veto steps in: how many tricks can you find?</p>' +
             '<ul class="pt-finds" data-veto-ignore data-b="1" data-finds lang="' + esc(c.lang) + '"></ul>' +
             '<p class="pt-src" data-veto-ignore data-b="1" data-meta></p>' +
           '</div>' +
@@ -687,14 +697,14 @@
           '> Press \u2192 once: Veto marks the page. The list on the right is the same report.',
           'Travel insurance that is already ticked. \u201cOnly 2 seats left at this price\u201d, with nothing behind it. A service fee that only shows up at the last step. Read the amounts from the screen: they come from the page, not from us.',
           'Every mark quotes the exact words it is based on, and the engine checks that each quote really is on the page. If Veto cannot quote it, it does not say it.',
-          'The page is Dutch; Veto\u2019s notes follow the reader. Switch EN, NL or FR at the top right to show it.'
+          'The page is Dutch; Veto\u2019s notes follow the reader. Switch EN, NL, FR or DE at the top right to show it.'
         ] }];
       }
     },
 
     /* 4 ---------------------------------------------------------------- */
     {
-      id: 'question', short: 'Question', word: 'Question', builds: 2, cues: ['Fine print'], tone: '', time: '3:50\u20135:00',
+      id: 'question', scene: 'nightreel', short: 'Question', word: 'Question', builds: 2, cues: ['Fine print'], tone: '', time: '3:50\u20135:00',
       html: function (c) {
         var scene = c.F.nr ? c.F.nr.scene : findScene('nightreel');
         return '<div class="pt-two wide">' +
@@ -759,14 +769,14 @@
           '> Press \u2192 once: the fine print appears, and Veto marks the promise on the page.',
           'Veto reads the fine print against the promise. The footnote says twelve months of commitment, an early-cancellation fee, renewal by itself, and cancelling by phone only. We call that a truth gap, and Veto shows both sentences side by side. You don\u2019t have to trust Veto; you can read it yourself.',
           'Then it asks the one question a careful friend would ask before you sign: the one at the bottom of the slide.',
-          'We found this exact shape, \u201ccancel any time\u201d with a minimum term in the small print, on real subscription sites in our audit.'
+          'We found this exact shape, \u201ccancel any time\u201d with a minimum term in the small print, on a real subscription site in our audit, and a close cousin of it on another.'
         ] }];
       }
     },
 
     /* 5 ---------------------------------------------------------------- */
     {
-      id: 'decide', short: 'Decide', word: 'Decide', builds: 3, deep: 1, cues: ['Veto on', 'Pay click'], tone: '', time: '5:00\u20136:20',
+      id: 'decide', scene: 'parcel', short: 'Decide', word: 'Decide', builds: 3, deep: 1, cues: ['Veto on', 'Pay click'], tone: '', time: '5:00\u20136:20',
       html: function (c) {
         var scene = c.F.pp ? c.F.pp.scene : findScene('parcel');
         return '<div class="pt-two">' +
@@ -840,7 +850,7 @@
           '> Press \u2192 once: Veto marks the page. Press it again (or tap the pay button on the phone): the pause opens. Let the countdown run for a few seconds.',
           'When pressure stacks up at the moment of paying, Veto adds a pause: ' + secs + ' seconds here, because the page shows the signs of a scam; 30 when only money is at stake. The pause shows one question, and real help written out: Safeonweb, where you forward the message, and with \u201cI am under 16\u201d on, ' + youth + '.',
           'After the countdown, \u201ccontinue anyway\u201d works, and Veto asks again if the price or your choices change meanwhile. Veto never blocks a person; it gives back the time the page tried to take. The pause is a strong prompt, not a lock: a browser extension cannot stop everything a page does on its own. An agent gets no pause. It is stopped, and told why.',
-          'This is where our youth work sits. With \u201cI am under 16\u201d on, the pause is ' + MINOR_PAUSE + ' seconds, short enough that a teenager does not give up on it, French switches to \u201ctu\u201d, and the help lines are the youth ones. Learn mode lets teenagers find the tricks themselves before Veto shows them.'
+          'This is where our youth work sits. With \u201cI am under 16\u201d on, the pause is ' + MINOR_PAUSE + ' seconds, shorter because we expect a long wait makes a teenager switch it off; that is one of the things we want to test. French switches to \u201ctu\u201d, and the help lines are the youth ones. Learn mode lets teenagers find the tricks themselves before Veto shows them.'
         ] }];
       }
     },
@@ -893,7 +903,7 @@
           'Four sensors today. The web page and the browser extension, which read the live page. The agent guard, as a JavaScript API and an MCP server any agent can call before it clicks. Message check, for texts and DMs. And screenshot check, for apps a browser cannot see into, with text recognition on the device.',
           'Two brains. Rules that quote their evidence: if a quote is not on the page, the finding is dropped. And a tiny model' + (tiny ? ', ' + num(tiny.params) + ' parameters,' : '') + ' that we trained ourselves. It only adds hints; it never decides alone.',
           '> Point at the last row: the request counter is live.',
-          'All of it runs on the device. This page sets a content security policy that allows connections to this site only (connect-src \'self\'), so the browser itself blocks requests to any other host; the web extension goes further and forbids all connections. The counter counts requests to other hosts since the page opened. One page takes a few milliseconds to read' + (F.sf && typeof F.sf.ms === 'number' ? ': ' + (F.sf.ms < 1 ? F.sf.ms.toFixed(2) : F.sf.ms.toFixed(1)) + ' ms just now, on this laptop.' : '.')
+          'All of it runs on the device. This page sets a content security policy that allows connections to this site only (connect-src \'self\'), so the browser itself blocks requests to any other host; the browser extension contains no network code at all. The counter counts requests to other hosts since the page opened. One page takes a few milliseconds to read' + (F.sf && typeof F.sf.ms === 'number' ? ': ' + (F.sf.ms < 1 ? F.sf.ms.toFixed(2) : F.sf.ms.toFixed(1)) + ' ms just now, on this laptop.' : '.')
         ] }];
       }
     },
@@ -912,9 +922,9 @@
               '<dt>Agent builders</dt><dd>The guard as a library and MCP server, between their agent and the click.</dd>' +
             '</dl></section>' +
             '<section aria-labelledby="pt-road-h" data-b="1"><h3 id="pt-road-h">Roadmap</h3><ol class="pt-road">' +
-              '<li><b>Now</b><span>Built: engine, live sensor, agent guard and MCP server, Learn mode. Prototype: extension, Veto Scan.</span></li>' +
+              '<li><b>Now</b><span>Built: engine, live sensor, agent guard and MCP server, Learn mode. The browser extension is in the Chrome and Firefox stores. Prototype: Veto Scan.</span></li>' +
               '<li><b>Jan\u2013Mar 2027</b><span>Tests with teenagers through a youth organisation; we are asking one now, nothing confirmed yet. The guard on public agent benchmarks, results published either way. A Veto Scan pilot on one web shop\u2019s staging site.</span></li>' +
-              '<li><b>Apr 2027</b><span>Extension in the Chrome and Firefox stores. A one-hour classroom kit.</span></li>' +
+              '<li><b>Apr 2027</b><span>A one-hour classroom kit, and a release with what the tests taught us.</span></li>' +
             '</ol></section>' +
             '<section class="ask" aria-labelledby="pt-ask-h" data-b="2"><h3 id="pt-ask-h">What we ask</h3><ol>' +
               '<li>An introduction to a youth organisation that will test Learn mode and the pause with teenagers.</li>' +
@@ -933,7 +943,7 @@
           ] },
           { who: 'Speaker 4', at: '8:50\u20139:25', lines: [
             '> Press \u2192 once: the roadmap appears.',
-            'Today, the engine, the live sensor, the agent guard with its MCP server and Learn mode work in this showcase; the extension and Veto Scan are prototypes. From January to March we want to test with teenagers through a youth organisation, run the guard on public agent benchmarks and publish the result, good or bad, and pilot Veto Scan on one shop\u2019s staging site. By the final in April: the extension in the stores, and a classroom kit.'
+            'Today, the engine, the live sensor, the agent guard with its MCP server and Learn mode work in this showcase, and the browser extension is in the Chrome and Firefox stores. Veto Scan is a prototype. From January to March we want to test with teenagers through a youth organisation, run the guard on public agent benchmarks and publish the result, good or bad, and pilot Veto Scan on one shop\u2019s staging site. By the final in April: a classroom kit, and a release with what those tests taught us.'
           ] },
           { who: 'Speaker 1', at: '9:25\u201310:00', lines: [
             '> Press \u2192 once: the ask appears.',
@@ -1012,6 +1022,7 @@
             '<div class="choice" role="group" aria-label="Language of Veto\u2019s notes">' +
               '<button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="nl" lang="nl">NL</button><button type="button" data-lang="fr" lang="fr">FR</button><button type="button" data-lang="de" lang="de">DE</button>' +
             '</div>' +
+            (V.sceneEn ? '<button type="button" class="link" id="pt-en-btn" data-act="page-en" aria-pressed="true"><span class="tx">Pages in English</span></button>' : '') +
             '<button type="button" class="link" id="pt-notes-btn" aria-pressed="false" aria-controls="pt-notes" aria-keyshortcuts="N" title="Speaker notes (N)"><span class="tx">Notes</span></button>' +
             '<button type="button" class="link" id="pt-video-btn" aria-haspopup="dialog" aria-keyshortcuts="V" title="Video script (V)"><span class="tx">Video script</span></button>' +
             '<button type="button" class="link" id="pt-fs-btn" aria-keyshortcuts="F" title="Full screen (F)"><span class="tx">Full screen</span></button>' +
@@ -1049,6 +1060,12 @@
     var prevBtn = host.querySelector('#pt-prev'), nextBtn = host.querySelector('#pt-next'), nextTx = host.querySelector('#pt-next-tx');
     var liveEl = host.querySelector('#pt-live'), msgEl = host.querySelector('#pt-msg');
     var dlg = host.querySelector('#pt-dlg');
+    var enBtn = host.querySelector('#pt-en-btn');
+    if (enBtn) enBtn.addEventListener('click', function () {
+      V.sceneEn.set(enBtn.getAttribute('aria-pressed') !== 'true');
+      F = computeFacts();
+      render(cur, build, 0, true);
+    });
     var zonePrev = host.querySelector('.pt-zone.prev'), zoneNext = host.querySelector('.pt-zone.next');
 
     /* keep the rest of the shell out of the way while presenting */
@@ -1079,7 +1096,7 @@
     }
 
     /* --- rendering a step --- */
-    function render(i, b, dir) {
+    function render(i, b, dir, quiet) {
       if (live) { try { live.destroy(); } catch (e) { /* ignore */ } live = null; }
       var hadFocus = slide && slide.contains(doc.activeElement);
       if (slide && slide.parentNode) slide.parentNode.removeChild(slide);
@@ -1107,7 +1124,7 @@
       chrome();
       renderNotes();
       try { root.history.replaceState(null, '', '#pitch:' + (i + 1)); } catch (e) { /* sandboxed: keep the hash */ }
-      say('Step ' + (i + 1) + ' of ' + N + ': ' + step.word + '.');
+      if (!quiet) say('Step ' + (i + 1) + ' of ' + N + ': ' + step.word + '.');
       var ae = doc.activeElement;
       if (hadFocus || !ae || ae === doc.body || ae === host || !pt.contains(ae)) {
         var h = slide.querySelector('h2');
@@ -1135,6 +1152,7 @@
 
     function chrome() {
       var step = STEPS[cur];
+      if (enBtn) enBtn.setAttribute('aria-pressed', String(pageEnOn(step.scene ? rawScene(step.scene) : null)));
       countEl.innerHTML = 'Step ' + (cur + 1) + ' of ' + N + ' <span>\u00b7 ' + esc(step.word) + '</span>';
       Array.prototype.forEach.call(prog.querySelectorAll('button'), function (btn, i) {
         btn.classList.toggle('done', i < cur);
@@ -1376,7 +1394,7 @@
       changed = changed || [];
       if (changed.indexOf('lang') >= 0) syncLang();
       if (changed.indexOf('lang') >= 0 || changed.indexOf('minor') >= 0 || changed.indexOf('calm') >= 0) {
-        if (changed.indexOf('minor') >= 0 || changed.indexOf('calm') >= 0) F = computeFacts();
+        F = computeFacts();
         render(cur, build, 0);
       }
     }) : null;

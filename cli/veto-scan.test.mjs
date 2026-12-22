@@ -19,7 +19,7 @@ const haveCore = fs.existsSync(path.join(CORE, 'veto-core.js')) && fs.existsSync
 const run = (...args) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
 
 test('parseArgs: defaults, long, short and inline forms', () => {
-  assert.deepEqual(parseArgs(['a.html']), { format: 'text', failOn: null, lang: 'en', minor: false, color: null, help: false, version: false, label: false, business: null, verifyLabel: null, paths: ['a.html'] });
+  assert.deepEqual(parseArgs(['a.html']), { format: 'text', failOn: null, lang: 'en', minor: false, platform: false, country: null, color: null, help: false, version: false, label: false, business: null, verifyLabel: null, paths: ['a.html'] });
   const lb = parseArgs(['--label', '--business', 'Hollowfern', '--verify-label=pub.json', 'x.html']);
   assert.equal(lb.label, true); assert.equal(lb.business, 'Hollowfern'); assert.equal(lb.verifyLabel, 'pub.json'); assert.deepEqual(lb.paths, ['x.html']);
   assert.throws(() => parseArgs(['--verify-label']), /needs a value/);

@@ -1,10 +1,11 @@
 # Example GitHub Actions workflow: scan every built page on each pull request.
-# Copy to .github/workflows/veto-scan.yml in a repository that contains the Veto
-# showcase folders cli/, core/ and app/scan.js (adjust the paths if you vendor them elsewhere).
+# Copy to .github/workflows/veto-scan.yml in your own repository. It fetches Veto from
+# https://github.com/SamimShafayiUCLL/veto-231 at one pinned commit, outside your checkout.
 #
 # What it does
 #   1. builds your site into ./dist (replace the build step with your own)
-#   2. fails the check when any page reaches pressure level "high"
+#   2. fails the check when any page reaches pressure level "high" (exit code 1), or when a page
+#      could not be read or Veto could not be fetched (exit code 2)
 #   3. writes a Markdown report to the job summary, also when step 2 failed
 #
 # Privacy: the scan runs on the runner, offline. No page content is sent anywhere.
@@ -36,9 +37,20 @@ jobs:
       - name: Build the site
         run: npm ci && npm run build   # your own build; must produce ./dist
 
+      - name: Fetch Veto
+        id: veto
+        env:
+          VETO_COMMIT: 0bc99c21be8d3afd6bcf321da8271f2844be9b67   # move this on purpose, after reading what changed
+        run: |
+          dir="$RUNNER_TEMP/veto"
+          git init -q "$dir"
+          git -C "$dir" fetch -q --depth 1 https://github.com/SamimShafayiUCLL/veto-231.git "$VETO_COMMIT" && git -C "$dir" checkout -q FETCH_HEAD && test -f "$dir/cli/veto-scan.mjs" ||
+            { echo "::error::Veto could not be fetched, so no page was scanned. This is a setup failure, not a finding."; exit 2; }
+          echo "VETO=$dir/cli/veto-scan.mjs" >> "$GITHUB_ENV"
+
       - name: Veto scan (fails on high pressure)
-        run: node cli/veto-scan.mjs ./dist --fail-on high
+        run: node "$VETO" ./dist --fail-on high
 
       - name: Veto report in the job summary
-        if: always()
-        run: node cli/veto-scan.mjs ./dist --format md >> "$GITHUB_STEP_SUMMARY"
+        if: always() && steps.veto.outcome == 'success'
+        run: node "$VETO" ./dist --format md >> "$GITHUB_STEP_SUMMARY"

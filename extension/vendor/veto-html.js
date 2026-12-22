@@ -34,10 +34,11 @@
   const VOID = set('area base br col embed hr img input link meta param source track wbr');
   const RAW = set('script style textarea title');
   const SKIP = set('script style noscript template svg head iframe object canvas audio video map datalist');
-  const INLINE = set('a abbr b bdi bdo cite code data dfn em i kbd mark q s samp small span strong sub sup time u var label font del ins');
+  const INLINE = set('a abbr b bdi bdo cite code data dfn em i kbd mark q s samp small span strong sub sup time u var label font del ins strike');
   // Inline tags join their neighbours the way the browser's text does: no space of their own, so "<span>Bu</span>y $90" reads "Buy $90" and
-  // "moment<sup>*</sup>" reads "moment*". A space is read at a block boundary, where the source has whitespace, and (joinGap) only at a join
-  // that cannot sit inside a word or a number: a lower-case letter into a capital, or a letter into a digit, as in "<b>Adulte</b><span>24 €</span>".
+  // "moment<sup>*</sup>" reads "moment*". A space is read at a block boundary, where the source has whitespace, and (util.boxGap, shared with the
+  // live reader) only at a join that cannot sit inside a word or a number, as in "<b>Adulte</b><span>24 €</span>". Raised digits (<sup>) are read
+  // as cents or a footnote mark (util.raisedText), never as more digits of the number before them.
   const CLOSES = {   // opening <key> implicitly closes an open <value>
     li: set('li'), option: set('option'), optgroup: set('option optgroup'), tr: set('tr td th'), td: set('td th'), th: set('td th'),
     dt: set('dt dd'), dd: set('dt dd'), thead: set('tr td th'), tbody: set('tr td th thead'), tfoot: set('tr td th tbody')
@@ -80,23 +81,17 @@
       if (body[0] === '#') {
         const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
         if (!(code > 0) || code > 0x10ffff) return all;
-        if (code === 160 || code === 8239 || code === 8201) return ' ';
+        if (code === 160 || code === 8239 || code === 8201 || code === 8194) return ' ';
         try { return String.fromCodePoint(code); } catch (e) { return all; }
       }
       return Object.prototype.hasOwnProperty.call(ENT, body) ? ENT[body] : all;
     });
   }
-  /** The separator between two inline boxes: nothing, unless the join cannot be inside a word or a number. */
-  function joinGap(buf, next) {
-    if (!buf || !next) return '';
-    const a = buf[buf.length - 1], b = next[0];
-    if (/\s/.test(a) || /\s/.test(b)) return '';
-    if (/\p{Ll}/u.test(a) && /\p{Lu}/u.test(b)) return ' ';       // "an" + "Dès"
-    if ((/\p{L}/u.test(a) && /\d/.test(b)) || (/\d/.test(a) && /\p{L}/u.test(b))) return ' ';   // "Adulte" + "24"
-    if ((a === '.' && /\p{Lu}/u.test(b)) || (/[,;:!?]/.test(a) && /\p{L}/u.test(b))) return ' ';   // "price." + "Cancel"; not "9" + ",99", "1." + "5" or "shop." + "example"
-    return '';
-  }
-  const collapse = function (s) { return s.replace(/[\uE000-\uF8FF]/g, ' ').replace(/[\s   ]+/g, ' ').trim(); };
+  // U+2002 is the box mark util.boxGap writes between two boxes whose digits are not one number, so it is the one space kept as it is.
+  const collapse = function (s) { return s.replace(/[\uE000-\uF8FF]/g, ' ').replace(/[^\S\u2002]+/g, ' ').replace(/ ?\u2002[ \u2002]*/g, '\u2002').trim(); };
+  const RE_HARD_SPACE = /&nbsp;|&thinsp;|&#(?:160|8239|8201);|&#x(?:a0|202f|2009);|[\u00a0\u202f\u2009]/i;
+  /** A text node as words: entities decoded, and nothing in it that could pass for one of the reader's own marks. */
+  function wordsOf(raw) { return decode(raw).replace(/[\u0002-\u0004\u2002]/g, ' '); }
 
   // ---- tokenizer + tree ------------------------------------------------------------------------------------------
   function parseAttrs(src) {
@@ -252,30 +247,117 @@
     return false;
   }
 
-  /** textContent of a node as a visitor would read it once it is on screen (hidden descendants left out). */
-  function textOf(node, includeHidden) {
-    let out = '', gap = false;
+  // ---- crossed out, raised --------------------------------------------------------------------------------------------------
+  const RE_STRUCK_CLASS = /(?:^|\s)(?:line-through|strikethrough|strike-through)(?:\s|$)/i;
+  function isStruck(node) {
+    if (node.tag === 's' || node.tag === 'del' || node.tag === 'strike') return true;
+    const a = node.attrs;
+    if (!a || (!a.class && !a.style)) return false;
+    return RE_STRUCK_CLASS.test(a.class || '') || /text-decoration(?:-line)?\s*:[^;]*line-through/i.test(a.style || '');
+  }
+  function hasStruck(node) {
+    if (node.text !== undefined) return false;
+    if (isStruck(node)) return true;
+    for (let i = 0; i < node.children.length; i++) if (hasStruck(node.children[i])) return true;
+    return false;
+  }
+  function isRaised(node) {
+    return node.tag === 'sup' || (!!INLINE[node.tag] && /vertical-align\s*:\s*(?:super|text-top)/i.test((node.attrs && node.attrs.style) || ''));
+  }
+  // A raised number that is a link, or says it is a note, is a footnote mark, never cents.
+  const RE_NOTE_HINT = /foot|note|(?:^|[\s_-])(?:fn|ref)(?:$|[\s_\-\d])/i;
+  function isNote(node) {
+    for (let p = node; p && p.tag !== '#root'; p = p.parent) {
+      if (p.tag === 'a' && /^#/.test(p.attrs.href || '')) return true;
+      if (p !== node) continue;
+      const a = p.attrs;
+      if (RE_NOTE_HINT.test([a.class, a.id, a.role].filter(Boolean).join(' '))) return true;
+    }
+    return (function inside(nd) { return nd.text === undefined && (nd.tag === 'a' || nd.children.some(inside)); })(node);
+  }
+  function rawText(node) {
+    let t = '';
+    (function walk(nd) { if (nd.text !== undefined) { t += wordsOf(nd.text); return; } if (!SKIP[nd.tag]) for (let i = 0; i < nd.children.length && t.length < 40; i++) walk(nd.children[i]); })(node);
+    return t.trim();
+  }
+
+  // ---- words put together ---------------------------------------------------------------------------------------------------
+  // A writer collects words as the eye reads them: what lies between two pieces (an element edge, a box, only white space) decides
+  // whether they need a space, or the box mark that keeps a count in one box from becoming thousands of the price in the next.
+  // The words are kept as pieces, and the last few are put together when they are needed: reading the end of one long growing string on
+  // every append makes the reader slow down with the length of the page. (A writer is made for every element, so its methods live on the prototype.)
+  function Writer() { this.parts = []; this.edge = null; }
+  Writer.prototype = {
+    push: function (s) { this.parts.push(s); },
+    tail: function () {
+      let t = '';
+      for (let i = this.parts.length - 1; i >= 0 && t.length < 96; i--) t = this.parts[i] + t;
+      if (t.length > 96) t = t.slice(-96);
+      return t.indexOf('\u0003') < 0 && t.indexOf('\u0004') < 0 ? t : t.replace(/[\u0003\u0004]/g, '');
+    },
+    trimEnd: function () {
+      const p = this.parts;
+      while (p.length && !/\S/.test(p[p.length - 1])) p.pop();
+      if (p.length) p[p.length - 1] = p[p.length - 1].replace(/\s+(?=[\u0003\u0004]*$)/, '');
+    },
+    note: function (k) { if (!this.edge) this.edge = { el: false, block: false, spaced: false, hard: false }; this.edge[k] = true; },
+    has: function () { return this.parts.length > 0; },
+    take: function () { const s = this.parts.join(''); this.parts = []; return s; },
+    element: function () { this.note('el'); },
+    block: function () { this.note('block'); this.push(' '); },
+    space: function () { this.push(' '); },
+    spaced: function () { return !!this.edge && this.edge.spaced; },
+    /** A text node; struck: it is crossed out (the live marks around it become ranges when the text is put together). */
+    text: function (raw, struck) {
+      let t = wordsOf(raw);
+      if (!/\S/.test(t)) { this.note('spaced'); if (RE_HARD_SPACE.test(raw)) this.note('hard'); this.push(t); return; }
+      if (this.edge) {
+        const u = coreUtil();
+        const sep = u && u.boxGap ? u.boxGap(this.tail(), t, this.edge) : '';
+        if (sep === '\u2002') { this.trimEnd(); t = t.replace(/^\s+/, ''); }
+        if (sep) this.push(sep);
+        this.edge = null;
+      }
+      this.push(struck ? t.replace(/^(\s*)([\s\S]*?)(\s*)$/, '$1\u0003$2\u0004$3') : t);
+    },
+    /** A raised element: written as cents or a footnote mark when it follows an amount. -> false when it is read like any other. */
+    raised: function (node) {
+      const u = coreUtil();
+      const r = u && u.raisedText ? u.raisedText(this.tail(), rawText(node), isNote(node), this.spaced()) : null;
+      if (!r) return false;
+      if (r.glue) this.trimEnd();
+      this.push(r.text);
+      this.edge = null;
+      return true;
+    }
+  };
+
+  /** textContent of a node as a visitor would read it once it is on screen (hidden descendants left out). unstruck: without what is crossed out. */
+  function textOf(node, includeHidden, unstruck) {
+    const out = new Writer();
     (function walk(nd) {
-      if (nd.text !== undefined) { if (gap) { out += joinGap(out, nd.text); gap = false; } out += nd.text; return; }
+      if (nd.text !== undefined) { out.text(nd.text); return; }
       if (SKIP[nd.tag] || nd.tag === 'textarea') return;
       if (nd !== node && decorative(nd)) return;
       if (nd !== node && !includeHidden && isHidden(nd)) return;
+      if (unstruck && isStruck(nd)) { out.space(); return; }
       if (nd.tag === 'input') {
         const t = (nd.attrs.type || '').toLowerCase();
-        if (t === 'submit' || t === 'button' || t === 'reset') out += ' ' + (nd.attrs.value || '') + ' ';
+        if (t === 'submit' || t === 'button' || t === 'reset') { out.block(); out.text(nd.attrs.value || ''); out.block(); }
         return;
       }
       if (nd.tag === 'select') {
         const sel = selectedOption(nd);
-        if (sel) out += ' ' + textOf(sel, true) + ' ';
+        if (sel) { out.block(); out.text(textOf(sel, true)); out.block(); }
         return;
       }
-      const block = !INLINE[nd.tag];
-      if (block || nd.tag === 'br') out += ' '; else if (nd !== node) gap = true;
+      if (nd !== node && isRaised(nd) && out.raised(nd)) return;
+      const block = !INLINE[nd.tag], edged = nd !== node && nd.tag !== 'sup' && nd.tag !== 'sub';
+      if (block || nd.tag === 'br') out.block(); else if (edged) out.element();
       for (let i = 0; i < nd.children.length; i++) walk(nd.children[i]);
-      if (block) out += ' '; else if (nd !== node) gap = true;
+      if (block) out.block(); else if (edged) out.element();
     })(node);
-    return collapse(decode(out));
+    return collapse(out.take());
   }
   function selectedOption(select) {
     let first = null, chosen = null;
@@ -293,34 +375,43 @@
   // One money parser for the whole engine lives in veto-core.js (Veto.util.parsePrice); this copy is only the stand-in for
   // when the core is not loaded (same grammar: every EU currency + USD/GBP/CHF/CAD, space/dot/comma/apostrophe grouping,
   // either decimal separator, signs, a bare dollar read as USD).
+  let CORE = null;   // asked for at nearly every piece of text: looked up once
   function coreUtil() {
+    if (CORE) return CORE;
     try {
-      if (root && root.Veto && root.Veto.util && typeof root.Veto.util.parsePrice === 'function') return root.Veto.util;
-      if (typeof module === 'object' && module.exports && typeof require === 'function') return require('./veto-core.js').util;
+      if (root && root.Veto && root.Veto.util && typeof root.Veto.util.parsePrice === 'function') return (CORE = root.Veto.util);
+      if (typeof module === 'object' && module.exports && typeof require === 'function') return (CORE = require('./veto-core.js').util);
     } catch (e) { /* the stand-in below */ }
     return null;
   }
   // money-grammar:begin (the same code lines as in veto-core.js; test/money-parse.test.mjs fails when a copy drifts)
-  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
+  const SUP = '[\\u2070\\u00b9\\u00b2\\u00b3\\u2074-\\u2079]';
+  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013]|(?<![.,]\\d{1,2})' + SUP + '{2}(?!' + SUP + '))?(?!\\d)';
   const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
-  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK|kr\\.(?=\\s?\\d)|kr(?![a-zà-ÿ]))';
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
-  // The whole part of a compact price is any integer the numeral grammar knows: 1200, 1.200, 1,200, 1 200, 1'200. A compact price never starts inside a larger number.
   const MAJOR_INT = '(?:\\d{1,3}(?:[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d{3})+|\\d+)';
-  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '(?:[€£$]\\d{2}(?![\\d]|[.,]\\d)|[\\u0020\\u00a0\\u202f\\u2009]?[€£$]' + SUP + '{2}(?!' + SUP + '))';
   const PLAIN_INT = '\\d{1,3}(?!\\d|[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d)';
   const QTY_NOUN_AFTER = '(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel|cards?|shirts?|bottles?|gifts?)(?![a-zà-ÿ])';
   const QTY_FORM = '(?:(?<=\\s' + CUR_SYM + ')[\\-\\u2212]?\\d|\\s?[\\-\\u2212]?' + NUM + '\\s?' + QTY_NOUN_AFTER +
     '|(?<=(?<![\\d.,\\x27\\u2019])(?:[1-9]|1\\d|20)\\s?' + CUR + ')\\s?[\\-\\u2212]?' + NUM + '(?=\\s*(?:$|[.,;:!?)\\]])))';
-  const PRICE = '(?:' + PRICE_COMPACT + '|' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM +
-    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
-    '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
+  const SPACE1 = '[\\u0020\\u00a0\\u202f\\u2009]';
+  const PRICE_SPACED = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?<!(?:€|£|\\$|EUR|CHF)' + SPACE1 + '?)' + MAJOR_INT + SPACE1 + '€' + SPACE1 +
+    '(?:\\d[59]|00|50|90)(?![\\d]|[.,]\\d)(?!\\s?(?:€|£|\\$|%|EUR|CHF|[x×](?![a-z])|' + QTY_NOUN_AFTER +
+    '|(?:[kmg]i?[bo]|mbit|std|stunden|h|uur|heures?|hours?|min(?:uten|utes)?|sec|dagen|days?|jours?|tage?n?|weeks?|weken|semaines?|wochen?|months?|maanden|mois|monate?n?|jaar|jaren|years?|ans?|jahre?n?|km|kg|g|l|cl|ml|m[²2]?|cm|mm)(?![a-zà-ÿ\'\u2019])))';
+  const CUR_GAP = '[^\\S\\u2002]?';
+  const PRICE_COLON = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + ':-(?![\\d:()\\[\\]\\-])';
+  const PRICE = '(?:(?=\\d)(?:' + PRICE_COMPACT + '|' + PRICE_SPACED + '|' + PRICE_COLON + ')|' + CUR_SYM + CUR_GAP + '[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + CUR_GAP + NUM +
+    '|(?=\\d)(?:(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + CUR_GAP + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
+    '|(?!' + PLAIN_INT + CUR_GAP + CUR + ')' + NUM + CUR_GAP + CUR + '(?![a-zà-ÿ\\d])))';
   // money-grammar:end
-  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)([€£$])(\d{2})$/;
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)[\u0020\u00a0\u202f\u2009]?([€£$])[\u0020\u00a0\u202f\u2009]?(\d{2}|[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{2})$/;
   const RE_PRICE = new RegExp(PRICE, 'i');
-  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
+  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK', kr: 'XKR', ':': 'XKR' };
   function amountOfNumeral(s) {
     s = String(s).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
+    if (/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{2}$/.test(s)) { const d = '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'; return Math.round(amountOfNumeral(s.slice(0, -2)) * 100 + d.indexOf(s[s.length - 2]) * 10 + d.indexOf(s[s.length - 1])) / 100; }
     const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
     if (d && c) { const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','; return Number(s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.')); }
     if (d || c) {
@@ -333,13 +424,13 @@
   function priceIn(text) {
     text = String(text == null ? '' : text);
     const u = coreUtil();
-    if (u) { const p = u.parsePrice(text); return p ? { amount: p.amount, currency: p.currency } : undefined; }
+    if (u) { const p = u.offerPrice(text); return p ? { amount: p.amount, currency: p.currency } : undefined; }
     const m = RE_PRICE.exec(text);
     if (!m) return undefined;
     const cmp = RE_COMPACT_PRICE.exec(m[0]);   // "19€99" is 19.99: major and minor units around the symbol
     const nm = cmp ? { 0: cmp[1], index: 0 } : new RegExp(NUM).exec(m[0]);
     if (!nm) return undefined;
-    let amount = amountOfNumeral(nm[0]) + (cmp ? Number(cmp[3]) / 100 : 0);
+    let amount = cmp ? Math.round(amountOfNumeral(cmp[1]) * 100 + Number(cmp[3].replace(/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]/g, function (c) { return '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'.indexOf(c); }))) / 100 : amountOfNumeral(nm[0]);
     if (!isFinite(amount)) return undefined;
     const tok = cmp ? cmp[2] : (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
     const currency = CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR');
@@ -445,19 +536,33 @@
     const usedIds = Object.create(null);
     const counters = Object.create(null);
     let pageText = '';
-    let run = '', runLayer = 1, runGroup, gap = false;
+    const run = new Writer();
+    let runLayer = 1, runGroup;
+    const struck = [], headings = [];
+    let struckDepth = 0, muted = 0;   // inside crossed-out words; inside a raised run already written
+    const util = coreUtil();
+    const krone = util && util.kroneFor ? util.kroneFor(o.lang || docLang) : 'XKR';
     let curEx = 0;               // the example region being read (0 = the page itself)
     let exCount = 0;
     const exTexts = [];          // region id -> its text
     const exGroups = new Map();  // node -> the group of nodes that form one example region
 
+    // two finished pieces of text are two boxes: the same rule as inside one
+    const joined = function (before, next) {
+      if (!before) return next;
+      const sep = util && util.boxGap ? util.boxGap(before.slice(-96), next, { block: true }) : '';
+      return before + (sep === '\u2002' ? sep : ' ') + next;
+    };
     const flush = function () {
-      const t = collapse(decode(run));
-      run = '';
+      const done = collapse(run.take()), lifted = util && util.liftStruck ? util.liftStruck(done) : { text: done.replace(/[\u0003\u0004]/g, ''), struck: [] }, t = lifted.text;
       if (!t) return;
       if (runLayer <= 1) {
-        if (curEx) exTexts[curEx] = (exTexts[curEx] ? exTexts[curEx] + ' ' : '') + t;
-        else pageText += (pageText ? ' ' : '') + t;
+        if (curEx) exTexts[curEx] = joined(exTexts[curEx] || '', t);
+        else {
+          pageText = joined(pageText, t);
+          const base = pageText.length - t.length;
+          lifted.struck.forEach(function (r) { struck.push([base + r[0], base + r[1]]); });
+        }
       } else if (t.length >= 2) pushElement({ role: 'text', text: t.length > 600 ? t.slice(0, 600) : t, layer: runLayer, group: runGroup, prominence: 0.2 }, null);
     };
     const uniqueId = function (wanted, role) {
@@ -555,6 +660,7 @@
         if (hasHandler(node)) out.scripted = true;
         const nm = accessibleName(node, out.text);
         if (nm) out.name = nm;
+        if (el.role === 'button' && String(el.text).length <= 40) { const part = partOf(node); if (part) out.part = part; }
         if (node.tag === 'a' || el.role === 'link') {
           const h = hrefOf(node);
           if (h !== null) out.href = h;
@@ -579,11 +685,15 @@
       if (el.group) out.group = el.group;
       const given = node && (a['data-veto-price'] || a['data-price']);
       const declared = given !== undefined && given !== '' && isFinite(Number(String(given).replace(',', '.'))) ? { amount: Number(String(given).replace(',', '.')), currency: 'EUR' } : null;
-      let price = trusted && declared ? declared : priceIn(el.text);
+      // the price it asks is read without what is crossed out in it
+      const crossed = !!node && el.role !== 'input' && hasStruck(node);
+      if (crossed) out.struck = true;
+      let price = trusted && declared ? declared : priceIn(crossed ? textOf(node, el.layer > 1, true) : el.text);
       // A price the page declares in metadata is never taken for the price shown; when it differs from the words, or there are none, say so.
       if (!trusted && declared && (!price || Math.abs(price.amount - declared.amount) >= 0.005 || price.currency !== 'EUR')) warnings.push({ code: 'declared_price', id: out.id, declared: declared.amount, shown: price ? price.amount : null, currency: price ? price.currency : null });
       // a box whose own words say it is free or included takes no price from the words around it
       if (!price && el.priceText && !RE_OWN_FREE.test(el.text)) price = priceIn(el.priceText);
+      if (price && price.currency === 'XKR') price.currency = krone;
       if (price) out.price = price;
       elements.push(out);
       return out;
@@ -618,6 +728,53 @@
       if (!d) return '';
       return d.split(/\s+/).map(function (id) { return byId[id] ? textOf(byId[id], true) : ''; }).join(' ').trim();
     }
+    // ---- the part of the page a button belongs to ----
+    // A button that closes, sends or saves belongs to something: its form, or the nearest dialog or block with a field in it. The guard reads that
+    // part's words to see whether the button sits in a pay offer or beside one. No part is named (and nothing changes for the guard) when there is
+    // no such block, when it holds a card field, a frame or a control the page marks as paying, or when it is too big to be read in full.
+    const PART_MAX = 1200;
+    const isField = function (nd) {
+      if (nd.tag === 'textarea' || nd.tag === 'select') return true;
+      if (nd.tag === 'input') return !/^(?:hidden|submit|button|reset|image)$/i.test(nd.attrs.type || '');
+      return /^(?:switch|checkbox|radio|textbox|combobox)$/i.test(nd.attrs.role || '') || /^(?:true|plaintext-only|)$/i.test(nd.attrs.contenteditable === undefined ? 'false' : nd.attrs.contenteditable);
+    };
+    const partMemo = new Map();
+    function partFacts(p) {
+      let f = partMemo.get(p);
+      if (f) return f;
+      f = { field: false, sells: false, words: [] };
+      let seen = 0;
+      (function walk(nd) {
+        if (nd.text !== undefined || f.sells) return;
+        if (++seen > 400 || nd.tag === 'iframe' || (trusted && /^(?:pay|plan|cta)$/i.test(nd.attrs['data-veto-group'] || ''))) { f.sells = true; return; }
+        if (isField(nd)) {
+          f.field = true;
+          const a = nd.attrs;
+          const U = coreUtil();
+          if (U && typeof U.cardFieldAttrs === 'function' && U.cardFieldAttrs({ type: a.type || 'text', autocomplete: a.autocomplete, name: a.name, id: a.id, placeholder: a.placeholder, ariaLabel: a['aria-label'], title: a.title, label: labelText(nd).text, inputmode: a.inputmode, maxlength: a.maxlength })) f.sells = true;
+          f.words.push(a.placeholder || '', a['aria-label'] || '', a.name || '', a.autocomplete || '');
+        }
+        for (let i = 0; i < nd.children.length; i++) walk(nd.children[i]);
+      })(p);
+      partMemo.set(p, f);
+      return f;
+    }
+    function partOf(node) {
+      let p = node.tag === 'button' || node.tag === 'input' ? formOf(node) : null;
+      if (!p) {
+        for (let n = node.parent; n && !/^(?:#root|html|body|main)$/.test(n.tag); n = n.parent) {
+          if (n.tag === 'form' || n.tag === 'dialog' || /^(?:dialog|alertdialog)$/i.test(n.attrs.role || '') || partFacts(n).field) { p = n; break; }
+        }
+      }
+      if (!p) return '';
+      const f = partFacts(p);
+      if (f.text === undefined) {   // several buttons share one block: its words are put together once
+        const text = f.sells ? '' : collapse([textOf(p, true)].concat(f.words).join(' '));
+        f.text = text.length <= PART_MAX ? text : '';
+      }
+      return f.text;
+    }
+
     // ---- example regions ----
     const HEADING = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
     function labelOf(nd) {
@@ -706,11 +863,10 @@
 
     (function walk(nd, layer, group, inTerms, inControl) {
       if (nd.text !== undefined) {
-        if (!(inTerms && layer >= 2) && !(inControl && layer >= 2)) {
-          if (run && (runLayer !== layer || runGroup !== group)) flush();
+        if (!muted && !(inTerms && layer >= 2) && !(inControl && layer >= 2)) {
+          if (run.has() && (runLayer !== layer || runGroup !== group)) flush();
           runLayer = layer; runGroup = group;
-          if (gap) { run += joinGap(run, nd.text); gap = false; }
-          run += nd.text;
+          run.text(nd.text, struckDepth > 0);
         }
         return;
       }
@@ -756,8 +912,10 @@
         }
       }
 
-      const block = !INLINE[tag];
-      if (block || tag === 'br') { if (run && runLayer >= 2) flush(); else run += ' '; } else gap = true;
+      const block = !INLINE[tag], edged = tag !== 'sup' && tag !== 'sub';
+      if (block || tag === 'br') { if (run.has() && runLayer >= 2) flush(); else run.block(); } else if (edged) run.element();
+      const crossedHere = isStruck(nd);
+      if ((tag === 'h1' || tag === 'h2') && layer <= 1 && !curEx && headings.length < 8) { const ht = textOf(nd); if (ht && ht.length <= 120) headings.push(ht); }
 
       const role = roleOf(nd, trusted);
       let control = inControl;
@@ -808,14 +966,20 @@
 
       if (tag === 'input') {
         const t = (a.type || '').toLowerCase();
-        if ((t === 'submit' || t === 'button' || t === 'reset') && a.value && layer <= 1) run += ' ' + a.value + ' ';
+        if ((t === 'submit' || t === 'button' || t === 'reset') && a.value && layer <= 1) { run.block(); run.text(a.value); run.block(); }
       } else if (tag === 'select') {
         const sel = selectedOption(nd);
-        if (sel && layer <= 1) run += ' ' + textOf(sel, true) + ' ';
+        if (sel && layer <= 1) { run.block(); run.text(textOf(sel, true)); run.block(); }
       } else if (tag !== 'textarea') {
+        // a raised run after an amount is written whole, as cents or a mark; its own controls are still read below
+        const raisedHere = !muted && layer <= 1 && isRaised(nd) && run.raised(nd);
+        if (raisedHere) muted++;
+        if (crossedHere) struckDepth++;
         for (let i = 0; i < nd.children.length; i++) walk(nd.children[i], layer, group, inTerms || termsHere, control);
+        if (crossedHere) struckDepth--;
+        if (raisedHere) muted--;
       }
-      if (block) { if (run && runLayer >= 2) flush(); else run += ' '; } else gap = true;
+      if (block) { if (run.has() && runLayer >= 2) flush(); else run.block(); } else if (edged) run.element();
       if (enteredEx) { flush(); curEx = 0; }
     })(tree, 1, undefined, false, false);
     flush();
@@ -834,6 +998,9 @@
       elements: elements,
       terms: terms
     };
+    if (struck.length) snap.struck = struck;
+    if (headings.length) snap.headings = headings;
+    if (krone !== 'XKR') snap.krone = krone;
     if (examples.length || elements.some(function (e) { return e.example; })) snap.examples = examples;
     if (docUrl && docUrl !== snap.url) snap.declaredUrl = docUrl;
     if (postForm) snap.postForm = true;   // some form posts: with a price on the page, that is a payment surface

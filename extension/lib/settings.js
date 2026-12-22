@@ -2,6 +2,7 @@
    One key ("settings") in the browser's local extension storage. Classic script; attaches to Veto.ext.settings. */
 (function (root) {
   'use strict';
+  if (root.Veto && root.Veto.skip) return;   // a frame too small to show anything (lib/frame.js)
   var V = root.Veto = root.Veto || {};
   var X = V.ext = V.ext || {};
 
@@ -9,6 +10,7 @@
   var MODES = ['auto', 'markup', 'card', 'both'];
   var CORNERS = ['auto', 'br', 'bl', 'tr', 'tl'];
   var MAX_HOSTS = 500;
+  var SCHEMA = 1;   // the version of the stored record (`v`): later changes of its meaning can migrate from it
   // Europe: the EU, the EEA and Switzerland, plus the UK
   var COUNTRIES = ['AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE', 'IS', 'NO', 'CH', 'GB'];
 
@@ -61,6 +63,7 @@
     }
     nots.sort();
     return {
+      v: typeof r.v === 'number' && r.v > SCHEMA ? r.v : SCHEMA,
       enabled: r.enabled !== false,
       lang: ['en', 'nl', 'fr', 'de'].indexOf(r.lang) >= 0 ? r.lang : uiLang,
       minor: r.minor === true,
@@ -74,6 +77,32 @@
       notTricks: nots,
       feedbackLog: r.feedbackLog === true
     };
+  }
+
+  // Version 1.0.1 removed "www." from a site's name before saving it (and no record had a version). Every later version compares the
+  // exact host, so after the update Veto was back on where the person had switched it off. Once, for a record without `v`, the "www."
+  // twin of each saved site is added. Not for an address, a bare machine name or a name that already has a subdomain.
+  var SECOND_LEVEL = /^(?:co|com|org|net|gov|edu|ac|or|ne|go|gv|ltd|plc|sch|nhs|mil|gouv|gob|asso|nom|priv|ind|biz|info)$/;
+  function wwwTwin(h) {
+    if (!h || /^www\./.test(h) || h.charAt(0) === '[') return '';
+    var p = h.replace(/:\d{1,5}$/, '').split('.'), n = p.length;
+    if (n < 2 || /^\d+$/.test(p[n - 1])) return '';
+    var suffix = n > 2 && p[n - 1].length === 2 && SECOND_LEVEL.test(p[n - 2]) ? 2 : 1;
+    return n - suffix >= 2 ? '' : 'www.' + h;
+  }
+  // A record with `v` (or none at all) is returned as it is. Originals come first, so a full list never loses one to a twin.
+  function migrate(raw) {
+    if (!raw || typeof raw !== 'object' || raw.v !== undefined) return raw;
+    var old = normalize(raw), hosts = old.pausedHosts.slice(), nots = old.notTricks.slice();
+    old.pausedHosts.forEach(function (h) {
+      var t = wwwTwin(h);
+      if (t && hosts.length < MAX_HOSTS && hosts.indexOf(t) < 0) hosts.push(t);
+    });
+    old.notTricks.forEach(function (x) {
+      var i = x.indexOf('|'), t = wwwTwin(x.slice(0, i)), id = t + x.slice(i);
+      if (t && nots.length < MAX_HOSTS && nots.indexOf(id) < 0) nots.push(id);
+    });
+    return Object.assign({}, raw, { v: SCHEMA, pausedHosts: hosts, notTricks: nots });
   }
 
   function isPaused(s, host) {
@@ -132,12 +161,14 @@
   /* One writer. Every read-modify-write of the settings (and of the feedback log, see lib/feedback.js) goes through withLock():
      one queue per page, plus the Web Locks API when the browser has it, so the popup and the options page (separate pages of
      this extension) do not interleave either. */
+  // `own`: this script's queue alone. In a content script the Web Locks API belongs to the PAGE's origin, so a page could hold a
+  // lock of any name for ever: nothing Veto needs in order to start may wait for one.
   var queues = {};
-  function withLock(name, fn) {
+  function withLock(name, fn, own) {
     var prev = queues[name] || Promise.resolve();
     var run = function () {
       var nav = root.navigator;
-      if (nav && nav.locks && typeof nav.locks.request === 'function') return nav.locks.request('veto-' + name, function () { return fn(); });
+      if (!own && nav && nav.locks && typeof nav.locks.request === 'function') return nav.locks.request('veto-' + name, function () { return fn(); });
       return fn();
     };
     var job = prev.then(run, run);
@@ -163,11 +194,26 @@
       return o;
     };
     if (!a || !a.storage) return Promise.resolve(normalize({}));   // no extension storage at all (a plain web page): defaults
-    return readStored().then(function (raw) {
+    var done = function (raw) {
       var s = normalize(raw);
       lastGood = s;
       return s;
+    };
+    return readStored().then(function (raw) {
+      if (raw && raw.v !== undefined) return done(raw);
+      return upgrade().then(done, function () { return done(migrate(raw)); });   // not written: the next load tries again
     }, function () { return fallback(); });
+  }
+  // The first load after an install or an update: the stored record gets its version (an older one is migrated first).
+  function upgrade() {
+    return withLock('settings', function () {
+      return readStored().then(function (raw) {
+        if (raw && raw.v !== undefined) return raw;
+        var next = raw ? normalize(migrate(raw)) : { v: SCHEMA };
+        var o = {}; o[KEY] = next;
+        return Promise.resolve(api().storage.local.set(o)).then(function () { return next; });
+      });
+    }, true);
   }
 
   // Merge a patch into the stored settings and write back the normalized result. Serialized, reads the freshest stored
@@ -178,7 +224,7 @@
     patch = patch || {};
     return withLock('settings', function () {
       return readStored().then(function (raw) {
-        var cur = normalize(raw);
+        var cur = normalize(migrate(raw));
         var next;
         if (patch.$op) next = normalize(applyOp(cur, patch.$op));
         else {
@@ -187,15 +233,61 @@
           next = normalize(Object.assign({}, cur, known));
         }
         var o = {}; o[KEY] = next;
-        return Promise.resolve(a.storage.local.set(o)).then(function () { lastGood = next; return next; });
+        return Promise.resolve(a.storage.local.set(o)).then(function () {
+          lastGood = next;
+          if (!next.enabled) return forgetHidden().then(function () { return next; });
+          return next;
+        });
       });
     });
   }
+
+  /* "Hide", remembered for the rest of a visit: the site's host name and the time, nothing else, so the next page of that site does
+     not open the card in full again. An entry goes after an hour, at most HIDE_MAX are kept (the oldest go first), and all of them go
+     when Veto is switched off. (Extension session storage is not open to content scripts without a background script.) */
+  var HIDE_KEY = 'hidden', HIDE_MS = 60 * 60 * 1000, HIDE_MAX = 50;
+  function liveHidden(raw, now) {
+    var list = [];
+    Object.keys(raw && typeof raw === 'object' ? raw : {}).forEach(function (h) {
+      var t = raw[h];
+      if (hostKey(h) === h && typeof t === 'number' && now - t >= 0 && now - t < HIDE_MS) list.push([h, t]);
+    });
+    var out = {};
+    list.sort(function (a, b) { return b[1] - a[1]; }).slice(0, HIDE_MAX).forEach(function (e) { out[e[0]] = e[1]; });
+    return out;
+  }
+  // read, drop what is over, apply `edit`, write back only when something changed
+  function hiddenUpdate(edit) {
+    var a = api();
+    if (!a || !a.storage || !a.storage.local) return Promise.resolve({});
+    return withLock(HIDE_KEY, function () {
+      return Promise.resolve(a.storage.local.get(HIDE_KEY)).then(function (got) {
+        var raw = got && got[HIDE_KEY], map = liveHidden(raw, Date.now());
+        if (edit) { edit(map); map = liveHidden(map, Date.now()); }
+        if (raw === undefined && !Object.keys(map).length) return map;
+        if (JSON.stringify(raw) === JSON.stringify(map)) return map;
+        var o = {}; o[HIDE_KEY] = map;
+        var write = Object.keys(map).length || !a.storage.local.remove ? a.storage.local.set(o) : a.storage.local.remove(HIDE_KEY);
+        return Promise.resolve(write).then(function () { return map; });
+      });
+    }, true).catch(function () { return {}; });   // nothing remembered is the safe answer: the card opens as usual
+  }
+  function setHidden(host, on) {
+    var k = hostKey(host);
+    if (!k) return hiddenUpdate();
+    return hiddenUpdate(function (map) { if (on) map[k] = Date.now(); else delete map[k]; });
+  }
+  function isHidden(map, host) {
+    var t = map && map[hostKey(host)];
+    return typeof t === 'number' && Date.now() - t < HIDE_MS;
+  }
+  function forgetHidden() { return hiddenUpdate(function (map) { Object.keys(map).forEach(function (k) { delete map[k]; }); }); }
 
   X.settings = {
     KEY: KEY, MODES: MODES, CORNERS: CORNERS, COUNTRIES: COUNTRIES, DEFAULTS: DEFAULTS,
     normalize: normalize, hostKey: hostKey, isPaused: isPaused, withHost: withHost,
     isNotTrick: isNotTrick, withNotTrick: withNotTrick, withoutHostNotTricks: withoutHostNotTricks, MAX_LIST: MAX_HOSTS,
-    load: load, save: save, api: api, withLock: withLock, readStored: readStored
+    load: load, save: save, api: api, withLock: withLock, readStored: readStored, migrate: migrate, SCHEMA: SCHEMA,
+    hidden: { KEY: HIDE_KEY, MS: HIDE_MS, MAX: HIDE_MAX, load: function () { return hiddenUpdate(); }, set: setHidden, has: isHidden, clear: forgetHidden }
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

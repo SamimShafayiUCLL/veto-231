@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "Veto",
-  "version": "1.0.15",
+  "version": "1.0.16",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "minimum_chrome_version": "116",
@@ -36,6 +36,7 @@
         "https://*/*"
       ],
       "js": [
+        "lib/frame.js",
         "vendor/veto-i18n.js",
         "vendor/veto-tiny-weights.js",
         "vendor/veto-tiny.js",

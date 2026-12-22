@@ -2,6 +2,7 @@
    Everything is built with createElement + textContent: page text is never parsed as HTML. */
 (function (root) {
   'use strict';
+  if (root.Veto && root.Veto.skip) return;   // a frame too small to show anything (lib/frame.js)
   var V = root.Veto = root.Veto || {};
   var X = V.ext = V.ext || {};
   var SVG = 'http://www.w3.org/2000/svg';
@@ -82,6 +83,8 @@
 
   function clear(el) { while (el && el.firstChild) el.removeChild(el.firstChild); return el; }
 
+  // French puts a non-breaking space before a colon: every "label: value" Veto writes takes its colon from here.
+  X.colon = function (lang) { return lang === 'fr' ? '\u00a0: ' : ': '; };
   X.h = h;
   X.icon = icon;
   X.logo = logo;

@@ -15,7 +15,8 @@
   function t(k, v) { return X.t(k, L(), v); }
   function say(msg) { live.textContent = ''; setTimeout(function () { live.textContent = msg; }, 30); }
 
-  function isWeb(url) { return /^(https?|file):/i.test(url || ''); }
+  function isWeb(url) { return /^https?:/i.test(url || ''); }   // the only pages the manifest lets Veto run on
+  var REPORT_URL = 'https://github.com/samimshafayiucll/veto-231/issues/new';
 
   function ask(type) {
     if (!st.tab || st.tab.id == null) return Promise.resolve(null);
@@ -37,6 +38,15 @@
       h('h1', { text: title }),
       lines.map(function (l) { return h('p', { class: 'small', text: l }); }),
       extra || null);
+  }
+
+  // Another language, or next to no text: never "nothing found". The ink colour, because this is no finding either.
+  function unreadBlock(sum) {
+    var r = sum && sum.report, u = r && r.unread && globalThis.Veto.UNREAD && globalThis.Veto.UNREAD[r.unread.why];
+    if (!u || r.findings.length || r.truthGaps.length) return null;
+    var title = X.pick(u.title, L()), line = X.pick(u.page, L());
+    return { el: stateBlock(title, [line], h('div', { class: 'row mt' },
+      h('button', { class: 'btn secondary small', type: 'button', 'data-k': 'recheck', on: { click: onRecheck } }, t('recheck')))), text: title + '. ' + line };
   }
 
   function verdict(sum) {
@@ -68,7 +78,7 @@
     // what kind of moment, what is at stake, what Veto will do: one plain line, not a row of badges
     var facts = [];
     if (sum.commit) facts.push(t('commit.' + sum.commit));
-    if ((p.stakes || []).length) facts.push(t('atStake') + ': ' + p.stakes.map(function (s) { var w = t('stake.' + s); return L() === 'de' ? w : w.toLowerCase(); }).join(', '));
+    if ((p.stakes || []).length) facts.push(t('atStake') + X.colon(L()) + p.stakes.map(function (s) { var w = t('stake.' + s); return L() === 'de' ? w : w.toLowerCase(); }).join(', '));
     if (dec.action === 'pause' && !r.pauseSkipped) facts.push(t('pauseFor', { s: dec.pauseSeconds || 30 }));
     else if (level !== 'clear') facts.push(t('decision.' + (!dec.action || dec.action === 'pause' ? 'flag' : dec.action)));
     if (facts.length) sec.appendChild(h('p', { class: 'facts', text: facts.join(' · ') }));
@@ -76,6 +86,7 @@
     if (dec.action === 'pause' && Array.isArray(dec.reasons) && dec.reasons.length) {
       sec.appendChild(h('ul', { class: 'reasons' }, dec.reasons.map(function (x) { return h('li', { text: X.pick(x, L()) }); })));
     }
+    if (level !== 'clear' && r.unread && r.unread.why === 'language') sec.appendChild(h('p', { class: 'small mt', text: X.pick(globalThis.Veto.UNREAD.more, L()) }));
     if (r.pauseSkipped) sec.appendChild(h('p', { class: 'small mt', text: t('pauseOffNote') }));
 
     var actions = h('div', { class: 'row mt' });
@@ -118,11 +129,11 @@
           h('p', { class: 'tt', text: X.pick(f.title, L()) }),
           f.explain ? h('p', { text: X.pick(f.explain, L()) }) : null,
           f.quote ? h('span', { class: 'q', text: f.quote }) : null,
-          f.ask ? h('p', { class: 'ask' }, h('span', { class: 'sr', text: t('askYourself') + ': ' }), X.pick(f.ask, L())) : null,
-          f.todo ? h('p', { class: 'do' }, h('b', { text: t('whatToDo') + ': ' }), X.pick(f.todo, L())) : null,
+          f.ask ? h('p', { class: 'ask' }, h('span', { class: 'sr', text: t('askYourself') + X.colon(L()) }), X.pick(f.ask, L())) : null,
+          f.todo ? h('p', { class: 'do' }, h('b', { text: t('whatToDo') + X.colon(L()) }), X.pick(f.todo, L())) : null,
           h('div', { class: 'f-acts' },
             f.stake === 'safety' ? null : h('button', { class: 'link', type: 'button', 'data-k': 'not-' + f.code,
-              'aria-label': t('notTrick') + ': ' + X.pick(f.title, L()), on: { click: function () { onNotTrick(f); } } }, t('notTrick')),
+              'aria-label': t('notTrick') + X.colon(L()) + X.pick(f.title, L()), on: { click: function () { onNotTrick(f); } } }, t('notTrick')),
             h('button', { class: 'link', type: 'button', 'data-k': 'copy-' + f.code, on: { click: function (ev) { onCopy(f, ev.currentTarget); } } }, t('copyDetails'))));
       })),
       hiddenLine());
@@ -172,7 +183,12 @@
     var cb = navigator.clipboard;
     if (!F || !cb || typeof cb.writeText !== 'function') { say(t('copyNone')); return; }   // never report a copy that cannot happen
     Promise.resolve().then(function () { return cb.writeText(text); }).then(function () {
-      if (btn) btn.textContent = t('copied');
+      if (btn) {
+        btn.textContent = t('copied');
+        var acts = btn.parentNode;
+        if (acts && acts.parentNode && !acts.parentNode.querySelector('.f-where')) acts.parentNode.appendChild(h('p', { class: 'small f-where' },
+          h('a', { href: REPORT_URL, target: '_blank', rel: 'noopener noreferrer', text: t('reportWhere') }), '. ' + t('reportPublic')));
+      }
       say(t('copied'));
     }, function () { say(t('copyFailed')); });
   }
@@ -242,7 +258,7 @@
     if (!help.length) return null;
     return h('section', { class: 'p-sec' }, h('h2', { text: t('helpHead') }),
       h('ul', { class: 'help' }, help.map(function (x) {
-        return h('li', null, h('b', { text: x.name || '' }), x.contact ? ': ' + x.contact : '',
+        return h('li', null, h('b', { text: x.name || '' }), x.contact ? X.colon(L()) + x.contact : '',
           x.note ? h('div', { class: 'small', text: X.pick(x.note, L()) }) : null,
           x.url && /^https:\/\//.test(x.url) ? h('div', null, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer', text: x.url.replace(/^https:\/\/(?:www\.)?([^/]+).*$/, '$1') })) : null);
       })));
@@ -367,27 +383,32 @@
   }
   function msgResult(r) {
     var lang = L();
-    var level = r.verdict === 'safe' ? 'clear' : (r.verdict === 'suspicious' ? 'caution' : 'high');
+    var care = r.verdict === 'care';   // the writer spoke of wanting to die: calm, no question and no steps
+    var unread = r.verdict === 'unread';   // a language Veto does not read: neither green nor red
+    var more = r.unread && !unread && globalThis.Veto.UNREAD ? X.pick(globalThis.Veto.UNREAD.moreMessage, lang) : '';
+    var level = unread ? 'unread' : r.verdict === 'safe' || care ? 'clear' : (r.verdict === 'suspicious' ? 'caution' : 'high');
     var steps = Array.isArray(r.steps) ? r.steps : ((r.steps && (r.steps[lang] || r.steps.en)) || []);
     var risky = (r.links || []).filter(function (l) { return l.risk && l.risk !== 'low'; });
     var cut = omitNote(msgInput().omitted);
     return h('div', { class: 'msg-out' },
       h('div', { class: 'verdict ' + level },
-        h('p', { class: 'word', text: t('msg.' + r.verdict) }),
+        h('p', { class: 'word', text: unread ? X.pick(r.title, lang) : t('msg.' + r.verdict) }),
         cut ? h('p', { class: 'small msg-cut', text: cut }) : null,
         r.lead ? h('p', { text: X.pick(r.lead, lang) }) : null,
-        r.ask && r.verdict !== 'safe' ? h('p', { class: 'small q', text: X.pick(r.ask, lang) }) : null),
+        care || unread ? h('p', { text: X.pick(r.summary, lang) }) : null,
+        more ? h('p', { text: more }) : null,
+        r.ask && r.verdict !== 'safe' && !care ? h('p', { class: 'small q', text: X.pick(r.ask, lang) }) : null),
       (r.findings || []).length ? h('ol', { class: 'found mt' }, r.findings.map(function (f) {
         var q = f.evidence && f.evidence[0] && f.evidence[0].quote;
         return h('li', null, h('p', { class: 'tt', text: X.pick(f.title, lang) }),
           f.explain ? h('p', { text: X.pick(f.explain, lang) }) : null, q ? h('span', { class: 'q', text: q }) : null);
       })) : null,
       risky.length ? h('div', null, h('h3', { text: t('msgLinks') }), h('ul', { class: 'reasons' }, risky.map(function (l) {
-        return h('li', null, h('code', { text: l.host || '' }), ' \u00b7 ' + t('risk.' + l.risk) + (l.why && l.why[0] ? ': ' + X.pick(l.why[0], lang) : ''));
+        return h('li', null, h('code', { text: l.host || '' }), ' \u00b7 ' + t('risk.' + l.risk) + (l.why && l.why[0] ? X.colon(lang) + X.pick(l.why[0], lang) : ''));
       }))) : null,
-      r.verdict !== 'safe' && steps.length ? h('div', null, h('h3', { text: t('msgSteps') }), h('ol', { class: 'reasons' }, steps.map(function (s) { return h('li', { text: s }); }))) : null,
+      r.verdict !== 'safe' && !care && steps.length ? h('div', null, h('h3', { text: t('msgSteps') }), h('ol', { class: 'reasons' }, steps.map(function (s) { return h('li', { text: s }); }))) : null,
       r.verdict !== 'safe' && (r.help || []).length ? h('ul', { class: 'help mt' }, r.help.map(function (x) {
-        return h('li', null, h('b', { text: x.name || '' }), x.contact ? ': ' + x.contact : '');
+        return h('li', null, h('b', { text: x.name || '' }), x.contact ? X.colon(L()) + x.contact : '');
       })) : null);
   }
   // The verdict belongs to the text it was made for: editing the text takes it away until the person checks again.
@@ -494,7 +515,7 @@
       spoken = t(err ? 'errorHead' : 'pendingHead');
     } else {
       var r = sum.report;
-      var v = teachesBlock(sum) || verdict(sum);
+      var v = teachesBlock(sum) || unreadBlock(sum) || verdict(sum);
       app.appendChild(v.el);
       spoken = v.text;
       [findingsBlock(r), quietBlock(sum), gapsBlock(r), xrayBlock(r, sum.commit), costBlock(r), helpBlock(r), missBlock()].forEach(function (b) { if (b) app.appendChild(b); });

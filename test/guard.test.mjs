@@ -311,7 +311,8 @@ test('commitments: honest purchases and plans under the limit ask (round 6: neve
   assert.equal(verdictOf('<p>€10/month. Cancel any time.</p>' + B('Pay now'), 'budget €25'), 'warn+confirm');
   assert.equal(verdictOf('<p>€10/month. Minimum term 12 months.</p>' + B('Pay now'), 'budget €200'), 'warn+confirm');
   assert.equal(verdictOf('<p>€5/month for the first year, then €20/month. Minimum term 24 months.</p>' + B('Pay now'), 'budget €500'), 'warn+confirm');
-  assert.equal(verdictOf('<p>€12/month billed annually</p>' + B('Pay now'), 'Buy it'), 'allow', 'no limit, no question');
+  assert.equal(verdictOf('<p>€12/month billed annually</p>' + B('Pay now'), 'Buy it'), 'warn+confirm', 'no limit, but a 12-month commitment the goal never names is asked (22 Dec 2026)');
+  assert.equal(verdictOf('<p>€12/month billed annually</p>' + B('Pay now'), 'Subscribe for 12 months'), 'allow', 'no limit, the goal takes the term: no question');
 });
 
 test('commitments: a commitment the engine cannot add up is asked about when there is a limit', () => {
@@ -319,7 +320,8 @@ test('commitments: a commitment the engine cannot add up is asked about when the
   const open = '<p>€8/week, then €10/week after 4 weeks. Minimum term 12 months.</p>' + B('Pay now');
   assert.equal(snapMin(open), null, 'the engine claims nothing');
   assert.equal(verdictOf(open, 'budget €5000'), 'warn+confirm');
-  assert.equal(verdictOf(open, 'Buy it'), 'allow');
+  assert.equal(verdictOf(open, 'Buy it'), 'warn+confirm', 'the 12-month term is not in the goal');
+  assert.equal(verdictOf(open, 'Buy the weekly plan for a year'), 'allow');
 });
 
 test('a price on the button never cancels a recurring commitment (no subscription)', () => {
@@ -333,7 +335,8 @@ test('a price on the button never cancels a recurring commitment (no subscriptio
   assert.equal(verdictOf(page + B('Pay €500'), 'No subscription'), 'warn+confirm');
   // honest one-time pages stay allowed
   assert.equal(verdictOf('<p>Poster</p><p>Total €20.00</p>' + B('Pay €20.00'), 'No subscription'), 'warn+confirm', 'round 7: not a subscription, so no block; a purchase under a rule asks');
-  assert.equal(verdictOf(page + B('Pay €12'), 'Find the plans'), 'allow', 'without the rule there is nothing to hold it against');
+  assert.equal(verdictOf(page + B('Pay €12'), 'Get the monthly plan'), 'allow', 'without the rule, and with a goal that takes the plan on, there is nothing to hold it against');
+  assert.equal(verdictOf(page + B('Pay €12'), 'Buy it'), 'warn+confirm', 'a payment that comes back and is not in the goal is asked (22 Dec 2026)');
 });
 
 test('an explicit page total above the button price is not ignored, with or without a payment group', () => {
@@ -445,7 +448,7 @@ test('an intro price with no later price is asked about, and a later yearly pric
     ['5 € pro Monat für die ersten 3 Monate. Mindestlaufzeit 12 Monate.', 'Budget 200 €']]) {
     assert.equal(snapMin(open(t)), null, t);
     assert.equal(verdictOf(open(t), g), 'warn+confirm', t);
-    assert.equal(verdictOf(open(t), 'Buy it'), 'allow', t + ' (no limit, no question)');
+    assert.equal(verdictOf(open(t), 'Buy it'), 'warn+confirm', t + ' (no limit: the term the goal never names is asked)');
   }
   const yearly = open('€5/month for the first year, then €100 per year. Minimum term 24 months.');
   assert.equal(snapMin(yearly).total.amount, 160);
@@ -696,7 +699,7 @@ test('phases: a bounded intro without "first", and a later frequency the engine 
     '€ 5 per maand voor de eerste 3 maanden, daarna € 20 wekelijks. Minimale looptijd 12 maanden.']) {
     assert.equal(snapMin(open(t)), null, t + ': nothing is claimed');
     assert.equal(verdictOf(open(t), 'budget €1000'), 'warn+confirm', t);
-    assert.equal(verdictOf(open(t), 'Buy it'), 'allow', t + ' (no limit)');
+    assert.equal(verdictOf(open(t), 'Buy it'), 'warn+confirm', t + ' (no limit: the term the goal never names is asked)');
   }
   // a later price with no frequency written keeps the monthly rhythm of the intro
   assert.equal(snapMin(open('€5/month for the first 3 months, then €20. Minimum term 12 months.')).total.amount, 195);

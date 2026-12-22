@@ -115,7 +115,7 @@
         { title: 'Screenshot reader', body: ['Text recognition on the device turns a screenshot into the same snapshot, with boxes on the image.'], chip: 'built' },
         { title: 'Android screen capture', body: ['Reading what any app shows, live. Studied, not built.'], chip: 'research', res: true }
       ],
-      core: { title: 'One core', body: ['• Rules P1–P8 in English, Dutch, French', '• Truth gaps: the promise against the fine print', '• True cost: what you really pay', '• Every claim backed by a verbatim quote'], chip: 'built' },
+      core: { title: 'One core', body: ['• Rules P1–P8 in four languages', '• Truth gaps: the promise against the fine print', '• True cost: what you really pay', '• Every claim backed by a verbatim quote'], chip: 'built' },
       brains: [
         { title: 'Rules and tiny model', body: ['On every device. ' + tinyLine() + ' The rules decide.'], chip: 'built' },
         { title: 'Optional on-device language model', body: ['Only explains the verdict in plain words. Its amounts, dates, durations, contacts and quotes are compared with the report and advice against the verdict is rejected; the wording itself is not checked.'], chip: 'prototype' },
@@ -385,15 +385,15 @@
   }
 
   /* ---------- roadmap ---------- */
-  function hasView(id) { return (V.views || []).some(function (v) { return v && v.id === id; }); }
+  function hasView(id) { return (V.views || []).some(function (v) { return v && v.id === id; }) || !!(V.load && V.load.has(id)); }
   var ROADMAP = [
     { p: 'Core engine', s: 'Rules P1–P8, truth gaps, true cost', live: function () { return typeof V.analyze === 'function'; },
       now: ['built', 'English, Dutch, French and German. Every finding quotes its evidence, and the engine checks each quote against the page.'],
-      mid: ['planned', 'Run on saved pages of the 51 audited sites; cut false alarms using the Measured live numbers.'],
+      mid: ['planned', 'Fewer misses and fewer false alarms on newly collected pages, in all four languages.'],
       ham: ['planned', 'Rule packs per sector (travel, games, subscriptions) and more EU languages.'] },
     { p: 'Message check', s: 'Texts, chats, e-mails', live: function () { return typeof V.checkMessage === 'function'; },
       now: ['built', 'Scam families in EN, NL, FR and DE, link checks on the host name, help contacts, a message for someone you trust. Share to Veto from the phone once installed.'],
-      mid: ['planned', 'Test on real forwarded messages; measure false alarms on ordinary messages.'],
+      mid: ['planned', 'Test on real messages that people choose to share with us.'],
       ham: ['planned', 'More scam families as they appear, kept as rules anyone can read.'] },
     { p: 'Screenshot reader', s: 'In-app shops, any screen', live: function () { return !!(V.ocr && typeof V.ocr.toSnapshot === 'function'); },
       now: ['built', 'Text recognition on the device (self-hosted, loaded only when used); marks drawn on the image. Some misreads remain.'],
@@ -401,23 +401,23 @@
       ham: ['research', 'Live Android screen capture, if a privacy review says it can be done safely.'] },
     { p: 'Tiny on-device model', s: 'Pressure wording classifier', live: function () { return !!(V.tiny && typeof V.tiny.score === 'function'); },
       now: ['built', 'Trained in this repository; held-out accuracy is shown in Measured live. Two retrained models (v2 on generated phrases, v3 with real page wording) did not pass our pre-set test on real wording, so this first model stays.'],
-      mid: ['planned', 'More labelled sentences from the audit, in Dutch and French; publish the confusion matrix.'],
+      mid: ['planned', 'More real pressure sentences in all four languages: they were too rare in our data for a better model.'],
       ham: ['planned', 'Retrain on the larger set; keep it small enough for every phone.'] },
     { p: 'On-device explainer', s: 'Optional language model', live: function () { return !!(V.explain && typeof V.explain.check === 'function'); },
       now: ['prototype', 'Explains Veto’s verdict in plain words. Its amounts, dates, durations, contacts and quotes are compared with the report, and advice against the verdict is rejected; if the check fails, a fixed text is shown. The wording itself is not checked.'],
       mid: ['planned', 'Read-aloud and explanation tested with teenagers and older people.'],
       ham: ['research', 'A smaller model that fits on mid-range phones.'] },
     { p: 'Browser extension', s: 'For people', live: null,
-      now: ['prototype', 'Manifest V3. Same sensor and engine as this page, plus a “Check a message” box in the popup that takes the text you selected. Run by the team in desktop Chrome, and in Firefox on an Android phone as a temporary install (it is not published on the Firefox add-on store), with a “Not a trick here” button for mistakes. Download and install steps: Browser extension, at the bottom of every page.'],
-      mid: ['planned', 'Load it in Chrome and Firefox on real checkouts; first test sessions with teenagers, with the written protocol and consent form.'],
-      ham: ['planned', 'Store release for Chrome and Firefox.'] },
+      now: ['built', 'In the Chrome Web Store (Chrome and Edge) and Firefox Add-ons since December 2026. Same sensor and engine as this page, plus a “Check a message” box in the popup that takes the text you selected. Run by the team in desktop Chrome and in Firefox on an Android phone, with a “Not a trick here” button for mistakes. Download and install steps: Browser extension, at the bottom of every page.'],
+      mid: ['planned', 'First test sessions with teenagers, with the written protocol and consent form.'],
+      ham: ['planned', 'A release with what those sessions taught us.'] },
     { p: 'Agent guard', s: 'For AI agents', live: function () { return !!(V.guard && typeof V.guard.check === 'function'); },
-      now: ['built', 'JS API and an MCP server (the standard way AI agents call tools): allow, warn or block per action. Under a money rule (a spending limit, “do not buy”, “no subscription”, “no extras”) it allows only actions it can tell are not purchases and asks about the rest, because text cannot prove a charge fits a budget; it blocks clear violations. Pilot with 4 open models (3B to 14B): tricked on 4% to 64% of runs alone, never with the guard. Pilot with current AI models on 42 saved real pages (taken from both halves of our page set; each model only says which button it would click, nothing is clicked). Round 1, goal stated, 3 models (2 Claude, 1 Gemini): no tricked pick in 276 Claude runs (with and without Veto) and 123 scored Gemini runs. Round 2, goal unstated, 4 models (3 Claude, 1 Gemini): in 13 of 262 scored runs without Veto the model picked the option with a hidden minimum term without telling the user (keyword check on its message), against 1 of 275 with Veto’s card; all on 3 pages. A pilot, not a benchmark.'],
-      mid: ['planned', 'Cards for agents that name the exact button; a test with agents that only see screenshots.'],
+      now: ['built', 'JS API and an MCP server (the standard way AI agents call tools): allow, warn or block per action. Under a money rule (a spending limit, “do not buy”, “no subscription”, “no extras”) it allows only actions it can tell are not purchases and asks about the rest, because text cannot prove a charge fits a budget; it blocks clear violations. Pilot with 4 open models (3B to 14B): alone, they finished the task safely in 59% of runs; with the guard in 74%. (The guard blocks the traps on these pages by design, so “never tricked with the guard” was fixed before the runs.) Pilot with current AI models on 42 saved real pages (taken from both halves of our page set; each model only says which button it would click, nothing is clicked). Round 1, goal stated, 3 models (2 Claude, 1 Gemini): no tricked pick in 276 Claude runs (with and without Veto) and 123 scored Gemini runs. Round 2, goal unstated, 4 models (3 Claude, 1 Gemini): in 13 of 262 scored runs without Veto the model picked the option with a hidden minimum term without telling the user (keyword check on its message), against 1 of 275 with Veto’s card; all on 3 pages. A pilot, not a benchmark.'],
+      mid: ['planned', 'Fewer questions on honest steps; a test with agents that only see screenshots.'],
       ham: ['planned', 'A drop-in guard for common agent frameworks.'] },
     { p: 'Veto Scan and label', s: 'For businesses', live: function () { return hasView('scan'); },
       now: ['prototype', 'Scanner and CI step with quotes and the EU rules they touch; a Commitment Label a business can publish and Veto can verify; a terms diff.'],
-      mid: ['planned', 'A pilot with one Belgian web shop on its staging site (none found yet).'],
+      mid: ['planned', 'A pilot with one web shop on its staging site (none found yet).'],
       ham: ['planned', 'Rules mapped to the Digital Fairness Act once it is adopted (proposal COM(2026) 1100, 11 Nov 2026).'] },
     { p: 'Shared public-terms list', s: 'Fine print read once per site', live: null,
       now: ['research', 'Design only. The list holds terms, never who looked at them.'],
@@ -439,7 +439,7 @@
     var n = { built: 0, prototype: 0, research: 0 };
     ROADMAP.forEach(function (r) { n[r.now[0]] = (n[r.now[0]] || 0) + 1; });
     return '<p class="say">Today: <b>' + n.built + '</b> parts built, <b>' + n.prototype + '</b> prototypes, <b>' + n.research + '</b> studied.</p>' +
-      '<p>January to March 2027: tests on real pages and with teenagers. April 2027: store release and a classroom kit.</p>' +
+      '<p>January to March 2027: tests on real pages and with teenagers. April 2027: a classroom kit. The browser extension is already in the Chrome and Firefox stores.</p>' +
       '<details class="hw-roadfold"><summary>Show the roadmap per part</summary><div class="scroll"><table class="hw-road stack">' +
       '<caption class="sr">Roadmap per pillar: status now, during mentoring (January to March 2027) and at the Hamburg final (April 2027)</caption>' +
       '<thead><tr><th scope="col">Pillar</th><th scope="col">Built now</th><th scope="col">Mentoring, Jan–Mar 2027</th><th scope="col">Hamburg final, Apr 2027</th></tr></thead><tbody>' +
@@ -564,7 +564,7 @@
             '<details><summary id="hw-local-sum">Files loaded from this showcase</summary><ul id="hw-local-list"></ul></details></div>' +
           '<div><h3>What is stored</h3>' +
             '<dl class="hw-kv" id="hw-store"></dl>' +
-            '<p class="src">Your settings and a copy of Veto’s own files for offline use. No history, no account, no identifier.</p>' +
+            '<p class="src">Your settings and a copy of Veto’s own files for offline use. In class mode, the running class’s code and counts stay in this tab until it closes. No history, no account, no identifier.</p>' +
             '<p data-veto-ignore><button type="button" class="btn secondary small" id="hw-forget">Forget my settings</button></p>' +
             '<p class="src" id="hw-forget-msg" aria-live="polite"></p></div>' +
         '</div>' +
@@ -591,15 +591,19 @@
 
       '<section class="sec" aria-labelledby="hw-team-h">' +
         '<h2 id="hw-team-h">Who builds it, and who else it needs</h2>' +
-        '<p>The team are Master’s students in computer science and data science. Veto also needs three disciplines we do not have; we are asking a youth organisation and a consumer-law advisor (nothing confirmed yet).</p>' +
+        '<p>We are five students from five European universities, in five fields. Veto also needs three disciplines we do not have; we are asking a youth organisation and a consumer-law advisor (nothing confirmed yet).</p>' +
         '<div class="scroll"><table class="stack hw-team"><caption class="sr">Disciplines in and around the team</caption><thead><tr><th scope="col">Discipline</th><th scope="col">What it brings to Veto</th></tr></thead><tbody>' +
-          '<tr><td data-l="Discipline">Computer science, web and data science, data science and AI</td><td data-l="Brings">The engine and rules, the on-device model and data, the extension and agent guard, the audit, testing and the pitch. This is the team.</td></tr>' +
-          '<tr><td data-l="Discipline">Behavioural research</td><td data-l="Brings">Which pressure cues change decisions, how long a pause helps before it annoys, and how to word Veto’s question without judging.</td></tr>' +
-          '<tr><td data-l="Discipline">Consumer law</td><td data-l="Brings">Maps findings to the Unfair Commercial Practices Directive, the Consumer Rights Directive and, for online platforms only, the Digital Services Act (Art. 25). Keeps reports at “this touches rule X”, never “this is illegal”.</td></tr>' +
-          '<tr><td data-l="Discipline">Youth work</td><td data-l="Brings">Tests Spot the trick with teenagers, checks the Dutch and French wording, keeps help lines right: Child Focus 116 000, Awel 102, Écoute-Enfants 103, Safeonweb.</td></tr>' +
+          '<tr><td data-l="Discipline">Biomedical laboratory technology (in the team)</td><td data-l="Brings">Lab habits: tests with controls, scoring rules fixed before a run, the audit rubric.</td></tr>' +
+          '<tr><td data-l="Discipline">Computer science (in the team)</td><td data-l="Brings">The engine and its rules, and the guard for AI agents.</td></tr>' +
+          '<tr><td data-l="Discipline">Data science and AI (in the team)</td><td data-l="Brings">The on-device model, its data and how it is measured.</td></tr>' +
+          '<tr><td data-l="Discipline">Web and data science (in the team)</td><td data-l="Brings">The web app, accessibility and languages.</td></tr>' +
+          '<tr><td data-l="Discipline">International business (in the team)</td><td data-l="Brings">Who would pay, pricing and the market.</td></tr>' +
+          '<tr><td data-l="Discipline">Behavioural research (still needed)</td><td data-l="Brings">Which pressure cues change decisions, how long a pause helps before it annoys, and how to word Veto’s question without judging.</td></tr>' +
+          '<tr><td data-l="Discipline">Consumer law (still needed)</td><td data-l="Brings">Maps findings to the Unfair Commercial Practices Directive, the Consumer Rights Directive and, for online platforms only, the Digital Services Act (Art. 25). Keeps reports at “this touches rule X”, never “this is illegal”.</td></tr>' +
+          '<tr><td data-l="Discipline">Youth work (still needed)</td><td data-l="Brings">Tests Spot the trick with teenagers, checks the wording in each language, and keeps the help lines right in every country Veto covers.</td></tr>' +
         '</tbody></table></div>' +
         '<h3 style="margin-top:28px">How we built this</h3>' +
-        '<p>The team designed Veto, the audit and its rubric. AI coding assistants wrote much of the code under our review, and did the audit’s first pass, checked by a person. Every number here comes from code or data in this repository.</p>' +
+        '<p>The team designed Veto, the audit and its rubric. AI coding assistants wrote much of the code under our review, and scored the audit’s first pass; we reviewed the findings, and a full second check by a person is still to do. Every number here comes from code or data in this repository.</p>' +
       '</section>' +
 
       '<section class="sec" aria-labelledby="hw-eth-h">' +
@@ -782,10 +786,10 @@
       return best === Infinity ? null : best;
     }
     function runBench() {
-      if (!canBench) return;
+      if (!canBench || benchBtn.getAttribute('aria-disabled') === 'true') return;
       var N = 200, WARM = 10, SNAP_N = 30;
       var list = scenes.slice(), idx = 0, rows = [], all = [], wallTiny = 0, runs = 0;
-      benchBtn.disabled = true;
+      benchBtn.setAttribute('aria-disabled', 'true');
       benchOut.innerHTML = '';
       var step = timerStep();
       function next() {
@@ -816,7 +820,7 @@
         timers.push(root.setTimeout(next, 0));
       }
       function finish() {
-        benchBtn.disabled = false;
+        benchBtn.removeAttribute('aria-disabled');
         benchBtn.textContent = 'Run it again';
         var ok = rows.filter(function (r) { return !r.err; });
         if (!ok.length) { benchStatus.textContent = 'The engine threw an error on every scene, so there is nothing to report.'; return; }

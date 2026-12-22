@@ -21,6 +21,7 @@
  *   labels, ready
  */
 (function (root, factory) {
+  if (root.Veto && root.Veto.skip) return;   // a frame too small to show anything (extension: lib/frame.js)
   const api = factory(root);
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.Veto = root.Veto || {}; Object.assign(root.Veto, api); }

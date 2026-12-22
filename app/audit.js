@@ -157,8 +157,8 @@
       var topLine = TOP_SENTENCE[topId] ? TOP_SENTENCE[topId](num(top.hits), num(top.observed))
         : '<b>' + num(top.hits) + ' of ' + num(top.observed) + '</b> sites where we could check it showed ' + esc(top.name.toLowerCase()) + ', the highest rate of any pattern.';
       return '<div class="wrap"><header class="page-head">' +
-        '<h1>' + at1 + ' of ' + scored + ' Belgian sites we checked put pressure on you</h1>' +
-        '<p class="lede">We visited ' + sites + ' sites that teenagers, students and families use, logged out, and scored ' + scored + ' of them on ' + ids.length + ' pressure patterns. We name sectors, never brands.</p>' +
+        '<h1>' + at1 + ' of ' + scored + ' sites we checked put pressure on you</h1>' +
+        '<p class="lede">We visited ' + sites + ' sites that teenagers, students and families in Belgium use, logged out, and scored ' + scored + ' of them on ' + ids.length + ' pressure patterns. We name sectors, never brands.</p>' +
         '</header>' +
         '<section class="sec" aria-label="Headline findings">' +
           '<div class="say-grid">' +
@@ -308,7 +308,7 @@
       var rub = ids.map(function (id) { return '<tr><td>' + esc(id) + '</td><td><b>' + esc(P[id].name) + '.</b> ' + esc(P[id].rule || '') + '</td></tr>'; }).join('');
       return '<section class="sec" data-veto-ignore aria-labelledby="au-m-h">' +
         '<h2 id="au-m-h">How we did it</h2>' +
-        '<p>The team chose the sites and fixed the rubric first. An AI assistant in a browser did the first pass, quoting the page; a review then checked every score against the quotes and screenshots.</p>' +
+        '<p>The team chose the sites and fixed the rubric first. An AI assistant in a browser scored them, quoting the page. A review before publishing changed two scores. A full second check of every score by a person is planned and not done yet.</p>' +
         '<details><summary>The four steps in full</summary><table class="au-method"><tbody>' + steps + '</tbody></table>' +
           (A.methodNote ? '<p class="src" style="margin-top:10px">' + esc(A.methodNote) + '</p>' : '') + '</details>' +
         '<details><summary>The rubric, as applied</summary><p class="src">Each pattern is scored 1 (present), 0 (absent) or N/A (could not be observed, or does not apply).</p>' +

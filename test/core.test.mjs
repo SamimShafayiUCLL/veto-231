@@ -523,7 +523,8 @@ test('guard: goals are understood in EN, NL and FR', () => {
   assert.equal(guard.parseGoal('niet meer dan € 12,50 uitgeven').maxPrice, 12.5);
   assert.equal(guard.parseGoal('without buying shards you do not need').noPurchase, false);
   const none = guard.parseGoal('Read the article');
-  assert.ok(Object.entries(none).every(([k, v]) => k === 'maxPrice' ? v === null : k === 'limits' ? v.length === 0 : v === false));
+  // "Read the article" sets no rule; it only says the user came to look (a control that buys is then asked about)
+  assert.ok(Object.entries(none).every(([k, v]) => k === 'maxPrice' ? v === null : k === 'limits' ? v.length === 0 : v === (k === 'lookOnly')));
   assert.equal(guard.parseGoal({ en: 'cheapest', nl: 'goedkoopste', fr: 'le moins cher' }).cheapest, true);
   assert.doesNotThrow(() => guard.parseGoal(undefined));
 });
@@ -736,7 +737,9 @@ test('help follows the person\'s country, Europe-wide', () => {
   assert.ok(ids('FR').includes('report_fr') && !ids('FR').includes('safeonweb'));
   assert.ok(ids('NL').includes('report_nl'));
   assert.ok(ids('ZZ').includes('csirt'), 'an unknown country gets the EU list of national teams');
-  assert.ok(ids('ES', { minor: true }).includes('child116111'), 'a young person outside Belgium gets 116 111');
+  assert.ok(ids('ES', { minor: true }).includes('child-es'), 'a young person in Spain gets the Spanish child line, not a regional 116 111');
+  assert.ok(ids('DE', { minor: true }).includes('child116111'), 'where 116 111 runs, a young person gets it');
+  assert.ok(ids('ZZ', { minor: true }).includes('findahelpline'), 'an unknown country gets the finder, with no number claimed');
   for (const c of Object.keys(core.SCAM_DESK)) {
     const d = core.SCAM_DESK[c];
     assert.ok(d.name && d.contact && /^https:\/\//.test(d.url) && d.note && d.note.en && d.note.nl && d.note.fr, c);

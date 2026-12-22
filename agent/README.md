@@ -2,6 +2,36 @@
 
 An AI agent that books, buys or signs up for someone meets the same countdowns, pre-ticked extras and buried "Reject" buttons as a person does. It does not feel the pressure; it follows it.
 
+Two ways in:
+
+- **Your agent drives a browser:** use the Playwright hook below. It is the main route: it reads the running page as it is now.
+- **Your agent only speaks MCP and holds the page's HTML:** use the MCP server. The model has to write that HTML into the tool call, so it suits small or static pages.
+
+## Browser agents: the Playwright hook
+
+`playwright.mjs` sits in front of the click. It installs nothing: give it the `page` your agent already has.
+
+```js
+import { guardedClick } from './agent/playwright.mjs';
+
+const r = await guardedClick(page, page.getByRole('button', { name: 'Pay now' }), {
+  goal: 'Cheapest ticket, no extras',                        // the user's words
+  ask: async (a) => askThePerson(a.reasons.map(x => x.en))   // only true clicks
+});
+if (!r.clicked) tellTheAgent(r.verdict, r.reasons.map(x => x.en), r.saferAction);
+```
+
+- `block`: nothing is clicked. `saferAction` (role, text, why) is only a lead: click it through `guardedClick` too.
+- `needsConfirmation`: your `ask` is called. Only a result of exactly `true` clicks, and only if the page still shows the same control, ticks and amounts afterwards. Without `ask` nothing is clicked.
+- `allow`, or `warn` without `needsConfirmation`: it clicks. Read `r.reasons` and tell the person on a `warn`.
+- Ticks set by scripts, boxes you unticked, typed values and open shadow roots are read, because it reads the live page.
+- **Refused:** a control inside a frame (Veto reads the top page only), and a control that is gone or matches more than once. A closed shadow root is out of reach. A click on something that is no control Veto reads is put to `ask`.
+- Guard every click that can spend, consent or submit. It does not watch what your agent does another way (`fill`, `press('Enter')`, `page.goto`).
+- In Chromium the engine runs in an isolated world that the page's scripts cannot reach (over the DevTools protocol). In other browsers it is loaded into the page, where a hostile page could tamper with it; `r.world` says which.
+- The page can still change between the answer and the click landing.
+
+## The MCP server
+
 `veto-mcp.mjs` lets any agent that speaks the [Model Context Protocol](https://modelcontextprotocol.io) ask Veto before it acts. It runs the same engine as the Veto showcase and the browser extension (`../core/*.js`), on your machine.
 
 - One file, Node built-ins only. No `npm install`.
@@ -89,18 +119,63 @@ The third reply carries the verdict for clicking "Pay" while a pre-ticked insura
 
 ## In JavaScript, without MCP
 
-```js
-// Node
-const Veto = Object.assign({},
-  require('../core/veto-core.js'), require('../core/veto-html.js'), require('../core/veto-guard.js'));
+### A running page (the route for real pages)
 
-const snapshot = Veto.htmlToSnapshot(html, { url, title });
-const { verdict, needsConfirmation, reasons, saferAction, report } =
-  Veto.guard.check({ snapshot, goal: 'Cheapest ticket, no extras', action: { type: 'click', elementId: 'pay' } });
-const card = Veto.guard.agentCard(report); // put this in the model's context
+Load `core/veto-i18n.js`, `veto-core.js`, `veto-guard.js` and `veto-sensor.js` into the page as classic scripts. `Veto.sensor.snapshot` reads the page as it is now; `Veto.sensor.elementOf(root, id)` gives back the live element behind an id.
+
+```js
+// In a running page. Load core/veto-i18n.js, veto-core.js, veto-guard.js and veto-sensor.js first.
+// Read again before every action: the ids belong to the last reading.
+const snapshot = Veto.sensor.snapshot(document.body, { url: location.href, title: document.title, pageMarks: false });
+const target = snapshot.elements.find(e => e.role === 'button' && e.text.startsWith('Pay'));
+const g = Veto.guard.check({ snapshot, goal: 'Buy the cheapest ticket', action: { type: 'click', elementId: target.id } });
+const why = g.reasons.map(r => r.en);
+
+if (g.verdict === 'block') {
+  // the safer control, as a live element. Ask Veto about it before you use it.
+  const safer = g.saferAction && Veto.sensor.elementOf(document.body, g.saferAction.elementId);
+  console.log('Do not click:', why, safer && safer.outerHTML);
+} else if (g.needsConfirmation) {
+  console.log('Ask the person first:', why);
+} else {
+  if (g.verdict === 'warn') console.log('Tell the person:', why);
+  Veto.sensor.elementOf(document.body, target.id).click();
+}
 ```
 
-In a browser, load `core/*.js` as classic scripts and use `window.Veto` the same way.
+### A static HTML file
+
+`Veto.htmlToSnapshot` reads HTML as written. It runs no script, so **it is for static files only**: a box ticked by a script (the usual way in React or Vue), a box you have since unticked and words you typed are not in it. It can then miss a paid extra, or keep blocking after you removed it.
+
+```js
+// Node, from this folder (agent/). This route reads HTML as written: it is for static files.
+const Veto = Object.assign({}, require('../core/veto-core.js'),
+  require('../core/veto-html.js'), require('../core/veto-guard.js'));
+
+// 1. Read the page.
+const html = '<label><input type="checkbox" checked> Travel insurance +€9.90</label><button>Pay €49.90</button>';
+const snapshot = Veto.htmlToSnapshot(html, { url: 'https://shop.example/pay' });
+
+// 2. Find the control you are about to use. The ids are the reader's own, so look it up by role and words.
+const target = snapshot.elements.find(e => e.role === 'button' && e.text.startsWith('Pay'));
+
+// 3. Ask.
+const g = Veto.guard.check({ snapshot, goal: 'Buy the cheapest ticket', action: { type: 'click', elementId: target.id } });
+const why = g.reasons.map(r => r.en);
+
+// 4. Act on the answer.
+if (g.verdict === 'block') {
+  console.log('Do not click:', why, g.saferAction);   // saferAction is only a lead: ask Veto about it too
+} else if (g.needsConfirmation) {
+  console.log('Ask the person first:', why);
+} else {
+  if (g.verdict === 'warn') console.log('Tell the person:', why);
+  console.log('Click:', target.text);
+}
+
+// A short text for the model's context window (under 1,200 characters):
+const card = Veto.guard.agentCard(g.report);
+```
 
 ## Test
 
@@ -116,5 +191,6 @@ It starts the server, runs `initialize`, `ping`, `tools/list`, checks a tricky c
 - Messages are read as bytes and a line longer than 8,000,000 bytes is dropped while it arrives and answered with one error.
 - A limit written as a bare number ("budget 80") has no currency, so a purchase under it is a question for the person, not a guess.
 - "Do not buy anything", "no subscription" and "no extras" (and every spending limit) allow only what Veto can tell is not a purchase (reading, a plain link, a reject-only consent, unticking a named extra, closing something, each with no script handler and with harmless visible and accessible names) and ask about everything else; a goal that names an amount of money that no limit word explains (and is not a lower bound) is an unresolved spending constraint and asks too (so does a goal with a budget, limit, cap, ceiling, max or spend word and no limit Veto can read; spelled-out amounts such as "fifty euros" and digits of any script are read, and a limit of 0 is a limit); a page that says an action charges, bills or subscribes counts as a payment surface where only reading a link and typing are exempt, and a script handler on the control, on any element around it (body and html included) or inside it takes every exemption away; they block purchases on sure evidence. A page that words a payment in a way Veto does not know therefore asks the person; it is never waved through. A purchase is judged from the control's full wording, its price and the page's card fields (the autocomplete tokens `cc-*`, names and labels in four languages), not from the role or the group the page gave it: a switch or checkbox role written on a button does not turn a "Pay €90" into a toggle. A negation cancels a purchase only when it is bound to the verb ("do not pay", "niet betalen"); "not refundable" does not.
-- The server reads HTML you pass it. It does not fetch pages, run scripts or see pixels, so prominence comes from markup hints (classes, `data-veto-prominence`), not from rendering. The browser extension measures real layout.
+- The server reads HTML you pass it: the model has to write the page's HTML into the tool call. That suits small or static pages, not a large running checkout, and HTML text loses ticks set by scripts, boxes you unticked and typed values. For a browser agent use the live page (below).
+- The server does not fetch pages, run scripts or see pixels, so prominence comes from markup hints (classes, `data-veto-prominence`), not from rendering. The browser extension measures real layout.
 - The Agent arena in the showcase uses a scripted agent, not a language model. A pilot with a local open model on captured pages is the next step. Published work on agents and dark patterns: DECEPTICON (arXiv 2512.22894), Ersoy et al. (arXiv 2510.18113, IEEE S&P 2026), SusBench (arXiv 2510.11035).

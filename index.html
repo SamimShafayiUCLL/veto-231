@@ -4,9 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Veto: one firewall for you and your AI</title>
-<meta name="claude:search" content="Veto is a working showcase of a cognitive firewall that spots dark patterns on web pages, such as fake countdowns, pre-ticked extras and cancel traps. It renders fictional shops, analyses them on this device and explains each trick in English, Dutch and French. The same engine also stops AI agents from being pushed into the same tricks. The page makes no requests to other hosts.">
+<meta name="claude:search" content="Veto is a working showcase of a cognitive firewall that spots dark patterns on web pages, such as fake countdowns, pre-ticked extras and cancel traps. It renders fictional shops, analyses them on this device and explains each trick in English, Dutch, French and German. The same engine also stops AI agents from being pushed into the same tricks. The page makes no requests to other hosts.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; media-src 'self' blob:; manifest-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Veto marks the pressure on a page, reads the fine print against the promise, and gives the decision back to you or to the AI agent working for you. Runs on this device.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Veto: one firewall for you and your AI">
+<meta property="og:description" content="Veto spots the tricks in web pages and messages that push you to pay, and says plainly what is going on. For people, and for the AI agents that shop for them.">
+<meta property="og:url" content="https://samimshafayiucll.github.io/veto-231/">
+<meta property="og:image" content="https://samimshafayiucll.github.io/veto-231/assets/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The same ticket checkout twice: as the shop shows it, and with the added extras and fees that Veto sees.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='6' fill='%232233c4'/%3E%3Cpath d='M8.4 8.2 14 20.2l5.6-12' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -18,64 +27,70 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="assets/fonts/atkinson-hyperlegible-next-latin-600-normal.woff2">
 <link rel="stylesheet" href="assets/veto.css">
 <script defer src="core/veto-i18n.js"></script>
-<script defer src="core/veto-tiny-weights.js"></script>
-<script defer src="core/veto-tiny.js"></script>
+<script type="text/veto-late" src="core/veto-tiny-weights.js" data-for="home playground messages lens agent scan watch lab learn audit ai how pitch"></script>
+<script type="text/veto-late" src="core/veto-tiny.js" data-for="home playground messages lens agent scan watch lab learn audit ai how pitch"></script>
 <script defer src="core/veto-core.js"></script>
 <script defer src="core/veto-html.js"></script>
-<script defer src="core/veto-guard.js"></script>
-<script defer src="core/veto-sensor.js"></script>
-<script defer src="core/veto-msg.js"></script>
-<script defer src="core/veto-ocr.js"></script>
-<script defer src="core/veto-explain.js"></script>
-<script defer src="core/veto-diff.js"></script>
-<script defer src="core/veto-voice.js"></script>
-<script defer src="core/veto-label.js"></script>
+<script type="text/veto-late" src="core/veto-guard.js" data-for="home playground agent lab learn how pitch"></script>
+<script type="text/veto-late" src="core/veto-sensor.js" data-for="playground agent lab learn pitch"></script>
+<script type="text/veto-late" src="core/veto-msg.js" data-for="home messages lab how pitch"></script>
+<script type="text/veto-late" src="core/veto-ocr.js" data-for="lens lab how pitch"></script>
+<script type="text/veto-late" src="core/veto-explain.js" data-for="ai how"></script>
+<script type="text/veto-late" src="core/veto-diff.js" data-for="watch"></script>
+<script type="text/veto-late" src="core/veto-voice.js" data-for="playground messages agent lab learn ai pitch"></script>
+<script type="text/veto-late" src="core/veto-label.js" data-for="scan lab pitch"></script>
 <script defer src="scenes/_site.js"></script>
-<script defer src="scenes/shardfall.js"></script>
-<script defer src="scenes/nightreel.js"></script>
+<script type="text/veto-late" src="scenes/shardfall.js" data-for="home playground agent scan lab learn ai how pitch"></script>
+<script type="text/veto-late" src="scenes/nightreel.js" data-for="home playground agent scan lab learn ai how pitch"></script>
+<script type="text/veto-late" src="scenes/hampelmann.js" data-for="home playground agent scan lab learn ai how pitch"></script>
 <script defer src="scenes/wayline.js"></script>
-<script defer src="scenes/control-bakery.js"></script>
-<script defer src="scenes/morning-ledger.js"></script>
-<script defer src="scenes/parcel.js"></script>
-<script defer src="scenes/mira.js"></script>
-<script defer src="scenes/control-library.js"></script>
-<script defer src="scenes/control-news.js"></script>
+<script type="text/veto-late" src="scenes/control-bakery.js" data-for="home playground agent scan lab learn ai how pitch"></script>
+<script type="text/veto-late" src="scenes/morning-ledger.js" data-for="home playground agent scan lab learn ai how pitch"></script>
+<script type="text/veto-late" src="scenes/parcel.js" data-for="home playground agent scan lab learn ai how pitch"></script>
+<script type="text/veto-late" src="scenes/mira.js" data-for="home playground agent scan lab learn ai how pitch"></script>
+<script type="text/veto-late" src="scenes/control-library.js" data-for="home playground agent scan lab learn ai how pitch"></script>
+<script type="text/veto-late" src="scenes/control-news.js" data-for="home playground agent scan lab learn ai how pitch"></script>
 <script defer src="data/audit-agg.js"></script>
-<script defer src="data/terms-history.js"></script>
+<script type="text/veto-late" src="data/terms-history.js" data-for="watch"></script>
 <script defer src="data/pilot-results.js"></script>
-<script defer src="data/real-results.js"></script>
-<script defer src="data/msg-cases.js"></script>
-<script defer src="data/real-wording.js"></script>
-<script defer src="data/real-wording-2.js"></script>
+<script type="text/veto-late" src="data/real-results.js" data-for="lab"></script>
+<script type="text/veto-late" src="data/msg-cases.js" data-for="lab"></script>
+<script type="text/veto-late" src="data/real-wording.js" data-for="lab audit"></script>
+<script type="text/veto-late" src="data/real-wording-2.js" data-for=""></script>
 <script defer src="data/gloss.js"></script>
+<script defer src="data/scene-en.js"></script>
 <script defer src="app/gloss.js"></script>
+<script defer src="app/scene-en.js"></script>
 <script defer src="app/icons.js"></script>
 <script defer src="app/store.js"></script>
+<script defer src="app/load.js"></script>
+<script defer src="app/companion.js"></script>
 <script defer src="app/home.js"></script>
-<script defer src="app/playground.js"></script>
-<script defer src="app/messages.js"></script>
-<script defer src="app/lens.js"></script>
-<script defer src="app/agent.js"></script>
-<script defer src="app/scan.js"></script>
-<script defer src="app/watch.js"></script>
-<script defer src="app/lab.js"></script>
-<script defer src="app/learn.js"></script>
-<script defer src="app/audit.js"></script>
-<script defer src="app/ai.js"></script>
-<script defer src="app/how.js"></script>
-<script defer src="app/pitch.js"></script>
+<script type="text/veto-late" src="app/playground.js" data-for="playground"></script>
+<script type="text/veto-late" src="app/messages.js" data-for="messages"></script>
+<script type="text/veto-late" src="app/lens.js" data-for="lens"></script>
+<script type="text/veto-late" src="app/agent.js" data-for="agent"></script>
+<script type="text/veto-late" src="app/scan.js" data-for="scan"></script>
+<script type="text/veto-late" src="app/watch.js" data-for="watch"></script>
+<script type="text/veto-late" src="app/lab.js" data-for="lab"></script>
+<script type="text/veto-late" src="app/learn.js" data-for="learn"></script>
+<script type="text/veto-late" src="app/audit.js" data-for="audit"></script>
+<script type="text/veto-late" src="app/ai.js" data-for="ai"></script>
+<script type="text/veto-late" src="app/how.js" data-for="how"></script>
+<script type="text/veto-late" src="app/pitch.js" data-for="pitch"></script>
 <script defer src="app/pwa.js"></script>
 <script defer src="app/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#view" id="skip">Skip to content</a>
-<header class="top" id="top">
+<header class="top on-brand" id="top">
   <div class="top-in">
     <a class="logo" href="#home">Veto</a>
-    <nav class="nav" id="nav" aria-label="Sections"></nav>
+    <nav class="nav" id="nav" aria-label="Sections"><a href="#home" data-section="overview">Overview</a><a href="#playground" data-section="try">Try it</a><a href="#messages" data-section="messages">Messages</a><a href="#agent" data-section="agents">AI agents</a><a href="#scan" data-section="business">Businesses</a><a href="#audit" data-section="evidence">Evidence</a></nav>
     <div class="top-tools" id="top-tools"></div>
   </div>
 </header>
+<script src="app/route.js"></script>
 
 <main id="view" tabindex="-1">
   <noscript>
@@ -84,6 +99,7 @@
       <p class="lede">This showcase runs in your browser and makes no requests to other hosts, but it needs JavaScript to show the fictional sites and check them. Turn JavaScript on and reload.</p>
     </div>
   </noscript>
+  <div class="band hm-band" id="opening"><div class="wrap hm-in"><div class="hm-copy"><h1><span>Read the small print before you pay.</span> <span>Or let Veto do it.</span></h1><p class="lede">Veto spots the tricks in web pages and messages that push you to pay, and says plainly what is going on. Made for young people across Europe, and for the AI agents that shop for people.</p><div class="hm-actions"><a class="btn on-band" href="#playground:wayline">Try it on a sample checkout</a></div></div><div class="hm-soon" aria-hidden="true"></div></div></div>
   <div class="wrap page-head boot" id="boot">
     <p class="small boot-wait">Loading the showcase on this device.</p>
     <div class="boot-late">
@@ -95,10 +111,10 @@
 
 <footer class="foot">
   <div class="wrap">
-    <p class="foot-help">If something online scares you: call the child helpline <a href="tel:116111">116 111</a> (free in most European countries), or 112 in an emergency. <a href="#messages">Check a message</a></p>
+    <p class="foot-help">If something online scares you: find a helpline for your country at <a href="https://findahelpline.com/" rel="noopener" target="_blank">findahelpline.com</a>, or call 112 in an emergency. <a href="#messages">Check a message</a></p>
     <p class="foot-links"><a href="#pitch">Pitch mode</a><button type="button" class="link" id="ext-btn" aria-expanded="false" aria-controls="ext-note">Browser extension</button><a href="#how">Privacy</a><a href="privacy.html">Extension privacy policy</a></p>
     <p class="foot-line">A student project for the Sopra Steria International Student Challenge 2026–27. All shops shown are fictional.</p>
-    <p class="ext-note" id="ext-note" hidden>Try the browser extension: install Veto from the <a href="https://chromewebstore.google.com/detail/veto/mcjdohahgkibblhaoljagjibalijgjhb" rel="noopener">Chrome Web Store</a> (Chrome and Edge) or <a href="https://addons.mozilla.org/firefox/addon/veto/" rel="noopener">Firefox Add-ons</a> (also on Android). The newest version is also here as a <a href="downloads/veto-extension.zip" download>ZIP</a> (300 KB): unzip it, open the extensions page (<code>chrome://extensions</code> or <code>edge://extensions</code>), turn on Developer mode, choose Load unpacked and pick the <code>veto-extension</code> folder. Then open <a href="cli/examples/tricky-checkout.html">a fictional tricky checkout</a> and <a href="cli/examples/honest-booking.html">an honest booking page</a>, or any shop you use. It runs the same checks on your device; nothing is sent.</p>
+    <p class="ext-note" id="ext-note" hidden>Try the browser extension: install Veto from the <a href="https://chromewebstore.google.com/detail/veto/mcjdohahgkibblhaoljagjibalijgjhb" rel="noopener">Chrome Web Store</a> (Chrome and Edge) or <a href="https://addons.mozilla.org/firefox/addon/veto/" rel="noopener">Firefox Add-ons</a> (also on Android). The newest version is also here as a <a href="downloads/veto-extension.zip" download>ZIP</a> (0.5 MB): unzip it, open the extensions page (<code>chrome://extensions</code> or <code>edge://extensions</code>), turn on Developer mode, choose Load unpacked and pick the <code>veto-extension</code> folder. Then open <a href="cli/examples/tricky-checkout.html">a fictional tricky checkout</a> and <a href="cli/examples/honest-booking.html">an honest booking page</a>, or any shop you use. It runs the same checks on your device; nothing is sent.</p>
   </div>
 </footer>
 </body>

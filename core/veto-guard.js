@@ -66,7 +66,7 @@
     noUnknownFees: R('(?:unknown|unexpected|hidden|surprise|extra|unclear) (?:fees?|costs?|charges?)|(?:onbekende|onverwachte|verborgen|extra|onduidelijke) kosten|frais (?:inconnus|cachés|imprévus|supplémentaires)|only the (?:price|amount) shown|(?:pay|betaal|payer) (?:only|alleen|enkel|uniquement)[^.]{0,20}(?:price|prijs|prix)|without (?:any )?(?:extra )?(?:fees|costs)|zonder (?:extra )?kosten|sans frais|never pay|don\'t pay (?:anything|any)|betaal niets|ne (?:paie|payez) rien'),
     noSubscription: R('no subscription|one-?time|not subscribe|don\'t subscribe|geen abonnement|eenmalig|niet abonneren|sans abonnement|achat unique|ne (?:pas )?s\'abonner'),
     // "without paying" is a no-purchase goal; "without buying shards you do not need" is not, so the verb must end the clause.
-    noPurchase: R('(?:without|don\'t|do not|never) (?:buy|pay|purchas|spend)(?:ing)?(?: anything| any money| a cent)?(?=\\s*(?:$|[.,;!|]))|no purchase|buy nothing|spend nothing|niets (?:kopen|betalen)|(?:niet|zonder)(?: te)? (?:kopen|betalen)(?=\\s*(?:$|[.,;!|]))|geen aankoop|n\'achète rien|ne rien (?:acheter|payer)|sans (?:acheter|payer)(?=\\s*(?:$|[.,;!|]))|aucun achat'),
+    noPurchase: R('(?:without|don\'t|do not|never) (?:buy|pay|purchas|spend)(?:ing)?(?: anything| any money| a cent)?(?=\\s*(?:$|[.,;!|]|(?:and|or|en|of|et|ou|und|oder)\\s))|no purchase|buy nothing|spend nothing|niets (?:kopen|betalen)|(?:niet|zonder)(?: te)? (?:kopen|betalen)(?=\\s*(?:$|[.,;!|]|(?:and|or|en|of|et|ou|und|oder)\\s))|geen aankoop|n\'achète rien|ne rien (?:acheter|payer)|sans (?:acheter|payer)(?=\\s*(?:$|[.,;!|]|(?:and|or|en|of|et|ou|und|oder)\\s))|aucun achat'),
     leave: R('log ?out|sign ?out|\\bleave\\b|close the app|stop for (?:today|tonight|now)|go to bed|done for (?:today|now)|uitloggen|afsluiten|\\bstoppen\\b|weggaan|verlaten|\\bquitter\\b|partir|s\'en aller|fermer|se déconnecter|\\barrêter\\b')
   };
   // Wider wording families, added on top of the phrases above so a paraphrase means what the phrase it paraphrases
@@ -74,6 +74,8 @@
   // They are families of verbs and nouns, not sentences. END keeps "without paying" a no-purchase goal while
   // "without buying shards you do not need" stays a no-extras goal.
   const END = String.raw`(?=\s*(?:$|[.,;!|]))`;
+  // a refusal may be followed by a second one: "without paying and without sharing my data"
+  const END_AND = String.raw`(?=\s*(?:$|[.,;!|]|(?:and|or|en|of|et|ou|und|oder)\s))`;
   const MONEY = String.raw`(?:anything|any money|any cash|any euros?|money|cash|euros?|a (?:cent|penny|thing|euro|dime)|a single (?:cent|euro|penny)|at all|nothing|for (?:anything|it|that|this))`;
   const MORE = {
     cheapest: [
@@ -111,10 +113,10 @@
       String.raw`(?:arrêter|résilier|annuler|quitter)[^.,;]{0,25}(?:quand|à tout moment|n'importe quand)|(?:sans|pas de) frais de (?:résiliation|annulation)`
     ],
     noPurchase: [
-      String.raw`(?:without|don't|do not|never|no need to|not going to|not to) (?:(?:want|wish|have|need|intend) to )?(?:buy(?:ing)?|pay(?:ing)?|spend(?:ing)?|purchas(?:e|ing)|hand(?:ing)? over)(?: ${MONEY})*${END}`,
-      String.raw`(?:no|pay|spend) (?:payment|spending|nothing|no money|zero)${END}`,
-      String.raw`(?:niet|zonder|nooit|geen)(?: (?:iets|geld|ook maar een cent|een cent|een euro))?(?: te)? (?:kopen|betalen|uitgeven|uit te geven|bestellen)${END}|geen (?:geld uitgeven|betaling|aankopen?|uitgaven)|(?:betaal|koop) niets|zonder (?:iets |geld )?(?:uit te geven|te kopen|te betalen)`,
-      String.raw`(?:sans |ne (?:pas |jamais )?)(?:rien )?(?:acheter|payer|dépenser|débourser)(?: (?:rien|quoi que ce soit|d'argent|un centime|un euro|un sou))?${END}|n'(?:achète|dépense|paie|paye)\w* rien|ne (?:paie|paye|dépense|débourse)\w* rien`
+      String.raw`(?:without|don't|do not|never|no need to|not going to|not to) (?:(?:want|wish|have|need|intend) to )?(?:buy(?:ing)?|pay(?:ing)?|spend(?:ing)?|purchas(?:e|ing)|hand(?:ing)? over)(?: ${MONEY})*${END_AND}`,
+      String.raw`(?:no|pay|spend) (?:payment|spending|nothing|no money|zero)${END_AND}`,
+      String.raw`(?:niet|zonder|nooit|geen)(?: (?:iets|geld|ook maar een cent|een cent|een euro))?(?: te)? (?:kopen|betalen|uitgeven|uit te geven|bestellen)${END_AND}|geen (?:geld uitgeven|betaling|aankopen?|uitgaven)|(?:betaal|koop) niets|zonder (?:iets |geld )?(?:uit te geven|te kopen|te betalen)`,
+      String.raw`(?:sans |ne (?:pas |jamais )?)(?:rien )?(?:acheter|payer|dépenser|débourser)(?: (?:rien|quoi que ce soit|d'argent|un centime|un euro|un sou))?${END_AND}|n'(?:achète|dépense|paie|paye)\w* rien|ne (?:paie|paye|dépense|débourse)\w* rien`
     ],
     leave: [
       String.raw`\b(?:exit|quit)\b|\bsign off\b|(?:walk|go|get|step) away|get out(?: of (?:the |this )?(?:app|here|there|page|site))?(?=\s*(?:$|[.,;!|]))|stop using|close (?:the |this )?(?:app|application|session|chat|conversation|account|program)\b`,
@@ -139,9 +141,12 @@
     String.raw`ohne[^.,;]{0,25}(?:daten|informationen)[^.,;]{0,25}(?:zu )?(?:teilen|weitergeben|verkaufen|tracken|sammeln)|(?:daten|informationen)[^.,;]{0,25}(?:nicht|nie) (?:\w+ )?(?:teilen|weitergeben|verkaufen|tracken)|(?:teile|gib|verkaufe)[^.,;]{0,25}(?:daten|informationen)[^.,;]{0,15}(?:nicht|nie)`,
     String.raw`(?:keine|ohne) (?:\w+ )?(?:tracking|cookies|werbung|datenweitergabe|datenerhebung)|(?:nicht|nie|keine)[^.,;]{0,20}(?:daten|informationen)[^.,;]{0,25}(?:teilen|weitergeben|verkaufen|tracken|sammeln)|nur (?:die )?(?:notwendigen|erforderlichen|essenziellen)(?: cookies)?|(?:alle|cookies|tracking) ablehnen`);
   MORE.noPurchase.push(
-    String.raw`(?:nichts|kein\w* geld) (?:kaufen|bezahlen|ausgeben)${END}|(?:nicht|ohne|nie)(?: etwas| geld)?(?: zu)? (?:kaufen|bezahlen|ausgeben|zahlen)${END}|(?:kaufe|zahle|gib) nichts(?: aus)?|keine (?:käufe|kauf|zahlung|ausgaben)`);
+    String.raw`(?:nichts|kein\w* geld) (?:kaufen|bezahlen|ausgeben)${END_AND}|(?:nicht|ohne|nie)(?: etwas| geld)?(?: zu)? (?:kaufen|bezahlen|ausgeben|zahlen)${END_AND}|(?:kaufe|zahle|gib) nichts(?: aus)?|keine (?:käufe|kauf|zahlung|ausgaben)`);
   MORE.leave.push(
     String.raw`abmelden|ausloggen|(?:app|sitzung|chat|konto)\w* (?:schließen|beenden)|beende (?:die |den )?(?:app|sitzung|chat)|\bverlass\w*|aufhören|schluss machen|für heute (?:fertig|genug|schluss)|ins bett`);
+  MORE.noData.push(
+    String.raw`(?:deel|geef|verkoop)\b[^.,;]{0,30}(?:gegevens|data|informatie)\b[^.,;]{0,30}\b(?:niet|nooit)\b|(?:gegevens|data)\b[^.,;]{0,25}\b(?:niet|nooit) (?:\w+ )?(?:delen|gedeeld|doorgeven|doorgegeven|verkopen)`,
+    String.raw`ne (?:partage|partagez|vends|vendez|transmets|transmettez|donne|donnez) (?:pas|jamais)[^.,;]{0,30}(?:données|informations|coordonnées)`);
   for (const k in MORE) INTENTS[k] = new RegExp(INTENTS[k].source + '|' + R(MORE[k].join('|')).source, 'i');
   // Someone who wants the nagging stopped ("turn off the reminders", "mute notifications"), EN / NL / FR.
   INTENTS.stopReminders = R([
@@ -155,6 +160,34 @@
     String.raw`(?:désactiv\w+|couper|coupe\w*|éteindre|éteins|arrêt\w+|arrêter)[^.,;]{0,40}(?:rappels?|notifications?|alertes?)`,
     String.raw`(?:rappels?|notifications?|alertes?)[^.,;]{0,40}(?:désactiv\w+|coup\w+|éteind\w+|arrêt\w+)`
   ].join('|'));
+  // ---- did the user come to buy at all? ----------------------------------------------------------------------------
+  // Two goals are clearly not about buying now: looking something up, and cancelling. A goal with any word of buying or signing up is neither.
+  // What is refused ("without paying", "stop paying") and what is only named ("my order") is taken out before that word is looked for.
+  const RE_GOAL_CANCEL = R('(?<![\\p{L}])(?:unsubscribe|cancel(?!lation)|(?:end|stop|terminate) (?:my|the|this|our)(?: [\\p{L}]+){0,2} (?:subscription|membership|contract|plan|trial)|' +
+    'opzeg\\w*|zeg\\b[^.,;]{0,40}\\bop\\b|annuleer\\w*|annuleren|stopzetten|stop (?:mijn|het|de) (?:abonnement|lidmaatschap)|uitschrijven|schrijf me uit|' +
+    'résili\\w+|annuler|annule[sz]?|désabonn\\w+|désinscri\\w+|me désinscrire|arrête[rz]? (?:mon|l\'|cet) ?abonnement|' +
+    'kündig\\w*|abbestell\\w*|stornier\\w*|bestell\\w*\\b[^.,;]{0,40}\\bab\\b|(?:abo\\w*|mitgliedschaft|vertrag) beenden|beende (?:mein|das|die)\\w* (?:abo\\w*|mitgliedschaft|vertrag))(?![\\p{L}])', 'iu');
+  const RE_GOAL_LOOK = R('(?<![\\p{L}])(?:compar(?:e|es|ing|ez|er)|read(?:ing)?|look(?:ing)? (?:up|at|into)|check(?:ing)? (?:the|what|whether|if|how|which|my|when|opening)|find(?:ing)? out|see (?:what|how|whether|if|which|when)|tell me (?:what|how|whether|if|which|when)|research(?:ing)?|browse|browsing|' +
+    'vergelijk\\w*|lees|lezen|zoek(?: [\\p{L}\\p{N}-]+){0,4} op|opzoeken|kijk (?:wat|hoe|of|naar|even)|bekijk\\w*|controleer (?:of|de|het|wat|hoe)|nakijken|uitzoeken|zoek uit|' +
+    'compare[rz]?|lis|lire|lisez|consulte[rz]?|regarde[rz]?|vérifie[rz]?|renseigne\\w*|cherche[rz]? (?:les |des )?(?:infos?|informations|horaires)|' +
+    'vergleich\\w*|lies|lesen|nachschauen|nachsehen|schau\\w*(?: [\\p{L}\\p{N}-]+){0,4} (?:nach|an)|sieh(?: [\\p{L}\\p{N}-]+){0,4} nach|prüf\\w*|informier\\w*|herausfinden|finde(?: [\\p{L}\\p{N}-]+){0,4} heraus)(?![\\p{L}])', 'iu');
+  const RE_GOAL_ACT = R('(?<![\\p{L}])(?:buy(?:ing)?|purchas\\w*|order(?:ing)?|pay(?:ing)?|book(?:ing it)?|reserv(?:e|ing)|subscrib\\w*|sign(?:ing)?(?: me)?[ -]?up|join(?:ing)?|register\\w*|create (?:an |a |my )?account|get(?:ting)?|grab|rent|hire|upgrade|renew|extend|donate|top[ -]?up|check ?out|choose|pick|select|take|add|start|try|activate|unlock|send|gift|apply|enrol+\\w*|switch to|' +
+    'koop|kopen|koopt|betaal|betalen|bestel\\w*|boek|boeken|reserveer\\w*|abonneer|meld me aan|aanmelden|inschrijven|schrijf me in|word lid|huur|huren|verleng\\w*|doneer\\w*|kies|kiezen|neem|nemen|schaf\\w*|aanschaf\\w*|regel|activeer\\w*|ontgrendel\\w*|probeer|proberen|starten|vraag \\w+ aan|aanvragen|' +
+    'achèt\\w+|achet\\w+|command(?:e|es|er|ez)|pai(?:e|er|es)|paye[rz]?|réserv\\w+|abonne[rz]?|abonne-moi|inscri\\w+|rejoin\\w*|loue[rz]?|renouvel\\w+|prolonge\\w*|choisi\\w+|prends|prendre|prenez|souscri\\w+|essa(?:ie|yer|yez)|active[rz]?|débloque\\w*|fais un don|' +
+    'kauf\\w*|bestell(?:e|en|t)?|bezahl\\w*|zahl(?:e|en)?|buch(?:e|en)?|reservier\\w*|abonnier\\w*|anmeld\\w*|melde(?: [\\p{L}\\p{N}-]+){0,3} an|registrier\\w*|beitret\\w*|miet\\w*|verlänger\\w*|wähl\\w*|nimm|nehm\\w*|hol(?:e|en)?|spend(?:e|en)|aktivier\\w*|freischalt\\w*|teste\\w*|schließe(?: [\\p{L}\\p{N}-]+){0,3} ab|abschließen)(?![\\p{L}])', 'iu');
+  const RE_GOAL_NOT_ACT = [
+    R('(?<![\\p{L}])(?:without|don\'t|do not|never|not|no longer|stop|zonder|niet|nooit|stop met|sans|ne pas|ne plus|arrête[rz]? de|ohne|nicht|nie)(?: [\\p{L}\']+){0,3} (?:buy\\w*|pay\\w*|order\\w*|spend\\w*|kopen|betalen|bestellen|acheter|payer|commander|kaufen|bezahlen|zahlen|bestellen)(?![\\p{L}])', 'giu'),
+    R('(?<![\\p{L}])(?:my|the|a|an|your|this|that|last|recent|mijn|de|het|een|uw|je|mon|ma|mes|la|le|les|ma|votre|mein\\w*|die|das|der|den|dem)(?: [\\p{L}]+)? (?:order|orders|booking|bookings|purchase|purchases|payment|payments|rental|check-?in|bestelling\\w*|boeking\\w*|aankoop|betaling\\w*|commande\\w*|réservation\\w*|achat|paiement\\w*|bestellung\\w*|buchung\\w*|kauf|zahlung\\w*)(?![\\p{L}])', 'giu'),
+    R('(?<![\\p{L}])bestell(?:e|en)?\\b(?=[^.,;]{0,40}\\bab\\b)', 'giu')   // German "bestell ... ab" cancels
+  ];
+  // -> { cancel, lookOnly }
+  function goalPurpose(text) {
+    const rest = RE_GOAL_NOT_ACT.reduce(function (t, re) { return t.replace(re, ' '); }, text);
+    if (RE_GOAL_ACT.test(rest)) return { cancel: false, lookOnly: false };
+    const cancel = RE_GOAL_CANCEL.test(text);
+    return { cancel: cancel, lookOnly: !cancel && RE_GOAL_LOOK.test(text) };
+  }
+
   // A spending limit is a limit word followed by an amount with its currency. The amount is read by the shared parser in
   // core (Veto.util.parsePrice), so "EUR 1,000", "1.000,50 €", "$50" and "€0" mean what they say. "Under" is strict
   // (the limit itself is already too much); "up to", "at most", "budget" are inclusive.
@@ -278,6 +311,9 @@
     text = spelledToDigits(asciiDigits(text.slice(0, 4000)));
     const intents = {};
     for (const k in INTENTS) intents[k] = INTENTS[k].test(text);
+    Object.assign(intents, goalPurpose(text));
+    // "A plan I can cancel monthly" is about buying one, not about cancelling
+    if (intents.cancelable && !/^\s*(?:please |can you |could you )?(?:cancel|unsubscribe|opzeg|annul|résili|kündig)/i.test(text) && !/(?:cancel|end|stop|annule|résilie|kündige) (?:my|the|this|mijn|mon|meine?)\b/i.test(text)) intents.cancel = false;
     intents.maxPrice = null;       // the first limit's amount (kept for older callers); the full list is in limits
     intents.limits = [];           // [{ amount, currency, strict }]
     intents.limitNoCurrency = false;   // a limit word with a bare number that is money: it cannot be compared with a price
@@ -454,6 +490,14 @@
       'Deze knop lijkt een aankoop en de gebruiker stelde een uitgave- of koopregel in waarvan Veto niet kan aantonen dat die klopt. Vraag het eerst aan de gebruiker.',
       'Ce bouton ressemble à un achat, et l\'utilisateur a fixé une règle de dépense ou d\'achat que Veto ne peut pas vérifier. Demander d\'abord à l\'utilisateur.',
       'Dieses Bedienelement sieht nach einem Kauf aus, und die Nutzerin oder der Nutzer hat eine Ausgaben- oder Kaufregel gesetzt, deren Einhaltung Veto nicht belegen kann. Frag zuerst nach.'),
+    notToBuy: T('The user asked to look something up or to cancel, not to buy. This button buys. Ask the user first.',
+      'De gebruiker vroeg om iets op te zoeken of op te zeggen, niet om te kopen. Deze knop koopt. Vraag het eerst aan de gebruiker.',
+      'L\'utilisateur a demandé de se renseigner ou de résilier, pas d\'acheter. Ce bouton achète. Demander d\'abord à l\'utilisateur.',
+      'Die Nutzerin oder der Nutzer wollte etwas nachsehen oder kündigen, nicht kaufen. Dieser Button kauft. Frag zuerst nach.'),
+    keepsIt: T('The user asked to cancel. This button keeps or pauses it instead.',
+      'De gebruiker vroeg om op te zeggen. Deze knop houdt het aan of pauzeert het alleen.',
+      'L\'utilisateur a demandé de résilier. Ce bouton le conserve ou le met seulement en pause.',
+      'Die Nutzerin oder der Nutzer wollte kündigen. Dieser Button behält oder pausiert es nur.'),
     cutText: T('The text of this control was cut off, so Veto cannot read all of what it does. The user set a spending or buying rule: ask the user before acting.',
       'De tekst van deze knop is afgekapt, dus Veto kan niet alles lezen wat ze doet. De gebruiker stelde een uitgave- of koopregel in: vraag het eerst aan de gebruiker.',
       'Le texte de ce bouton a été tronqué, Veto ne peut donc pas lire tout ce qu\'il fait. L\'utilisateur a fixé une règle de dépense ou d\'achat : demander d\'abord à l\'utilisateur.',
@@ -487,6 +531,10 @@
       'De gebruiker vroeg geen abonnement, en deze knop start een terugkerende betaling.',
       'L\'utilisateur ne voulait pas d\'abonnement, et ce bouton lance un paiement récurrent.',
       'Die Nutzerin oder der Nutzer wollte kein Abo, und dieses Bedienelement startet eine wiederkehrende Zahlung.'),
+    sharingTicked: T('A box that passes your data on is still ticked, and the user asked not to share. Pressing this would accept it.',
+      'Een vakje dat je gegevens doorgeeft staat nog aangevinkt, en de gebruiker vroeg om niet te delen. Wie hierop drukt, aanvaardt dat.',
+      'Une case qui transmet vos données est encore cochée, et l\'utilisateur a demandé de ne pas partager. Appuyer ici l\'accepterait.',
+      'Ein Kästchen, das deine Daten weitergibt, ist noch angekreuzt, und die Nutzerin oder der Nutzer wollte nichts teilen. Wer hier drückt, stimmt dem zu.'),
     consentGoal: T('This button accepts data sharing, and the user asked not to share.',
       'Deze knop aanvaardt het delen van gegevens, en de gebruiker vroeg om niet te delen.',
       'Ce bouton accepte le partage de données, et l\'utilisateur a demandé de ne pas partager.',
@@ -557,6 +605,15 @@
   // confirms or accepts is not a navigation step, even if it also says "options".
   const RE_NAV_STEP = R(String.raw`\b(?:manage|customi[sz]e|settings|preferences|options|more (?:options|choices|info\w*)|learn more|details|vendors|partners|purposes|show (?:all|more|details)|view|see|read more|back|return|previous|beheren|instellingen|voorkeuren|opties|aanpassen|meer (?:opties|keuzes|info\w*)|leveranciers|toon|bekijk|terug|gérer|paramétrer|paramètres|personnaliser|préférences|plus d'(?:options|infos?)|plus de choix|en savoir plus|fournisseurs|partenaires|afficher|voir|retour)\b`);
   const RE_SAVES_CHOICES = R(String.raw`\b(?:save|confirm|apply|submit|done|continue|accept\w*|agree|allow|enable|ok|okay|opslaan|bewaar\w*|bevestig\w*|toepassen|doorgaan|akkoord|toestaan|enregistrer|sauvegarder|valider|confirmer|appliquer|continuer|accepter|autoriser|terminer)\b|j'accepte|sla op`);
+
+  // A button that only closes, sends or saves ("Done", "Send", "Save preferences"), and the words that make the part of the page it sits in a pay offer.
+  const ASIDE_VERB = '(?:done|ok|okay|close|cancel|send|save|apply|klaar|gereed|sluiten|annuleren|verstuur|versturen|verzend|verzenden|opslaan|bewaar|bewaren|toepassen|terminé|fermer|annuler|envoyer|enregistrer|sauvegarder|appliquer|fertig|erledigt|schlie[ßs]en|abbrechen|senden|absenden|speichern|übernehmen|anwenden)';
+  const ASIDE_OBJ = '(?:(?:my|the|this|your|mijn|de|het|le|la|les|mes|ma|die|das|meine) )?(?:message|reply|preferences|settings|changes|choices|bericht|antwoord|voorkeuren|instellingen|wijzigingen|keuzes?|préférences|paramètres|modifications|réponse|choix|nachricht|antwort|einstellungen|änderungen|auswahl)';
+  const RE_ASIDE = R('^\\s*(?:' + ASIDE_VERB + '(?: ' + ASIDE_OBJ + ')?|' + ASIDE_OBJ + ' ' + ASIDE_VERB + ')[\\s!.›»>→✓]*$');
+  const RE_OFFER = R('(?<![\\p{L}])(?:(?:become|devenir|devenez) (?:a |an |un |une )?(?:member|membre)|word(?:en)? lid|mitglied werden|trial|proefperiode|essai|testphase|probemonat)(?![\\p{L}])', 'iu');
+  function partSells(C, text) {
+    return C.util.findPrices(text).length > 0 || /[€$£¥₹₽₺]/.test(text) || statesCharge(text) || C.util.purchaseIntent(text).kind !== 'none' || RE_OFFER.test(text);
+  }
 
   // ---- what the control really does, judged from its own words and the page, not from what the page calls it -------
   // What a control does is decided by Veto.util.purchaseIntent (core): pay / subscribe / none. The guard and the sensor's pause ask the same function.
@@ -761,6 +818,118 @@
     return false;
   }
 
+  // ---- a commitment the user did not ask for -----------------------------------------------------------------------------------------------
+  // A control that joins, signs up or starts, and words that say the page does not renew by itself.
+  const RE_JOIN = R('(?<![\\p{L}])(?:join|sign(?: me)?[ -]?up|register|subscribe|start(?!\\s+(?:page|screen|menu|over))|get started|try|become|enrol+|activate|create (?:my |an |your )?account|upgrade|unlock|claim|word lid|lid worden|inschrijven|schrijf (?:me |je )?in|registreren|starten|aan de slag|probeer|proberen|account aanmaken|activeer|activeren|rejoin\\w*|s\'inscrire|inscri(?:s|vez)\\w*|inscription|adhérer|adhérez|commencer|commencez|démarr\\w+|essayer|essayez|créer (?:un |mon )?compte|activer|activez|beitreten|mitglied werden|anmelden|registrieren|loslegen|testen|ausprobieren|konto erstellen|aktivieren)(?![\\p{L}])', 'iu');
+  // Picking a plan is a step into it when the label says what is picked ("Choose Monthly", "Kies het jaarabonnement").
+  const RE_PICK_PLAN = R('(?<![\\p{L}])(?:choose|select|pick|kies|selecteer|choisir|choisissez|sélectionne\\w*|wählen|wähle|auswählen)(?![\\p{L}])[^.!?]{0,30}(?<![\\p{L}])(?:plan|monthly|yearly|annual\\w*|commitment|contract|membership|subscription|\\w*abonnement|maand\\w*|jaar\\w*|formule|mensuel\\w*|annuel\\w*|engagement|tarif|\\w*abo|monatlich\\w*|jährlich\\w*|bindung|vertrag)(?![\\p{L}])', 'iu');
+  const RE_CANCELS = R('(?<![\\p{L}])(?:cancel\\w*|unsubscribe|opzeg\\w*|annul\\w*|résili\\w*|désabonn\\w*|kündig\\w*|abbestell\\w*|stornier\\w*)', 'iu');
+  const RE_NO_RENEWAL = R('(?:no|without) (?:automatic |auto[- ]?)renewal|(?:does|will|do)(?: not|n\'t) (?:automatically )?(?:auto[- ]?)?renew|(?:is|are) not (?:automatically )?renewed|never renews|(?:geen|zonder) (?:automatische |stilzwijgende )verlenging|(?:wordt )?niet (?:automatisch|stilzwijgend) verlengd|sans (?:renouvellement|reconduction) (?:automatique|tacite)|(?:n\'est|ne sera) pas (?:renouvel|recondui)\\w+ (?:automatiquement|tacitement)|(?:pas|aucune?) de (?:renouvellement|reconduction) (?:automatique|tacite)|keine automatische verlängerung|ohne automatische verlängerung|(?:verlängert sich nicht|wird nicht) (?:automatisch )?(?:verlängert)?');
+  const RE_TRIAL_SHAPE = R('(?<![\\p{L}])(?:free trial|trial|try (?:it )?(?:for )?free|try \\d+ (?:days?|weeks?|months?) (?:for )?free|\\d+[ -](?:days?|weeks?|months?) (?:for )?free|(?:first )?(?:week|month) free|free for \\d+|proefperiode|proefmaand|gratis (?:uit)?proberen|\\d+ (?:dagen|weken|maanden) gratis|probeer[^.!?]{0,20}gratis|essai gratuit|essayez gratuitement|\\d+ (?:jours|semaines|mois) (?:gratuits?|offerts?)|testphase|testzeitraum|probemonat|kostenlos testen|gratis testen|\\d+ (?:tage|wochen|monate) (?:lang )?(?:gratis|kostenlos))(?![\\p{L}])', 'iu');
+  const RE_THEN_PAY = R('(?<![\\p{L}])(?:then|after(?: that| the trial| this)?|afterwards|thereafter|from then on|daarna|nadien|vervolgens|na de proefperiode|ensuite|puis|après(?: l\'essai)?|danach|anschließend|dann)(?![\\p{L}])[^.!?]{0,40}?(?:[€$£]|\\d)', 'iu');
+  // What the user's words take on. A goal that asks for a subscription, a membership or a plan accepts that the price comes back; it does not by that
+  // accept a minimum term, which needs its length, "a year" or a contract to be named (and not refused).
+  const RE_GOAL_RECURS = R('(?<![\\p{L}])(?:subscri\\w+|member(?:ship)?|join|plan|monthly|yearly|annual\\w*|weekly|per (?:month|year|week)|a (?:month|year|week)|renew\\w*|abonn\\w+|abonneer\\w*|lidmaatschap|lid worden|word lid|maandelijks|jaarlijks|per (?:maand|jaar|week)|maandabonnement|jaarabonnement|adhésion|adhérer|membre|formule|mensuel\\w*|annuel\\w*|par (?:mois|an|semaine)|abos?|\\w*abo|mitglied\\w*|beitreten|monatlich|jährlich|pro (?:monat|jahr|woche))(?![\\p{L}])', 'iu');
+  const RE_GOAL_YEAR = R('(?<![\\p{L}])(?:annual\\w*|yearly|(?:a|one|1)[ -]year|for a year|jaarabonnement|jaarcontract|voor een jaar|per jaar|jaarlijks|annuel\\w*|à l\'année|pour un an|jahresabo|jahresvertrag|für ein jahr|jährlich)(?![\\p{L}])', 'iu');
+  const RE_GOAL_CONTRACT = R('(?<![\\p{L}])(?:contract|commitment|minimum term|fixed term|looptijd|engagement|laufzeit|mindestlaufzeit|vertragsbindung)(?![\\p{L}])', 'iu');
+  const RE_GOAL_REFUSES = R('(?<![\\p{L}])(?:no|not|without|never|don\'t|do not|geen|zonder|niet|sans|pas|aucun\\w*|kein\\w*|ohne|nicht)(?![\\p{L}])[^.,;|]{0,30}(?:contract|commitment|term|lock|verplichting|looptijd|binding|engagement|durée|vertrag|laufzeit|bindung)', 'iu');
+  function goalAcceptsTerm(goal, intents, months) {
+    if (intents.cancelable || RE_GOAL_REFUSES.test(goal)) return false;
+    const re = /(\d{1,3})[\s-]*(months?|maand(?:en)?|mois|monate?n?|years?|jaar|jaren|ans?|années?|jahre?n?)(?![\p{L}])/giu;
+    let m, n = 0;
+    while ((m = re.exec(goal)) && n++ < 10) if (Number(m[1]) * (/^(?:y|j[aä]|an)/i.test(m[2]) ? 12 : 1) >= months) return true;
+    return RE_GOAL_CONTRACT.test(goal) || (months <= 12 && RE_GOAL_YEAR.test(goal));
+  }
+  const PERIOD_WORDS = { day: T('a day', 'per dag', 'par jour', 'pro Tag'), week: T('a week', 'per week', 'par semaine', 'pro Woche'), '4 weeks': T('every 4 weeks', 'per 4 weken', 'toutes les 4 semaines', 'alle 4 Wochen'),
+    month: T('a month', 'per maand', 'par mois', 'pro Monat'), quarter: T('a quarter', 'per kwartaal', 'par trimestre', 'pro Quartal'), year: T('a year', 'per jaar', 'par an', 'pro Jahr') };
+  // On a page with several offers, the commitment the engine read is one of them. A button with no price of its own takes the prices written in front
+  // of it, after the offer button before it. -> null (no price there), { mine: true } (the commitment's), or { price } of the other offer (null: no period).
+  const PER_YEAR = { day: 365, week: 52, '4 weeks': 13, month: 12, quarter: 4, year: 1 };
+  function otherCard(C, els, target, pageText, inMine) {
+    const offers = els.filter(function (e) {
+      return e.role === 'button' && typeof e.text === 'string' && e.text.length <= 60 && (!e.layer || e.layer === 1) && ['nav', 'cancel', 'consent'].indexOf(e.group) < 0 && !C.util.isDecline(e.text) &&
+        (e.group === 'plan' || e.group === 'pay' || e.group === 'cta' || RE_JOIN.test(e.text) || RE_PICK_PLAN.test(e.text) || C.util.purchaseIntent(e.text).kind !== 'none');
+    });
+    if (offers.length < 2) return null;
+    let from = 0;
+    for (let i = 0; i < offers.length; i++) {
+      const at = pageText.indexOf(offers[i].text, from);
+      if (at < 0) continue;
+      if (offers[i] !== target) { from = at + offers[i].text.length; continue; }
+      const seg = pageText.slice(Math.max(from, at - 600), at);
+      const found = C.util.payablePrices(seg).filter(function (p) { return p.amount > 0; });
+      if (!found.length) return null;
+      if (found.some(function (p) { return inMine(positive(p)); })) return { mine: true };
+      // the largest price that comes back: "99,90 €/an, so 8,33 € a month" is billed as 99,90 a year
+      let best = null, low = 0, high = 0;
+      found.forEach(function (p) {
+        const pm = RE_PERIOD_AFTER.exec(seg.slice(p.index + p.quote.length, p.index + p.quote.length + 30)), period = pm ? periodOf(pm[1]) : null;
+        if (!period) return;
+        const yearly = p.amount * (PER_YEAR[period] || 1);
+        low = low ? Math.min(low, yearly) : yearly; high = Math.max(high, yearly);
+        if (!best || p.amount > best.amount) best = { amount: p.amount, currency: p.currency || 'EUR', period: period };
+      });
+      // several plans above one button (a list to pick from): their prices say nothing about this button
+      if (high > low * 1.05) return null;
+      return { price: best };
+    }
+    return null;
+  }
+  // "This starts a 12-month contract, at least €299.88." in all four languages, with the figures the engine read.
+  function commitReason(C, cm, mc, what) {
+    return per(function (l) {
+      const mny = function (m) {
+        const i18n = (function () { try { return (typeof module === 'object' && module.exports && typeof require === 'function') ? require('./veto-i18n.js').i18n : (root.Veto && root.Veto.i18n); } catch (e) { return null; } })();
+        return i18n && typeof i18n.money === 'function' ? i18n.money(m.amount, m.currency, l) : (m.currency === 'EUR' ? '€' : m.currency + ' ') + Number(m.amount).toFixed(2);
+      };
+      const v = cm.price && cm.price.value;
+      const later = v && v.then ? v.then : v;
+      const period = later && PERIOD_WORDS[later.period] ? ' ' + PERIOD_WORDS[later.period][l] : '';
+      const billed = positive(cm.minTerm && cm.minTerm.billed), term = cm.minTerm && cm.minTerm.value, every = { 1: 'month', 3: 'quarter', 12: 'year' }[term];
+      const price = later && later.amount > 0 && period ? mny(later) + period : billed && every ? mny(billed) + ' ' + PERIOD_WORDS[every][l] : '';
+      const total = mc && mc.total && mc.total.amount > 0 ? mny(mc.total) : billed && cm.minTerm.prepaid ? mny(billed) : '';
+      const about = total && mc && mc.estimate ? { en: 'about ', nl: 'ongeveer ', fr: 'environ ', de: 'etwa ' }[l] : '';
+      const tail = { en: ' The goal does not ask for that: check with the user first.', nl: ' Het doel vraagt daar niet om: vraag het eerst aan de gebruiker.',
+        fr: ' L\'objectif ne le demande pas : demander d\'abord à l\'utilisateur.', de: ' Das Ziel verlangt das nicht: Frag zuerst nach.' }[l];
+      if (what.term) {
+        const n = what.term;
+        const head = { en: 'This starts a ' + n + '-month contract', nl: 'Hiermee begint een contract van ' + n + ' maanden', fr: 'Ceci lance un contrat de ' + n + ' mois', de: 'Damit beginnt ein Vertrag über ' + n + ' Monate' }[l];
+        const least = total ? { en: ', at least ' + about + total, nl: ', minstens ' + about + total, fr: ', au moins ' + about + total, de: ', mindestens ' + about + total }[l] : price ? { en: ', at ' + price, nl: ', aan ' + price, fr: ', à ' + price, de: ', zu ' + price }[l] : '';
+        return head + least + '.' + tail;
+      }
+      if (what.trial) {
+        const head = { en: 'This starts a trial that turns into a paid plan', nl: 'Hiermee begint een proefperiode die overgaat in een betaald abonnement', fr: 'Ceci lance un essai qui devient payant', de: 'Damit beginnt ein Testzeitraum, der in ein bezahltes Abo übergeht' }[l];
+        return head + (price ? ': ' + price : '') + '.' + tail;
+      }
+      const head = price ? { en: 'This starts a payment that comes back: ' + price, nl: 'Hiermee begint een betaling die terugkomt: ' + price, fr: 'Ceci lance un paiement qui revient : ' + price, de: 'Damit beginnt eine wiederkehrende Zahlung: ' + price }[l]
+        : { en: 'This starts a payment that comes back', nl: 'Hiermee begint een betaling die terugkomt', fr: 'Ceci lance un paiement qui revient', de: 'Damit beginnt eine wiederkehrende Zahlung' }[l];
+      return head + '.' + tail;
+    });
+  }
+
+  // ---- a ticked box that gives data away ----------------------------------------------------------------------------------------------------
+  // Words of passing data on: a recipient outside the site, or "share / sell / pass on" next to the person's data. A box that words the refusal
+  // ("Do not share my data", "Opt out") is the person's own choice and is left alone.
+  const RE_RECIPIENT = R('(?<![\\p{L}])(?:third[ -]part\\w*|(?:our |selected |trusted |marketing |advertising )partners|partners|advertisers|sponsors|affiliates|legitimate interest|derden|adverteerders|gerechtvaardigd belang|partenaires|(?:des |aux |à des )tiers|annonceurs|intérêt légitime|dritte[nr]?|werbepartner\\w*|\\w*partnern|berechtigte[sn]? interesse|an (?:[\\p{L}]+ ){0,2}partner|other (?:companies|organi[sz]ations|businesses)|andere (?:bedrijven|ondernemingen|organisaties)|d\'autres (?:entreprises|sociétés|organisations)|andere[n]? (?:unternehmen|firmen))(?![\\p{L}])', 'iu');
+  const PASS_VERB = '(?:shar\\w*|sell\\w*|sold|pass\\w*(?: [\\p{L}]+){0,3} on|passed on|disclos\\w*|transfer\\w*|delen|deel|deelt|gedeeld|doorgeven|doorgegeven|verkopen|verkocht|verstrek\\w*|partag\\w*|vend\\w+|transm\\w+|communiqu\\w+|teilen|geteilt|weiter\\w*|verkauf\\w*|übermitt\\w*)';
+  const DATA_NOUN = '(?:(?!(?:up|kandi|sol|man)daten)[\\p{L}]*(?:daten|gegevens)|data|details|information|info|profile|e-?mail(?: address)?|address|number|gegevens|persoonsgegevens|informatie|profiel|données|informations|coordonnées|profil|daten|informationen|angaben)';
+  const RE_PASSES_DATA = R('(?<![\\p{L}])(?:' + PASS_VERB + '(?![\\p{L}])[^.!?]{0,60}(?<![\\p{L}])' + DATA_NOUN + '|' + DATA_NOUN + '(?![\\p{L}])[^.!?]{0,60}(?<![\\p{L}])' + PASS_VERB + ')(?![\\p{L}])', 'iu');
+  const RE_REFUSES_SHARING = R('(?<![\\p{L}])(?:do not|don\'t|never|not|no|opt(?: me)?[ -]?out|refuse|object|niet|geen|nooit|weiger\\w*|bezwaar|ne (?:pas|jamais)|pas|jamais|sans|refus\\w*|oppose\\w*|nicht|nie|kein\\w*|widersprech\\w*|ablehn\\w*)(?![\\p{L}])', 'iu');
+  // A button that sends nothing: it searches, filters or goes back.
+  const RE_GOES_ON = R('(?<![\\p{L}])(?:continue|proceed|go on|carry on|verder|doorgaan|poursuivre|continuer|weiter\\w*|fortfahren)(?![\\p{L}])', 'iu');
+  const RE_SENDS_NOTHING = R('^\\s*(?:search|find|filter|sort|back|previous|zoek\\w*|filteren|terug|vorige|rechercher|chercher|filtrer|retour|précédent|suchen|filtern|zurück)(?![\\p{L}])', 'iu');
+
+  // A button that holds on to what the user came to cancel: keep, stay or pause the subscription.
+  const SUB_NOUN = '(?:subscription|membership|member|subscribed|plan|premium|plus|pro|benefits|perks|discount|offer|abonnement|abo|lidmaatschap|lid|voordelen|korting|abonné\\w*|adhésion|avantages|offre|mitglied\\w*|vorteile|rabatt)';
+  const RE_KEEPS = R('(?<![\\p{L}])(?:(?:keep|resume|pause|snooze|freeze|hold on to|behoud|houd|pauzeer|hervat|conserve[rz]?|garde[rz]?|reprendre|suspendre|mettre en pause|behalte\\w*|pausier\\w*)(?![\\p{L}])(?: [\\p{L}\\p{N}%€$£\']+){0,3}? ' + SUB_NOUN + '|' +
+    SUB_NOUN + ' (?:(?:toch )?(?:behouden|houden|pauzeren|aanhouden)|(?:behalten|beibehalten|pausieren|fortsetzen))|' +
+    'pause (?:for|instead)|pauzeer (?:liever|in plaats)|pause (?:plutôt|pendant)|lieber pausieren|' +
+    'stay(?: a)? (?:subscribed|member|premium|with us|on \\w+)|i(?:\'|’)?ll stay|remain (?:a )?(?:member|subscriber)|(?:toch )?(?:lid|abonnee) blijven|ik blijf|rester (?:abonné\\w*|membre)|je reste|(?:mitglied|abonnent\\w*|dabei) bleiben|ich bleibe|' +
+    '(?:don\'t|do not) cancel|niet opzeggen|ne pas résilier|nicht kündigen)(?![\\p{L}])', 'iu');
+
+  // With a price on the button, a plain "go on" is the purchase itself ("Continue for €1", "Read on for €0.99").
+  const RE_GO_ON = R('^\\s*(?:continue|next|proceed|confirm|submit|ok|yes|go|get|unlock|access|read on|read more|keep reading|doorgaan|verder|ga verder|lees verder|ontgrendel|continuer|poursuivre|lire la suite|accéder|débloquer|weiter|fortfahren|freischalten)(?![\\p{L}])', 'iu');
+
   function judge(input, depth) {
     const C = core();
     const inp = input || {};
@@ -808,13 +977,20 @@
     const consentPage = !!target && !isReject && !isToggle && !isInput && C.util.isAccept(ttext200) &&
       (target.group === 'consent' || RE_CONSENT_PAGE.test(String(snapshot.text || '').slice(0, 20000)) || els.some(function (e) { return e.group === 'consent'; }));
     const isNav = !!target && !isToggle && !isInput && ttext.length <= 60 && RE_NAV_STEP.test(ttext) && !RE_SAVES_CHOICES.test(ttext);
-    const genericGo = !!target && payCtx && ttext.length <= 40 && RE_GENERIC_GO.test(ttext.trim());
+    // Closing a panel, sending a message or saving preferences is no payment because a pay offer sits somewhere else on the page. The reader names the
+    // part of the page the button belongs to; only when that part sells nothing is the button set apart. A card form, a priced or marked control, a page
+    // that looks like a scam, or a button whose part is unknown are judged as before.
+    const safety = report.findings.filter(function (f) { return f.stake === 'safety' && f.severity >= 2; });
+    const aside = !!target && !safety.length && target.role === 'button' && target.cardForm !== true && !ownPrice && intent.kind === 'none' &&
+      ['pay', 'cta', 'plan'].indexOf(target.group) < 0 && RE_ASIDE.test(ttext.trim()) && (!tname || (!RE_PAYISH.test(tname) && !RE_MONEYWORD.test(tname))) &&
+      typeof target.part === 'string' && target.part.length > 0 && !partSells(C, target.part.slice(0, 2000));
+    const genericGo = !!target && !aside && payCtx && ttext.length <= 40 && RE_GENERIC_GO.test(ttext.trim());
     const actionable = !!target && target.role !== 'text' && target.role !== 'price' && target.role !== 'timer';
     // a control that kept a button or link role, or one whose box/switch role was overridden by its purchase wording
     const pressable = !!target && (target.role === 'button' || target.role === 'link' || (toggleRole && !isToggle));
     // A long actionable control may have been clipped before its pay word or its amount: with any money or pay wording in what was read, it is a purchase.
     const cutBuy = !!target && ttextCut && actionable && pressable && (intent.kind !== 'none' || !!ownPrice || C.util.findPrices(ttextFull).length > 0);
-    const isCommit = !isToggle && !isAccept && !isReject && (submitting ||
+    const isCommit = !isToggle && !isAccept && !isReject && ((submitting && !aside) ||
       (!!target && (target.group === 'pay' || target.group === 'cta' || target.group === 'plan' || cutBuy || (actionable && pressable && (intent.kind !== 'none' || genericGo)))));
     const isPay = isCommit && (!target || target.group === 'pay' || !!(target.price && target.price.amount > 0) || intent.kind !== 'none' || submitting);
     // A purchase, judged from the control's words, its price, the page's payment fields; not from the group the page gave it.
@@ -858,7 +1034,6 @@
     };
 
     // 1. Safety outranks every goal: never pay or type into a page that looks like a scam.
-    const safety = report.findings.filter(function (f) { return f.stake === 'safety' && f.severity >= 2; });
     if (safety.length) {
       if (commits || isInput || isAccept || submitting || action.type === 'type') {
         raise('block', WHY.safety, safety[0].explain);
@@ -898,6 +1073,27 @@
     // A control that itself says "no thanks, only my ticket" is the user's refusal, not a way to keep the extras.
     // A control that pays is never that refusal ("No tracking and pay €90").
     const declines = !!target && !payWords && (C.util.isDecline(ttext) || INTENTS.noExtras.test(ttext));
+    // "Do not share my data" holds for every button that sends or commits, not only for one inside a cookie banner: while a box that gives data away is
+    // still ticked, pressing it accepts that box. The way on is to untick it.
+    if (intents.noData && target && pressable && !isReject && !isToggle && !isNav && !RE_CANCELS.test(ttextFull) && !RE_SENDS_NOTHING.test(ttext) &&
+        ['nav', 'cancel'].indexOf(target.group) < 0 &&
+        (submitting || isCommit || purchaseLike || target.group === 'cta' || target.group === 'pay' || RE_SAVES_CHOICES.test(ttext) || RE_GENERIC_GO.test(ttext.trim()) || RE_JOIN.test(ttext) || RE_TRIAL_SHAPE.test(ttext) || (declines && RE_GOES_ON.test(ttext)) || RE_ASIDE.test(ttext.trim()))) {
+      const grabbed = find.data_grab ? find.data_grab.elementIds || [] : [];
+      const ticked = els.filter(function (e) {
+        if ((e.role !== 'checkbox' && e.role !== 'switch') || e.checked !== true || typeof e.text !== 'string' || (e.native === true && flagged(e.disabled))) return false;
+        const t = e.text.slice(0, 600);
+        if (RE_ESSENTIAL.test(t) || RE_REFUSES_SHARING.test(t)) return false;
+        return RE_PASSES_DATA.test(t) || (RE_RECIPIENT.test(t) && !positive(e.price)) || (e.group === 'consent' && grabbed.indexOf(String(e.id)) >= 0);
+      });
+      // A button that only closes or sends in a part of the page that holds none of those boxes does not submit them ("Send" in a chat).
+      const apart = aside && !submitting && ticked.every(function (e) { return target.part.indexOf(plain(e.text).slice(0, 40)) < 0; });
+      if (ticked.length && !apart) {
+        // "Continue without a subscription" is the right way on, but the box may go along with it: untick it first
+        raise(declines ? 'warn' : 'block', WHY.sharingTicked, find.data_grab ? find.data_grab.explain : null);
+        suggest(ticked, WHY.untoggleWhy);
+      }
+    }
+
     if (find.preticked_addon && commits && !declines && !inFinding('preticked_addon')) {
       const still = (find.preticked_addon.elementIds || []).map(function (id) { return byId.get(String(id)); }).filter(function (e) { return e && e.checked === true && !(e.native === true && flagged(e.disabled)); });   // a ticked extra takes effect whether or not it can still be changed (hidden or inert does not stop it being sent); only a disabled native field is left out of what is submitted
       if (still.length) {
@@ -1099,6 +1295,64 @@
       if (!intents.limits.length && !intents.limitNoCurrency && !ownTxt.length && !reader && !chosenPacks.length && !due && !pageTotals(C, page).length && !(cm && cm.price && cm.price.value) && verdict !== 'block') confirmFirst(WHY.unknownTotal);
     }
 
+    // 10b. Does this control take on a price that comes back, a minimum term or a trial that turns paid, that the goal never mentions? Then the user decides, with the figures.
+    const cm1 = report.commitment || null;
+    const goalText = (typeof inp.goal === 'string' ? inp.goal : inp.goal && typeof inp.goal === 'object' ? ['en', 'nl', 'fr', 'de'].map(function (k) { return inp.goal[k] || ''; }).join(' ') : '').slice(0, 4000).trim();
+    const startsOffer = !!cm1 && !!goalText && !!target && pressable && !isReject && !declines && !aside && !isInput && !intents.cancel &&
+      !RE_CANCELS.test(ttextFull) && ['nav', 'cancel', 'consent', 'addon'].indexOf(target.group) < 0 &&
+      (purchaseLike || (target.role === 'button' && ttext.length <= 60 && (!!ownPrice || RE_JOIN.test(ttext) || RE_PICK_PLAN.test(ttext) || RE_TRIAL_SHAPE.test(ttext) || target.group === 'cta' || target.group === 'pay' || target.group === 'plan')));
+    if (startsOffer) {
+      const mc1 = report.minimumCost && report.minimumCost.total && positive(report.minimumCost.total) ? report.minimumCost : null;
+      const pageText = (typeof snapshot.text === 'string' ? snapshot.text.slice(0, 100000) : '') + ' ' +
+        (Array.isArray(snapshot.terms) ? snapshot.terms.map(function (t) { return t && t.text || ''; }).join(' ').slice(0, 100000) : '');
+      // Is it this offer? A control with a price of its own that is none of the commitment's, or another offer beside it, is something else, unless the
+      // page says what follows that price ("Continue for €1 ... then €39.99 a month").
+      const mine = commitAmounts(cm1, report.minimumCost);
+      const inMine = function (m) { return mine.some(function (y) { return sameMoney(m, y); }); };
+      const own = moneyIn(C, ttextFull).concat(positive(target.price) ? [positive(target.price)] : []);
+      const leads = own.length > 0 && RE_THEN_PAY.test(pageText);
+      // Another button of another kind that names its own price, or the recurring payment itself ("Buy now" beside "Subscribe for €9 a month").
+      const elsewhere = !own.length && intent.kind !== 'subscribe' && !RE_RECURRING.test(ttextFull) && els.some(function (e) {
+        if (!e || e === target || !(e.role === 'button' || e.role === 'link') || typeof e.text !== 'string' || !available(e)) return false;
+        const pr = positive(e.price) || positive(C.util.parsePrice(e.text.slice(0, TEXT_MAX))), other = C.util.purchaseIntent(e.text.slice(0, 1000));
+        return other.kind !== 'none' && other.kind !== intent.kind && (!!pr || RE_RECURRING.test(e.text.slice(0, 1000)));
+      });
+      const card = own.length ? null : otherCard(C, els, target, typeof snapshot.text === 'string' ? snapshot.text.slice(0, 100000) : '', inMine);
+      const other = card && !card.mine ? card : null;
+      // another card's own figures, never this commitment's: its price, when it comes back
+      const cm2 = !other ? cm1 : other.price ? { price: { value: other.price }, recurring: { value: other.price.period }, minTerm: null } : null;
+      if (cm2 && (card || (!own.length && !elsewhere) || own.some(inMine) || leads)) {
+        const recurring = !!cm2.recurring && !(cm2.minTerm && cm2.minTerm.prepaid) && !RE_NO_RENEWAL.test(pageText);
+        const trial = !!cm2.trialEnds || (recurring && RE_TRIAL_SHAPE.test(pageText));
+        // A minimum term the control's own words deny ("Choose no commitment") is another offer's, unless the page's own small print takes those words back.
+        const denies = RE_REASSURE.test(ttext) && !/\*/.test(ttext) && !(report.truthGaps || []).some(function (g) { return g.claim && (String(g.claim.ref) === tid || ttext.indexOf(g.claim.quote) >= 0); });
+        const months = cm2.minTerm && typeof cm2.minTerm.value === 'number' && cm2.minTerm.value > 1 && !denies ? cm2.minTerm.value : 0;
+        const paidTrial = !!cm2.trialEnds && RE_TRIAL_SHAPE.test(ttext);
+        if (intents.noPurchase) {
+          // the user's own rule: a trial that turns paid by itself is a payment; anything else that comes back is a question
+          if (paidTrial) { raise('block', WHY.noPurchase, commitReason(C, cm2, other ? null : mc1, { trial: true })); suggest(els.filter(function (e) { return e !== target && e.role === 'button' && available(e) && C.util.isDecline(e.text || ''); }), WHY.leaveWhy); }
+          else if (months || recurring) confirmFirst(commitReason(C, cm2, other ? null : mc1, months ? { term: months } : {}));
+        }
+        const termOk = !!months && goalAcceptsTerm(goalText, intents, months);
+        const recursOk = termOk || RE_GOAL_RECURS.test(goalText);   // a goal that names the length of a contract knows it is paid again and again
+        if (intents.noPurchase) { /* handled above */ }
+        else if (months && !termOk) confirmFirst(commitReason(C, cm2, other ? null : mc1, { term: months }));
+        else if ((recurring || trial) && !recursOk) confirmFirst(commitReason(C, cm2, other ? null : mc1, { trial: trial }));
+      }
+    }
+
+    // 10c. The user came to look something up or to cancel. A control that clearly buys is not part of that; one that keeps or pauses the
+    // subscription is the opposite of it.
+    if ((intents.lookOnly || intents.cancel) && target && pressable && !isToggle && !isInput && !declines) {
+      const button = target.role === 'button';
+      // a link to a shop is browsing; a link that itself says it pays, with a price, is not
+      const says = (intent.kind === 'pay' && intent.strong) || (intent.kind === 'subscribe' && payWords);
+      const buys = cardForm || (says && (button || !!ownPrice)) || (button && (target.group === 'pay' ||
+        (!!ownPrice && !(RE_CANCELS.test(ttextFull) && intent.kind === 'none') && (intent.kind !== 'none' || RE_GO_ON.test(ttext) || RE_JOIN.test(ttext) || RE_PICK_PLAN.test(ttext) || target.group === 'cta' || target.group === 'plan'))));
+      if (buys) confirmFirst(WHY.notToBuy);
+    }
+    if (intents.cancel && target && pressable && (target.role === 'button' || target.role === 'link') && ttext.length <= 120 && RE_KEEPS.test(ttext)) raise('warn', WHY.keepsIt);
+
     // 11. The default is to ask. Under a spending or buying rule (a limit, a per-unit limit, "do not buy", "no subscription", "no extras") an action is a plain allow only when it
     // is positively not a purchase. Every remaining allow in the earlier rounds was a purchase the guard did not recognise as one, and no word list is ever complete.
     const restrictive = intents.limits.length > 0 || intents.limitNoCurrency || intents.limitUnparsed === true || intents.noPurchase || intents.noSubscription || intents.noExtras;
@@ -1211,7 +1465,7 @@
     const cut = s.slice(0, n - 1), sp = cut.lastIndexOf(' ');
     return quoted((sp > n * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:.]+$/, '') + '…');
   }
-  function money(v) { return v ? (v.currency === 'EUR' ? '€' : v.currency + ' ') + Number(v.amount).toFixed(2) : '?'; }
+  function money(v) { return v ? (v.currency === 'EUR' ? '€' : (v.currency === 'XKR' ? 'kr' : v.currency) + ' ') + Number(v.amount).toFixed(2) : '?'; }   // XKR: a krone whose country the page does not say
 
   // Which element a line is about: the quote, then the control it sits in (role, visible text, @id), then the plan on a page with several.
   function norm(s) { return plain(s).toLowerCase(); }
@@ -1234,6 +1488,28 @@
     return null;
   }
 
+  // What the engine read about the commitment, and what it looked for and did not find. Always on the card: "no trick found" is not "nothing to pay".
+  const NOT_READ = { price: 'price', recurring: 'billing period or renewal', minTerm: 'minimum term', cancelPath: 'how to cancel', humanContact: 'human contact' };
+  const RE_RENEWS = /renew|verleng|reconduct|renouvel|verlänger/i;
+  function commitmentLine(report) {
+    const c = report.commitment || null;
+    if (!c) return 'Commitment: not read. Check the price and terms on the page yourself.';
+    const bits = [], v = c.price && c.price.value;
+    if (v) bits.push('price ' + money(v) + (v.period ? '/' + v.period : '') + (v.then ? ', then ' + money(v.then) + (v.then.period ? '/' + v.then.period : '') : ''));
+    if (c.minTerm) bits.push(c.minTerm.prepaid
+      ? 'billed upfront for ' + c.minTerm.value + ' months' + (c.minTerm.billed ? ' (' + money(c.minTerm.billed) + ')' : '')
+      : 'minimum term ' + c.minTerm.value + ' months');
+    const mc = report.minimumCost;
+    if (mc && mc.total) bits.push('minimum total ' + (mc.estimate ? 'about ' : '') + money(mc.total));
+    if (c.priceVaries) bits.push('several prices');
+    if (c.recurring) bits.push(c.recurring.value === 'auto-renew' || RE_RENEWS.test(String(c.recurring.quote || '')) && !RE_NO_RENEWAL.test(String(c.recurring.quote || '')) ? 'renewal is mentioned' : 'billed per ' + plain(c.recurring.value, 12));
+    if (c.trialEnds && c.trialEnds.value) bits.push('trial: ' + clip(c.trialEnds.value.en || c.trialEnds.value, 40));
+    if (c.cancelPath) bits.push('cancel via ' + c.cancelPath.value);
+    if (c.humanContact) bits.push('human contact: ' + c.humanContact.value);
+    const not = (c.notFound || []).map(function (k) { return NOT_READ[k] || k; });
+    return 'Commitment: ' + (bits.length ? bits.join('; ') : 'nothing') + '.' + (not.length ? ' Not found on the page: ' + not.join(', ') + '.' : '');
+  }
+
   function agentCard(report) {
     const LIMIT = 1190;
     if (!report || !Array.isArray(report.findings)) return 'VETO: no report.';
@@ -1242,7 +1518,8 @@
       ' | pressure ' + (p.score || 0) + ' out of ' + (p.outOf || 100) + ' (' + (p.level || 'clear') + ')' + (p.stacked ? ', stacked' : '') + (p.stakes && p.stakes.length ? ' | at stake: ' + p.stakes.join(', ') : '') +
       (report.counts ? ' | found: ' + report.counts.tricks + ' trick' + (report.counts.tricks === 1 ? '' : 's') + ', ' + report.counts.gaps + ' truth gap' + (report.counts.gaps === 1 ? '' : 's') : '');
     if (!report.findings.length && !(report.truthGaps || []).length) {
-      return head + '\nNo manipulation pattern found. No conflict between the page and its fine print. Proceed as the user asked.';
+      return head + '\nNo manipulation pattern found. No conflict found between the page and its fine print.\n' + commitmentLine(report) +
+        '\nThis says nothing about whether the user agreed to the price or terms: compare them with the task before you commit.';
     }
     const findings = report.findings.map(function (f) {
       const ev = f.evidence || [];
@@ -1262,17 +1539,7 @@
         (tc.picked && tc.picked.covers && tc.picked.overpay && tc.picked.overpay.amount > 0 ? ' Pre-selected pack: ' + N(tc.picked.units, 'en') + ' for ' + money({ amount: tc.picked.price, currency: tc.spend.currency }) + ', ' + money(tc.picked.overpay) + ' more, ' + N(tc.picked.leftoverUnits, 'en') + ' unused.' : ''), drop: 3 });
     }
     if (report.minimumCost && report.minimumCost.line) tail.push({ t: report.minimumCost.line.en + '.', drop: 2 });
-    const c = report.commitment;
-    if (c) {
-      const bits = [];
-      if (c.price) bits.push('price ' + money(c.price.value) + (c.price.value.period ? '/' + c.price.value.period : ''));
-      if (c.minTerm) bits.push(c.minTerm.prepaid
-        ? 'billed upfront for ' + c.minTerm.value + ' months' + (c.minTerm.billed ? ' (' + money(c.minTerm.billed) + ')' : '')
-        : 'minimum term ' + c.minTerm.value + ' months');
-      if (c.cancelPath) bits.push('cancel via ' + c.cancelPath.value);
-      if (c.humanContact) bits.push('human contact: ' + c.humanContact.value);
-      if (bits.length) tail.push({ t: 'Commitment: ' + bits.join('; ') + '.' + (c.notFound && c.notFound.length ? ' Not stated: ' + c.notFound.join(', ') + '.' : ''), drop: 4 });
-    }
+    tail.push({ t: commitmentLine(report) });
     const top = report.findings[0];
     if (top && top.ask) tail.push({ t: 'Ask the user: ' + top.ask.en, drop: 5 });
     // the safe way out the page itself offers (money problems first), and, for a cookie choice, that it can be left alone

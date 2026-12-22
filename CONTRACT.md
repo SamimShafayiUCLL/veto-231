@@ -29,7 +29,7 @@ Veto protects four stakes: **money, data, safety, attention**. It works for a pe
 | core | `core/veto-core.js`, `core/veto-html.js`, `core/veto-guard.js`, `test/core.test.mjs`, `test/fixtures/` |
 | model | `model/`, `core/veto-tiny.js`, `core/veto-tiny-weights.js`, `test/tiny.test.mjs` |
 | sensor | `core/veto-sensor.js`, `core/veto-i18n.js` |
-| scenes-a | `scenes/shardfall.js`, `scenes/nightreel.js`, `scenes/wayline.js`, `scenes/control-bakery.js` |
+| scenes-a | `scenes/shardfall.js`, `scenes/nightreel.js`, `scenes/hampelmann.js`, `scenes/wayline.js`, `scenes/control-bakery.js` |
 | scenes-b | `scenes/morning-ledger.js`, `scenes/parcel.js`, `scenes/mira.js`, `scenes/control-library.js`, `scenes/control-news.js` |
 | shell-a | `index.html`, `app/app.js`, `app/icons.js`, `app/home.js`, `app/how.js` |
 | shell-b | `app/playground.js`, `app/lab.js` |
@@ -184,6 +184,7 @@ Scene list:
 |---|---|---|---|---|
 | shardfall | scenes-a | money (youth) | en | gem shop: 1,800-shard skin, bundles 500/1,100/2,400, countdown "ends in", "only today", stacked pressure; leftover shards; P1 P4 P8 |
 | nightreel | scenes-a | money | fr | streaming: "Résiliable à tout moment*" with a 12-month minimum term + early-cancel fee in the footnote; cancel by phone only; P5 + truth gaps |
+| hampelmann | scenes-a | money + data | de | workout app: a free week that turns into a paid year, "4,99 € / Monat" in big type while 59,88 € is taken at once, "nur noch 3 Abos", pre-ticked sharing of health data; P1 P3 + truth gaps |
 | wayline | scenes-a | money | nl | bus/flight checkout: pre-ticked travel insurance and "flex", seat fee added at the last step (drip), "nog 2 plaatsen aan deze prijs"; P1 P2 |
 | control-bakery | scenes-a | none | nl | honest small shop checkout, no tricks (false-alarm control) |
 | morning-ledger | scenes-b | data | en | news cookie wall: "Accept all" one click, "Reject" 3 layers deep, "legitimate interest" toggles pre-on; P3 + data_grab |

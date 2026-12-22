@@ -28,6 +28,9 @@ export const CORE_FILES = [
   { name: 'veto-msg.js', injected: false, required: true }      // message check; loaded by the popup only, never in pages
 ];
 export const OWN_CONTENT = ['lib/strings.js', 'lib/settings.js', 'lib/feedback.js', 'lib/dom.js', 'lib/commit.js', 'content.js'];
+// Runs before the engine files: in a frame too small to show anything it marks Veto to be skipped, and the files after it return at once.
+export const PRE_CONTENT = ['lib/frame.js'];
+export const contentScripts = (core) => PRE_CONTENT.concat(core, OWN_CONTENT);
 
 const log = (...a) => console.log(...a);
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -72,7 +75,7 @@ export function verifyVendor() {
   }
   try {
     const m = JSON.parse(readFileSync(join(HERE, 'manifest.json'), 'utf8'));
-    const expect = CORE_FILES.filter((f) => f.injected && existsSync(join(CORE, f.name))).map((f) => 'vendor/' + f.name).concat(OWN_CONTENT);
+    const expect = contentScripts(CORE_FILES.filter((f) => f.injected && existsSync(join(CORE, f.name))).map((f) => 'vendor/' + f.name));
     if (JSON.stringify(m.content_scripts[0].js) !== JSON.stringify(expect)) problems.push('manifest.json content-script list is out of step with the build');
   } catch (e) { problems.push('manifest.json unreadable: ' + e.message); }
   return problems;
@@ -82,7 +85,7 @@ export function verifyVendor() {
 function syncManifest(sources) {
   const path = join(HERE, 'manifest.json');
   const m = JSON.parse(readFileSync(path, 'utf8'));
-  const js = CORE_FILES.filter((f) => f.injected && sources.files[f.name]).map((f) => 'vendor/' + f.name).concat(OWN_CONTENT);
+  const js = contentScripts(CORE_FILES.filter((f) => f.injected && sources.files[f.name]).map((f) => 'vendor/' + f.name));
   const before = JSON.stringify(m.content_scripts[0].js);
   m.content_scripts[0].js = js;
   if (JSON.stringify(js) !== before) {

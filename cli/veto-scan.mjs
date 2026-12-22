@@ -2,11 +2,11 @@
 // veto-scan: scan built HTML pages for dark patterns with the Veto core engine.
 // No dependencies, no network. Node 18+ (tested on Node 24).
 //
-//   node cli/veto-scan.mjs <file-or-dir...> [--format text|json|md] [--fail-on flag|pause|high] [--lang en|nl|fr|de] [--minor] [--no-color]
-//                          [--label [--business <name>]] [--verify-label <label.json>]
+//   node cli/veto-scan.mjs <file-or-dir...> [--format text|json|md] [--fail-on flag|pause|high] [--lang en|nl|fr|de] [--minor] [--platform]
+//                          [--country <code>] [--no-color] [--label [--business <name>]] [--verify-label <label.json>]
 //
 // Exit codes: 0 = scanned, threshold not reached; 1 = threshold reached or a published label does not match the page;
-//             2 = usage error or a file could not be scanned.
+//             2 = usage error, or a file could not be scanned or read; 3 = --verify-label: some claims could not be confirmed.
 
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -45,6 +45,10 @@ Options
                                 (default: never fail, report only)
   -l, --lang <en|nl|fr|de>      language of finding titles and explanations (default: en)
       --minor                   the audience includes children (adds UCPD Annex I point 28)
+      --platform                the pages are part of an online platform, such as a marketplace, social
+                                network or app store (adds DSA Art. 25)
+      --country <code>          two-letter country, such as AT or BE: names that country's scam desk and,
+                                where Veto has them, adds its national articles (default: EU acts only)
       --no-color                plain text output (also honours NO_COLOR)
       --label                   write a Commitment Label next to each page:
                                 <page>.veto-label.json (schema veto-commitment-label/0.1,
@@ -60,7 +64,9 @@ Options
 Exit codes
   0  scanned; threshold not reached (or no --fail-on), label (if any) matches and is fully confirmed
   1  at least one page reached the --fail-on threshold, or --verify-label found a mismatch
-  2  usage error, no HTML found, a file could not be scanned, or the label file is not valid
+  2  usage error, no HTML found, a file could not be scanned, the label file is not valid, or a page is
+     "not readable": empty, binary, an app shell, without visible content or in a language Veto cannot read. No label is written for it
+     and no label is confirmed against it
   3  --verify-label: nothing on the pages contradicts the label, but some of its claims cannot be
      confirmed from them (unverifiable). Not a match: it is listed per claim. A mismatch (1) or an
      error (2) in the same run takes precedence
@@ -74,14 +80,15 @@ Examples
   node cli/veto-scan.mjs plan.html --verify-label public/.well-known/veto-label.json
 
 This is not legal advice. Rule references show where a finding may
-conflict with EU or Belgian law; check with counsel.
+conflict with EU law (directives as put into national law in your
+country); check with counsel.
 `;
 
 class UsageError extends Error {}
 
 // ---------------------------------------------------------------- arguments
 export function parseArgs(argv) {
-  const o = { format: 'text', failOn: null, lang: 'en', minor: false, color: null, help: false, version: false, label: false, business: null, verifyLabel: null, paths: [] };
+  const o = { format: 'text', failOn: null, lang: 'en', minor: false, platform: false, country: null, color: null, help: false, version: false, label: false, business: null, verifyLabel: null, paths: [] };
   const takeValue = (flag, inline, i) => {
     if (inline !== undefined) return [inline, i];
     const v = argv[i + 1];
@@ -101,6 +108,11 @@ export function parseArgs(argv) {
       case '-h': case '--help': o.help = true; break;
       case '-v': case '--version': o.version = true; break;
       case '--minor': o.minor = true; break;
+      case '--platform': o.platform = true; break;
+      case '--country':
+        [v, i] = takeValue(flag, inline, i);
+        if (!/^[a-z]{2}$/i.test(v)) throw new UsageError(`--country must be a two-letter country code (got "${v}")`);
+        o.country = v.toUpperCase(); break;
       case '--no-color': o.color = false; break;
       case '--color': o.color = true; break;
       case '--label': o.label = true; break;
@@ -160,6 +172,38 @@ export function collectFiles(inputs, cwd = process.cwd()) {
   return files;
 }
 
+// ---------------------------------------------------------------- character set
+// windows-1252 for the bytes 0x80 to 0x9F; the rest is the same as Latin-1. Written out: some Node versions decode it as Latin-1.
+const CP1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
+const from1252 = (buf) => buf.toString('latin1').replace(/[\x80-\x9f]/g, (c) => CP1252[c.charCodeAt(0) - 0x80]);
+const utf16be = (buf) => Buffer.from(buf.subarray(0, buf.length - (buf.length % 2))).swap16().toString('utf16le');
+
+// The charset a page declares, by <meta charset> or <meta http-equiv="Content-Type">, or ''.
+function declaredCharset(head) {
+  for (const tag of head.replace(/<!--[\s\S]*?(?:-->|$)/g, '').match(/<meta\b[^>]*>/gi) || []) {
+    if (/\bcontent\s*=/i.test(tag) && !/http-equiv\s*=\s*["']?\s*content-type/i.test(tag)) continue;
+    const m = /charset\s*=\s*["']?\s*([\w.:-]+)/i.exec(tag);
+    if (m) return m[1].toLowerCase();
+  }
+  return '';
+}
+
+/** The page's text: byte order mark first, then the declared charset, else UTF-8, else windows-1252 when the bytes are not valid UTF-8. */
+export function decodeHtml(buf) {
+  if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return buf.toString('utf8', 3);
+  if (buf[0] === 0xff && buf[1] === 0xfe) return buf.toString('utf16le', 2);
+  if (buf[0] === 0xfe && buf[1] === 0xff) return utf16be(buf.subarray(2));
+  if (buf[0] === 0x3c && buf[1] === 0) return buf.toString('utf16le');   // UTF-16 without a mark, starting with "<"
+  if (buf[0] === 0 && buf[1] === 0x3c) return utf16be(buf);
+  const declared = declaredCharset(buf.toString('latin1', 0, 4096));
+  if (/^(?:windows-1252|cp1252|x-cp1252|iso-?8859-1|latin1|us-ascii|ascii)$/.test(declared)) return from1252(buf);
+  // a page that says UTF-16 but was readable enough to say so is not UTF-16
+  if (declared && !/^(?:utf-?8|utf-?16)/.test(declared)) {
+    try { return new TextDecoder(declared).decode(buf); } catch { /* unknown name: read it as below */ }
+  }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch { return from1252(buf); }
+}
+
 // ---------------------------------------------------------------- engine
 export function loadEngine(coreDir = CORE_DIR) {
   const need = ['veto-core.js', 'veto-html.js'];
@@ -184,16 +228,19 @@ function engineName(Veto) {
 
 export function scanFile(abs, { Veto, kit }, opts, cwd = process.cwd(), published = null) {
   const rel = path.relative(cwd, abs).split(path.sep).join('/') || path.basename(abs);
-  const res = { file: rel, bytes: 0, ms: 0, engineMs: null, error: null, report: null, summary: null, thresholdReached: false, label: null, labelCheck: null };
+  const res = { file: rel, bytes: 0, ms: 0, engineMs: null, error: null, unreadable: null, report: null, summary: null, thresholdReached: false, label: null, labelCheck: null };
   try {
     const st = fs.statSync(abs);
     res.bytes = st.size;
     if (st.size > MAX_BYTES) throw new Error(`file is larger than ${MAX_BYTES / 1024 / 1024} MB; scan one page at a time`);
-    const html = fs.readFileSync(abs, 'utf8').replace(/^﻿/, '');
+    const html = decodeHtml(fs.readFileSync(abs));
     const t0 = performance.now();
     const snap = Veto.htmlToSnapshot(html, { url: rel });
     const report = Veto.analyze(snap, { useTiny: true, context: { minor: !!opts.minor } });
     res.ms = performance.now() - t0;
+    // a page that could not be read gets no level, no label and no label check
+    const why = kit.unreadable(html, snap, report);
+    if (why) { res.unreadable = { reason: why, message: kit.UNREADABLE[why] }; return res; }
     if (typeof Veto.verifyQuotes === 'function') {
       try { const vq = Veto.verifyQuotes(report, snap); if (vq && vq.ok === false) report.quotesVerified = false; } catch { /* keep engine flag */ }
     }
@@ -313,20 +360,22 @@ const cell = (plain, out) => ({ plain: String(plain), out: out === undefined ? S
 
 function levelCell(r, paint, kit) {
   if (r.error) return cell('error', paint.red('error'));
+  if (r.unreadable) return cell('Not readable', paint.red('Not readable'));
   const s = r.summary, label = kit.LEVEL_LABEL[s.level] || s.level;
   const col = s.level === 'high' ? paint.red : s.level === 'caution' ? paint.yellow : paint.green;
   return cell(label, col(label));
 }
 
 function totals(results, opts) {
-  const ok = results.filter((r) => !r.error);
+  const ok = results.filter((r) => !r.error && !r.unreadable);
   const total = ok.reduce((a, r) => a + r.ms, 0);
   return {
     files: results.length,
     scanned: ok.length,
     clean: ok.filter((r) => r.summary.findings + r.summary.truthGaps === 0).length,
     withFindings: ok.filter((r) => r.summary.findings + r.summary.truthGaps > 0).length,
-    errors: results.length - ok.length,
+    errors: results.filter((r) => r.error).length,
+    notReadable: results.filter((r) => r.unreadable).length,
     findings: ok.reduce((a, r) => a + r.summary.findings, 0),
     truthGaps: ok.reduce((a, r) => a + r.summary.truthGaps, 0),
     thresholdReached: results.filter((r) => r.thresholdReached).length,
@@ -341,16 +390,17 @@ function totals(results, opts) {
   };
 }
 
-// 2 = errors (or a page the label could not be checked against), 1 = a threshold reached or a label mismatch, 3 = nothing wrong but part of the
+// 2 = errors, a page that could not be read (or a page the label could not be checked against), 1 = a threshold reached or a label mismatch, 3 = nothing wrong but part of the
 // label could not be confirmed from the page, 0 = everything checked and matching.
-export function exitCodeFor(t) { return (t.errors || t.labelUnchecked) ? 2 : (t.thresholdReached || t.labelMismatches) ? 1 : t.labelUnverified ? 3 : 0; }
+export function exitCodeFor(t) { return (t.errors || t.notReadable || t.labelUnchecked) ? 2 : (t.thresholdReached || t.labelMismatches) ? 1 : t.labelUnverified ? 3 : 0; }
 
 // ---------------------------------------------------------------- formats
 function formatText(results, ctx) {
   const { kit, opts, engine, paint } = ctx;
   const t = totals(results, opts);
+  const ruleCtx = { minor: opts.minor, platform: opts.platform, country: opts.country };
   const L = [];
-  L.push(paint.bold(`Veto Scan ${TOOL_VERSION}`) + paint.dim(` · ${engine} · ${t.files} file${t.files === 1 ? '' : 's'} · threshold: ${opts.failOn || 'none'} · texts: ${opts.lang}${opts.minor ? ' · audience includes children' : ''}`));
+  L.push(paint.bold(`Veto Scan ${TOOL_VERSION}`) + paint.dim(` · ${engine} · ${t.files} file${t.files === 1 ? '' : 's'} · threshold: ${opts.failOn || 'none'} · texts: ${opts.lang}${opts.minor ? ' · audience includes children' : ''}${opts.platform ? ' · online platform' : ''}${opts.country ? ` · country: ${opts.country}` : ''}`));
   L.push('');
   const rows = [[cell('FILE'), cell('LEVEL'), cell('SCORE'), cell('FINDINGS'), cell('GAPS'), cell('PATTERNS'), cell('MS'), cell('')]];
   for (const r of results) {
@@ -367,6 +417,7 @@ function formatText(results, ctx) {
 
   for (const r of results) {
     if (r.error) { L.push(''); L.push(paint.bold(safe(r.file))); L.push('  ' + paint.red('could not scan: ') + safe(r.error)); continue; }
+    if (r.unreadable) { L.push(''); L.push(paint.bold(safe(r.file))); L.push('  ' + paint.red('not readable: ') + safe(r.unreadable.message)); if (kit.hintFor(r.unreadable.reason)) L.push('  ' + paint.dim(safe(kit.hintFor(r.unreadable.reason)))); continue; }
     const rep = kit.safeReport(r.report);
     const extra = labelLines(r, ctx);
     if (!rep.findings.length && !rep.truthGaps.length) {
@@ -384,17 +435,18 @@ function formatText(results, ctx) {
         const sevOut = f.severity >= 3 ? paint.red(sev) : sev;
         L.push(`  ${String(n).padStart(2)}. ${paint.bold(clip(kit.pick(f.title, opts.lang) || f.code, 70))}  ${paint.dim(`${safe(f.pattern)} · ${kit.STAKE_LABEL[st].toLowerCase()} · severity`)} ${sevOut}`);
         for (const q of (f.evidence || []).slice(0, 2)) L.push(`      “${clip(q.quote, 110)}” ${paint.dim(q.source === 'page' ? '(page)' : `(${safe(q.source)})`)}`);
-        L.push(`      ${paint.dim('may conflict with:')} ${safe(kit.rulesFor(f, { minor: opts.minor }).map((ru) => ru.short).join('; '))}`);
-        L.push(`      ${paint.dim('fix:')} ${safe(kit.fixFor(f))}`);
+        L.push(`      ${paint.dim('may conflict with:')} ${safe(kit.rulesFor(f, ruleCtx).map((ru) => ru.short).join('; '))}`);
+        L.push(`      ${paint.dim('fix:')} ${safe(kit.fixFor(f, ruleCtx))}`);
       }
     }
     rep.truthGaps.forEach((g, i) => {
       L.push(`  ${paint.red('gap')} ${i + 1}. ${paint.bold(safe(kit.GAP_LABEL[g.kind] || g.kind))}`);
       if (g.claim) L.push(`      ${paint.dim('page says:')}       “${clip(g.claim.quote, 100)}”`);
       if (g.fact) L.push(`      ${paint.dim('fine print says:')} “${clip(g.fact.quote, 100)}”`);
-      L.push(`      ${paint.dim('may conflict with:')} ${safe(kit.gapRulesFor(g).map((ru) => ru.short).join('; '))}`);
+      L.push(`      ${paint.dim('may conflict with:')} ${safe(kit.gapRulesFor(g, ruleCtx).map((ru) => ru.short).join('; '))}`);
       L.push(`      ${paint.dim('fix:')} ${safe(kit.gapFixFor(g))}`);
     });
+    if (kit.foreign(r.report)) L.push('  ' + paint.yellow('partly read: ') + safe(kit.FOREIGN_NOTE));
     if (!rep.quotesVerified) L.push('  ' + paint.yellow('warning: some quotes could not be verified verbatim'));
     L.push(...extra);
   }
@@ -402,19 +454,19 @@ function formatText(results, ctx) {
   L.push('');
   const code = exitCodeFor(t);
   let line = `${t.scanned} of ${t.files} file${t.files === 1 ? '' : 's'} scanned in ${ms(t.totalMs)} ms (${ms(t.avgMs)} ms per page, slowest ${ms(t.maxMs)} ms). ` +
-    `${t.withFindings} with findings, ${t.clean} clean${t.errors ? `, ${paint.red(t.errors + ' could not be scanned')}` : ''}. ` +
+    `${t.withFindings} with findings, ${t.clean} clean${t.errors ? `, ${paint.red(t.errors + ' could not be scanned')}` : ''}${t.notReadable ? `, ${paint.red(t.notReadable + ' not readable')}` : ''}. ` +
     `${t.findings} finding${t.findings === 1 ? '' : 's'}, ${t.truthGaps} truth gap${t.truthGaps === 1 ? '' : 's'}.`;
   L.push(line);
   if (opts.verifyLabel) {
     const vl = safe(opts.verifyLabel);
     if (t.labelMismatches) L.push(paint.red(`The label ${vl} does not match ${t.labelMismatches} page${t.labelMismatches === 1 ? '' : 's'}. Exit code ${code}.`));
-    else if (t.labelUnchecked) L.push(paint.red(`The label ${vl} could not be checked against ${t.labelUnchecked} of ${t.files} page${t.files === 1 ? '' : 's'} (scan errors). Exit code ${code}.`));
+    else if (t.labelUnchecked) L.push(paint.red(`The label ${vl} could not be checked against ${t.labelUnchecked} of ${t.files} page${t.files === 1 ? '' : 's'} (not scanned or not readable). Exit code ${code}.`));
     else if (t.labelUnverified) L.push(paint.yellow(`The label ${vl} contradicts no page, but ${t.labelUnverified} page${t.labelUnverified === 1 ? '' : 's'} give${t.labelUnverified === 1 ? 's' : ''} nothing to confirm some of its claims (unverifiable, not a match). Exit code ${code}.`));
     else L.push(paint.green(`The label ${vl} matches every page scanned and every claim on it is confirmed.`));
   }
-  if (opts.failOn) L.push(t.thresholdReached ? paint.red(`${t.thresholdReached} page${t.thresholdReached === 1 ? '' : 's'} reached --fail-on ${opts.failOn}. Exit code ${code}.`) : paint.green(`No page reached --fail-on ${opts.failOn}. Exit code ${code}.`));
+  if (opts.failOn) L.push(t.thresholdReached ? paint.red(`${t.thresholdReached} page${t.thresholdReached === 1 ? '' : 's'} reached --fail-on ${opts.failOn}. Exit code ${code}.`) : (t.errors || t.notReadable ? paint.yellow : paint.green)(`No page${t.errors || t.notReadable ? ' that was read' : ''} reached --fail-on ${opts.failOn}. Exit code ${code}.`));
   else if (code && !opts.verifyLabel) L.push(`Exit code ${code}.`);
-  L.push(paint.dim('Not legal advice: rule references show where a finding may conflict with EU or Belgian law.'));
+  L.push(paint.dim('Not legal advice: rule references show where a finding may conflict with EU law. ' + kit.DIRECTIVE_NOTE));
   return L.join('\n') + '\n';
 }
 
@@ -445,11 +497,13 @@ function labelLines(r, ctx) {
 function formatJson(results, ctx) {
   const { kit, opts, engine } = ctx;
   const t = totals(results, opts);
+  const ruleCtx = { minor: opts.minor, platform: opts.platform, country: opts.country };
   const out = {
     tool: 'veto-scan', version: TOOL_VERSION, engine,
-    options: { failOn: opts.failOn, lang: opts.lang, minor: opts.minor, label: opts.label, verifyLabel: opts.verifyLabel },
+    options: { failOn: opts.failOn, lang: opts.lang, minor: opts.minor, platform: opts.platform, country: opts.country, label: opts.label, verifyLabel: opts.verifyLabel },
     files: results.map((r) => ({
       file: r.file, bytes: r.bytes, ms: Number(r.ms.toFixed(3)), engineMs: r.engineMs, error: r.error,
+      status: r.error ? 'error' : r.unreadable ? 'not_readable' : 'scanned', notReadable: r.unreadable,
       thresholdReached: r.thresholdReached, summary: r.summary,
       label: r.label ? { json: path.relative(opts.cwd || process.cwd(), r.label.json).split(path.sep).join('/'), html: path.relative(opts.cwd || process.cwd(), r.label.html).split(path.sep).join('/'), warnings: r.label.warnings } : null,
       labelCheck: r.labelCheck,
@@ -457,18 +511,18 @@ function formatJson(results, ctx) {
         pattern: f.pattern, code: f.code, stake: f.stake, severity: f.severity,
         title: kit.pick(f.title, opts.lang), explain: kit.pick(f.explain, opts.lang),
         evidence: f.evidence || [], elementIds: f.elementIds || [],
-        rules: kit.rulesFor(f, { minor: opts.minor }).map((ru) => ({ id: ru.id, cite: kit.ruleCite(ru), status: ru.status, url: ru.url || null })),
-        fix: kit.fixFor(f)
+        rules: kit.rulesFor(f, ruleCtx).map((ru) => ({ id: ru.id, cite: kit.ruleCite(ru), status: ru.status, url: ru.url || null })),
+        fix: kit.fixFor(f, ruleCtx)
       })) : [],
       truthGaps: r.report ? kit.safeReport(r.report).truthGaps.map((g) => ({
         kind: g.kind, claim: g.claim || null, fact: g.fact || null, explain: kit.pick(g.explain, opts.lang),
-        rules: kit.gapRulesFor(g).map((ru) => ({ id: ru.id, cite: kit.ruleCite(ru), status: ru.status, url: ru.url || null })),
+        rules: kit.gapRulesFor(g, ruleCtx).map((ru) => ({ id: ru.id, cite: kit.ruleCite(ru), status: ru.status, url: ru.url || null })),
         fix: kit.gapFixFor(g)
       })) : [],
       report: r.report
     })),
     summary: { ...t, totalMs: Number(t.totalMs.toFixed(3)), avgMs: Number(t.avgMs.toFixed(3)), maxMs: Number(t.maxMs.toFixed(3)), exitCode: exitCodeFor(t) },
-    disclaimer: 'Not legal advice. Rule references show where a finding may conflict with EU or Belgian law.'
+    disclaimer: 'Not legal advice. Rule references show where a finding may conflict with EU law. ' + kit.DIRECTIVE_NOTE
   };
   // JSON escapes control characters on its own; bidi and invisible ones are written as \uXXXX too, so a viewer cannot reorder them.
   return JSON.stringify(out, null, 2).replace(/[\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff\ufff9-\ufffb]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\n';
@@ -489,17 +543,17 @@ function formatMd(results, ctx) {
   L.push('|---|---|---:|---:|---:|---|---:|' + (opts.failOn ? '---|' : ''));
   for (const r of results) {
     const s = r.summary;
-    L.push(`| ${code(r.file).replace(/\|/g, '\\|')} | ${r.error ? '**error**' : (s.level === 'high' ? '**' + kit.LEVEL_LABEL[s.level] + '**' : kit.LEVEL_LABEL[s.level])} | ${s ? s.score : '-'} | ${s ? s.findings : '-'} | ${s ? s.truthGaps : '-'} | ${s && s.patterns.length ? s.patterns.join(' ') : '-'} | ${r.error ? '-' : ms(r.ms)} |` +
+    L.push(`| ${code(r.file).replace(/\|/g, '\\|')} | ${r.error ? '**error**' : r.unreadable ? '**Not readable**' : (s.level === 'high' ? '**' + kit.LEVEL_LABEL[s.level] + '**' : kit.LEVEL_LABEL[s.level])} | ${s ? s.score : '-'} | ${s ? s.findings : '-'} | ${s ? s.truthGaps : '-'} | ${s && s.patterns.length ? s.patterns.join(' ') : '-'} | ${r.error ? '-' : ms(r.ms)} |` +
       (opts.failOn ? (r.thresholdReached ? ' **reached** |' : ' ok |') : ''));
   }
   L.push('');
-  L.push(`${t.withFindings} with findings, ${t.clean} clean${t.errors ? `, ${t.errors} could not be scanned` : ''}.` + (opts.failOn ? ` ${t.thresholdReached} reached \`--fail-on ${opts.failOn}\`.` : ''));
+  L.push(`${t.withFindings} with findings, ${t.clean} clean${t.errors ? `, ${t.errors} could not be scanned` : ''}${t.notReadable ? `, ${t.notReadable} not readable` : ''}.` + (opts.failOn ? ` ${t.thresholdReached} reached \`--fail-on ${opts.failOn}\`.` : ''));
   if (opts.verifyLabel) {
     L.push('');
     L.push(`## Published label: ${code(opts.verifyLabel)}`);
     L.push('');
     for (const r of results) {
-      if (!r.labelCheck) { L.push(`- ${code(r.file)}: **could not be checked** (scan error).`); continue; }
+      if (!r.labelCheck) { L.push(`- ${code(r.file)}: **could not be checked** (${r.unreadable ? 'not readable' : 'scan error'}).`); continue; }
       if (r.labelCheck.ok && r.labelCheck.verified) { L.push(`- ${code(r.file)}: the label matches the page.`); continue; }
       if (r.labelCheck.ok) {
         const un = r.labelCheck.unverifiable || [];
@@ -526,8 +580,9 @@ function formatMd(results, ctx) {
   for (const r of results) {
     L.push('');
     if (r.error) { L.push(`## ${code(r.file)}`); L.push(''); L.push(`Could not scan: ${esc(r.error)}`); continue; }
+    if (r.unreadable) { L.push(`## ${code(r.file)}`); L.push(''); L.push(`Not readable: ${esc(r.unreadable.message)} ${esc(kit.hintFor(r.unreadable.reason))}`.trim()); continue; }
     if (r.summary.findings + r.summary.truthGaps === 0) continue;
-    L.push(stripControls(kit.toMarkdown(r.report, { label: one(r.file), lang: opts.lang, minor: opts.minor, bytes: r.bytes, level: 2, footer: false })));
+    L.push(stripControls(kit.toMarkdown(r.report, { label: one(r.file), lang: opts.lang, minor: opts.minor, platform: opts.platform, country: opts.country, bytes: r.bytes, level: 2, footer: false })));
   }
   L.push('');
   L.push('---');

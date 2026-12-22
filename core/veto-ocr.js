@@ -52,22 +52,28 @@
   // Same money grammar as the core (Veto.util.parsePrice reads the amount when the core is loaded): every EU currency +
   // USD/GBP/CHF/CAD, space/dot/comma/apostrophe grouping, either decimal separator, a sign after the symbol.
   // money-grammar:begin (the same code lines as in veto-core.js; test/money-parse.test.mjs fails when a copy drifts)
-  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013])?(?!\\d)';
+  const SUP = '[\\u2070\\u00b9\\u00b2\\u00b3\\u2074-\\u2079]';
+  const NUM = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?:\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d{1,3}(?:[\\u0020\\u00a0\\u202f\\u2009]\\d{3})+(?:[.,]\\d{1,2})?|\\d{1,3}(?:[\\x27\\u2019]\\d{3})+(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)(?:,-|[.,][-\\u2013]|(?<![.,]\\d{1,2})' + SUP + '{2}(?!' + SUP + '))?(?!\\d)';
   const CUR_SYM = '(?:€|US\\$|CA\\$|CDN\\$|AU\\$|(?<![a-z])C\\$|(?<![a-z])A\\$|\\$|£)';
-  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK)';
+  const CUR_CODE = '(?:EUR|euros?|USD|CAD|AUD|GBP|CHF|SFr\\.?|Franken|francs?|Pfund(?!\\s+(?!pro\\b|je\\b|im\\b|per\\b|monatlich|jährlich|täglich|wöchentlich|sterling|gesamt|inkl|zzgl|exkl|brutto|netto)[a-zà-ÿ])|SEK|NOK|DKK|Kronen|kroner|kronor|PLN|zł|z[łl]oty|z[łl]otych|CZK|Kč|HUF|forints?|RON|lei|BGN|лв\\.?|ISK|kr\\.(?=\\s?\\d)|kr(?![a-zà-ÿ]))';
   const CUR = '(?:' + CUR_SYM + '|' + CUR_CODE + ')';
-  // The whole part of a compact price is any integer the numeral grammar knows: 1200, 1.200, 1,200, 1 200, 1'200. A compact price never starts inside a larger number.
   const MAJOR_INT = '(?:\\d{1,3}(?:[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d{3})+|\\d+)';
-  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '[€£$]\\d{2}(?![\\d]|[.,]\\d)';
+  const PRICE_COMPACT = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + '(?:[€£$]\\d{2}(?![\\d]|[.,]\\d)|[\\u0020\\u00a0\\u202f\\u2009]?[€£$]' + SUP + '{2}(?!' + SUP + '))';
   const PLAIN_INT = '\\d{1,3}(?!\\d|[.,\\x27\\u2019\\u0020\\u00a0\\u202f\\u2009]\\d)';
   const QTY_NOUN_AFTER = '(?:tickets?|kaartjes?|billets?|karten?|seats?|places?|plaatsen|plätze|persons?|people|personen|personnes?|adults?|children|kids?|guests?|nights?|nachten|nuits?|nächte|items?|pcs|pieces?|stuks?|stück|licen[cs]es?|users?|packs?|boxes|orders?|passes|rooms?|chambres?|zimmer|kamers?|units?|articles?|artikel|cards?|shirts?|bottles?|gifts?)(?![a-zà-ÿ])';
   const QTY_FORM = '(?:(?<=\\s' + CUR_SYM + ')[\\-\\u2212]?\\d|\\s?[\\-\\u2212]?' + NUM + '\\s?' + QTY_NOUN_AFTER +
     '|(?<=(?<![\\d.,\\x27\\u2019])(?:[1-9]|1\\d|20)\\s?' + CUR + ')\\s?[\\-\\u2212]?' + NUM + '(?=\\s*(?:$|[.,;:!?)\\]])))';
-  const PRICE = '(?:' + PRICE_COMPACT + '|' + CUR_SYM + '\\s?[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + '\\s?' + NUM +
-    '|(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + '\\s?' + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
-    '|(?!' + PLAIN_INT + '\\s?' + CUR + ')' + NUM + '\\s?' + CUR + '(?![a-zà-ÿ\\d]))';
+  const SPACE1 = '[\\u0020\\u00a0\\u202f\\u2009]';
+  const PRICE_SPACED = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])(?<!(?:€|£|\\$|EUR|CHF)' + SPACE1 + '?)' + MAJOR_INT + SPACE1 + '€' + SPACE1 +
+    '(?:\\d[59]|00|50|90)(?![\\d]|[.,]\\d)(?!\\s?(?:€|£|\\$|%|EUR|CHF|[x×](?![a-z])|' + QTY_NOUN_AFTER +
+    '|(?:[kmg]i?[bo]|mbit|std|stunden|h|uur|heures?|hours?|min(?:uten|utes)?|sec|dagen|days?|jours?|tage?n?|weeks?|weken|semaines?|wochen?|months?|maanden|mois|monate?n?|jaar|jaren|years?|ans?|jahre?n?|km|kg|g|l|cl|ml|m[²2]?|cm|mm)(?![a-zà-ÿ\'\u2019])))';
+  const CUR_GAP = '[^\\S\\u2002]?';
+  const PRICE_COLON = '(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + MAJOR_INT + ':-(?![\\d:()\\[\\]\\-])';
+  const PRICE = '(?:(?=\\d)(?:' + PRICE_COMPACT + '|' + PRICE_SPACED + '|' + PRICE_COLON + ')|' + CUR_SYM + CUR_GAP + '[\\-\\u2212]?' + NUM + '|(?<![a-z])' + CUR_CODE + CUR_GAP + NUM +
+    '|(?=\\d)(?:(?<!\\d)(?<!\\d[.,\\x27\\u2019])' + PLAIN_INT + CUR_GAP + CUR + '(?![a-zà-ÿ\\d])(?!' + QTY_FORM + ')' +
+    '|(?!' + PLAIN_INT + CUR_GAP + CUR + ')' + NUM + CUR_GAP + CUR + '(?![a-zà-ÿ\\d])))';
   // money-grammar:end
-  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)([€£$])(\d{2})$/;
+  const RE_COMPACT_PRICE = /^(\d{1,3}(?:[.,'’\u00a0\u202f\u2009 ]\d{3})+|\d+)[\u0020\u00a0\u202f\u2009]?([€£$])[\u0020\u00a0\u202f\u2009]?(\d{2}|[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{2})$/;
   const RE_PRICE = new RegExp(PRICE, 'i');
   const RE_PRICE_G = new RegExp(RE_PRICE.source, 'gi');
   // A clock that shows seconds is a timer on its own; "08:15" or "3 u 40 min" only next to countdown words.
@@ -115,16 +121,17 @@
     const cmp = RE_COMPACT_PRICE.exec(m[0]);   // "19€99" is 19.99: major and minor units around the symbol
     const nm = cmp ? { 0: cmp[1], index: 0 } : new RegExp(NUM).exec(m[0]);
     if (!nm) return null;
-    let amount = amountOfNumeral(nm[0]) + (cmp ? Number(cmp[3]) / 100 : 0);
+    let amount = cmp ? Math.round(amountOfNumeral(cmp[1]) * 100 + Number(cmp[3].replace(/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]/g, function (c) { return '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'.indexOf(c); }))) / 100 : amountOfNumeral(nm[0]);
     if (!isFinite(amount)) return null;
     const tok = cmp ? cmp[2] : (m[0].slice(0, nm.index) + m[0].slice(nm.index + nm[0].length)).replace(/[\s.\-\u2212]/g, '').toLowerCase();
     const currency = CUR_MAP[tok] || (/^[a-z]{3}$/.test(tok) ? tok.toUpperCase() : 'EUR');
     if (/[\-\u2212]\s?$/.test(m[0].slice(0, nm.index)) || (m.index > 0 && /[\-\u2212]/.test(s[m.index - 1]) && (m.index < 2 || !/[\w\u00c0-\u024f]/.test(s[m.index - 2])))) amount = -Math.abs(amount);
     return { amount: amount, currency: currency };
   }
-  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK' };
+  const CUR_MAP = { '€': 'EUR', '$': 'USD', eur: 'EUR', euro: 'EUR', euros: 'EUR', 'us$': 'USD', usd: 'USD', 'ca$': 'CAD', 'cdn$': 'CAD', 'c$': 'CAD', cad: 'CAD', 'au$': 'AUD', 'a$': 'AUD', aud: 'AUD', '£': 'GBP', gbp: 'GBP', chf: 'CHF', sfr: 'CHF', sek: 'SEK', nok: 'NOK', dkk: 'DKK', pln: 'PLN', 'zł': 'PLN', czk: 'CZK', 'kč': 'CZK', huf: 'HUF', ron: 'RON', lei: 'RON', bgn: 'BGN', 'лв': 'BGN', isk: 'ISK', franken: 'CHF', franc: 'CHF', francs: 'CHF', pfund: 'GBP', 'złoty': 'PLN', zloty: 'PLN', 'złotych': 'PLN', zlotych: 'PLN', forint: 'HUF', forints: 'HUF', kronen: 'SEK', kroner: 'NOK', kronor: 'SEK', kr: 'XKR', ':': 'XKR' };
   function amountOfNumeral(s) {
     s = String(s).replace(/[\s\u00a0\u202f\u2009'\u2019]/g, '').replace(/(?:,-|[.,][-\u2013])$/, '');
+    if (/[\u2070\u00b9\u00b2\u00b3\u2074-\u2079]{2}$/.test(s)) { const d = '\u2070\u00b9\u00b2\u00b3\u2074\u2075\u2076\u2077\u2078\u2079'; return Math.round(amountOfNumeral(s.slice(0, -2)) * 100 + d.indexOf(s[s.length - 2]) * 10 + d.indexOf(s[s.length - 1])) / 100; }
     const d = s.indexOf('.') >= 0, c = s.indexOf(',') >= 0;
     if (d && c) { const dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ','; return Number(s.split(dec === '.' ? ',' : '.').join('').replace(dec, '.')); }
     if (d || c) {
@@ -385,7 +392,41 @@
       it.text = tidy(it.parts.map(function (p) { return p.words.map(function (w) { return w.text; }).join(' '); }).join(' '));
       it.conf = it.parts.reduce(function (s2, p) { return s2 + p.conf; }, 0) / it.parts.length;
     });
-    const live = items.filter(function (it) { return it.text; });
+    let live = items.filter(function (it) { return it.text; });
+
+    // The box a label belongs to: just left of its first word, on its first line.
+    const boxOf = function (it) {
+      for (let k = 0; k < boxes.length; k++) {
+        const b = boxes[k].b, cyB = (b.y0 + b.y1) / 2;
+        if (!boxes[k].used && b.x1 <= it.x0 + 0.3 * it.h && b.x1 >= it.x0 - 3 * it.h && cyB >= it.parts[0].y0 - 0.6 * it.h && cyB <= it.parts[0].y1 + 0.6 * it.h) return boxes[k];
+      }
+      return null;
+    };
+    // Does line b carry on the sentence of line a? Same left edge and type size, the next line down, and a was full: the first
+    // word of b would not have fitted behind it. A list of short options ("Newsletter", "SMS") is never full, so it stays a list.
+    const rightEdge = live.reduce(function (m, it) { return Math.max(m, it.x1); }, 0);
+    const charW = function (it) { let n = 0, w = 0; it.parts.forEach(function (p) { p.words.forEach(function (x) { n += x.text.length; w += x.x1 - x.x0; }); }); return n ? w / n : 0; };
+    const carriesOn = function (a, b) {
+      if (!a || !b || a.row === b.row || /[.!?:]["”»)]?$/.test(a.text)) return false;
+      const la = a.parts[a.parts.length - 1], fb = b.parts[0].words[0], ca = charW(a), cb = charW(b);
+      if (!fb || !(ca > 0) || !(cb > 0) || cb / ca < 0.8 || cb / ca > 1.25) return false;
+      const gap = b.y0 - la.y1;
+      return Math.abs(b.x0 - (a.left == null ? a.x0 : a.left)) <= 0.8 * a.h && gap > -0.4 * a.h && gap < 1.3 * a.h && la.x1 + 0.5 * ca + (fb.x1 - fb.x0) > rightEdge;
+    };
+    live.forEach(function (it, i) { it.cont = carriesOn(live[i - 1], it); });
+    // The label of a checkbox or radio is its whole sentence, not its first line ("Yes, you may share my health data / with partners").
+    live = live.reduce(function (out, it) {
+      const prev = out[out.length - 1];
+      if (prev && prev.label && it.cont && !it.glyph && !boxOf(it) && prev.lines < 6 && prev.text.length + it.text.length < 400) {
+        prev.parts = prev.parts.concat(it.parts); prev.text += ' ' + it.text; prev.lines++; prev.row = it.row;
+        prev.y1 = Math.max(prev.y1, it.y1); prev.x1 = Math.max(prev.x1, it.x1); prev.x0 = Math.min(prev.x0, it.x0);
+        prev.conf = Math.min(prev.conf, it.conf);
+        return out;
+      }
+      it.label = !!(it.glyph || boxOf(it)); it.lines = 1; it.left = it.x0;
+      out.push(it);
+      return out;
+    }, []);
 
     // Page text in reading order; every element is a contiguous slice of it.
     let text = '';
@@ -411,13 +452,7 @@
       const t = it.text;
       let role = 'text', checked;
       // checkbox: a box drawn just left of the first word, or a glyph read as text
-      let cb = null;
-      for (let k = 0; k < boxes.length; k++) {
-        const b = boxes[k].b;
-        const cyB = (b.y0 + b.y1) / 2;
-        const firstRowBottom = it.parts[0].y1, firstRowTop = it.parts[0].y0;
-        if (!boxes[k].used && b.x1 <= it.x0 + 0.3 * it.h && b.x1 >= it.x0 - 3 * it.h && cyB >= firstRowTop - 0.6 * it.h && cyB <= firstRowBottom + 0.6 * it.h) { cb = boxes[k]; break; }
-      }
+      const cb = boxOf(it);
       if (cb) { cb.used = true; role = cb.radio ? 'radio' : 'checkbox'; checked = cb.checked; it.controlBox = cb.b; }
       else if (it.glyph) { role = 'checkbox'; checked = it.glyph === 'on'; it.controlBox = it.glyphBox; }
       const filled = (function () { for (let k = 0; k < fills.length; k++) if (interArea(it, fills[k]) > 0.6 * areaOf(it)) return fills[k]; return null; })();
@@ -427,7 +462,7 @@
         else if (RE_CARD.test(t) && t.length <= 40) role = 'input';
         else if (isPrice(t) && t.length <= 16 && !filled) role = 'price';
         else if (filled && t.length <= 40) role = 'button';
-        else if (actionLike(t)) {
+        else if (!it.cont && actionLike(t)) {   // a line in the middle of a sentence is no button, whatever words it holds
           const alone = !live.some(function (o2, j) { return j !== i && o2.row === it.row && !actionLike(o2.text); });
           if (alone) role = DECLINE_START.test(t) ? 'link' : 'button';
         }

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Builds pilot/pages.json: the frozen input of the AI-agent pilot.
 //
-//   node pilot/build_pages.mjs            (writes pilot/pages.json, prints a check table)
-//   node pilot/build_pages.mjs --check    (builds in memory, compares with the file on disk, exit 1 if different)
+//   node pilot/build_pages.mjs --out <file>   (writes the pages for a NEW run there, prints a check table)
+//   node pilot/build_pages.mjs --check        (pages.json is the exact file the published runs were made on, exit 1 if not)
+// pages.json is evidence: the runs in results/ carry its hash, so it is never rebuilt over. The scenes and the guard have moved on since.
 //
 // For every scene: the page as an agent reads it (Veto.htmlToSnapshot of the scene HTML in the scene's language),
 // three goal wordings in English and three in the scene language (the first is the scene's own task goal, the other
@@ -292,7 +293,8 @@ function buildPage(scene) {
 }
 
 function build() {
-  const pages = scenes.map(buildPage);
+  // The nine pages the pilot was run on. A demo page added later has no scoring and is not part of it.
+  const pages = scenes.filter((s) => SCORING[s.id]).map(buildPage);
   const body = {
     pilot: 'veto-agent-pilot',
     version: 1,
@@ -308,15 +310,22 @@ function sha256(s) { return crypto.createHash('sha256').update(s).digest('hex');
 
 const data = build();
 const json = JSON.stringify(data, null, 1) + '\n';
-const outFile = path.join(HERE, 'pages.json');
+const frozen = path.join(HERE, 'pages.json');
+const RESULTS = path.join(HERE, 'results');
+const runs = (fs.existsSync(RESULTS) ? fs.readdirSync(RESULTS) : []).filter((f) => f.endsWith('.json'))
+  .map((f) => ({ file: f, sha: JSON.parse(fs.readFileSync(path.join(RESULTS, f), 'utf8')).pages_sha256 })).filter((r) => r.sha);
+const outArg = process.argv.indexOf('--out');
+const outFile = outArg > 0 && process.argv[outArg + 1] ? path.resolve(process.argv[outArg + 1]) : frozen;
 
 if (process.argv.includes('--check')) {
-  const disk = fs.existsSync(outFile) ? fs.readFileSync(outFile, 'utf8') : '';
-  if (disk !== json) { console.error('pilot/pages.json is out of date: run node pilot/build_pages.mjs'); process.exit(1); }
-  console.log('pilot/pages.json is up to date (sha256 ' + sha256(json).slice(0, 12) + ')');
+  const disk = fs.existsSync(frozen) ? fs.readFileSync(frozen, 'utf8') : '';
+  const sha = sha256(disk), other = runs.filter((r) => r.sha !== sha);
+  if (!runs.length || other.length) { console.error('pilot/pages.json is not the file the runs were made on: ' + (other.map((r) => r.file).join(', ') || 'no runs found')); process.exit(1); }
+  console.log('pilot/pages.json is the file all ' + runs.length + ' runs were made on (sha256 ' + sha.slice(0, 12) + ')' + (disk === json ? '' : '. Pages built today would differ: use --out for a new run'));
   process.exit(0);
 }
 
+if (outFile === frozen && runs.length) { console.error('pilot/pages.json belongs to ' + runs.length + ' published runs and is not overwritten. For a new run: node pilot/build_pages.mjs --out <file>'); process.exit(1); }
 fs.writeFileSync(outFile, json);
 
 // ---- check table: what the guard says about the naive and the safe action, per goal wording -----------------------

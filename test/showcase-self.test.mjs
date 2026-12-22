@@ -72,7 +72,15 @@ function pageScript(routes) {
     })();
   }
   function read(route) {
-    var row = { route: route, findings: [], gaps: [], bad: [], nScene: 0, nExample: 0, nQuotes: 0 };
+    var row = { route: route, findings: [], gaps: [], bad: [], nScene: 0, nExample: 0, nQuotes: 0, quiet: null };
+    // On Try it > Websites the example is marked until the visitor hands it over: first read it as it stands (nothing may be found),
+    // then as handed over (the mark is gone, which is what the page does itself when the extension takes over).
+    var stage = document.querySelector('[data-veto-stage][data-veto-ignore]');
+    if (stage) {
+      var q0 = Veto.analyze(Veto.sensor.snapshot(document.body, { url: 'https://nightreel.example/', title: 'Showcase', lang: 'en' }), { useTiny: true });
+      row.quiet = (q0.findings || []).map(function (f) { return f.code; }).concat((q0.truthGaps || []).map(function (g) { return 'gap:' + g.kind; }));
+      stage.removeAttribute('data-veto-ignore');
+    }
     var scenes = Array.prototype.filter.call(document.querySelectorAll('.site'), function (s) { return !s.closest('[data-veto-ignore]') && s.textContent.trim().length > 20; });
     row.nScene = scenes.length;
     row.nExample = document.querySelectorAll('[data-veto-example]').length;
@@ -160,6 +168,7 @@ test('the extension never flags the showcase\'s own interface, on every view and
       assert.deepEqual(row.bad, [], 'evidence outside a scene or example region: ' + info);
       const isScene = row.route.startsWith('playground:');
       if (isScene) assert.ok(row.nScene > 0, 'the scene rendered');
+      if (isScene) assert.deepEqual(row.quiet, [], 'the example is left alone until it is handed over');
       if (row.nScene === 0) assert.equal(row.findings.length + row.gaps.length, 0, 'no scene on this view, so nothing to flag: ' + info);
     });
   }

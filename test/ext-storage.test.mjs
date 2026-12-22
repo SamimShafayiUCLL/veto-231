@@ -25,7 +25,7 @@ function sandbox(initial, { delay = 0 } = {}) {
 const plain = (o) => JSON.parse(JSON.stringify(o));
 
 test('a settings read failure is not "defaults": minor protection stays on, an error is flagged, and nothing is overwritten', async () => {
-  const { X, store, flags } = sandbox({ settings: { minor: true, feedbackLog: false, pausedHosts: ['a.example'] } });
+  const { X, store, flags } = sandbox({ settings: { v: 1, minor: true, feedbackLog: false, pausedHosts: ['a.example'] } });
   const good = await X.settings.load();
   assert.equal(good.minor, true); assert.ok(!good.loadError);
   flags.failGet = true;
@@ -36,7 +36,7 @@ test('a settings read failure is not "defaults": minor protection stays on, an e
   assert.equal(first.loadError, true); assert.equal(first.minor, true, 'with nothing known, children are protected, not the adult defaults');
   await assert.rejects(X.settings.save({ lang: 'nl' }), /read failed/);
   flags.failGet = false;
-  assert.deepEqual(plain(store.settings), { minor: true, feedbackLog: false, pausedHosts: ['a.example'] }, 'a failed read never writes defaults over the stored settings');
+  assert.deepEqual(plain(store.settings), { v: 1, minor: true, feedbackLog: false, pausedHosts: ['a.example'] }, 'a failed read never writes defaults over the stored settings');
   assert.ok(!('loadError' in X.settings.normalize({ loadError: true })), 'the error flag is never stored');
 });
 
@@ -143,7 +143,7 @@ test('feedback hosts: the stored host is the registrable domain; IPs and local n
 });
 
 test('exemptions are per exact host: www and the bare name are different sites', async () => {
-  const { X } = sandbox({ settings: { pausedHosts: ['shop.example'], notTricks: ['shop.example|countdown'] } });
+  const { X } = sandbox({ settings: { v: 1, pausedHosts: ['shop.example'], notTricks: ['shop.example|countdown'] } });
   const s = await X.settings.load();
   assert.equal(X.settings.isPaused(s, 'shop.example'), true);
   assert.equal(X.settings.isPaused(s, 'www.shop.example'), false, 'an exemption for one origin never covers another');
@@ -167,4 +167,59 @@ test('the 501st exception is refused out loud (code "limit"), not silently dropp
   await S.save(S.withHost(cur, hosts[0], false));
   await S.save(S.withHost(cur, 'extra.example', true));
   assert.ok(store.settings.pausedHosts.includes('extra.example'));
+});
+
+// Up to 1.0.1 "www." was cut off before a host was saved, so those entries no longer match the site they were saved on.
+test('migration: a record without a schema version gets the www. twin of each bare site, once', async () => {
+  const { X, store } = sandbox({ settings: { minor: true, pausedHosts: ['shop.example', 'www.a.example', 'mail.b.example', 'b.co.uk', '192.168.1.4', 'localhost'], notTricks: ['shop.example|countdown'] } });
+  const s = await X.settings.load();
+  assert.deepEqual(plain(store.settings.pausedHosts).sort(), ['192.168.1.4', 'b.co.uk', 'localhost', 'mail.b.example', 'shop.example', 'www.a.example', 'www.b.co.uk', 'www.shop.example']);
+  assert.deepEqual(plain(store.settings.notTricks).sort(), ['shop.example|countdown', 'www.shop.example|countdown']);
+  assert.equal(store.settings.v, 1);
+  assert.equal(store.settings.minor, true, 'nothing else changes');
+  assert.equal(X.settings.isPaused(s, 'www.shop.example'), true);
+  // a second load changes nothing, and a twin the person removes stays removed
+  await X.settings.save(X.settings.withHost(await X.settings.load(), 'www.shop.example', false));
+  await X.settings.load();
+  assert.ok(!store.settings.pausedHosts.includes('www.shop.example'));
+});
+
+test('migration: a fresh install is versioned at once; a save over an old record migrates it first', async () => {
+  const fresh = sandbox({});
+  await fresh.X.settings.load();
+  assert.equal(fresh.store.settings.v, 1);
+  await fresh.X.settings.save({ pausedHosts: ['shop.example'] });
+  await fresh.X.settings.load();
+  assert.deepEqual(plain(fresh.store.settings.pausedHosts), ['shop.example'], 'what is saved now is saved as it is');
+  const old = sandbox({ settings: { pausedHosts: ['shop.example'] } });
+  await old.X.settings.save({ lang: 'nl' });
+  assert.deepEqual(plain(old.store.settings.pausedHosts).sort(), ['shop.example', 'www.shop.example']);
+  assert.equal(old.store.settings.lang, 'nl');
+});
+
+test('migration: a full list keeps every original; twins only use the room that is left', async () => {
+  const hosts = Array.from({ length: 499 }, (_, i) => 'h' + i + '.example');
+  const { X, store } = sandbox({ settings: { pausedHosts: hosts } });
+  await X.settings.load();
+  assert.equal(store.settings.pausedHosts.length, 500);
+  for (const h of hosts) assert.ok(store.settings.pausedHosts.includes(h), h);
+});
+
+test('the hidden-card memory holds host and time only, for an hour, at most 50, and goes with Veto switched off', async () => {
+  const now = Date.now();
+  const old = { 'gone.example': now - 61 * 60000, 'kept.example': now - 59 * 60000, 'bad.example': 'x' };
+  const { X, store } = sandbox({ settings: { v: 1 }, hidden: old });
+  const H = X.settings.hidden;
+  assert.deepEqual(Object.keys(await H.load()), ['kept.example']);
+  await H.set('Shop.Example', true);
+  assert.equal(H.has(await H.load(), 'shop.example'), true);
+  assert.equal(H.has(await H.load(), 'www.shop.example'), false);
+  assert.ok(!('gone.example' in store.hidden), 'an expired entry is dropped from storage at the next write');
+  for (const [k, v] of Object.entries(store.hidden)) assert.equal(typeof v, 'number', k);
+  for (let i = 0; i < 60; i++) await H.set('h' + i + '.example', true);
+  assert.equal(Object.keys(store.hidden).length, 50);
+  await H.set('h59.example', false);
+  assert.equal(H.has(await H.load(), 'h59.example'), false);
+  await X.settings.save({ enabled: false });
+  assert.ok(!store.hidden || !Object.keys(store.hidden).length);
 });
